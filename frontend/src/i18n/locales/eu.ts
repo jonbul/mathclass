@@ -21,7 +21,7 @@ const eu: MessageSchema = {
   },
   footer: {
     version: 'Bertsioa: {version}',
-    tagline: 'Matematika guztiontzat, euskaraz, gaztelaniaz eta ingelesez',
+    tagline: 'Matematika guztiontzat, euskaraz, gaztelaniaz, katalanez, galegoz eta ingelesez',
   },
   home: {
     title: 'Matematika abentura bat da!',

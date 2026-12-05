@@ -21,7 +21,7 @@ const es: MessageSchema = {
   },
   footer: {
     version: 'Versión {version}',
-    tagline: 'Matemáticas para todo el mundo, en euskera, castellano e inglés',
+    tagline: 'Matemáticas para todo el mundo, en euskera, castellano, catalán, gallego e inglés',
   },
   home: {
     title: '¡Las matemáticas son una aventura!',

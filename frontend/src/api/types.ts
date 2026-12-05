@@ -1,7 +1,8 @@
 // Types mirroring docs/API.md (v1)
 
-export type Locale = 'en' | 'es' | 'eu'
-export const LOCALES: Locale[] = ['eu', 'es', 'en']
+export type Locale = 'en' | 'es' | 'eu' | 'ca' | 'gl'
+/** Display order of the language switcher. */
+export const LOCALES: Locale[] = ['eu', 'es', 'ca', 'gl', 'en']
 
 export type L10n = Record<Locale, string>
 

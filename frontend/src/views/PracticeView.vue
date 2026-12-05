@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router'
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  useRouter,
+  type RouteLocationNormalized,
+  type RouteLocationRaw,
+} from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { AnswerResult, FinishResult, PracticeSession, Skill } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -249,9 +255,11 @@ function choiceState(c: string): string {
 }
 
 // Any navigation away mid-session (quit button, header links, browser back) asks first.
+// That includes going to another practice page (/practice/2 → /practice/1): the route record is
+// the same, so vue-router calls the *update* guard instead of the leave guard.
 let leaveConfirmed = false
 let pendingLeave: RouteLocationRaw | null = null
-onBeforeRouteLeave((to) => {
+function guardLeave(to: RouteLocationNormalized) {
   if (
     leaveConfirmed ||
     !needsLeaveConfirm({
@@ -266,7 +274,9 @@ onBeforeRouteLeave((to) => {
   pendingLeave = to.fullPath
   quitOpen.value = true
   return false
-})
+}
+onBeforeRouteLeave(guardLeave)
+onBeforeRouteUpdate((to, from) => (to.path === from.path ? true : guardLeave(to)))
 function requestQuit() {
   router.push({ name: 'learn' })
 }
@@ -294,6 +304,13 @@ onMounted(() => {
   window.addEventListener('keydown', onKey)
   start()
 })
+// Reused instance on another skill (e.g. after confirming /practice/2 → /practice/1): start over.
+watch(
+  () => props.skillId,
+  (n, o) => {
+    if (n !== o) start()
+  },
+)
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   cancelAnimationFrame(raf)

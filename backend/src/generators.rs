@@ -38,13 +38,15 @@ const MINUS: &str = "\u{2212}";
 mod prompts {
     use crate::l10n::L10n;
     pub fn solve() -> L10n {
-        L10n::new("Solve", "Resuelve", "Ebatzi")
+        L10n::new("Solve", "Resuelve", "Ebatzi", "Resol", "Resolve")
     }
     pub fn how_many_stars() -> L10n {
         L10n::new(
             "How many stars are there?",
             "¿Cuántas estrellas hay?",
             "Zenbat izar daude?",
+            "Quantes estrelles hi ha?",
+            "Cantas estrelas hai?",
         )
     }
     pub fn next_number() -> L10n {
@@ -52,6 +54,8 @@ mod prompts {
             "Which number comes next?",
             "¿Qué número va después?",
             "Zein zenbaki dator ondoren?",
+            "Quin nombre va després?",
+            "Que número vai despois?",
         )
     }
     pub fn previous_number() -> L10n {
@@ -59,6 +63,8 @@ mod prompts {
             "Which number comes before?",
             "¿Qué número va antes?",
             "Zein zenbaki dago aurretik?",
+            "Quin nombre va abans?",
+            "Que número vai antes?",
         )
     }
     pub fn between_number() -> L10n {
@@ -66,6 +72,8 @@ mod prompts {
             "Which number is in between?",
             "¿Qué número está en medio?",
             "Zein zenbaki dago tartean?",
+            "Quin nombre hi ha al mig?",
+            "Que número está no medio?",
         )
     }
     pub fn compare_sign() -> L10n {
@@ -73,6 +81,8 @@ mod prompts {
             "Choose the correct sign: <, > or =",
             "Elige el signo correcto: <, > o =",
             "Aukeratu ikur zuzena: <, > edo =",
+            "Tria el signe correcte: <, > o =",
+            "Escolle o signo correcto: <, > ou =",
         )
     }
     pub fn biggest() -> L10n {
@@ -80,6 +90,8 @@ mod prompts {
             "Which number is the biggest?",
             "¿Cuál es el número mayor?",
             "Zein da zenbakirik handiena?",
+            "Quin és el nombre més gran?",
+            "Cal é o número maior?",
         )
     }
     pub fn smallest() -> L10n {
@@ -87,6 +99,8 @@ mod prompts {
             "Which number is the smallest?",
             "¿Cuál es el número menor?",
             "Zein da zenbakirik txikiena?",
+            "Quin és el nombre més petit?",
+            "Cal é o número menor?",
         )
     }
     pub fn tens() -> L10n {
@@ -94,6 +108,8 @@ mod prompts {
             "How many tens does this number have?",
             "¿Cuántas decenas tiene este número?",
             "Zenbat hamarreko ditu zenbaki honek?",
+            "Quantes desenes té aquest nombre?",
+            "Cantas decenas ten este número?",
         )
     }
     pub fn ones() -> L10n {
@@ -101,6 +117,8 @@ mod prompts {
             "How many ones does this number have?",
             "¿Cuántas unidades tiene este número?",
             "Zenbat unitate ditu zenbaki honek?",
+            "Quantes unitats té aquest nombre?",
+            "Cantas unidades ten este número?",
         )
     }
     pub fn hundreds() -> L10n {
@@ -108,16 +126,26 @@ mod prompts {
             "How many hundreds does this number have?",
             "¿Cuántas centenas tiene este número?",
             "Zenbat ehuneko ditu zenbaki honek?",
+            "Quantes centenes té aquest nombre?",
+            "Cantas centenas ten este número?",
         )
     }
     pub fn sequence() -> L10n {
-        L10n::new("Complete the sequence", "Completa la serie", "Osatu segida")
+        L10n::new(
+            "Complete the sequence",
+            "Completa la serie",
+            "Osatu segida",
+            "Completa la sèrie",
+            "Completa a serie",
+        )
     }
     pub fn missing() -> L10n {
         L10n::new(
             "Which number is missing?",
             "¿Qué número falta?",
             "Zein zenbaki falta da?",
+            "Quin nombre falta?",
+            "Que número falta?",
         )
     }
     pub fn remainder() -> L10n {
@@ -125,6 +153,8 @@ mod prompts {
             "What is the remainder?",
             "¿Cuál es el resto?",
             "Zein da hondarra?",
+            "Quin és el residu?",
+            "Cal é o resto?",
         )
     }
     pub fn quotient() -> L10n {
@@ -132,6 +162,8 @@ mod prompts {
             "What is the whole-number quotient (ignore the remainder)?",
             "¿Cuál es el cociente entero (sin contar el resto)?",
             "Zein da zatidura osoa (hondarra kontuan hartu gabe)?",
+            "Quin és el quocient enter (sense tenir en compte el residu)?",
+            "Cal é o cociente enteiro (sen contar o resto)?",
         )
     }
     pub fn tens_digit(x: i64) -> L10n {
@@ -139,6 +171,8 @@ mod prompts {
             format!("What is the tens digit of {x}?"),
             format!("¿Cuál es la cifra de las decenas de {x}?"),
             format!("Zein da {x} zenbakiaren hamarrekoen zifra?"),
+            format!("Quina és la xifra de les desenes de {x}?"),
+            format!("Cal é a cifra das decenas de {x}?"),
         )
     }
 }
@@ -365,43 +399,57 @@ enum Unit {
     Hundreds,
 }
 
-/// "it has N <unit>" in en / es / eu with correct singular/plural (and Basque zero form).
+/// Inflected place-value nouns of one language: (singular, plural).
+type Forms = (&'static str, &'static str);
+
+/// "it has N <unit>" in every language with correct singular/plural (and natural zero forms:
+/// Basque partitive, Catalan "cap", Galician "ningunha").
 fn has_units(n: i64, unit: Unit) -> L10n {
-    // (en singular, en plural, es singular, es plural, eu noun, eu partitive)
-    let (en1, en, es1, es, eu, eu0) = match unit {
-        Unit::Ones => ("one", "ones", "unidad", "unidades", "unitate", "unitaterik"),
+    // (en, es, ca, gl) as (singular, plural); eu as (noun, partitive).
+    let (en, es, eu, ca, gl): (Forms, Forms, Forms, Forms, Forms) = match unit {
+        Unit::Ones => (
+            ("one", "ones"),
+            ("unidad", "unidades"),
+            ("unitate", "unitaterik"),
+            ("unitat", "unitats"),
+            ("unidade", "unidades"),
+        ),
         Unit::Tens => (
-            "ten",
-            "tens",
-            "decena",
-            "decenas",
-            "hamarreko",
-            "hamarrekorik",
+            ("ten", "tens"),
+            ("decena", "decenas"),
+            ("hamarreko", "hamarrekorik"),
+            ("desena", "desenes"),
+            ("decena", "decenas"),
         ),
         Unit::Hundreds => (
-            "hundred",
-            "hundreds",
-            "centena",
-            "centenas",
-            "ehuneko",
-            "ehunekorik",
+            ("hundred", "hundreds"),
+            ("centena", "centenas"),
+            ("ehuneko", "ehunekorik"),
+            ("centena", "centenes"),
+            ("centena", "centenas"),
         ),
     };
     match n {
         0 => L10n::new(
-            format!("it has 0 {en}"),
-            format!("tiene 0 {es}"),
-            format!("ez du {eu0}"),
+            format!("it has 0 {}", en.1),
+            format!("tiene 0 {}", es.1),
+            format!("ez du {}", eu.1),
+            format!("no té cap {}", ca.0),
+            format!("non ten ningunha {}", gl.0),
         ),
         1 => L10n::new(
-            format!("it has 1 {en1}"),
-            format!("tiene 1 {es1}"),
-            format!("{eu} 1 du"),
+            format!("it has 1 {}", en.0),
+            format!("tiene 1 {}", es.0),
+            format!("{} 1 du", eu.0),
+            format!("té 1 {}", ca.0),
+            format!("ten 1 {}", gl.0),
         ),
         _ => L10n::new(
-            format!("it has {n} {en}"),
-            format!("tiene {n} {es}"),
-            format!("{n} {eu} ditu"),
+            format!("it has {n} {}", en.1),
+            format!("tiene {n} {}", es.1),
+            format!("{n} {} ditu", eu.0),
+            format!("té {n} {}", ca.1),
+            format!("ten {n} {}", gl.1),
         ),
     }
 }
@@ -443,6 +491,8 @@ fn place_expl(x: i64, n: i64, unit: Unit) -> L10n {
         format!("{d}, so {}", p.en),
         format!("{d}, así que {}", p.es),
         format!("{d}, beraz {}", p.eu),
+        format!("{d}, per tant {}", p.ca),
+        format!("{d}, polo tanto {}", p.gl),
     )
 }
 
@@ -502,6 +552,8 @@ fn place_value<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
                         format!("{d}: the tens digit is {t}"),
                         format!("{d}: la cifra de las decenas es {t}"),
                         format!("{d}: hamarrekoen zifra {t} da"),
+                        format!("{d}: la xifra de les desenes és {t}"),
+                        format!("{d}: a cifra das decenas é {t}"),
                     )),
                 )
             }
@@ -829,6 +881,8 @@ fn division_remainder<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Quest
         format!("{a} ÷ {d} = {q}, remainder {r}  ({a} = {d} × {q} + {r})"),
         format!("{a} ÷ {d} = {q}, resto {r}  ({a} = {d} × {q} + {r})"),
         format!("{a} ÷ {d} = {q}, hondarra {r}  ({a} = {d} × {q} + {r})"),
+        format!("{a} ÷ {d} = {q}, residu {r}  ({a} = {d} × {q} + {r})"),
+        format!("{a} ÷ {d} = {q}, resto {r}  ({a} = {d} × {q} + {r})"),
     ));
     if rng.gen_bool(0.5) {
         numeric(
@@ -963,8 +1017,8 @@ mod tests {
             for key in GENERATOR_KEYS {
                 for q in generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap() {
                     for l in std::iter::once(&q.prompt).chain(q.explanation.as_ref()) {
-                        for t in [&l.en, &l.es, &l.eu] {
-                            out.push((key.to_string(), t.clone()));
+                        for t in l.all() {
+                            out.push((key.to_string(), t.to_string()));
                         }
                     }
                 }
@@ -997,6 +1051,11 @@ mod tests {
             "1 ehuneko ditu",
             "0 hamarreko ditu",
             "0 unitate ditu",
+            "1 desenes",
+            "1 unitats",
+            "1 centenes",
+            "té 0 ",
+            "ten 0 ",
         ];
         for (key, t) in all_texts() {
             for b in bad {
@@ -1019,6 +1078,93 @@ mod tests {
         );
         assert_eq!(has_units(0, Unit::Ones).eu, "ez du unitaterik");
         assert_eq!(has_units(1, Unit::Hundreds).es, "tiene 1 centena");
+    }
+
+    #[test]
+    fn catalan_and_galician_unit_forms() {
+        let t1 = has_units(1, Unit::Tens);
+        let t3 = has_units(3, Unit::Tens);
+        assert_eq!(
+            (t1.ca.as_str(), t3.ca.as_str()),
+            ("té 1 desena", "té 3 desenes")
+        );
+        assert_eq!(
+            (t1.gl.as_str(), t3.gl.as_str()),
+            ("ten 1 decena", "ten 3 decenas")
+        );
+        let o1 = has_units(1, Unit::Ones);
+        let o7 = has_units(7, Unit::Ones);
+        assert_eq!(
+            (o1.ca.as_str(), o7.ca.as_str()),
+            ("té 1 unitat", "té 7 unitats")
+        );
+        assert_eq!(
+            (o1.gl.as_str(), o7.gl.as_str()),
+            ("ten 1 unidade", "ten 7 unidades")
+        );
+        let h1 = has_units(1, Unit::Hundreds);
+        let h9 = has_units(9, Unit::Hundreds);
+        assert_eq!(
+            (h1.ca.as_str(), h9.ca.as_str()),
+            ("té 1 centena", "té 9 centenes")
+        );
+        assert_eq!(
+            (h1.gl.as_str(), h9.gl.as_str()),
+            ("ten 1 centena", "ten 9 centenas")
+        );
+        let z = has_units(0, Unit::Ones);
+        assert_eq!(z.ca, "no té cap unitat");
+        assert_eq!(z.gl, "non ten ningunha unidade");
+        assert_eq!(has_units(0, Unit::Tens).ca, "no té cap desena");
+        assert_eq!(
+            place_expl(43, 4, Unit::Tens).ca,
+            "43 = 40 + 3, per tant té 4 desenes"
+        );
+        assert_eq!(
+            place_expl(31, 1, Unit::Ones).gl,
+            "31 = 30 + 1, polo tanto ten 1 unidade"
+        );
+    }
+
+    #[test]
+    fn every_text_has_five_non_empty_languages() {
+        let mut prompts = 0;
+        for seed in 0..300u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            for key in GENERATOR_KEYS {
+                for q in generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap() {
+                    for l in std::iter::once(&q.prompt).chain(q.explanation.as_ref()) {
+                        for t in l.all() {
+                            assert!(!t.trim().is_empty(), "{key}: {l:?}");
+                        }
+                    }
+                    // Prompts are real translations, not copies of the Spanish text.
+                    let p = &q.prompt;
+                    assert!(p.ca != p.es && p.gl != p.es && p.ca != p.gl, "{key}: {p:?}");
+                    let v = serde_json::to_value(p).unwrap();
+                    assert_eq!(v.as_object().unwrap().len(), 5);
+                    prompts += 1;
+                }
+            }
+        }
+        assert_eq!(prompts, 300 * GENERATOR_KEYS.len() * QUESTIONS_PER_SESSION);
+    }
+
+    #[test]
+    fn catalan_and_galician_use_their_own_maths_words() {
+        for (key, t) in all_texts() {
+            // Spanish-only spellings must not leak into ca/gl texts (checked on all texts, so
+            // only words that are wrong in every language except Spanish/English are listed).
+            for bad in ["desenas", "quocients", "cocient ", "unidads"] {
+                assert!(!t.contains(bad), "{key}: {t:?}");
+            }
+        }
+        let mut rng = StdRng::seed_from_u64(3);
+        let qs = generate("division_remainder", &mut rng, 30).unwrap();
+        for q in &qs {
+            let e = q.explanation.as_ref().unwrap();
+            assert!(e.ca.contains("residu") && e.gl.contains("resto"), "{e:?}");
+        }
     }
 
     #[test]
@@ -1056,6 +1202,11 @@ mod tests {
                     assert_eq!(q.prompt.en, format!("What is the tens digit of {x}?"));
                     assert!(q.prompt.es.contains("cifra de las decenas"));
                     assert!(q.prompt.eu.contains("hamarrekoen zifra"));
+                    assert_eq!(
+                        q.prompt.ca,
+                        format!("Quina és la xifra de les desenes de {x}?")
+                    );
+                    assert_eq!(q.prompt.gl, format!("Cal é a cifra das decenas de {x}?"));
                     assert_eq!(q.answer, ((x / 10) % 10).to_string());
                 }
                 // "How many tens" is only asked where the count equals the digit.
@@ -1081,6 +1232,12 @@ mod tests {
                     );
                     assert!(q.prompt.es.contains("entero") && q.prompt.es.contains("resto"));
                     assert!(q.prompt.eu.contains("osoa") && q.prompt.eu.contains("hondarra"));
+                    assert!(
+                        q.prompt.ca.contains("quocient enter") && q.prompt.ca.contains("residu")
+                    );
+                    assert!(
+                        q.prompt.gl.contains("cociente enteiro") && q.prompt.gl.contains("resto")
+                    );
                 }
             }
         }

@@ -25,6 +25,18 @@ describe('pickL10n', () => {
     expect(pickL10n({ en: 'Add', es: '', eu: '' }, 'es')).toBe('Add')
     expect(pickL10n(null, 'en')).toBe('')
   })
+  it('picks ca / gl when present', () => {
+    const v = { en: 'Add', es: 'Sumar', eu: 'Batuketa', ca: 'Sumar-hi', gl: 'Sumar xa' }
+    expect(pickL10n(v, 'ca')).toBe('Sumar-hi')
+    expect(pickL10n(v, 'gl')).toBe('Sumar xa')
+  })
+  it('falls back to es, then en, when the current locale is missing or empty', () => {
+    expect(pickL10n({ en: 'Add', es: 'Sumar', eu: 'Batuketa' }, 'ca')).toBe('Sumar')
+    expect(pickL10n({ en: 'Add', es: 'Sumar', eu: 'Batuketa', gl: '' }, 'gl')).toBe('Sumar')
+    expect(pickL10n({ en: 'Add', es: 'Sumar', eu: '' }, 'eu')).toBe('Sumar')
+    expect(pickL10n({ en: 'Add', es: '' }, 'gl')).toBe('Add')
+    expect(pickL10n({ ca: 'Només català' }, 'en')).toBe('Només català')
+  })
 })
 
 describe('answer input', () => {
