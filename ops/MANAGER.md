@@ -1,0 +1,36 @@
+# Manager runbook (one improvement cycle)
+
+Team: **Manager** (the main Claude session), **Backend** (Rust/Axum/Postgres in `backend/`),
+**Frontend** (Vue 3 in `frontend/`, Android shell later), **Tester** (QA against https://jonbul.ddns.net:10010).
+All status the owner sees on `/claude` comes from `.state/claude/*.json` — keep it updated with
+`ops/status.py` at every step (state, agents, current task, plans, history).
+
+## Environments
+| env     | web (https) | api (localhost) | db (localhost) | source                         |
+|---------|-------------|-----------------|----------------|--------------------------------|
+| release | 10000       | 10001           | 10002          | `origin/main` via `.state/release-src` |
+| qa      | 10010       | 10011           | 10012          | working tree (cycle branch)    |
+Ports 10003-10009 and 10013-10019 are reserved for future services.
+Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). After renewal: restart the `web` containers.
+
+## Cycle
+0. `ops/status.py stop-requested` → if stop requested: `state paused`, all agents idle, schedule a
+   30-min heartbeat that only re-checks control.json (resume → continue at step 1). Otherwise go on.
+1. **Plan** (`state planning --cycle N`): pick the top `planned` item from plans.json (or add new
+   improvement ideas: content, UX, performance, accessibility, bugs found in production).
+   `plan-set <id> in_progress`, `task ...`, `git checkout -b cycle-N-<slug>` from main.
+   Write the spec into `docs/cycles/cycle-N.md` (API changes go into `docs/API.md` first).
+2. **Develop** (`state developing`): spawn Backend + Frontend agents in parallel with the spec.
+   Agents do not commit; they report back a summary and must leave builds green
+   (`docker build` of their component).
+3. **QA** (`state testing`): `ops/deploy.sh qa`, then spawn Tester with the spec + scope.
+   Tester returns PASS or a list of bugs (steps, expected, actual).
+4. **Fix** (`state fixing`): send bugs to the owning developer agent (SendMessage), redeploy QA,
+   retest. Repeat until PASS.
+5. **Release** (`state deploying`): commit on the branch, merge `--no-ff` into main, push,
+   `ops/deploy.sh release`, verify https://localhost:10000/api/health shows the new commit.
+   `history ...`, `plan-set <id> done`, `task-clear`, delete the branch.
+6. Back to 0.
+
+Rules: never commit secrets (`.state/`, `*.env`). Never add chat/messaging between users.
+DB migrations are additive only (release data must survive). Release only rebuilds after QA PASS.

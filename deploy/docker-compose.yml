@@ -1,0 +1,55 @@
+# One file for both environments; ops/deploy.sh picks project name + env file.
+#   release: project mathclass-release, ports 10000-10002
+#   qa:      project mathclass-qa,      ports 10010-10012
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mathclass
+      POSTGRES_USER: mathclass
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:?}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mathclass -d mathclass"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    user: "1000:1000"   # writes control.json into the host state dir as jonbul
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://mathclass:${DB_PASSWORD}@db:5432/mathclass
+      BIND_ADDR: 0.0.0.0:8080
+      APP_VERSION: ${APP_VERSION:-dev}
+      COOKIE_SECURE: "true"
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      CLAUDE_STATE_DIR: /claude-state
+      RUST_LOG: info
+    volumes:
+      - ${CLAUDE_STATE_HOST_DIR:?}:/claude-state
+    ports:
+      - "127.0.0.1:${API_PORT:?}:8080"
+
+  web:
+    build: ../frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    volumes:
+      - ${SSL_DIR:?}:/ssl:ro
+    ports:
+      - "${WEB_PORT:?}:443"
+
+volumes:
+  pgdata:
