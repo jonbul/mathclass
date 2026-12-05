@@ -129,9 +129,16 @@ mod prompts {
     }
     pub fn quotient() -> L10n {
         L10n::new(
-            "What is the quotient?",
-            "¿Cuál es el cociente?",
-            "Zein da zatidura?",
+            "What is the whole-number quotient (ignore the remainder)?",
+            "¿Cuál es el cociente entero (sin contar el resto)?",
+            "Zein da zatidura osoa (hondarra kontuan hartu gabe)?",
+        )
+    }
+    pub fn tens_digit(x: i64) -> L10n {
+        L10n::new(
+            format!("What is the tens digit of {x}?"),
+            format!("¿Cuál es la cifra de las decenas de {x}?"),
+            format!("Zein da {x} zenbakiaren hamarrekoen zifra?"),
         )
     }
 }
@@ -350,6 +357,95 @@ fn compare_numbers<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question
     }
 }
 
+/// Place-value units, used for correctly inflected "it has N tens" phrases.
+#[derive(Debug, Clone, Copy)]
+enum Unit {
+    Ones,
+    Tens,
+    Hundreds,
+}
+
+/// "it has N <unit>" in en / es / eu with correct singular/plural (and Basque zero form).
+fn has_units(n: i64, unit: Unit) -> L10n {
+    // (en singular, en plural, es singular, es plural, eu noun, eu partitive)
+    let (en1, en, es1, es, eu, eu0) = match unit {
+        Unit::Ones => ("one", "ones", "unidad", "unidades", "unitate", "unitaterik"),
+        Unit::Tens => (
+            "ten",
+            "tens",
+            "decena",
+            "decenas",
+            "hamarreko",
+            "hamarrekorik",
+        ),
+        Unit::Hundreds => (
+            "hundred",
+            "hundreds",
+            "centena",
+            "centenas",
+            "ehuneko",
+            "ehunekorik",
+        ),
+    };
+    match n {
+        0 => L10n::new(
+            format!("it has 0 {en}"),
+            format!("tiene 0 {es}"),
+            format!("ez du {eu0}"),
+        ),
+        1 => L10n::new(
+            format!("it has 1 {en1}"),
+            format!("tiene 1 {es1}"),
+            format!("{eu} 1 du"),
+        ),
+        _ => L10n::new(
+            format!("it has {n} {en}"),
+            format!("tiene {n} {es}"),
+            format!("{n} {eu} ditu"),
+        ),
+    }
+}
+
+/// "43 = 40 + 3", or "40 = 4 × 10" when only one place is non-zero (no "+ 0" parts).
+fn decompose(x: i64) -> String {
+    let mut parts = Vec::new();
+    let mut place = 1;
+    let mut rest = x;
+    while rest > 0 {
+        let d = rest % 10;
+        if d != 0 {
+            parts.push((d, place));
+        }
+        rest /= 10;
+        place *= 10;
+    }
+    parts.reverse();
+    match parts.as_slice() {
+        [] => format!("{x} = 0"),
+        [(d, p)] if *p == 1 => format!("{x} = {d}"),
+        [(d, p)] => format!("{x} = {d} × {p}"),
+        _ => format!(
+            "{x} = {}",
+            parts
+                .iter()
+                .map(|(d, p)| (d * p).to_string())
+                .collect::<Vec<_>>()
+                .join(" + ")
+        ),
+    }
+}
+
+/// "<decomposition>, so it has N <unit>" in all three languages.
+fn place_expl(x: i64, n: i64, unit: Unit) -> L10n {
+    let d = decompose(x);
+    let p = has_units(n, unit);
+    L10n::new(
+        format!("{d}, so {}", p.en),
+        format!("{d}, así que {}", p.es),
+        format!("{d}, beraz {}", p.eu),
+    )
+}
+
 fn place_value<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
     let c = wants_choice(i);
     match tier(i, n) {
@@ -364,11 +460,7 @@ fn place_value<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
                     x.to_string(),
                     t,
                     3,
-                    Some(L10n::new(
-                        format!("{x} = {} + {o}, so it has {t} tens", t * 10),
-                        format!("{x} = {} + {o}, así que tiene {t} decenas", t * 10),
-                        format!("{x} = {} + {o}, beraz {t} hamarreko ditu", t * 10),
-                    )),
+                    Some(place_expl(x, t, Unit::Tens)),
                 )
             } else {
                 numeric(
@@ -378,18 +470,13 @@ fn place_value<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
                     x.to_string(),
                     o,
                     3,
-                    Some(L10n::new(
-                        format!("{x} = {} + {o}, so it has {o} ones", t * 10),
-                        format!("{x} = {} + {o}, así que tiene {o} unidades", t * 10),
-                        format!("{x} = {} + {o}, beraz {o} unitate ditu", t * 10),
-                    )),
+                    Some(place_expl(x, o, Unit::Ones)),
                 )
             }
         }
         _ => {
             let x: i64 = rng.gen_range(100..=999);
-            let (h, t, o) = (x / 100, (x / 10) % 10, x % 10);
-            let decomposition = format!("{x} = {} + {} + {o}", h * 100, t * 10);
+            let (h, t) = (x / 100, (x / 10) % 10);
             if rng.gen_bool(0.5) {
                 numeric(
                     rng,
@@ -398,25 +485,23 @@ fn place_value<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
                     x.to_string(),
                     h,
                     3,
-                    Some(L10n::new(
-                        format!("{decomposition}, so it has {h} hundreds"),
-                        format!("{decomposition}, así que tiene {h} centenas"),
-                        format!("{decomposition}, beraz {h} ehuneko ditu"),
-                    )),
+                    Some(place_expl(x, h, Unit::Hundreds)),
                 )
             } else {
-                // "tens" in the full sense: how many tens fit in the tens digit position
+                // Ask for the tens *digit* (not the total number of tens), so wording and
+                // answer agree.
+                let d = decompose(x);
                 numeric(
                     rng,
                     c,
-                    prompts::tens(),
+                    prompts::tens_digit(x),
                     x.to_string(),
                     t,
                     3,
                     Some(L10n::new(
-                        format!("{decomposition}: the tens digit is {t}"),
-                        format!("{decomposition}: la cifra de las decenas es {t}"),
-                        format!("{decomposition}: hamarrekoen zifra {t} da"),
+                        format!("{d}: the tens digit is {t}"),
+                        format!("{d}: la cifra de las decenas es {t}"),
+                        format!("{d}: hamarrekoen zifra {t} da"),
                     )),
                 )
             }
@@ -691,16 +776,7 @@ fn multiply_one_digit<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Quest
         _ => (rng.gen_range(100..=999), rng.gen_range(2..=9)),
     };
     let p = a * b;
-    let (t, o) = (a - a % 10, a % 10);
-    let expl = if a < 100 {
-        format!(
-            "{a} × {b} = {t} × {b} + {o} × {b} = {} + {} = {p}",
-            t * b,
-            o * b
-        )
-    } else {
-        format!("{a} × {b} = {p}")
-    };
+    let expl = multiply_expl(a, b);
     numeric(
         rng,
         wants_choice(i),
@@ -712,13 +788,48 @@ fn multiply_one_digit<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Quest
     )
 }
 
+/// "43 × 3 = 40 × 3 + 3 × 3 = 120 + 9 = 129"; the split is only shown when at least two
+/// places of `a` are non-zero (no "90 × 3 = 90 × 3 + 0 × 3").
+fn multiply_expl(a: i64, b: i64) -> String {
+    let p = a * b;
+    let mut parts = Vec::new();
+    let mut place = 1;
+    let mut rest = a;
+    while rest > 0 {
+        if rest % 10 != 0 {
+            parts.push((rest % 10) * place);
+        }
+        rest /= 10;
+        place *= 10;
+    }
+    parts.reverse();
+    if parts.len() < 2 {
+        return format!("{a} × {b} = {p}");
+    }
+    let split = parts
+        .iter()
+        .map(|v| format!("{v} × {b}"))
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let partial = parts
+        .iter()
+        .map(|v| (v * b).to_string())
+        .collect::<Vec<_>>()
+        .join(" + ");
+    format!("{a} × {b} = {split} = {partial} = {p}")
+}
+
 fn division_remainder<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
     let (dmax, qmax) = [(5, 5), (9, 9), (9, 20)][tier(i, n)];
     let d = rng.gen_range(2..=dmax);
     let q = rng.gen_range(1..=qmax);
     let r = rng.gen_range(1..d);
     let a = d * q + r;
-    let expl = Some(L10n::same(format!("{a} = {d} × {q} + {r}")));
+    let expl = Some(L10n::new(
+        format!("{a} ÷ {d} = {q}, remainder {r}  ({a} = {d} × {q} + {r})"),
+        format!("{a} ÷ {d} = {q}, resto {r}  ({a} = {d} × {q} + {r})"),
+        format!("{a} ÷ {d} = {q}, hondarra {r}  ({a} = {d} × {q} + {r})"),
+    ));
     if rng.gen_bool(0.5) {
         numeric(
             rng,
@@ -842,6 +953,138 @@ mod tests {
         let qs = generate("add_within_20", &mut rng, 10).unwrap();
         assert!(qs.iter().any(|q| q.kind == Kind::Choice));
         assert!(qs.iter().any(|q| q.kind == Kind::Numeric));
+    }
+
+    /// All texts (prompt + explanation, every language) of many generated sessions.
+    fn all_texts() -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        for seed in 0..300u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            for key in GENERATOR_KEYS {
+                for q in generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap() {
+                    for l in std::iter::once(&q.prompt).chain(q.explanation.as_ref()) {
+                        for t in [&l.en, &l.es, &l.eu] {
+                            out.push((key.to_string(), t.clone()));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// `needle` occurs in `text` not preceded by a digit (so "1 tens" doesn't match "11 tens").
+    fn contains_word(text: &str, needle: &str) -> bool {
+        text.match_indices(needle).any(|(i, _)| {
+            !text[..i]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_digit())
+        })
+    }
+
+    #[test]
+    fn singular_plural_is_correct() {
+        let bad = [
+            "1 tens",
+            "1 ones",
+            "1 hundreds",
+            "1 decenas",
+            "1 unidades",
+            "1 centenas",
+            "1 hamarreko ditu",
+            "1 unitate ditu",
+            "1 ehuneko ditu",
+            "0 hamarreko ditu",
+            "0 unitate ditu",
+        ];
+        for (key, t) in all_texts() {
+            for b in bad {
+                assert!(!contains_word(&t, b), "{key}: {t:?} contains {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn has_units_forms() {
+        let one = has_units(1, Unit::Tens);
+        assert_eq!(
+            (one.en.as_str(), one.es.as_str(), one.eu.as_str()),
+            ("it has 1 ten", "tiene 1 decena", "hamarreko 1 du")
+        );
+        let many = has_units(3, Unit::Ones);
+        assert_eq!(
+            (many.en.as_str(), many.es.as_str(), many.eu.as_str()),
+            ("it has 3 ones", "tiene 3 unidades", "3 unitate ditu")
+        );
+        assert_eq!(has_units(0, Unit::Ones).eu, "ez du unitaterik");
+        assert_eq!(has_units(1, Unit::Hundreds).es, "tiene 1 centena");
+    }
+
+    #[test]
+    fn no_useless_zero_breakdowns() {
+        for (key, t) in all_texts() {
+            assert!(!contains_word(&t, "0 × "), "{key}: {t:?}");
+            let plus_zero = t
+                .match_indices("+ 0")
+                .any(|(i, m)| !t[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()));
+            assert!(!plus_zero, "{key}: {t:?}");
+        }
+        assert_eq!(multiply_expl(90, 3), "90 × 3 = 270");
+        assert_eq!(
+            multiply_expl(43, 3),
+            "43 × 3 = 40 × 3 + 3 × 3 = 120 + 9 = 129"
+        );
+        assert_eq!(
+            multiply_expl(305, 2),
+            "305 × 2 = 300 × 2 + 5 × 2 = 600 + 10 = 610"
+        );
+        assert_eq!(decompose(40), "40 = 4 × 10");
+        assert_eq!(decompose(43), "43 = 40 + 3");
+        assert_eq!(decompose(305), "305 = 300 + 5");
+    }
+
+    #[test]
+    fn three_digit_tens_question_asks_for_the_digit() {
+        let mut seen = 0;
+        for seed in 0..100u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            for q in generate("place_value", &mut rng, QUESTIONS_PER_SESSION).unwrap() {
+                let x: i64 = q.expression.parse().unwrap();
+                if x >= 100 && q.prompt.en.contains("ten") {
+                    seen += 1;
+                    assert_eq!(q.prompt.en, format!("What is the tens digit of {x}?"));
+                    assert!(q.prompt.es.contains("cifra de las decenas"));
+                    assert!(q.prompt.eu.contains("hamarrekoen zifra"));
+                    assert_eq!(q.answer, ((x / 10) % 10).to_string());
+                }
+                // "How many tens" is only asked where the count equals the digit.
+                if q.prompt.en.starts_with("How many tens") {
+                    assert!(x < 100, "{:?}", q);
+                }
+            }
+        }
+        assert!(seen > 0);
+    }
+
+    #[test]
+    fn quotient_prompt_says_to_ignore_remainder() {
+        let mut seen = 0;
+        for seed in 0..50u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            for q in generate("division_remainder", &mut rng, QUESTIONS_PER_SESSION).unwrap() {
+                if q.prompt.en.contains("quotient") {
+                    seen += 1;
+                    assert!(
+                        q.prompt.en.contains("whole-number")
+                            && q.prompt.en.contains("ignore the remainder")
+                    );
+                    assert!(q.prompt.es.contains("entero") && q.prompt.es.contains("resto"));
+                    assert!(q.prompt.eu.contains("osoa") && q.prompt.eu.contains("hondarra"));
+                }
+            }
+        }
+        assert!(seen > 0);
     }
 
     #[test]

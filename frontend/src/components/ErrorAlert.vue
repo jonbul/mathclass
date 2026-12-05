@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { errorKey } from '@/utils/errors'
+import { errorKey, type ErrorOverrides } from '@/utils/errors'
 
-const props = defineProps<{ error: unknown; retry?: boolean }>()
+const props = defineProps<{ error: unknown; retry?: boolean; overrides?: ErrorOverrides }>()
 defineEmits<{ retry: [] }>()
 const { t } = useI18n()
-const message = computed(() => (props.error ? t(errorKey(props.error)) : ''))
+const message = computed(() => (props.error ? t(errorKey(props.error, props.overrides)) : ''))
 </script>
 
 <template>

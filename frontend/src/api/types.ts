@@ -14,6 +14,8 @@ export type ErrorCode =
   | 'not_found'
   | 'email_taken'
   | 'username_taken'
+  | 'method_not_allowed'
+  | 'payload_too_large'
   | 'rate_limited'
   | 'internal'
   | 'network' // client-side: request never reached the server / no JSON

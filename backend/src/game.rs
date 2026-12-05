@@ -7,6 +7,8 @@ use std::collections::{HashMap, HashSet};
 pub const XP_PER_CORRECT: i64 = 10;
 /// Bonus XP for a perfect (3-star) session.
 pub const XP_PERFECT_BONUS: i64 = 20;
+/// XP per correct answer when replaying a skill that already had 3 stars (no bonus).
+pub const XP_PER_CORRECT_MASTERED: i64 = 2;
 
 /// `level = floor(sqrt(xp / 100)) + 1` (exact integer arithmetic).
 pub fn level_for_xp(xp: i64) -> i64 {
@@ -47,9 +49,45 @@ pub fn score_percent(correct: i64, total: i64) -> i32 {
     ((correct.clamp(0, total) * 100) / total) as i32
 }
 
-/// XP: 10 per correct + 20 bonus for 3 stars.
-pub fn xp_for(correct: i64, stars: i16) -> i64 {
-    correct.max(0) * XP_PER_CORRECT + if stars >= 3 { XP_PERFECT_BONUS } else { 0 }
+/// XP: 10 per correct + 20 bonus for 3 stars. Replaying a skill that already had 3 stars
+/// before the session (`already_mastered`) gives only 2 per correct and no bonus.
+pub fn xp_for(correct: i64, stars: i16, already_mastered: bool) -> i64 {
+    let correct = correct.max(0);
+    if already_mastered {
+        correct * XP_PER_CORRECT_MASTERED
+    } else {
+        correct * XP_PER_CORRECT + if stars >= 3 { XP_PERFECT_BONUS } else { 0 }
+    }
+}
+
+/// Result of finishing a practice session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FinishOutcome {
+    pub stars: i16,
+    pub score: i32,
+    pub xp: i64,
+    /// False for empty sessions (0 answered): they don't count for stats, streak or progress.
+    pub counts: bool,
+}
+
+/// Stars / score / XP for a session with `answered` answered and `correct` correct questions out
+/// of `total`, on a skill that had `prior_stars` stars before this session.
+pub fn finish_outcome(answered: i64, correct: i64, total: i64, prior_stars: i16) -> FinishOutcome {
+    if answered <= 0 {
+        return FinishOutcome {
+            stars: 0,
+            score: 0,
+            xp: 0,
+            counts: false,
+        };
+    }
+    let stars = stars_for(correct, total);
+    FinishOutcome {
+        stars,
+        score: score_percent(correct, total),
+        xp: xp_for(correct, stars, prior_stars >= 3),
+        counts: true,
+    }
 }
 
 /// New stored streak after finishing a session on `today`.
@@ -58,6 +96,27 @@ pub fn next_streak(last_active: Option<NaiveDate>, stored: i32, today: NaiveDate
         Some(d) if d == today => stored.max(1),
         Some(d) if today.pred_opt() == Some(d) => stored.max(0) + 1,
         _ => 1,
+    }
+}
+
+/// Streak and `last_active_date` to store after finishing a session on `today`.
+/// Sessions that don't count (empty) leave both unchanged; the returned streak is then the
+/// effective (current) one.
+pub fn streak_after_finish(
+    counts: bool,
+    last_active: Option<NaiveDate>,
+    stored: i32,
+    today: NaiveDate,
+) -> (i32, i32, Option<NaiveDate>) {
+    if counts {
+        let s = next_streak(last_active, stored, today);
+        (s, s, Some(today))
+    } else {
+        (
+            effective_streak(last_active, stored, today),
+            stored,
+            last_active,
+        )
     }
 }
 
@@ -137,10 +196,41 @@ mod tests {
 
     #[test]
     fn xp() {
-        assert_eq!(xp_for(8, 2), 80);
-        assert_eq!(xp_for(10, 3), 120);
-        assert_eq!(xp_for(0, 0), 0);
+        assert_eq!(xp_for(8, 2, false), 80);
+        assert_eq!(xp_for(10, 3, false), 120);
+        assert_eq!(xp_for(0, 0, false), 0);
         assert_eq!(score_percent(8, 10), 80);
+    }
+
+    #[test]
+    fn xp_replay_of_mastered_skill_is_reduced() {
+        assert_eq!(xp_for(10, 3, true), 20);
+        assert_eq!(xp_for(7, 1, true), 14);
+        // Through finish_outcome: prior 3 stars -> 2 per correct, no bonus.
+        let o = finish_outcome(10, 10, 10, 3);
+        assert_eq!((o.stars, o.xp, o.counts), (3, 20, true));
+        // Not yet mastered (even 2 stars) -> full XP + bonus.
+        assert_eq!(finish_outcome(10, 10, 10, 2).xp, 120);
+        assert_eq!(finish_outcome(10, 10, 10, 0).xp, 120);
+    }
+
+    #[test]
+    fn empty_session_counts_for_nothing() {
+        let o = finish_outcome(0, 0, 10, 0);
+        assert_eq!(
+            o,
+            FinishOutcome {
+                stars: 0,
+                score: 0,
+                xp: 0,
+                counts: false
+            }
+        );
+        let o = finish_outcome(1, 0, 10, 0);
+        assert!(o.counts);
+        assert_eq!((o.stars, o.xp), (0, 0));
+        let o = finish_outcome(6, 6, 10, 0);
+        assert_eq!((o.stars, o.score, o.xp, o.counts), (1, 60, 60, true));
     }
 
     #[test]
@@ -154,6 +244,27 @@ mod tests {
         assert_eq!(effective_streak(Some(d("2026-12-04")), 3, today), 3);
         assert_eq!(effective_streak(Some(d("2026-12-03")), 3, today), 0);
         assert_eq!(effective_streak(None, 0, today), 0);
+    }
+
+    #[test]
+    fn empty_session_does_not_touch_streak() {
+        let d = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
+        let today = d("2026-12-05");
+        // Counting session: streak advances, last active becomes today.
+        assert_eq!(
+            streak_after_finish(true, Some(d("2026-12-04")), 3, today),
+            (4, 4, Some(today))
+        );
+        // Empty session: stored values unchanged; reported streak is the effective one.
+        assert_eq!(
+            streak_after_finish(false, Some(d("2026-12-04")), 3, today),
+            (3, 3, Some(d("2026-12-04")))
+        );
+        assert_eq!(streak_after_finish(false, None, 0, today), (0, 0, None));
+        assert_eq!(
+            streak_after_finish(false, Some(d("2026-12-01")), 5, today),
+            (0, 5, Some(d("2026-12-01")))
+        );
     }
 
     #[test]

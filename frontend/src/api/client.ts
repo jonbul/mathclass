@@ -22,6 +22,8 @@ const KNOWN_CODES: ErrorCode[] = [
   'not_found',
   'email_taken',
   'username_taken',
+  'method_not_allowed',
+  'payload_too_large',
   'rate_limited',
   'internal',
   'network',
@@ -51,6 +53,10 @@ function codeFromStatus(status: number): ErrorCode {
       return 'forbidden'
     case 404:
       return 'not_found'
+    case 405:
+      return 'method_not_allowed'
+    case 413:
+      return 'payload_too_large'
     case 429:
       return 'rate_limited'
     default:

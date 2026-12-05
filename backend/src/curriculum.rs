@@ -82,9 +82,9 @@ pub const WORLDS: &[WorldDef] = &[
                 key: "skip_counting",
                 title: ["Number patterns", "Series numéricas", "Zenbaki-segidak"],
                 description: [
-                    "Count in 2s, 5s and 10s.",
-                    "Cuenta de 2 en 2, de 5 en 5 y de 10 en 10.",
-                    "Zenbatu binaka, bosnaka eta hamarnaka.",
+                    "Count in 2s, 3s, 5s and 10s.",
+                    "Cuenta de 2 en 2, de 3 en 3, de 5 en 5 y de 10 en 10.",
+                    "Zenbatu binaka, hirunaka, bosnaka eta hamarnaka.",
                 ],
             },
         ],

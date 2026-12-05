@@ -4,7 +4,9 @@ Base path: `/api`. JSON in/out. Errors always: `{"error": "<code>", "message": "
 
 Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorized` (401),
 `password_change_required` (403), `forbidden` (403), `not_found` (404),
-`email_taken` / `username_taken` (409), `rate_limited` (429), `internal` (500).
+`method_not_allowed` (405), `email_taken` / `username_taken` (409), `payload_too_large` (413),
+`rate_limited` (429), `internal` (500). Framework-generated errors (wrong method, body too large,
+…) use the same JSON shape.
 
 Auth uses an opaque session token in cookie `mc_session` (HttpOnly, SameSite=Lax, Secure when
 `COOKIE_SECURE=true`, 30 days). The SPA always sends `credentials: "include"`.
@@ -33,7 +35,7 @@ While `must_change_password` is true, every endpoint except `auth/me`, `auth/log
 `auth/change-password`, `health` returns 403 `password_change_required`.
 
 Level formula: `level = floor(sqrt(xp / 100)) + 1`.
-Streak: days in a row (UTC) with at least one finished session.
+Streak: days in a row (UTC) with at least one finished session that has ≥1 answered question.
 
 ## Curriculum
 `GET /api/curriculum` (auth) →
@@ -64,8 +66,11 @@ world has ≥1 star.
 {"correct_count": 8, "total": 10, "stars": 2, "xp_gained": 80, "total_xp": 200,
  "level": 2, "level_up": false, "streak_days": 3, "unlocked_skill_ids": [5]}
 ```
-  Stars: ≥60% → 1, ≥80% → 2, 100% → 3. XP: 10 per correct + 20 bonus for 3 stars.
+  Stars: ≥60% → 1, ≥80% → 2, 100% → 3. XP: 10 per correct + 20 bonus for 3 stars; replaying a
+  skill that already had 3 stars before the session gives 2 XP per correct and no bonus.
   Skill keeps the best stars/score. Finishing twice → 400.
+  Finishing with 0 answered questions → `stars` 0, `xp_gained` 0; the session is marked finished
+  but doesn't count for `sessions_played`, the streak or skill progress.
 
 ## Stats
 `GET /api/me/stats` → `{"xp", "level", "streak_days", "stars_total", "skills_completed",

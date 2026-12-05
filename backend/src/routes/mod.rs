@@ -7,7 +7,10 @@ mod health;
 mod me;
 mod sessions;
 
-use crate::{error::not_found_fallback, state::AppState};
+use crate::{
+    error::{json_errors, method_not_allowed_fallback, not_found_fallback},
+    state::AppState,
+};
 use axum::{
     routing::{get, patch, post},
     Router,
@@ -29,10 +32,92 @@ pub fn router(state: AppState) -> Router {
         .route("/sessions/{session_id}/finish", post(sessions::finish))
         .route("/claude/status", get(claude::status))
         .route("/claude/control", post(claude::control))
-        .fallback(not_found_fallback);
+        .fallback(not_found_fallback)
+        .method_not_allowed_fallback(method_not_allowed_fallback);
 
     Router::new()
         .nest("/api", api)
         .fallback(not_found_fallback)
+        .layer(axum::middleware::map_response(json_errors))
         .with_state(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{auth::RateLimiter, config::Config};
+    use axum::{
+        body::{to_bytes, Body},
+        http::{header, Request, StatusCode},
+    };
+    use serde_json::Value;
+    use std::{sync::Arc, time::Duration};
+    use tower::ServiceExt;
+
+    /// Router with a lazy (never connected) pool: fine for requests rejected before any query.
+    fn test_router() -> Router {
+        let config = Config {
+            database_url: "postgres://u:p@127.0.0.1:1/none".into(),
+            bind_addr: "127.0.0.1:0".into(),
+            app_version: "test".into(),
+            cookie_secure: false,
+            admin: None,
+            claude_state_dir: "/nonexistent".into(),
+        };
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy(&config.database_url)
+            .unwrap();
+        router(AppState {
+            pool,
+            config: Arc::new(config),
+            login_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
+            register_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
+        })
+    }
+
+    async fn send(req: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Value) {
+        let res = test_router().oneshot(req).await.unwrap();
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+        let body: Value = serde_json::from_slice(&bytes)
+            .unwrap_or_else(|_| panic!("not JSON: {:?}", String::from_utf8_lossy(&bytes)));
+        (status, headers, body)
+    }
+
+    #[tokio::test]
+    async fn method_not_allowed_is_contract_json() {
+        let req = Request::post("/api/health").body(Body::empty()).unwrap();
+        let (status, headers, body) = send(req).await;
+        assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(body["error"], "method_not_allowed");
+        assert!(body["message"].is_string());
+        assert!(headers
+            .get(header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("application/json"));
+        assert!(headers.contains_key(header::ALLOW));
+    }
+
+    #[tokio::test]
+    async fn payload_too_large_is_contract_json() {
+        let big = format!(r#"{{"email":"{}"}}"#, "a".repeat(3 * 1024 * 1024));
+        let req = Request::post("/api/auth/register")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(big))
+            .unwrap();
+        let (status, _, body) = send(req).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(body["error"], "payload_too_large");
+    }
+
+    #[tokio::test]
+    async fn unknown_route_is_contract_json() {
+        let req = Request::get("/api/nope").body(Body::empty()).unwrap();
+        let (status, _, body) = send(req).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "not_found");
+    }
 }

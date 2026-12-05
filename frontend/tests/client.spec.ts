@@ -44,4 +44,15 @@ describe('api client', () => {
     mockFetch(204, null)
     await expect(api.logout()).resolves.toBeUndefined()
   })
+
+  it('understands method_not_allowed and payload_too_large (JSON or bare status)', async () => {
+    mockFetch(405, { error: 'method_not_allowed', message: 'nope' })
+    await expect(api.health()).rejects.toMatchObject({ code: 'method_not_allowed', status: 405 })
+    mockFetch(413, { error: 'payload_too_large', message: 'too big' })
+    await expect(api.health()).rejects.toMatchObject({ code: 'payload_too_large', status: 413 })
+    mockFetch(405, null)
+    await expect(api.health()).rejects.toMatchObject({ code: 'method_not_allowed' })
+    mockFetch(413, null)
+    await expect(api.health()).rejects.toMatchObject({ code: 'payload_too_large' })
+  })
 })

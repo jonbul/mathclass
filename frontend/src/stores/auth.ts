@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
 import type { Locale, User } from '@/api/types'
-import { applyLocale, currentLocale, isLocale } from '@/i18n'
+import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
@@ -40,16 +40,42 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * After logging in: a language picked by hand on this device before login is kept and saved to the
+   * account (best effort); otherwise the account's language is adopted.
+   */
+  async function syncLocaleAfterLogin(u: User) {
+    if (!hasExplicitLocale()) {
+      setUser(u, true)
+      return
+    }
+    setUser(u)
+    // The API refuses PATCH /me until the password is changed; keep the flag and retry after that.
+    if (u.must_change_password) return
+    const l = currentLocale()
+    if (u.locale !== l) {
+      try {
+        setUser(await api.updateMe({ locale: l }))
+      } catch {
+        return // keep the flag: retried on the next login
+      }
+    }
+    clearExplicitLocale()
+  }
+
   async function login(login: string, password: string) {
-    setUser(await api.login({ login, password }), true)
+    await syncLocaleAfterLogin(await api.login({ login, password }))
   }
 
   async function register(email: string, username: string, password: string) {
     setUser(await api.register({ email, username, password, locale: currentLocale() }))
+    clearExplicitLocale()
   }
 
   async function changePassword(current_password: string, new_password: string) {
-    setUser(await api.changePassword({ current_password, new_password }))
+    const u = await api.changePassword({ current_password, new_password })
+    if (hasExplicitLocale()) await syncLocaleAfterLogin(u)
+    else setUser(u)
   }
 
   async function logout() {
@@ -64,6 +90,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** Switch UI language; persist on the server when logged in (best effort). */
   async function setLocale(l: Locale) {
     applyLocale(l)
+    if (!user.value || user.value.must_change_password) markExplicitLocale()
     if (user.value && !user.value.must_change_password && user.value.locale !== l) {
       try {
         setUser(await api.updateMe({ locale: l }))

@@ -36,6 +36,12 @@ pub async fn update_me(
     Ok(Json(UserEnvelope::from(&user)))
 }
 
+/// Finished sessions with at least one answered question (empty sessions don't count).
+const SESSIONS_PLAYED_SQL: &str = "SELECT COUNT(*) FROM practice_sessions s
+     WHERE s.user_id = $1 AND s.finished_at IS NOT NULL
+       AND EXISTS (SELECT 1 FROM session_questions q
+                   WHERE q.session_id = s.id AND q.user_answer IS NOT NULL)";
+
 #[derive(Serialize)]
 pub struct StatsOut {
     xp: i64,
@@ -58,12 +64,10 @@ pub async fn stats(
     .bind(user.id)
     .fetch_one(&st.pool)
     .await?;
-    let sessions_played: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM practice_sessions WHERE user_id = $1 AND finished_at IS NOT NULL",
-    )
-    .bind(user.id)
-    .fetch_one(&st.pool)
-    .await?;
+    let sessions_played: i64 = sqlx::query_scalar(SESSIONS_PLAYED_SQL)
+        .bind(user.id)
+        .fetch_one(&st.pool)
+        .await?;
     let (answered, correct): (i64, i64) = sqlx::query_as(
         "SELECT COUNT(*), COUNT(*) FILTER (WHERE q.correct)
          FROM session_questions q JOIN practice_sessions s ON s.id = q.session_id
@@ -86,4 +90,19 @@ pub async fn stats(
         sessions_played,
         accuracy,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SESSIONS_PLAYED_SQL;
+
+    #[test]
+    fn sessions_played_ignores_empty_sessions() {
+        let sql = SESSIONS_PLAYED_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(sql.contains("finished_at IS NOT NULL"));
+        assert!(sql.contains("q.user_answer IS NOT NULL"), "{sql}");
+    }
 }
