@@ -19,7 +19,7 @@ const en = {
   },
   footer: {
     version: 'Version {version}',
-    tagline: 'Maths for everybody, in Basque, Spanish and English',
+    tagline: 'Maths for everybody, in Basque, Spanish, Catalan, Galician and English',
   },
   home: {
     title: 'Maths is an adventure!',

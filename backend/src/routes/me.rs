@@ -2,7 +2,7 @@ use crate::{
     auth::CurrentUser,
     error::{ApiJson, AppError, AppResult},
     game,
-    l10n::is_valid_locale,
+    l10n::{is_valid_locale, LOCALE_ERROR},
     models::{User, UserEnvelope, USER_COLUMNS},
     state::AppState,
 };
@@ -21,10 +21,7 @@ pub async fn update_me(
 ) -> AppResult<Json<UserEnvelope>> {
     let mut user = user;
     if let Some(locale) = req.locale {
-        let locale = locale.trim();
-        if !is_valid_locale(locale) {
-            return Err(AppError::validation("locale must be one of en, es, eu"));
-        }
+        let locale = patch_locale(&locale)?;
         user = sqlx::query_as::<_, User>(&format!(
             "UPDATE users SET locale = $1 WHERE id = $2 RETURNING {USER_COLUMNS}"
         ))
@@ -34,6 +31,16 @@ pub async fn update_me(
         .await?;
     }
     Ok(Json(UserEnvelope::from(&user)))
+}
+
+/// Locale from `PATCH /api/me`: trimmed and one of `LOCALES` (blank is rejected).
+fn patch_locale(locale: &str) -> AppResult<&str> {
+    let locale = locale.trim();
+    if is_valid_locale(locale) {
+        Ok(locale)
+    } else {
+        Err(AppError::validation(LOCALE_ERROR))
+    }
 }
 
 /// Finished sessions with at least one answered question (empty sessions don't count).
@@ -94,7 +101,18 @@ pub async fn stats(
 
 #[cfg(test)]
 mod tests {
-    use super::SESSIONS_PLAYED_SQL;
+    use super::{patch_locale, SESSIONS_PLAYED_SQL};
+
+    #[test]
+    fn patch_locales() {
+        for l in ["en", "es", "eu", "ca", "gl"] {
+            assert_eq!(patch_locale(l).unwrap(), l);
+        }
+        assert_eq!(patch_locale(" gl\n").unwrap(), "gl");
+        for l in ["", "fr", "ca-ES", "GL"] {
+            assert!(patch_locale(l).is_err(), "{l:?}");
+        }
+    }
 
     #[test]
     fn sessions_played_ignores_empty_sessions() {

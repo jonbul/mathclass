@@ -1,23 +1,103 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en'
 import es from '@/i18n/locales/es'
 import eu from '@/i18n/locales/eu'
+import ca from '@/i18n/locales/ca'
+import gl from '@/i18n/locales/gl'
+import { applyLocale, detectLocale, i18n, isLocale } from '@/i18n'
+import { LOCALES } from '@/api/types'
 
 function keys(o: object, prefix = ''): string[] {
   return Object.entries(o).flatMap(([k, v]) =>
     v && typeof v === 'object' ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`],
   )
 }
+function leaves(o: object): string[] {
+  return Object.values(o).flatMap((v) => (v && typeof v === 'object' ? leaves(v) : [String(v)]))
+}
+
+const ALL = { en, es, eu, ca, gl }
 
 describe('locales', () => {
-  it('have the same keys', () => {
+  it('have the same keys (all five)', () => {
     const base = keys(en).sort()
-    expect(keys(es).sort()).toEqual(base)
-    expect(keys(eu).sort()).toEqual(base)
+    for (const loc of [es, eu, ca, gl]) expect(keys(loc).sort()).toEqual(base)
+  })
+  it('have no empty strings', () => {
+    for (const [name, loc] of Object.entries(ALL)) {
+      for (const s of leaves(loc)) expect(s.trim(), `${name}: empty text`).not.toBe('')
+    }
   })
   it('translate every API error code', () => {
     for (const code of ['validation_error', 'invalid_credentials', 'unauthorized', 'password_change_required', 'forbidden', 'not_found', 'email_taken', 'username_taken', 'method_not_allowed', 'payload_too_large', 'rate_limited', 'internal']) {
-      for (const loc of [en, es, eu]) expect(loc.errors).toHaveProperty(code)
+      for (const loc of Object.values(ALL)) expect(loc.errors).toHaveProperty(code)
     }
+  })
+  it('ca and gl are real translations, not copies of es', () => {
+    const esLeaves = leaves(es)
+    // Proper nouns, codes and true cognates ("MathClass", "XP", "Perfil", "Mapa de mundos" in gl…)
+    // may coincide; Galician legitimately shares more words with Spanish than Catalan does.
+    const ratio = (loc: object) => leaves(loc).filter((s, i) => s === esLeaves[i]).length / esLeaves.length
+    expect(ratio(ca)).toBeLessThan(0.15)
+    expect(ratio(gl)).toBeLessThan(0.35)
+    expect(ca.practice.check).toBe('Comprova')
+    expect(gl.auth.password).toBe('Contrasinal')
+  })
+  it('registers ca and gl messages and pluralizes days', () => {
+    expect(i18n.global.availableLocales).toEqual(expect.arrayContaining(['en', 'es', 'eu', 'ca', 'gl']))
+    applyLocale('ca')
+    expect(i18n.global.t('common.days', { n: 1 }, 1)).toBe('1 dia')
+    expect(i18n.global.t('common.days', { n: 3 }, 3)).toBe('3 dies')
+    applyLocale('gl')
+    expect(i18n.global.t('common.days', { n: 1 }, 1)).toBe('1 día')
+    expect(i18n.global.t('common.days', { n: 3 }, 3)).toBe('3 días')
+    applyLocale('en')
+  })
+})
+
+describe('locale list', () => {
+  it('switcher order is EU · ES · CA · GL · EN', () => {
+    expect(LOCALES).toEqual(['eu', 'es', 'ca', 'gl', 'en'])
+  })
+  it('accepts the two new codes', () => {
+    expect(isLocale('ca')).toBe(true)
+    expect(isLocale('gl')).toBe(true)
+    expect(isLocale('fr')).toBe(false)
+  })
+})
+
+describe('detectLocale', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+  const browser = (langs: string[]) => vi.spyOn(navigator, 'languages', 'get').mockReturnValue(langs)
+
+  it.each([
+    [['ca-ES'], 'ca'],
+    [['ca-ES-valencia', 'es-ES'], 'ca'],
+    [['CA'], 'ca'],
+    [['gl-ES', 'es'], 'gl'],
+    [['gl'], 'gl'],
+    [['fr-FR', 'gl-ES'], 'gl'],
+    [['fr-FR', 'de'], 'eu'],
+  ])('maps browser languages %j → %s', (langs, expected) => {
+    localStorage.clear()
+    browser(langs)
+    expect(detectLocale()).toBe(expected)
+  })
+
+  it('a stored ca/gl choice wins over the browser', () => {
+    browser(['es-ES'])
+    localStorage.setItem('mc_locale', 'gl')
+    expect(detectLocale()).toBe('gl')
+  })
+
+  it('applyLocale updates <html lang>', () => {
+    applyLocale('ca')
+    expect(document.documentElement.lang).toBe('ca')
+    applyLocale('gl')
+    expect(document.documentElement.lang).toBe('gl')
+    applyLocale('en')
   })
 })

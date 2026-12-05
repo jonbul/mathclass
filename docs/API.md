@@ -11,19 +11,20 @@ Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorize
 Auth uses an opaque session token in cookie `mc_session` (HttpOnly, SameSite=Lax, Secure when
 `COOKIE_SECURE=true`, 30 days). The SPA always sends `credentials: "include"`.
 
-Localized text is sent as `{"en": "...", "es": "...", "eu": "..."}` (type `L10n` below).
+Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", "gl": "..."}`
+(type `L10n` below). All five fields are always present and non-empty (ca = Catalan, gl = Galician).
 
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>"}`
 
 ## Auth
 - `POST /api/auth/register` `{email, username, password, locale?}` → 201 `{user}` + cookie.
-  username: 3–24 chars `[A-Za-z0-9_]`; password ≥ 8 chars; email lowercased; locale `en|es|eu` (default `en`).
+  username: 3–24 chars `[A-Za-z0-9_]`; password ≥ 8 chars; email lowercased; locale `en|es|eu|ca|gl` (default `en`).
 - `POST /api/auth/login` `{login, password}` (login = email or username) → `{user}` + cookie.
 - `POST /api/auth/logout` → 204, cookie cleared.
 - `GET /api/auth/me` → `{user}` or 401.
 - `POST /api/auth/change-password` `{current_password, new_password}` → `{user}` (clears `must_change_password`; new ≠ current).
-- `PATCH /api/me` `{locale?}` → `{user}`.
+- `PATCH /api/me` `{locale?}` → `{user}`. locale `en|es|eu|ca|gl`; anything else → 400 `validation_error`.
 
 `User`:
 ```json

@@ -2,6 +2,8 @@ import { createI18n } from 'vue-i18n'
 import en, { type MessageSchema } from './locales/en'
 import es from './locales/es'
 import eu from './locales/eu'
+import ca from './locales/ca'
+import gl from './locales/gl'
 import { LOCALES, type Locale } from '@/api/types'
 
 const STORAGE_KEY = 'mc_locale'
@@ -12,7 +14,7 @@ export function isLocale(v: unknown): v is Locale {
   return typeof v === 'string' && (LOCALES as string[]).includes(v)
 }
 
-/** localStorage → browser languages → Basque by default. */
+/** localStorage → browser languages (base tag: `ca-ES-valencia` → ca, `gl-ES` → gl) → Basque by default. */
 export function detectLocale(): Locale {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
@@ -32,7 +34,7 @@ export const i18n = createI18n<[MessageSchema], Locale, false>({
   legacy: false,
   locale: detectLocale(),
   fallbackLocale: 'en',
-  messages: { en, es, eu },
+  messages: { en, es, eu, ca, gl },
   missingWarn: false,
   fallbackWarn: false,
 })

@@ -10,7 +10,7 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
 - `src/auth.rs` – argon2 passwords, session tokens (sha256-hashed in DB, 30 days), cookie, extractors
   (`AnyUser`, `CurrentUser` = blocks `must_change_password`, `AdminUser`), client IP, rate limiter.
 - `src/routes/` – one file per area (auth, me, curriculum, sessions, claude, health).
-- `src/curriculum.rs` – worlds/skills content (en/es/eu) + idempotent upsert-by-key seeding.
+- `src/curriculum.rs` – worlds/skills content (en/es/eu/ca/gl) + idempotent upsert-by-key seeding.
 - `src/generators.rs` – question generator per skill key (difficulty ramps within a session).
 - `src/answer.rs` – answer parsing (ints, decimals `.`/`,`, fractions, negatives) and comparison.
 - `src/game.rs` – stars, XP, level, streak, unlock rules (pure, unit-tested).

@@ -125,6 +125,8 @@ describe('ChangePasswordView', () => {
     ['en', 'Current password is incorrect.'],
     ['es', 'La contraseña actual no es correcta.'],
     ['eu', 'Oraingo pasahitza ez da zuzena.'],
+    ['ca', 'La contrasenya actual no és correcta.'],
+    ['gl', 'O contrasinal actual non é correcto.'],
   ])('shows the current-password message on invalid_credentials (%s)', async (loc, msg) => {
     applyLocale(loc)
     routeFetch([
@@ -183,6 +185,8 @@ describe('PracticeView', () => {
     ['en', '.'],
     ['es', ','],
     ['eu', ','],
+    ['ca', ','],
+    ['gl', ','],
   ])('answer hint and keypad use the same decimal separator (%s)', async (loc, sep) => {
     applyLocale(loc)
     mockMatchMedia(true)
@@ -222,6 +226,65 @@ describe('PracticeView', () => {
     expect(router.currentRoute.value.name).toBe('practice')
     expect(wrapper.find('dialog').attributes('open')).toBeUndefined()
     wrapper.unmount()
+  })
+
+  describe('between two practice pages (same route, different skill)', () => {
+    function multiSkillRoutes(): Route[] {
+      return [
+        { path: '/curriculum', body: curriculum(0) },
+        {
+          method: 'POST',
+          path: /^\/skills\/\d+\/sessions$/,
+          body: { session_id: 's1', skill_id: 7, total: 2, questions: [q(0), q(1)] },
+        },
+        {
+          method: 'POST',
+          path: '/sessions/s1/answer',
+          body: { correct: true, correct_answer: '1', explanation: null, answered: 1, correct_count: 1 },
+        },
+      ]
+    }
+    const starts = (calls: { method: string; path: string }[]) =>
+      calls.filter((c) => c.method === 'POST' && /\/sessions$/.test(c.path)).map((c) => c.path)
+
+    it('browser back /practice/2 → /practice/1 mid-session asks for confirmation', async () => {
+      routeFetch(multiSkillRoutes())
+      const { wrapper, router } = await mountAt('/practice/1')
+      await router.push('/practice/2') // nothing answered yet: no question asked
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/practice/2')
+      await answerFirst(wrapper)
+      router.back()
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/practice/2')
+      expect(wrapper.find('dialog').attributes('open')).toBeDefined()
+      wrapper.unmount()
+    })
+
+    it('cancel stays on the current session; confirm goes to the other skill and starts it', async () => {
+      const calls = routeFetch(multiSkillRoutes())
+      const { wrapper, router } = await mountAt('/practice/2')
+      await answerFirst(wrapper)
+      await router.push('/practice/1')
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/practice/2')
+      const dlg = wrapper.find('dialog')
+      expect(dlg.attributes('open')).toBeDefined()
+
+      await dlg.findAll('button')[0]!.trigger('click') // cancel
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/practice/2')
+      expect(wrapper.find('.xp-float').exists()).toBe(true) // still on the answered question
+
+      await router.push('/practice/1')
+      await flushPromises()
+      await wrapper.find('dialog').findAll('button')[1]!.trigger('click') // confirm
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/practice/1')
+      expect(starts(calls)).toEqual(['/skills/2/sessions', '/skills/1/sessions'])
+      expect(wrapper.find('.xp-float').exists()).toBe(false) // fresh session
+      wrapper.unmount()
+    })
   })
 
   it('leaves without asking before the first answer', async () => {

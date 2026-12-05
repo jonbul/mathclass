@@ -1,7 +1,7 @@
 use crate::{
     auth::{self as a, AnyUser, ClientIp},
     error::{ApiJson, AppError, AppResult},
-    l10n::is_valid_locale,
+    l10n::{is_valid_locale, LOCALE_ERROR},
     models::{User, UserEnvelope, USER_COLUMNS},
     state::AppState,
 };
@@ -84,16 +84,7 @@ pub async fn register(
     validate_email(&email)?;
     validate_username(&username)?;
     validate_password(&req.password)?;
-    let locale = match req
-        .locale
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        None => "en".to_string(),
-        Some(l) if is_valid_locale(l) => l.to_string(),
-        Some(_) => return Err(AppError::validation("locale must be one of en, es, eu")),
-    };
+    let locale = register_locale(req.locale.as_deref())?;
     if !st.register_limiter.check(&format!("register:{ip}")) {
         return Err(AppError::RateLimited);
     }
@@ -249,9 +240,30 @@ pub async fn change_password(
     Ok(Json(UserEnvelope::from(&updated)))
 }
 
+/// Locale for a new account: trimmed, one of `LOCALES`, default `en` when missing/blank.
+fn register_locale(locale: Option<&str>) -> AppResult<String> {
+    match locale.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok("en".to_string()),
+        Some(l) if is_valid_locale(l) => Ok(l.to_string()),
+        Some(_) => Err(AppError::validation(LOCALE_ERROR)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn register_locales() {
+        for l in ["en", "es", "eu", "ca", "gl"] {
+            assert_eq!(register_locale(Some(l)).unwrap(), l);
+        }
+        assert_eq!(register_locale(Some(" ca ")).unwrap(), "ca");
+        assert_eq!(register_locale(None).unwrap(), "en");
+        assert_eq!(register_locale(Some("  ")).unwrap(), "en");
+        assert!(register_locale(Some("fr")).is_err());
+        assert!(register_locale(Some("gl-ES")).is_err());
+    }
 
     #[test]
     fn usernames() {
