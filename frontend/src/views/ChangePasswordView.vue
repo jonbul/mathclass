@@ -18,6 +18,8 @@ const touched = ref(false)
 const busy = ref(false)
 const done = ref(false)
 const error = ref<unknown>(null)
+// The API answers a wrong current password with invalid_credentials; the login wording would be misleading here.
+const errorOverrides = { invalid_credentials: 'auth.currentPasswordWrong' }
 
 const errs = computed(() => ({
   next: !touched.value
@@ -54,7 +56,7 @@ async function submit() {
       <p v-if="forced" class="notice">{{ t('auth.changeForced') }}</p>
       <p v-if="done" class="success" role="status">✓ {{ t('auth.changed') }}</p>
       <form v-else class="form" novalidate @submit.prevent="submit">
-        <ErrorAlert :error="error" />
+        <ErrorAlert :error="error" :overrides="errorOverrides" />
         <PasswordField v-model="current" :label="t('auth.currentPassword')" autocomplete="current-password" required />
         <PasswordField
           v-model="next"

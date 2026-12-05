@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { AnswerResult, FinishResult, PracticeSession, Skill } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -9,6 +9,10 @@ import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
 import { isSubmittable, sanitizeAnswer } from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
+import { decimalSeparator, localizeDecimal } from '@/utils/format'
+import { xpPerCorrect } from '@/utils/level'
+import { isCoarsePointer } from '@/utils/device'
+import { needsLeaveConfirm } from '@/utils/leave'
 import ProgressBar from '@/components/ProgressBar.vue'
 import StarRow from '@/components/StarRow.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
@@ -18,7 +22,7 @@ import ConfettiBurst from '@/components/ConfettiBurst.vue'
 const props = defineProps<{ skillId: number }>()
 
 const { t } = useI18n()
-const { l } = useL10n()
+const { l, locale } = useL10n()
 const router = useRouter()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
@@ -50,13 +54,18 @@ const result = ref<FinishResult | null>(null)
 const unlockedSkills = ref<Skill[]>([])
 const xpShown = ref(0)
 const quitOpen = ref(false)
+/** Stars the skill had when this session started (3 → replay gives reduced XP, see docs/API.md). */
+const starsBefore = ref(0)
 
 const inputEl = ref<HTMLInputElement | null>(null)
 const nextBtn = ref<HTMLButtonElement | null>(null)
 const questionEl = ref<HTMLElement | null>(null)
 
-const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
-const showKeypad = ref(!!coarse)
+const coarse = isCoarsePointer()
+const showKeypad = ref(coarse)
+const decimalKey = computed(() => decimalSeparator(locale.value))
+const keypadKeys = computed(() => ['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '0', decimalKey.value, '/'])
+const answerXp = computed(() => xpPerCorrect(starsBefore.value))
 
 const skillInfo = computed(() => curriculum.findSkill(props.skillId))
 const question = computed(() => session.value?.questions[idx.value] ?? null)
@@ -77,9 +86,9 @@ async function start() {
   result.value = null
   unlockedSkills.value = []
   resetQuestion()
-  curriculum.load().catch(() => undefined)
   try {
-    const s = await api.startSession(props.skillId)
+    const [, s] = await Promise.all([curriculum.load().catch(() => null), api.startSession(props.skillId)])
+    starsBefore.value = curriculum.findSkill(props.skillId)?.skill.stars ?? 0
     s.questions.sort((a, b) => a.index - b.index)
     session.value = s
     phase.value = 'question'
@@ -239,13 +248,39 @@ function choiceState(c: string): string {
   return 'dim'
 }
 
+// Any navigation away mid-session (quit button, header links, browser back) asks first.
+let leaveConfirmed = false
+let pendingLeave: RouteLocationRaw | null = null
+onBeforeRouteLeave((to) => {
+  if (
+    leaveConfirmed ||
+    !needsLeaveConfirm({
+      phase: phase.value,
+      answered: answeredCount.value,
+      hasFeedback: !!feedback.value,
+      loggedIn: auth.isLoggedIn,
+      toName: to.name,
+    })
+  )
+    return true
+  pendingLeave = to.fullPath
+  quitOpen.value = true
+  return false
+})
 function requestQuit() {
-  if (answeredCount.value === 0 && !feedback.value) router.push({ name: 'learn' })
-  else quitOpen.value = true
+  router.push({ name: 'learn' })
 }
 function confirmQuit() {
   quitOpen.value = false
-  router.push({ name: 'learn' })
+  leaveConfirmed = true
+  router.push(pendingLeave ?? { name: 'learn' }).finally(() => {
+    leaveConfirmed = false
+  })
+  pendingLeave = null
+}
+function cancelQuit() {
+  quitOpen.value = false
+  pendingLeave = null
 }
 
 const resultTitle = computed(() => {
@@ -322,8 +357,8 @@ onBeforeUnmount(() => {
             :disabled="!!feedback || submitting"
             @click="submit(c)"
           >
-            <span class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
-            <span class="choice-val">{{ c }}</span>
+            <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
+            <span class="choice-val">{{ localizeDecimal(c, locale) }}</span>
           </button>
         </div>
 
@@ -352,11 +387,11 @@ onBeforeUnmount(() => {
           <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
             {{ t('practice.check') }}
           </button>
-          <p id="answer-hint" class="hint" :class="{ warn: inputHint }">{{ inputHint || t('practice.inputHint') }}</p>
+          <p id="answer-hint" class="hint" :class="{ warn: inputHint }">{{ inputHint || t('practice.inputHint', { decimal: `3${decimalKey}5` }) }}</p>
 
           <div v-if="showKeypad && !feedback" class="keypad" role="group" :aria-label="t('practice.keypad')">
             <button
-              v-for="k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '0', ',', '/']"
+              v-for="k in keypadKeys"
               :key="k"
               type="button"
               class="key"
@@ -383,10 +418,10 @@ onBeforeUnmount(() => {
               <p class="fb-title">
                 <span class="fb-icon" aria-hidden="true">{{ feedback.correct ? '✓' : '✗' }}</span>
                 {{ feedback.correct ? t(`practice.praise.${praiseKey}`) : t('practice.incorrect') }}
-                <span v-if="feedback.correct" class="xp-float" aria-hidden="true">+10 XP</span>
+                <span v-if="feedback.correct" class="xp-float" aria-hidden="true">{{ t('results.xpGained', { xp: answerXp }) }}</span>
               </p>
               <p v-if="!feedback.correct" class="fb-detail">
-                {{ t('practice.correctAnswer', { answer: feedback.correct_answer }) }}
+                {{ t('practice.correctAnswer', { answer: localizeDecimal(feedback.correct_answer, locale) }) }}
               </p>
               <p v-if="feedback.explanation" class="fb-detail">{{ l(feedback.explanation) }}</p>
             </div>
@@ -404,7 +439,7 @@ onBeforeUnmount(() => {
         </Transition>
       </div>
 
-      <p class="kbd-hint">
+      <p v-if="!coarse" class="kbd-hint">
         {{ isChoice ? t('practice.keyboardHintChoice', { n: choices.length }) : t('practice.keyboardHint') }}
       </p>
 
@@ -415,7 +450,7 @@ onBeforeUnmount(() => {
         :confirm-label="t('practice.quit')"
         danger
         @confirm="confirmQuit"
-        @cancel="quitOpen = false"
+        @cancel="cancelQuit"
       />
     </template>
 
@@ -731,6 +766,7 @@ onBeforeUnmount(() => {
   font-weight: 900;
   margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   position: relative;
@@ -756,6 +792,8 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 .xp-float {
+  flex: none;
+  white-space: nowrap;
   font-size: 0.95rem;
   color: #8a6100;
   background: var(--c-yellow-soft);

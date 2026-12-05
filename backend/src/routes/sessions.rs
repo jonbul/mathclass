@@ -291,50 +291,54 @@ pub async fn finish(
         Some((skill_id, total, None)) => (skill_id, total as i64),
     };
 
-    let correct_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM session_questions WHERE session_id = $1 AND correct",
+    let (answered, correct_count): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE user_answer IS NOT NULL), COUNT(*) FILTER (WHERE correct)
+         FROM session_questions WHERE session_id = $1",
     )
     .bind(session_id)
     .fetch_one(&mut *tx)
     .await?;
 
-    let stars = game::stars_for(correct_count, total);
-    let score = game::score_percent(correct_count, total);
-    let xp_gained = game::xp_for(correct_count, stars);
-
     let progress_before = load_progress(&mut *tx, user.id).await?;
-    let unlocked_before = cur.unlocked(&progress_before);
+    let prior_stars = progress_before.get(&skill_id).map(|p| p.stars).unwrap_or(0);
+    let outcome = game::finish_outcome(answered, correct_count, total, prior_stars);
+    let (stars, xp_gained) = (outcome.stars, outcome.xp);
 
-    sqlx::query(
-        "INSERT INTO skill_progress (user_id, skill_id, stars, best_score) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (user_id, skill_id) DO UPDATE
-           SET stars = GREATEST(skill_progress.stars, EXCLUDED.stars),
-               best_score = GREATEST(skill_progress.best_score, EXCLUDED.best_score),
-               updated_at = now()",
-    )
-    .bind(user.id)
-    .bind(skill_id)
-    .bind(stars)
-    .bind(score)
-    .execute(&mut *tx)
-    .await?;
+    let mut newly_unlocked: Vec<i32> = Vec::new();
+    if outcome.counts {
+        let unlocked_before = cur.unlocked(&progress_before);
+        sqlx::query(
+            "INSERT INTO skill_progress (user_id, skill_id, stars, best_score) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (user_id, skill_id) DO UPDATE
+               SET stars = GREATEST(skill_progress.stars, EXCLUDED.stars),
+                   best_score = GREATEST(skill_progress.best_score, EXCLUDED.best_score),
+                   updated_at = now()",
+        )
+        .bind(user.id)
+        .bind(skill_id)
+        .bind(stars)
+        .bind(outcome.score)
+        .execute(&mut *tx)
+        .await?;
 
-    let progress_after = load_progress(&mut *tx, user.id).await?;
-    let unlocked_after = cur.unlocked(&progress_after);
-    let newly_unlocked: Vec<i32> = cur
-        .skills
-        .iter()
-        .map(|s| s.id)
-        .filter(|id| unlocked_after.contains(id) && !unlocked_before.contains(id))
-        .collect();
+        let progress_after = load_progress(&mut *tx, user.id).await?;
+        let unlocked_after = cur.unlocked(&progress_after);
+        newly_unlocked = cur
+            .skills
+            .iter()
+            .map(|s| s.id)
+            .filter(|id| unlocked_after.contains(id) && !unlocked_before.contains(id))
+            .collect();
+    }
 
     let today = Utc::now().date_naive();
-    let streak = game::next_streak(last_active, streak_stored, today);
+    let (streak, streak_store, last_active_store) =
+        game::streak_after_finish(outcome.counts, last_active, streak_stored, today);
     let total_xp = xp_before + xp_gained;
     sqlx::query("UPDATE users SET xp = $1, streak_days = $2, last_active_date = $3 WHERE id = $4")
         .bind(total_xp)
-        .bind(streak)
-        .bind(today)
+        .bind(streak_store)
+        .bind(last_active_store)
         .bind(user.id)
         .execute(&mut *tx)
         .await?;

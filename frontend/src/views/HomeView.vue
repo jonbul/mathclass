@@ -34,17 +34,17 @@ const auth = useAuthStore()
 
     <section class="features">
       <article class="card feat">
-        <span class="feat-icon" style="background: #e0f7f4; color: #0b7f74" aria-hidden="true">🗺</span>
+        <span class="feat-icon fi-map" aria-hidden="true">🗺</span>
         <h2>{{ t('home.f1Title') }}</h2>
         <p>{{ t('home.f1Text') }}</p>
       </article>
       <article class="card feat">
-        <span class="feat-icon" style="background: var(--c-yellow-soft); color: #8a6100" aria-hidden="true">★</span>
+        <span class="feat-icon fi-star" aria-hidden="true">★</span>
         <h2>{{ t('home.f2Title') }}</h2>
         <p>{{ t('home.f2Text') }}</p>
       </article>
       <article class="card feat">
-        <span class="feat-icon" style="background: #ffe4ee; color: #b3164f" aria-hidden="true">🔥</span>
+        <span class="feat-icon fi-fire" aria-hidden="true">🔥</span>
         <h2>{{ t('home.f3Title') }}</h2>
         <p>{{ t('home.f3Text') }}</p>
       </article>
@@ -102,6 +102,18 @@ const auth = useAuthStore()
 .feat p {
   color: var(--c-ink-soft);
   margin: 0;
+}
+.fi-map {
+  background: #e0f7f4;
+  color: #0b7f74;
+}
+.fi-star {
+  background: var(--c-yellow-soft);
+  color: #8a6100;
+}
+.fi-fire {
+  background: #ffe4ee;
+  color: #b3164f;
 }
 .feat-icon {
   display: grid;

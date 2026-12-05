@@ -16,8 +16,8 @@ describe('locales', () => {
     expect(keys(eu).sort()).toEqual(base)
   })
   it('translate every API error code', () => {
-    for (const code of ['validation_error', 'invalid_credentials', 'unauthorized', 'password_change_required', 'forbidden', 'not_found', 'email_taken', 'username_taken', 'rate_limited', 'internal']) {
-      expect(eu.errors).toHaveProperty(code)
+    for (const code of ['validation_error', 'invalid_credentials', 'unauthorized', 'password_change_required', 'forbidden', 'not_found', 'email_taken', 'username_taken', 'method_not_allowed', 'payload_too_large', 'rate_limited', 'internal']) {
+      for (const loc of [en, es, eu]) expect(loc.errors).toHaveProperty(code)
     }
   })
 })

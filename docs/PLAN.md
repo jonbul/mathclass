@@ -1,7 +1,7 @@
 # MathClass — product plan
 
-Gamified maths for everybody, from counting to calculus. UI in Basque (eu), Spanish (es) and
-English (en). Social features come later — **never any chat or free-text messaging between users**.
+Gamified maths for everybody, from counting to calculus. UI in Basque (eu), Spanish (es), English (en),
+Catalan (ca) and Galician (gl). Social features come later — **never any chat or free-text messaging between users**.
 
 ## Curriculum (worlds → skills)
 1. **Numbers** — counting, comparing, place value, number line

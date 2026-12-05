@@ -5,6 +5,8 @@ import eu from './locales/eu'
 import { LOCALES, type Locale } from '@/api/types'
 
 const STORAGE_KEY = 'mc_locale'
+/** Set when the visitor picks a language by hand while logged out; that choice wins over the account's on login. */
+const EXPLICIT_KEY = 'mc_locale_explicit'
 
 export function isLocale(v: unknown): v is Locale {
   return typeof v === 'string' && (LOCALES as string[]).includes(v)
@@ -48,4 +50,29 @@ export function applyLocale(l: Locale) {
     /* ignore */
   }
   if (typeof document !== 'undefined') document.documentElement.lang = l
+}
+
+/** Remember that the language was chosen by hand on this device before logging in. */
+export function markExplicitLocale() {
+  try {
+    localStorage.setItem(EXPLICIT_KEY, '1')
+  } catch {
+    /* ignore */
+  }
+}
+
+export function hasExplicitLocale(): boolean {
+  try {
+    return localStorage.getItem(EXPLICIT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function clearExplicitLocale() {
+  try {
+    localStorage.removeItem(EXPLICIT_KEY)
+  } catch {
+    /* ignore */
+  }
 }
