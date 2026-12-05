@@ -23,6 +23,9 @@ Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). 
 2. **Develop** (`state developing`): spawn Backend + Frontend agents in parallel with the spec.
    Agents do not commit; they report back a summary and must leave builds green
    (`docker build` of their component).
+   **Unit tests are mandatory**: every feature and every bug fix ships with unit tests
+   (backend: `cargo test`; frontend: vitest). A bug fix needs a test that fails without the fix.
+   Reports must list the tests added and the full suite result. No tests → not accepted, sent back.
 3. **QA** (`state testing`): `ops/deploy.sh qa`, then spawn Tester with the spec + scope.
    Tester returns PASS or a list of bugs (steps, expected, actual).
 4. **Fix** (`state fixing`): send bugs to the owning developer agent (SendMessage), redeploy QA,
