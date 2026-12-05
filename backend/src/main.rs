@@ -1,0 +1,93 @@
+//! MathClass API server.
+
+mod answer;
+mod auth;
+mod claude_state;
+mod config;
+mod curriculum;
+mod db;
+mod error;
+mod game;
+mod generators;
+mod l10n;
+mod models;
+mod progress;
+mod routes;
+mod state;
+
+use std::{net::SocketAddr, sync::Arc, time::Duration};
+use tower_http::trace::TraceLayer;
+use tracing_subscriber::EnvFilter;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout()))
+        .init();
+
+    let config = config::Config::from_env()?;
+    tracing::info!(version = %config.app_version, bind = %config.bind_addr, "starting mathclass-api");
+
+    let pool = db::connect(&config.database_url).await?;
+    db::migrate(&pool).await?;
+    curriculum::seed(&pool).await?;
+    if let Some(admin) = &config.admin {
+        db::seed_admin(&pool, admin).await?;
+    }
+
+    // Periodic cleanup of expired login sessions.
+    {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(Duration::from_secs(3600));
+            loop {
+                tick.tick().await;
+                match auth::delete_expired_sessions(&pool).await {
+                    Ok(n) if n > 0 => tracing::info!(removed = n, "expired sessions removed"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!(error = %e, "session cleanup failed"),
+                }
+            }
+        });
+    }
+
+    let state = state::AppState {
+        pool,
+        config: Arc::new(config.clone()),
+        login_limiter: Arc::new(auth::RateLimiter::new(10, Duration::from_secs(60))),
+        register_limiter: Arc::new(auth::RateLimiter::new(10, Duration::from_secs(60))),
+    };
+    let app = routes::router(state).layer(TraceLayer::new_for_http());
+
+    let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            s.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = term => {},
+    }
+    tracing::info!("shutting down");
+}

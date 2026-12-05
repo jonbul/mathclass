@@ -1,0 +1,631 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { api } from '@/api/client'
+import { AGENT_NAMES, type ClaudeStatus, type ControlAction, type Plan, type PlanStatus } from '@/api/types'
+import { useL10n } from '@/composables/useL10n'
+import { formatDateTime, formatTime } from '@/utils/format'
+import ErrorAlert from '@/components/ErrorAlert.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+
+const REFRESH_MS = 15_000
+
+const { t, te } = useI18n()
+const { locale } = useL10n()
+
+const data = ref<ClaudeStatus | null>(null)
+const loading = ref(false)
+const error = ref<unknown>(null)
+const lastRefresh = ref<Date | null>(null)
+const confirmAction = ref<ControlAction | null>(null)
+const controlBusy = ref(false)
+const controlError = ref<unknown>(null)
+
+let timer: ReturnType<typeof setInterval> | undefined
+let ctrl: AbortController | null = null
+
+async function load() {
+  ctrl?.abort()
+  ctrl = new AbortController()
+  loading.value = true
+  try {
+    data.value = await api.claudeStatus({ signal: ctrl.signal })
+    error.value = null
+    lastRefresh.value = new Date()
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return
+    error.value = e
+  } finally {
+    loading.value = false
+  }
+}
+
+function onVisibility() {
+  if (document.visibilityState === 'visible') load()
+}
+
+onMounted(() => {
+  load()
+  timer = setInterval(() => {
+    if (document.visibilityState !== 'hidden') load()
+  }, REFRESH_MS)
+  document.addEventListener('visibilitychange', onVisibility)
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  ctrl?.abort()
+  document.removeEventListener('visibilitychange', onVisibility)
+})
+
+const status = computed(() => data.value?.status ?? null)
+const control = computed(() => data.value?.control ?? null)
+const stopRequested = computed(() => !!control.value?.stop_requested)
+
+const stateLabel = (s: string | undefined) =>
+  s && te(`claude.state.${s}`) ? t(`claude.state.${s}`) : t('claude.state.unknown')
+const agentStateLabel = (s: string | undefined) =>
+  s && te(`claude.agentState.${s}`) ? t(`claude.agentState.${s}`) : t('claude.agentState.unknown')
+const priorityLabel = (p: string) => (te(`claude.priority.${p}`) ? t(`claude.priority.${p}`) : p)
+
+const PLAN_COLUMNS: PlanStatus[] = ['in_progress', 'planned', 'done']
+const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 }
+const plansBy = computed(() => {
+  const out: Record<string, Plan[]> = { in_progress: [], planned: [], done: [] }
+  for (const p of data.value?.plans ?? []) {
+    const key = p.status in out ? p.status : 'planned'
+    out[key].push(p)
+  }
+  for (const k of Object.keys(out))
+    out[k].sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9))
+  return out
+})
+
+const agents = computed(() =>
+  AGENT_NAMES.map((name) => ({ name, info: status.value?.agents?.[name] ?? null })),
+)
+
+function ask(action: ControlAction) {
+  controlError.value = null
+  confirmAction.value = action
+}
+
+async function doControl() {
+  const action = confirmAction.value
+  confirmAction.value = null
+  if (!action) return
+  controlBusy.value = true
+  controlError.value = null
+  try {
+    const c = await api.claudeControl(action)
+    if (data.value) data.value = { ...data.value, control: c }
+    load()
+  } catch (e) {
+    controlError.value = e
+  } finally {
+    controlBusy.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="claude">
+    <header class="head">
+      <div>
+        <h1>{{ t('claude.title') }}</h1>
+        <p class="muted">{{ t('claude.subtitle') }}</p>
+      </div>
+      <div class="refresh">
+        <span class="muted small" aria-live="polite">
+          {{ t('claude.autoRefresh') }}<template v-if="lastRefresh">
+            · {{ t('claude.lastRefresh', { time: formatTime(lastRefresh, locale) }) }}</template
+          >
+        </span>
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="loading" @click="load">
+          <span class="spin-icon" :class="{ spinning: loading }" aria-hidden="true">↻</span>
+          {{ t('claude.refresh') }}
+        </button>
+      </div>
+    </header>
+
+    <ErrorAlert :error="error" retry @retry="load" />
+    <div v-if="!data && loading" class="loading"><span class="spinner" />{{ t('common.loading') }}</div>
+
+    <template v-if="data">
+      <div class="top-grid">
+        <!-- State + cycle -->
+        <section class="card state-card" :class="`st-${status?.state ?? 'unknown'}`" aria-labelledby="st-h">
+          <h2 id="st-h" class="sr-only">{{ t('claude.title') }}</h2>
+          <p class="cycle">{{ t('claude.cycle', { n: status?.cycle ?? 0 }) }}</p>
+          <p class="state-badge"><span class="dot" aria-hidden="true" />{{ stateLabel(status?.state) }}</p>
+          <p v-if="status?.updated_at" class="muted small">
+            {{ t('claude.updated', { time: formatDateTime(status.updated_at, locale) }) }}
+          </p>
+        </section>
+
+        <!-- Current task -->
+        <section class="card task-card" aria-labelledby="task-h">
+          <h2 id="task-h">{{ t('claude.currentTask') }}</h2>
+          <template v-if="status?.current_task">
+            <p class="task-title">{{ status.current_task.title }}</p>
+            <p class="task-desc">{{ status.current_task.description }}</p>
+            <dl class="meta">
+              <div v-if="status.current_task.branch">
+                <dt>{{ t('claude.branch') }}</dt>
+                <dd><code>{{ status.current_task.branch }}</code></dd>
+              </div>
+              <div v-if="status.current_task.started_at">
+                <dt>{{ t('claude.startedAt') }}</dt>
+                <dd>{{ formatDateTime(status.current_task.started_at, locale) }}</dd>
+              </div>
+            </dl>
+          </template>
+          <p v-else class="muted">{{ t('claude.noTask') }}</p>
+        </section>
+
+        <!-- Control -->
+        <section class="card control-card" :class="{ stopping: stopRequested }" aria-labelledby="ctl-h">
+          <h2 id="ctl-h">{{ t('claude.control') }}</h2>
+          <p class="ctl-state" role="status">
+            {{ stopRequested ? t('claude.stopRequested') : t('claude.running') }}
+          </p>
+          <p v-if="control?.updated_by" class="muted small">
+            {{ t('claude.requestedBy', { user: control.updated_by, time: formatDateTime(control.updated_at, locale) }) }}
+          </p>
+          <ErrorAlert :error="controlError" />
+          <button
+            v-if="!stopRequested"
+            type="button"
+            class="btn btn-red btn-block"
+            :disabled="controlBusy"
+            @click="ask('stop_after_current')"
+          >
+            ⏸ {{ t('claude.stopButton') }}
+          </button>
+          <button
+            v-else
+            type="button"
+            class="btn btn-green btn-block"
+            :disabled="controlBusy"
+            @click="ask('resume')"
+          >
+            ▶ {{ t('claude.resumeButton') }}
+          </button>
+        </section>
+      </div>
+
+      <!-- Agents -->
+      <section aria-labelledby="ag-h" class="block">
+        <h2 id="ag-h">{{ t('claude.agents') }}</h2>
+        <ul class="agents">
+          <li v-for="a in agents" :key="a.name" class="card agent" :class="`ag-${a.info?.state ?? 'unknown'}`">
+            <div class="agent-head">
+              <span class="agent-avatar" aria-hidden="true">{{ t(`claude.agent.${a.name}`).slice(0, 1) }}</span>
+              <h3>{{ t(`claude.agent.${a.name}`) }}</h3>
+              <span class="agent-state"><span class="dot" aria-hidden="true" />{{ agentStateLabel(a.info?.state) }}</span>
+            </div>
+            <p class="agent-task">{{ a.info?.task || t('claude.noAgentTask') }}</p>
+            <p v-if="a.info?.updated_at" class="muted small">
+              {{ t('claude.updated', { time: formatDateTime(a.info.updated_at, locale) }) }}
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Plans -->
+      <section aria-labelledby="pl-h" class="block">
+        <h2 id="pl-h">{{ t('claude.plans') }}</h2>
+        <div class="plans">
+          <div v-for="col in PLAN_COLUMNS" :key="col" class="plan-col" :class="`pc-${col}`">
+            <h3>
+              {{ t(`claude.planStatus.${col}`) }}
+              <span class="pill">{{ plansBy[col].length }}</span>
+            </h3>
+            <ul v-if="plansBy[col].length" class="plan-list">
+              <li v-for="p in plansBy[col]" :key="p.id" class="plan">
+                <p class="plan-title">
+                  {{ p.title }}
+                  <span class="prio" :class="`prio-${p.priority}`">{{ priorityLabel(p.priority) }}</span>
+                </p>
+                <p v-if="p.description" class="plan-desc">{{ p.description }}</p>
+              </li>
+            </ul>
+            <p v-else class="muted small">{{ t('claude.noPlans') }}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- History -->
+      <section aria-labelledby="hi-h" class="block">
+        <h2 id="hi-h">{{ t('claude.history') }}</h2>
+        <ol v-if="data.history.length" class="timeline">
+          <li v-for="(h, i) in data.history" :key="`${h.cycle}-${h.commit}-${i}`" class="tl-item">
+            <span class="tl-dot" aria-hidden="true">{{ h.cycle }}</span>
+            <div class="card tl-card">
+              <p class="tl-kicker">
+                {{ t('claude.cycle', { n: h.cycle }) }} ·
+                {{ t('claude.merged', { date: formatDateTime(h.merged_at, locale) }) }}
+              </p>
+              <h3>{{ h.title }}</h3>
+              <p v-if="h.summary" class="tl-summary">{{ h.summary }}</p>
+              <p class="tl-meta">
+                <code v-if="h.branch">{{ h.branch }}</code>
+                <code v-if="h.commit">{{ h.commit.slice(0, 10) }}</code>
+                <span class="pill">{{ t('claude.qaRounds', { n: h.qa_rounds ?? 0 }) }}</span>
+              </p>
+            </div>
+          </li>
+        </ol>
+        <p v-else class="card muted">{{ t('claude.noHistory') }}</p>
+      </section>
+    </template>
+
+    <ConfirmDialog
+      :open="confirmAction !== null"
+      :title="confirmAction === 'resume' ? t('claude.confirmResumeTitle') : t('claude.confirmStopTitle')"
+      :message="confirmAction === 'resume' ? t('claude.confirmResume') : t('claude.confirmStop')"
+      :confirm-label="confirmAction === 'resume' ? t('claude.resumeButton') : t('claude.stopButton')"
+      :danger="confirmAction !== 'resume'"
+      @confirm="doControl"
+      @cancel="confirmAction = null"
+    />
+  </div>
+</template>
+
+<style scoped>
+.claude {
+  display: grid;
+  gap: 1rem;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.head h1 {
+  margin: 0;
+}
+.refresh {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.btn-sm {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.95rem;
+}
+.spin-icon {
+  display: inline-block;
+}
+.spin-icon.spinning {
+  animation: spin 0.8s linear infinite;
+}
+.muted {
+  color: var(--c-muted);
+  margin: 0;
+}
+.small {
+  font-size: 0.88rem;
+}
+.block h2 {
+  margin-bottom: 0.75rem;
+}
+.top-grid {
+  display: grid;
+  gap: 1rem;
+}
+.state-card {
+  --st: var(--c-muted);
+  --st-soft: #f1f0f6;
+  background: linear-gradient(140deg, var(--st-soft), #fff 80%);
+  border-color: var(--st-soft);
+}
+.st-planning { --st: #5b3df5; --st-soft: #ece8ff; }
+.st-developing { --st: #0a7d73; --st-soft: #dcf6f3; }
+.st-testing { --st: #b65a00; --st-soft: #fff0e0; }
+.st-fixing { --st: #b3164f; --st-soft: #ffe4ee; }
+.st-deploying { --st: #0b6b35; --st-soft: #dcf8e7; }
+.st-idle { --st: #6e6890; --st-soft: #f1f0f6; }
+.st-paused { --st: #8a6100; --st-soft: #fff4cc; }
+.cycle {
+  margin: 0;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.85rem;
+  color: var(--st);
+}
+.state-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 2rem;
+  font-weight: 900;
+  margin: 0.2rem 0 0.4rem;
+  color: var(--st);
+}
+.state-badge .dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--st);
+}
+.st-idle .state-badge .dot::after,
+.st-paused .state-badge .dot::after {
+  animation: none;
+  opacity: 0;
+}
+.task-title {
+  font-weight: 900;
+  font-size: 1.15rem;
+  margin: 0 0 0.25rem;
+}
+.task-desc {
+  color: var(--c-ink-soft);
+  white-space: pre-line;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+}
+.meta dt {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--c-muted);
+  text-transform: uppercase;
+}
+.meta dd {
+  margin: 0;
+  font-weight: 700;
+}
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: #f1eefe;
+  border-radius: 6px;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.88em;
+  word-break: break-all;
+}
+.control-card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+.control-card h2 {
+  margin: 0;
+}
+.control-card.stopping {
+  border-color: #ffd98a;
+  background: #fffaf0;
+}
+.ctl-state {
+  font-weight: 800;
+  margin: 0;
+}
+
+.agents {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.agent {
+  --ag: #9a95b3;
+  padding: 1rem;
+  border-left: 6px solid var(--ag);
+}
+.ag-working { --ag: var(--c-green); }
+.ag-waiting { --ag: var(--c-orange); }
+.ag-idle { --ag: #9a95b3; }
+.agent-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.agent-head h3 {
+  margin: 0;
+  flex: 1;
+}
+.agent-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  font-weight: 900;
+}
+.agent-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: var(--c-ink-soft);
+}
+.agent-state .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ag);
+}
+.agent-state .dot::after {
+  animation: none;
+  opacity: 0;
+}
+.ag-working .agent-state .dot::after {
+  animation: ping 1.6s ease-out infinite;
+}
+.dot {
+  position: relative;
+  flex: none;
+}
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: ping 1.8s ease-out infinite;
+}
+@keyframes ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.agent-task {
+  margin: 0.6rem 0 0.3rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.plans {
+  display: grid;
+  gap: 0.75rem;
+}
+.plan-col {
+  background: #fff;
+  border: 2px solid var(--c-line);
+  border-radius: var(--radius);
+  padding: 0.9rem;
+  border-top: 6px solid var(--pc);
+}
+.pc-in_progress { --pc: var(--c-primary); }
+.pc-planned { --pc: var(--c-orange); }
+.pc-done { --pc: var(--c-green); }
+.plan-col h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.plan-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.plan {
+  background: #faf9ff;
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+}
+.pc-done .plan-title {
+  text-decoration: line-through;
+  text-decoration-color: rgba(18, 161, 80, 0.6);
+}
+.plan-title {
+  font-weight: 800;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.plan-desc {
+  margin: 0.25rem 0 0;
+  color: var(--c-ink-soft);
+  font-size: 0.92rem;
+}
+.prio {
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  background: #eeedf3;
+  color: var(--c-ink-soft);
+  text-decoration: none;
+}
+.prio-high { background: var(--c-red-soft); color: #8a0f26; }
+.prio-medium { background: var(--c-yellow-soft); color: #6b4b00; }
+.prio-low { background: #e0f7f4; color: #0a6159; }
+
+.timeline {
+  list-style: none;
+  padding: 0 0 0 1.4rem;
+  margin: 0;
+  position: relative;
+  display: grid;
+  gap: 1rem;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 1.4rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 4px;
+  margin-left: -2px;
+  background: linear-gradient(var(--c-primary), var(--c-pink));
+  border-radius: 4px;
+}
+.tl-item {
+  position: relative;
+  padding-left: 1.6rem;
+}
+.tl-dot {
+  position: absolute;
+  left: 0;
+  top: 0.9rem;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--c-primary);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 0.85rem;
+  color: var(--c-primary-dark);
+}
+.tl-card {
+  padding: 1rem;
+}
+.tl-kicker {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--c-muted);
+}
+.tl-card h3 {
+  margin: 0.2rem 0 0.3rem;
+}
+.tl-summary {
+  color: var(--c-ink-soft);
+  white-space: pre-line;
+}
+.tl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  align-items: center;
+}
+
+@media (min-width: 760px) {
+  .top-grid {
+    grid-template-columns: 1fr 1.4fr 1fr;
+  }
+  .plans {
+    grid-template-columns: repeat(3, 1fr);
+    align-items: start;
+  }
+}
+</style>

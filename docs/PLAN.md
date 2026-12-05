@@ -16,6 +16,8 @@ English (en). Social features come later — **never any chat or free-text messa
 10. **Trigonometry** — sin/cos/tan, right triangles
 11. **Calculus** — limits, derivatives, basic integrals
 
+No email verification (owner decision); email is only a login identifier.
+
 ## Game mechanics
 XP and levels, 0–3 stars per skill, unlock path, daily streak, badges (later), map of worlds.
 
@@ -24,5 +26,4 @@ XP and levels, 0–3 stars per skill, unlock path, daily streak, badges (later),
   profile stats, `/claude` admin page, i18n eu/es/en.
 - Next: worlds 4–6, badges, leaderboards (weekly/all-time), friends (by username, accept/decline),
   friend challenges/duels (same question set, compare scores), Android WebView APK via GitHub
-  Actions released on every merge to main, worlds 7–11, optional email verification
-  (when SMTP credentials exist), accessibility & mobile polish, sound/animations.
+  Actions released on every merge to main, worlds 7–11, accessibility & mobile polish, sound/animations.

@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { api } from '@/api/client'
+
+const { t } = useI18n()
+const version = ref<string | null>(null)
+
+onMounted(async () => {
+  try {
+    version.value = (await api.health()).version
+  } catch {
+    version.value = null
+  }
+})
+</script>
+
+<template>
+  <footer class="footer">
+    <p>{{ t('footer.tagline') }}</p>
+    <p class="ver">{{ version ? t('footer.version', { version }) : ' ' }}</p>
+  </footer>
+</template>
+
+<style scoped>
+.footer {
+  text-align: center;
+  padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  color: var(--c-ink-soft);
+  font-size: 0.9rem;
+  border-top: 2px solid var(--c-line);
+  background: rgba(255, 255, 255, 0.7);
+}
+.footer p {
+  margin: 0.15rem 0;
+}
+.ver {
+  font-weight: 800;
+  font-family: var(--font-num);
+}
+</style>

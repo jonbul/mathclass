@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useCurriculumStore } from '@/stores/curriculum'
+import PasswordField from '@/components/PasswordField.vue'
+import ErrorAlert from '@/components/ErrorAlert.vue'
+import { ApiError } from '@/api/client'
+
+const { t } = useI18n()
+const auth = useAuthStore()
+const curriculum = useCurriculumStore()
+const route = useRoute()
+const router = useRouter()
+
+const login = ref('')
+const password = ref('')
+const busy = ref(false)
+const error = ref<unknown>(route.query.expired ? new ApiError('unauthorized', 401) : null)
+
+function safeRedirect(): string {
+  const r = route.query.redirect
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/learn'
+}
+
+async function submit() {
+  if (busy.value) return
+  busy.value = true
+  error.value = null
+  try {
+    await auth.login(login.value.trim(), password.value)
+    curriculum.invalidate()
+    if (auth.mustChangePassword) router.replace({ name: 'change-password' })
+    else router.replace(safeRedirect())
+  } catch (e) {
+    error.value = e
+    password.value = ''
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="auth-page">
+    <div class="card">
+      <h1>{{ t('auth.loginTitle') }}</h1>
+      <p class="subtitle">{{ t('auth.loginSubtitle') }}</p>
+      <form class="form" novalidate @submit.prevent="submit">
+        <ErrorAlert :error="error" />
+        <div class="field">
+          <label for="login">{{ t('auth.loginField') }}</label>
+          <input
+            id="login"
+            v-model="login"
+            class="input"
+            type="text"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+            required
+          />
+        </div>
+        <PasswordField v-model="password" :label="t('auth.password')" autocomplete="current-password" required />
+        <button class="btn btn-lg btn-block" type="submit" :disabled="busy || !login.trim() || !password">
+          {{ busy ? t('common.loading') : t('auth.loginSubmit') }}
+        </button>
+      </form>
+      <p class="switch">
+        {{ t('auth.noAccount') }} <RouterLink to="/register">{{ t('auth.createOne') }}</RouterLink>
+      </p>
+    </div>
+  </div>
+</template>
