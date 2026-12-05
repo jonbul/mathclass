@@ -1,0 +1,68 @@
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import HomeView from '@/views/HomeView.vue'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Must be logged in. */
+    auth?: boolean
+    /** Only for logged-out visitors (login/register). */
+    guest?: boolean
+    /** Admin only. */
+    admin?: boolean
+  }
+}
+
+export const router = createRouter({
+  history: createWebHistory(),
+  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  routes: [
+    { path: '/', name: 'home', component: HomeView },
+    { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
+    { path: '/register', name: 'register', component: () => import('@/views/RegisterView.vue'), meta: { guest: true } },
+    {
+      path: '/change-password',
+      name: 'change-password',
+      component: () => import('@/views/ChangePasswordView.vue'),
+      meta: { auth: true },
+    },
+    { path: '/learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { auth: true } },
+    {
+      path: '/practice/:skillId(\\d+)',
+      name: 'practice',
+      component: () => import('@/views/PracticeView.vue'),
+      meta: { auth: true },
+      props: (r) => ({ skillId: Number(r.params.skillId) }),
+    },
+    { path: '/profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { auth: true } },
+    {
+      path: '/claude',
+      name: 'claude',
+      component: () => import('@/views/ClaudeView.vue'),
+      meta: { auth: true, admin: true },
+    },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
+  ],
+})
+
+/** Pure guard decision, exported for unit tests. Returns a redirect target or `true`. */
+export function guardDecision(
+  to: Pick<RouteLocationNormalized, 'name' | 'meta' | 'fullPath'>,
+  state: { loggedIn: boolean; admin: boolean; mustChange: boolean },
+): true | { name: string; query?: Record<string, string> } {
+  if (to.meta.auth && !state.loggedIn) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (state.loggedIn && state.mustChange && to.name !== 'change-password') {
+    return { name: 'change-password' }
+  }
+  if (to.meta.guest && state.loggedIn) return { name: 'learn' }
+  if (to.meta.admin && !state.admin) return { name: 'learn' }
+  return true
+}
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.init()
+  return guardDecision(to, { loggedIn: auth.isLoggedIn, admin: auth.isAdmin, mustChange: auth.mustChangePassword })
+})

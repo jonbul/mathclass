@@ -1,0 +1,148 @@
+import type {
+  AnswerResult,
+  ClaudeStatus,
+  Control,
+  ControlAction,
+  Curriculum,
+  ErrorCode,
+  FinishResult,
+  Health,
+  Locale,
+  PracticeSession,
+  Stats,
+  User,
+} from './types'
+
+const KNOWN_CODES: ErrorCode[] = [
+  'validation_error',
+  'invalid_credentials',
+  'unauthorized',
+  'password_change_required',
+  'forbidden',
+  'not_found',
+  'email_taken',
+  'username_taken',
+  'rate_limited',
+  'internal',
+  'network',
+]
+
+export class ApiError extends Error {
+  readonly code: ErrorCode
+  readonly status: number
+  readonly serverMessage: string
+
+  constructor(code: ErrorCode, status: number, serverMessage = '') {
+    super(serverMessage || code)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    this.serverMessage = serverMessage
+  }
+}
+
+function codeFromStatus(status: number): ErrorCode {
+  switch (status) {
+    case 400:
+      return 'validation_error'
+    case 401:
+      return 'unauthorized'
+    case 403:
+      return 'forbidden'
+    case 404:
+      return 'not_found'
+    case 429:
+      return 'rate_limited'
+    default:
+      return status >= 500 ? 'internal' : 'network'
+  }
+}
+
+/** Hook so the app can react globally (e.g. 401 → session expired, 403 password change). */
+type ErrorListener = (err: ApiError, path: string) => void
+const listeners = new Set<ErrorListener>()
+export function onApiError(fn: ErrorListener): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+
+const BASE = '/api'
+
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts: { signal?: AbortSignal } = {},
+): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      credentials: 'include',
+      headers: body !== undefined ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: opts.signal,
+    })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    const err = new ApiError('network', 0, e instanceof Error ? e.message : String(e))
+    listeners.forEach((l) => l(err, path))
+    throw err
+  }
+
+  if (res.status === 204) return undefined as T
+
+  let data: unknown = null
+  const text = await res.text()
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = null
+    }
+  }
+
+  if (!res.ok) {
+    const obj = (data ?? {}) as { error?: string; message?: string }
+    const code =
+      obj.error && (KNOWN_CODES as string[]).includes(obj.error)
+        ? (obj.error as ErrorCode)
+        : codeFromStatus(res.status)
+    const err = new ApiError(code, res.status, obj.message ?? '')
+    listeners.forEach((l) => l(err, path))
+    throw err
+  }
+  return data as T
+}
+
+const get = <T>(p: string, o?: { signal?: AbortSignal }) => request<T>('GET', p, undefined, o)
+const post = <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {})
+const patch = <T>(p: string, b: unknown) => request<T>('PATCH', p, b)
+
+export const api = {
+  health: () => get<Health>('/health'),
+
+  // auth
+  register: (b: { email: string; username: string; password: string; locale?: Locale }) =>
+    post<{ user: User }>('/auth/register', b).then((r) => r.user),
+  login: (b: { login: string; password: string }) =>
+    post<{ user: User }>('/auth/login', b).then((r) => r.user),
+  logout: () => request<void>('POST', '/auth/logout'),
+  me: () => get<{ user: User }>('/auth/me').then((r) => r.user),
+  changePassword: (b: { current_password: string; new_password: string }) =>
+    post<{ user: User }>('/auth/change-password', b).then((r) => r.user),
+  updateMe: (b: { locale?: Locale }) => patch<{ user: User }>('/me', b).then((r) => r.user),
+
+  // learning
+  curriculum: () => get<Curriculum>('/curriculum'),
+  startSession: (skillId: number) => post<PracticeSession>(`/skills/${skillId}/sessions`),
+  answer: (sessionId: string, b: { question_id: string; answer: string }) =>
+    post<AnswerResult>(`/sessions/${encodeURIComponent(sessionId)}/answer`, b),
+  finish: (sessionId: string) => post<FinishResult>(`/sessions/${encodeURIComponent(sessionId)}/finish`),
+  stats: () => get<Stats>('/me/stats'),
+
+  // admin
+  claudeStatus: (o?: { signal?: AbortSignal }) => get<ClaudeStatus>('/claude/status', o),
+  claudeControl: (action: ControlAction) =>
+    post<{ control: Control }>('/claude/control', { action }).then((r) => r.control),
+}

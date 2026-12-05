@@ -1,0 +1,280 @@
+use crate::{
+    auth::{self as a, AnyUser, ClientIp},
+    error::{ApiJson, AppError, AppResult},
+    l10n::is_valid_locale,
+    models::{User, UserEnvelope, USER_COLUMNS},
+    state::AppState,
+};
+use axum::{
+    extract::State,
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde::Deserialize;
+
+pub const MIN_PASSWORD: usize = 8;
+pub const MAX_PASSWORD: usize = 256;
+
+pub fn validate_username(u: &str) -> Result<(), AppError> {
+    let len = u.chars().count();
+    if !(3..=24).contains(&len) || !u.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(AppError::validation(
+            "username must be 3-24 characters: letters, digits or underscore",
+        ));
+    }
+    Ok(())
+}
+
+pub fn validate_email(e: &str) -> Result<(), AppError> {
+    let ok = e.len() <= 254
+        && !e.chars().any(|c| c.is_whitespace() || c.is_control())
+        && match e.split_once('@') {
+            Some((local, domain)) => {
+                !local.is_empty()
+                    && !domain.is_empty()
+                    && !domain.contains('@')
+                    && domain.contains('.')
+                    && !domain.starts_with('.')
+                    && !domain.ends_with('.')
+            }
+            None => false,
+        };
+    if ok {
+        Ok(())
+    } else {
+        Err(AppError::validation("invalid email address"))
+    }
+}
+
+pub fn validate_password(p: &str) -> Result<(), AppError> {
+    let len = p.chars().count();
+    if len < MIN_PASSWORD {
+        return Err(AppError::validation(format!(
+            "password must be at least {MIN_PASSWORD} characters"
+        )));
+    }
+    if len > MAX_PASSWORD {
+        return Err(AppError::validation("password is too long"));
+    }
+    Ok(())
+}
+
+fn with_cookie(status: StatusCode, cookie: axum::http::HeaderValue, user: &User) -> Response {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::SET_COOKIE, cookie);
+    (status, headers, Json(UserEnvelope::from(user))).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct RegisterReq {
+    email: String,
+    username: String,
+    password: String,
+    locale: Option<String>,
+}
+
+pub async fn register(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    ApiJson(req): ApiJson<RegisterReq>,
+) -> AppResult<Response> {
+    let email = req.email.trim().to_lowercase();
+    let username = req.username.trim().to_string();
+    validate_email(&email)?;
+    validate_username(&username)?;
+    validate_password(&req.password)?;
+    let locale = match req
+        .locale
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => "en".to_string(),
+        Some(l) if is_valid_locale(l) => l.to_string(),
+        Some(_) => return Err(AppError::validation("locale must be one of en, es, eu")),
+    };
+    if !st.register_limiter.check(&format!("register:{ip}")) {
+        return Err(AppError::RateLimited);
+    }
+
+    // Friendly pre-checks; the unique indexes are the real guard.
+    let (email_taken, username_taken): (bool, bool) = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM users WHERE lower(email) = $1),
+                EXISTS(SELECT 1 FROM users WHERE lower(username) = lower($2))",
+    )
+    .bind(&email)
+    .bind(&username)
+    .fetch_one(&st.pool)
+    .await?;
+    if email_taken {
+        return Err(AppError::EmailTaken);
+    }
+    if username_taken {
+        return Err(AppError::UsernameTaken);
+    }
+
+    let hash = a::hash_password(req.password).await?;
+    let user: User = sqlx::query_as(&format!(
+        "INSERT INTO users (email, username, password_hash, locale) VALUES ($1, $2, $3, $4)
+         RETURNING {USER_COLUMNS}"
+    ))
+    .bind(&email)
+    .bind(&username)
+    .bind(&hash)
+    .bind(&locale)
+    .fetch_one(&st.pool)
+    .await
+    .map_err(|e| match &e {
+        sqlx::Error::Database(db) if db.constraint() == Some("users_email_key") => {
+            AppError::EmailTaken
+        }
+        sqlx::Error::Database(db) if db.constraint() == Some("users_username_key") => {
+            AppError::UsernameTaken
+        }
+        _ => e.into(),
+    })?;
+
+    let token = a::create_session(&st.pool, user.id).await?;
+    tracing::info!(user_id = user.id, "user registered");
+    Ok(with_cookie(
+        StatusCode::CREATED,
+        a::session_cookie(&token, st.config.cookie_secure),
+        &user,
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct LoginReq {
+    login: String,
+    password: String,
+}
+
+pub async fn login(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    ApiJson(req): ApiJson<LoginReq>,
+) -> AppResult<Response> {
+    let login = req.login.trim().to_lowercase();
+    if login.is_empty() || req.password.is_empty() {
+        return Err(AppError::validation("login and password are required"));
+    }
+    if login.len() > 254 || req.password.chars().count() > MAX_PASSWORD {
+        return Err(AppError::InvalidCredentials);
+    }
+    if !st.login_limiter.check(&format!("{ip}|{login}")) {
+        return Err(AppError::RateLimited);
+    }
+    let user: Option<User> = sqlx::query_as(&format!(
+        "SELECT {USER_COLUMNS} FROM users WHERE lower(email) = $1 OR lower(username) = $1
+         ORDER BY (lower(username) = $1) DESC LIMIT 1"
+    ))
+    .bind(&login)
+    .fetch_optional(&st.pool)
+    .await?;
+
+    let ok =
+        a::verify_password(req.password, user.as_ref().map(|u| u.password_hash.clone())).await?;
+    let user = match (ok, user) {
+        (true, Some(u)) => u,
+        _ => return Err(AppError::InvalidCredentials),
+    };
+    let token = a::create_session(&st.pool, user.id).await?;
+    Ok(with_cookie(
+        StatusCode::OK,
+        a::session_cookie(&token, st.config.cookie_secure),
+        &user,
+    ))
+}
+
+pub async fn logout(State(st): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
+    if let Some(token) = a::token_from_headers(&headers) {
+        sqlx::query("DELETE FROM auth_sessions WHERE token_hash = $1")
+            .bind(a::token_hash(&token))
+            .execute(&st.pool)
+            .await?;
+    }
+    let mut h = HeaderMap::new();
+    h.insert(header::SET_COOKIE, a::clear_cookie(st.config.cookie_secure));
+    Ok((StatusCode::NO_CONTENT, h).into_response())
+}
+
+pub async fn me(AnyUser { user, .. }: AnyUser) -> Json<UserEnvelope> {
+    Json(UserEnvelope::from(&user))
+}
+
+#[derive(Deserialize)]
+pub struct ChangePasswordReq {
+    current_password: String,
+    new_password: String,
+}
+
+pub async fn change_password(
+    State(st): State<AppState>,
+    AnyUser { user, token_hash }: AnyUser,
+    ApiJson(req): ApiJson<ChangePasswordReq>,
+) -> AppResult<Json<UserEnvelope>> {
+    validate_password(&req.new_password)?;
+    if req.new_password == req.current_password {
+        return Err(AppError::validation(
+            "the new password must be different from the current one",
+        ));
+    }
+    if !st
+        .login_limiter
+        .check(&format!("change-password|{}", user.id))
+    {
+        return Err(AppError::RateLimited);
+    }
+    if !a::verify_password(req.current_password, Some(user.password_hash.clone())).await? {
+        return Err(AppError::InvalidCredentials);
+    }
+    let hash = a::hash_password(req.new_password).await?;
+    let mut tx = st.pool.begin().await?;
+    let updated: User = sqlx::query_as(&format!(
+        "UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2
+         RETURNING {USER_COLUMNS}"
+    ))
+    .bind(&hash)
+    .bind(user.id)
+    .fetch_one(&mut *tx)
+    .await?;
+    // Log out every other device.
+    sqlx::query("DELETE FROM auth_sessions WHERE user_id = $1 AND token_hash <> $2")
+        .bind(user.id)
+        .bind(&token_hash)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(UserEnvelope::from(&updated)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn usernames() {
+        assert!(validate_username("ana").is_ok());
+        assert!(validate_username("Ana_99").is_ok());
+        assert!(validate_username("ab").is_err());
+        assert!(validate_username(&"a".repeat(25)).is_err());
+        assert!(validate_username("ana!").is_err());
+        assert!(validate_username("añá").is_err());
+    }
+
+    #[test]
+    fn emails() {
+        assert!(validate_email("a@b.c").is_ok());
+        assert!(validate_email("ab.c").is_err());
+        assert!(validate_email("a@b").is_err());
+        assert!(validate_email("a b@c.d").is_err());
+        assert!(validate_email("@c.d").is_err());
+    }
+
+    #[test]
+    fn passwords() {
+        assert!(validate_password("12345678").is_ok());
+        assert!(validate_password("1234567").is_err());
+    }
+}

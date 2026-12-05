@@ -1,0 +1,13 @@
+use crate::{auth::RateLimiter, config::Config};
+use sqlx::PgPool;
+use std::sync::Arc;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: PgPool,
+    pub config: Arc<Config>,
+    /// Login attempts per IP + login name.
+    pub login_limiter: Arc<RateLimiter>,
+    /// Registrations per IP.
+    pub register_limiter: Arc<RateLimiter>,
+}
