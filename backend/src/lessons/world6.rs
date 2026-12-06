@@ -82,6 +82,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Choice,
             lowest_terms: false,
             choices: Some(SIGNS),
+            figure: None,
         },
         tips: &[[
             "Think of temperatures: −5 degrees is colder than −2 degrees.",
@@ -170,6 +171,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "On the number line: adding a positive number moves you right; adding a negative number moves you left.",
@@ -267,6 +269,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Count the minus signs: an even number of them gives +, an odd number gives −.",
@@ -378,6 +381,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Rewrite the whole expression after each step and do only one operation at a time.",
@@ -472,6 +476,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Squares (exponent 2) and cubes (exponent 3) are the most common: 5^2 = 25 and 2^3 = 8.",
@@ -575,6 +580,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Squaring and taking the square root undo each other: 8^2 = 64 and √64 = 8.",

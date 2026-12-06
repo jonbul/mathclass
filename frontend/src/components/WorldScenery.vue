@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { MAP, type MapScene } from '@/utils/worlds'
-import { sceneLayout, slicePath, type Decor } from '@/utils/scenery'
+import { gearPath, protractorTicks, RULER, rulerMarks, sceneLayout, slicePath, type Decor } from '@/utils/scenery'
 
 /**
  * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
@@ -15,9 +15,12 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['tag', 'stall', 'house', 'scale'])
+const NO_FLIP = new Set(['tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
-const SCALE: Record<string, number> = { trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2 }
+const SCALE: Record<string, number> = {
+  trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
+  balance: 1.2, bench: 1.15, crane: 1.2, blocks: 1.2, setsquare: 1.2, protractor: 1.2,
+}
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
   const fx = d.flip && !NO_FLIP.has(d.kind) ? -k : k
@@ -42,18 +45,12 @@ function trees(v: number): { x: number; y: number }[] {
 }
 const PIZZA = Array.from({ length: 8 }, (_, k) => slicePath(k, 8, 13))
 const TART = Array.from({ length: 4 }, (_, k) => slicePath(k, 4, 11))
-/** Depth marks every 75px around the sea level (mountain). */
-const ruler = computed(() => {
-  const sea = L.value.seaY
-  if (sea == null) return []
-  const marks: { y: number; label: string }[] = []
-  for (let k = -3; k <= 3; k++) {
-    const y = sea + k * 75
-    if (y < 24 || y > L.value.height - 12) continue
-    marks.push({ y, label: k === 0 ? '0' : k < 0 ? `+${-k}` : `−${k}` })
-  }
-  return marks
-})
+/** Depth marks every 75px around the sea level (mountain); labels left of the line (cycle 10). */
+const ruler = computed(() => rulerMarks(L.value.seaY, L.value.height))
+/** Workshop gears and the builder's protractor: one path each. */
+const GEAR = gearPath(8, 14, 10)
+const GEAR_SMALL = gearPath(6, 9, 6.5)
+const PROT_TICKS = protractorTicks(22)
 const waveLine = computed(() => {
   const s = L.value.seaY
   if (s == null) return ''
@@ -78,11 +75,11 @@ const waveLine = computed(() => {
     <g v-if="L.seaY != null" class="sea">
       <rect x="0" :y="L.seaY" :width="L.width" :height="L.height - L.seaY" class="c-sea" />
       <path :d="waveLine" class="ln k-foam" stroke-width="3" />
-      <g class="ruler" :transform="`translate(${SHIFT - 10} 0)`">
+      <g class="ruler" :transform="`translate(${RULER.x} 0)`">
         <line x1="0" x2="0" :y1="ruler[0]?.y ?? 0" :y2="ruler[ruler.length - 1]?.y ?? 0" class="ln k-k" stroke-width="2" />
         <g v-for="m in ruler" :key="m.y" :transform="`translate(0 ${m.y})`">
-          <line x1="-5" x2="5" y1="0" y2="0" class="ln k-k" stroke-width="2" />
-          <text x="9" y="4" class="txt" :class="{ zero: m.label === '0' }">{{ m.label }}</text>
+          <line x1="-4" x2="4" y1="0" y2="0" class="ln k-k" stroke-width="2" />
+          <text :x="RULER.labelDx" y="4" class="txt t-ruler" :class="{ zero: m.label === '0' }">{{ m.label }}</text>
         </g>
       </g>
       <g class="tower" :transform="`translate(${MAP.SCENE_W - SHIFT - 22} ${L.seaY})`">
@@ -326,6 +323,106 @@ const waveLine = computed(() => {
         <path d="M-10 0 a10 9 0 0 1 20 0 q-5 3 -10 0 q-5 3 -10 0z" class="c-b jelly" />
         <path d="M-6 2 q-2 6 1 12 M0 2 q2 6 -1 13 M6 2 q-2 6 1 11" class="ln k-b" stroke-width="1.6" />
       </g>
+      <!-- workshop (algebra): balance scales, x-boxes, gears, puzzle pieces -->
+      <template v-else-if="d.kind === 'balance'">
+        <path d="M-12 18 h24 l-4 -5 h-16z" class="c-f" />
+        <rect x="-1.5" y="-16" width="3" height="30" class="c-f" />
+        <rect x="-28" y="-19" width="56" height="4" rx="2" class="c-e" />
+        <path d="M-4 -15 l4 -6 4 6z" class="c-d" />
+        <path d="M-22 -16 l-7 15 M-22 -16 l7 15 M22 -16 l-7 15 M22 -16 l7 15" class="ln k-f" stroke-width="1" />
+        <path d="M-31 -1 h18 a9 4 0 0 1 -18 0z" class="c-d" />
+        <path d="M13 -1 h18 a9 4 0 0 1 -18 0z" class="c-d" />
+        <!-- x + 1 = 3: an x-box and one weight balance three weights -->
+        <rect x="-30" y="-12" width="11" height="11" rx="1.5" class="c-c" />
+        <text x="-24.5" y="-3.5" class="txt t-xs">x</text>
+        <circle cx="-15.5" cy="-4" r="3" class="c-a" />
+        <circle cx="16.5" cy="-4" r="3" class="c-a" />
+        <circle cx="22" cy="-4" r="3" class="c-a" />
+        <circle cx="27.5" cy="-4" r="3" class="c-a" />
+      </template>
+      <template v-else-if="d.kind === 'xbox'">
+        <ellipse cx="0" cy="16" rx="18" ry="3.5" class="c-shadow" />
+        <rect x="-14" y="-8" width="28" height="23" rx="3" class="c-e" />
+        <rect x="-16" y="-13" width="32" height="7" rx="2" class="c-f" />
+        <path d="M-14 0 h28" class="ln k-f o5" stroke-width="1.5" />
+        <text x="0" y="12" class="txt t-box">{{ d.v % 3 === 2 ? '?' : 'x' }}</text>
+      </template>
+      <g v-else-if="d.kind === 'gear'">
+        <g class="spin"><path :d="GEAR" class="c-a" /><circle r="4.5" class="c-w" /></g>
+        <g transform="translate(17 13)">
+          <g class="spin-rev"><path :d="GEAR_SMALL" class="c-d" /><circle r="2.8" class="c-w" /></g>
+        </g>
+      </g>
+      <template v-else-if="d.kind === 'puzzle'">
+        <path d="M-20 -8 h7 a4 4 0 1 1 7 0 h7 v7 a4 4 0 1 1 0 7 v7 h-21z" class="c-c" />
+        <path d="M2 -8 h7 a4 4 0 1 0 7 0 h4 v21 h-18 v-7 a4 4 0 1 0 0 -7z" class="c-b" />
+        <path d="M-15 -3 q3 -2 6 0" class="ln k-w o6" stroke-width="1.5" />
+      </template>
+      <template v-else-if="d.kind === 'bench'">
+        <path d="M-22 2 V18 M22 2 V18 M-22 12 H22" class="ln k-f" stroke-width="3" />
+        <rect x="-27" y="-4" width="54" height="6" rx="1.5" class="c-e" />
+        <rect x="-18" y="-10" width="18" height="3" rx="1.5" class="c-f" />
+        <rect x="-22" y="-14" width="6" height="10" rx="1.5" class="c-a" />
+        <circle cx="12" cy="-8.5" r="4" class="c-d" />
+        <circle cx="12" cy="-8.5" r="1.5" class="c-e" />
+        <rect x="18" y="-9" width="6" height="5" rx="1" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'lamp'">
+        <path d="M-10 16 h20" class="ln k-f" stroke-width="4" />
+        <path d="M-3 15 L-8 -2 L5 -11" class="ln k-f" stroke-width="3" />
+        <circle cx="10" cy="-3" r="11" class="glow-halo night-only" />
+        <path d="M1 -17 L17 -8 L10 -1 Z" class="c-c" />
+        <circle cx="11" cy="-6" r="3" class="c-d lit" />
+      </template>
+      <!-- builder's town (geometry): crane, solids, compass, set square, protractor -->
+      <template v-else-if="d.kind === 'crane'">
+        <path d="M-12 18 V-30 M-5 18 V-30" class="ln k-d" stroke-width="2.5" />
+        <path d="M-12 12 L-5 4 M-12 0 L-5 -8 M-12 -12 L-5 -20" class="ln k-d" stroke-width="1.5" />
+        <path d="M-26 -30 H32" class="ln k-d" stroke-width="3" />
+        <path d="M-8.5 -30 V-40 M-8.5 -40 L-26 -30 M-8.5 -40 L32 -30" class="ln k-f" stroke-width="1" />
+        <rect x="-27" y="-34" width="8" height="8" class="c-f" />
+        <path d="M24 -30 V-9" class="ln k-k" stroke-width="1" />
+        <rect x="18" y="-9" width="12" height="9" class="c-c" />
+        <rect x="-17" y="16" width="17" height="4" class="c-f" />
+      </template>
+      <template v-else-if="d.kind === 'blocks'">
+        <ellipse cx="0" cy="17" rx="28" ry="4" class="c-shadow" />
+        <rect x="-26" y="0" width="16" height="16" class="c-c" />
+        <path d="M-26 0 l5 -5 h16 l-5 5z" class="c-w o6" />
+        <path d="M-10 0 l5 -5 v16 l-5 5z" class="c-shadow" />
+        <path d="M-26 0 L-18 -18 L-10 0z" class="c-a" />
+        <rect x="0" y="2" width="16" height="14" class="c-b" />
+        <ellipse cx="8" cy="16" rx="8" ry="3" class="c-b" />
+        <ellipse cx="8" cy="2" rx="8" ry="3" class="c-d" />
+        <circle cx="24" cy="10" r="6" class="c-d" />
+        <circle cx="22" cy="8" r="2" class="c-w o6" />
+      </template>
+      <template v-else-if="d.kind === 'compass'">
+        <path d="M-12 16 A 22 22 0 0 1 22 6" class="ln k-c" stroke-width="2" stroke-dasharray="3 3" />
+        <path d="M0 -16 L-9 16 M0 -16 L11 12" class="ln k-e" stroke-width="3" />
+        <path d="M9.5 8 l4 1.5 -1 5.5z" class="c-d" />
+        <path d="M0 -20 V-27" class="ln k-f" stroke-width="2.5" />
+        <circle cx="0" cy="-18" r="3.5" class="c-f" />
+      </template>
+      <template v-else-if="d.kind === 'setsquare'">
+        <path d="M-20 12 V-20 L14 12z" class="c-b sq" />
+        <path d="M-15 6 V-6 L-3 6z" class="c-g" />
+        <path d="M-20 6 h6 v6" class="ln k-f" stroke-width="1.2" />
+        <rect x="-26" y="13" width="52" height="7" rx="1" class="c-d" />
+        <path d="M-22 13 v3 M-17 13 v2 M-12 13 v3 M-7 13 v2 M-2 13 v3 M3 13 v2 M8 13 v3 M13 13 v2 M18 13 v3" class="ln k-f" stroke-width="1" />
+      </template>
+      <template v-else-if="d.kind === 'cone'">
+        <path d="M-12 14 h24" class="ln k-f" stroke-width="3" />
+        <path d="M-8 13 L-2 -14 h4 L8 13z" class="c-c" />
+        <path d="M-5.3 1 h10.6 l-1.1 -5 h-8.4z" class="c-w" />
+      </template>
+      <template v-else-if="d.kind === 'protractor'">
+        <path d="M-22 12 A22 22 0 0 1 22 12z" class="c-b sq" />
+        <path :d="PROT_TICKS" transform="translate(0 12)" class="ln k-f" stroke-width="1" />
+        <path d="M-8 12 A8 8 0 0 1 8 12" class="ln k-f" stroke-width="1" />
+        <path d="M0 12 L15 -4" class="ln k-c" stroke-width="2" />
+        <circle cx="0" cy="12" r="1.8" class="c-c" />
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -383,6 +480,9 @@ const waveLine = computed(() => {
 .k-f { stroke: var(--sf); }
 .k-w { stroke: var(--sw); }
 .k-k { stroke: var(--sk); }
+.k-d { stroke: var(--sd); }
+.c-g { fill: var(--sg, var(--sw)); }
+.sq { stroke: var(--sf); stroke-width: 1.5; }
 .k-foam { stroke: var(--foam); }
 .k-weed { stroke: var(--weed); }
 .slice { stroke: var(--se); stroke-width: 1.2; }
@@ -408,7 +508,22 @@ const waveLine = computed(() => {
   fill: var(--sf);
 }
 .txt.zero {
-  font-size: 15px;
+  font-size: 13px;
+}
+/* Depth ruler: labels right-aligned left of the line (never under the node labels, cycle 10). */
+.t-ruler {
+  text-anchor: end;
+  font-size: 11px;
+}
+.t-xs {
+  text-anchor: middle;
+  font: italic 900 9px var(--font-num);
+  fill: #ffffff;
+}
+.t-box {
+  text-anchor: middle;
+  font: italic 900 15px var(--font-num);
+  fill: var(--sw);
 }
 .night-only {
   display: none;
@@ -455,6 +570,14 @@ const waveLine = computed(() => {
   --water: #5fb2e8; --foam: rgba(255, 255, 255, 0.9); --sk: #1f2a55;
   --pad: #d6dbee; --pad-line: #aab3d6;
 }
+.sc-workshop {
+  --sa: #6c8cd5; --sb: #f3dcb4; --sc: #ff7a59; --sd: #ffc94a; --se: #c8915a; --sf: #7a5232;
+  --pad: #f0d9b5; --pad-line: #d3ac78;
+}
+.sc-builder {
+  --sa: #5aa9e6; --sb: #bfe0f7; --sc: #ff6b4a; --sd: #ffc226; --se: #8e9ab0; --sf: #44506a; --sg: #e6f2fc;
+  --pad: #ffffff; --pad-line: #9cc6ea;
+}
 .sc-generic {
   --sa: var(--w-main); --sb: var(--w-soft); --sc: var(--c-pink); --sd: var(--c-yellow); --se: #c9c3d8; --sf: #9a93b2;
   --pad: var(--w-soft); --pad-line: var(--w-main);
@@ -495,6 +618,14 @@ const waveLine = computed(() => {
   --water: #13335c; --sk: #e9e6ff;
   --pad: #3a3f66; --pad-line: #565c8a;
 }
+:root[data-theme='dark'] .sc-workshop {
+  --sa: #5a74b8; --sb: #6a5238; --sc: #d9643f; --sd: #e0b040; --se: #9a7048; --sf: #5a3d22;
+  --pad: #3e3224; --pad-line: #5e4a32;
+}
+:root[data-theme='dark'] .sc-builder {
+  --sa: #3d7fbf; --sb: #2c4d78; --sc: #e0603f; --sd: #e0b040; --se: #8792ad; --sf: #2a3550; --sg: #13294a;
+  --pad: #1e3558; --pad-line: #3d6596;
+}
 :root[data-theme='dark'] .sc-generic {
   --se: #5d587e; --sf: #423d63;
 }
@@ -520,6 +651,16 @@ const waveLine = computed(() => {
   .twinkle {
     transform-box: fill-box;
     transform-origin: 50% 100%;
+  }
+  .spin,
+  .spin-rev {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: spin 14s linear infinite;
+  }
+  .spin-rev {
+    animation-direction: reverse;
+    animation-duration: 9s;
   }
   .sway {
     animation: sway 4.5s ease-in-out infinite alternate;
@@ -549,6 +690,9 @@ const waveLine = computed(() => {
 @keyframes drift {
   from { transform: translateX(-6px); }
   to { transform: translateX(6px); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 @keyframes twinkle {
   from { opacity: 0.25; }

@@ -76,6 +76,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[
             [
@@ -183,6 +184,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Trick for × 9: multiply by 10 and take one group away: 9 × 6 = 60 − 6 = 54.",
@@ -261,6 +263,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "One fact gives you three more: if 6 × 7 = 42, then 7 × 6 = 42, 42 ÷ 6 = 7 and 42 ÷ 7 = 6.",
@@ -366,6 +369,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Estimate first: 47 × 3 is close to 50 × 3 = 150, so 141 makes sense.",
@@ -486,6 +490,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "The remainder is always smaller than the divisor. If it isn't, the divisor fits once more.",

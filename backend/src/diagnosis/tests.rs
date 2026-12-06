@@ -12,6 +12,8 @@ fn view<'a>(key: &'a str, q: &'a Question) -> QuestionView<'a> {
         input: q.input,
         lowest_terms: q.lowest_terms,
         choices: q.choices.as_deref(),
+        figure: q.figure.as_ref(),
+        tolerance: q.tolerance.as_deref(),
     }
 }
 
@@ -28,8 +30,15 @@ fn sessions(key: &str, seeds: u64) -> Vec<Question> {
 fn every_generated_question_parses_back_to_its_answer() {
     for key in GENERATOR_KEYS {
         for q in sessions(key, 150) {
-            let p = problem::parse(key, &q.expression, &q.prompt.en)
+            let p = problem::parse_full(key, &q.expression, &q.prompt.en, q.figure.as_ref())
                 .unwrap_or_else(|| panic!("{key}: cannot parse {:?}", q.expression));
+            // The parsed tolerance is the stored one (choices are matched exactly: none).
+            assert_eq!(
+                p.tolerance().map(ds).filter(|_| q.input != Input::Choice),
+                q.tolerance.clone(),
+                "{key}: {:?} tolerance",
+                q.expression
+            );
             let a = p
                 .answer()
                 .unwrap_or_else(|| panic!("{key}: no answer {p:?}"));
@@ -76,6 +85,8 @@ fn case(
             input,
             lowest_terms: lowest,
             choices: (input == Input::Choice).then_some(&choices[..]),
+            figure: None,
+            tolerance: None,
         },
         given,
     )
@@ -890,6 +901,15 @@ fn constructed_wrong_answers_get_the_expected_code() {
         .iter()
         .map(|c| c.6)
         .chain(["halved_instead_of_root", "not_lowest_terms"])
+        // Worlds 7–8: world_7_constructed_cases and world_8_constructed_cases.
+        .chain(
+            super::CODES[super::CODES
+                .iter()
+                .position(|c| *c == "juxtaposed_digits")
+                .unwrap()..]
+                .iter()
+                .copied(),
+        )
         .collect();
     for c in super::CODES {
         assert!(covered.contains(c), "no constructed case for {c}");
@@ -907,6 +927,8 @@ fn constructed_wrong_answers_get_the_expected_code() {
         input: Input::Choice,
         lowest_terms: false,
         choices: Some(&choices),
+        figure: None,
+        tolerance: None,
     };
     assert_eq!(
         diagnose(&v, "10 < √20 < 11").unwrap().code,
@@ -1053,7 +1075,10 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
         (Some(g), Some(a)) if g.den == 1 && a.den == 1 => Some(g.num - a.num),
         _ => None,
     };
-    let p = problem::parse(key, &q.expression, &q.prompt.en).unwrap();
+    let p = problem::parse_full(key, &q.expression, &q.prompt.en, q.figure.as_ref()).unwrap();
+    if let Some(ok) = plausible_w78(&p, given, gv, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -1191,6 +1216,7 @@ fn sweep_random_wrong_answers() {
                     ));
                 }
                 tries.push(format!("−{base}"));
+                tries.extend(geometry_tries(&q, &mut rng));
             }
             for g in tries {
                 if let Some(d) = diagnose(&v, &g) {
@@ -1697,4 +1723,851 @@ fn compare_fractions_does_not_convert_a_fraction_to_itself() {
         assert!(t.contains("4/5 = 12/15"), "{t}");
     }
     no_repeated_equation(&d.message);
+}
+
+// ------------------------------------------------------------------ cycle 10: worlds 7–8
+
+/// The documented school value of π (3.14), written so clippy accepts it.
+const ROUGH_PI: f64 = 314.0 / 100.0;
+
+/// A world 8 constructed case: key, expression, prompt, answer, input, figure, given, code.
+type GeoCase = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Input,
+    crate::figure::Figure,
+    &'static str,
+    &'static str,
+);
+
+/// Extra wrong answers for the geometry questions: π-multiples of the circle's numbers and
+/// rounded square roots, so the decimal mistakes are tried too.
+fn geometry_tries(q: &Question, rng: &mut StdRng) -> Vec<String> {
+    let mut out = Vec::new();
+    match &q.figure {
+        Some(crate::figure::Figure::Circle { r, .. }) => {
+            for k in [*r, 2 * r, 4 * r, r * r, 4 * r * r, 2 * r * r] {
+                out.push(k.to_string());
+                out.push(format!("{:.1}", ROUGH_PI * k as f64));
+                out.push(format!("{:.2}", ROUGH_PI * k as f64));
+            }
+        }
+        Some(crate::figure::Figure::Triangle { .. }) => {
+            for _ in 0..15 {
+                out.push(format!("{:.1}", (rng.gen_range(2..700) as f64).sqrt()));
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// `a` within `t` of `b` (floating point, for the independent checks).
+fn near(a: f64, b: f64, t: f64) -> bool {
+    (a - b).abs() <= t + 1e-9
+}
+
+/// `k` written as a π-multiple (`"16π"`) or, as a number, an approximation of `π·k` in the
+/// documented rounding (3.14·k to 1 dp, or the true π·k).
+fn is_pi_multiple(given: &str, g: Option<f64>, k: i64) -> bool {
+    if let Some(m) = given.strip_suffix('π') {
+        return m.trim().parse::<i64>() == Ok(k);
+    }
+    let Some(g) = g else { return false };
+    let k = k as f64;
+    let r1 = |v: f64| (v * 10.0).round() / 10.0;
+    let (rough, exact) = (r1(ROUGH_PI * k), r1(std::f64::consts::PI * k));
+    let t = (exact - rough).abs().max(0.05);
+    near(g, rough, t) || near(g, ROUGH_PI * k, 0.051) || near(g, std::f64::consts::PI * k, 0.051)
+}
+
+/// Value of an expression in x where `kx` is read as the digits `k` and `x` side by side.
+fn juxtaposed(expr: &str, x: i64) -> Option<Ratio> {
+    let mut s = String::new();
+    let mut prev = ' ';
+    for c in expr.chars() {
+        if c == 'x' {
+            if !prev.is_ascii_digit() {
+                // A plain x keeps its value: only `kx` is mis-read.
+                s.push_str(&super::par(x));
+            } else {
+                s.push_str(&x.to_string());
+            }
+        } else {
+            s.push(c);
+        }
+        prev = c;
+    }
+    eval::eval(&s)
+}
+
+/// Independent checks for worlds 7–8: is the claimed mistake really what produces `given`?
+/// `None` for codes judged by the generic rules (off by ten, wrong sign, …).
+fn plausible_w78(p: &Problem, given: &str, gv: Option<Ratio>, code: &str) -> Option<bool> {
+    use crate::diagnosis::algebra::{lin, terms, value_at, Lin};
+    use crate::figure::AngleKind;
+    let gf = gv.map(|r| r.num as f64 / r.den as f64);
+    let is = |v: i64| gv == Some(eval::int(v));
+    let isr = |v: Option<Ratio>| v.is_some() && gv == v;
+    let r = |a: i64, b: i64| problem::q(a, b);
+    Some(match p {
+        Problem::Evaluate { x, expr } => match code {
+            "juxtaposed_digits" => *x > 0 && isr(juxtaposed(expr, *x)),
+            "multiplied_base_exponent" => {
+                expr.contains('^') && isr(value_at(&expr.replace('^', " × "), *x))
+            }
+            "squared_negative" => *x < 0 && isr(value_at(&expr.replace("x^2", "(0 − x × x)"), *x)),
+            "ignored_brackets" => {
+                let tokens = problem::ops_tokens(&crate::diagnosis::algebra::substitute(expr, *x)?);
+                let a = tokens.and_then(|t| eval::eval_tokens(&t, eval::Mode::IgnoreBrackets));
+                let b = terms(expr, true)
+                    .and_then(|t| Lin::of(&t))
+                    .and_then(|l| eval::add(eval::mul(l.a, eval::int(*x))?, l.b));
+                isr(a) || isr(b)
+            }
+            "ignored_sign" => *x < 0 && isr(value_at(expr, -x)),
+            _ => return None,
+        },
+        Problem::LikeTerms { lhs, ask_x } => {
+            let ts = terms(lhs, false)?;
+            let part = |t: &&crate::diagnosis::algebra::Term| t.x == *ask_x;
+            match code {
+                "combined_unlike_terms" => {
+                    let all = ts
+                        .iter()
+                        .try_fold(eval::int(0), |a, t| eval::add(a, t.coef));
+                    isr(all)
+                }
+                "ignored_sign" => {
+                    let abs = ts.iter().filter(part).try_fold(eval::int(0), |a, t| {
+                        eval::add(a, eval::int((t.coef.num as i64).abs()))
+                    });
+                    isr(abs)
+                }
+                "ignored_brackets" => {
+                    let l = Lin::of(&terms(lhs, true)?)?;
+                    isr(Some(if *ask_x { l.a } else { l.b }))
+                }
+                _ => return None,
+            }
+        }
+        Problem::LikeChoice(lhs) => {
+            let right = lin(lhs)?;
+            let g = lin(given)?;
+            g != right
+                && match code {
+                    "combined_unlike_terms" => {
+                        g.a == eval::int(0)
+                            || g.b == eval::int(0)
+                            || g.a == eval::add(right.a, right.b)?
+                    }
+                    "ignored_sign" | "wrong_sign" | "ignored_brackets" => true,
+                    _ => return None,
+                }
+        }
+        Problem::Equation { lhs, rhs } => {
+            let (l, rr) = (lin(lhs)?, lin(rhs)?);
+            let a = eval::sub(l.a, rr.a)?; // x coefficient after collecting
+            let c = eval::sub(rr.b, l.b)?; // number side after collecting
+            let s = eval::div(c, a)?;
+            let one = eval::int(1);
+            let mut plus_b = eval::add(rr.b, l.b)?;
+            let mut plus_x = eval::add(l.a, rr.a)?;
+            // x collected on the right (`40 = 3x + 13`, or the larger x term on the right):
+            // the same steps with the sides swapped.
+            let zero = eval::int(0);
+            let swapped = l.a == zero || (rr.a != zero && l.a.num * rr.a.den < rr.a.num * l.a.den);
+            let (a, c) = if swapped {
+                plus_b = eval::neg(plus_b);
+                plus_x = eval::neg(plus_x);
+                (eval::neg(a), eval::neg(c))
+            } else {
+                (a, c)
+            };
+            match code {
+                "moved_without_sign_change" => {
+                    isr(eval::div(plus_b, a))
+                        || isr(eval::div(c, plus_x))
+                        || isr(eval::div(plus_b, plus_x))
+                }
+                // x side not divided: ±(coefficient × solution), the number side as collected.
+                "divided_one_side" => isr(eval::mul(s, a)),
+                "wrong_operation" => [
+                    eval::sub(c, a),
+                    eval::add(c, a),
+                    eval::mul(c, a),
+                    eval::div(one, a).and_then(|ia| eval::sub(c, ia)),
+                    eval::div(one, a).and_then(|ia| eval::add(c, ia)),
+                    eval::div(c, eval::div(one, a)?),
+                ]
+                .into_iter()
+                .any(isr),
+                "fraction_inverted" => isr(eval::div(one, s)),
+                "ignored_brackets" => {
+                    let l2 = Lin::of(&terms(lhs, true)?)?;
+                    let r2 = Lin::of(&terms(rhs, true)?)?;
+                    isr(eval::div(eval::sub(r2.b, l2.b)?, eval::sub(l2.a, r2.a)?))
+                }
+                _ => return None,
+            }
+        }
+        Problem::RectPerimeter { w, h, lw, lh, .. } => match code {
+            "perimeter_area_confused" => is(w * h),
+            "two_sides_only" => is(w + h),
+            "unit_confusion" => {
+                let both = eval::mul(eval::add(*lw, *lh)?, eval::int(2));
+                let tenfold = lw.den == 10 && is(2 * (lw.num as i64 + h));
+                isr(both) || tenfold
+            }
+            _ => return None,
+        },
+        Problem::LPerimeter { w, h, cw, ch } => match code {
+            "missing_sides" => is(w + h + cw + ch) || is(2 * (w + h) - cw - ch),
+            "perimeter_area_confused" => is(w * h - cw * ch),
+            _ => return None,
+        },
+        Problem::RectArea { w, h, .. } => match code {
+            "perimeter_area_confused" => is(2 * (w + h)),
+            "wrong_operation" => is(w + h),
+            _ => return None,
+        },
+        Problem::TriArea {
+            base,
+            height,
+            slant,
+        } => match code {
+            "forgot_to_halve" => is(base * height),
+            "used_slant_side" => slant.is_some_and(|s| s != *height && isr(Some(r(base * s, 2)))),
+            _ => return None,
+        },
+        Problem::LArea { w, h, cw, ch } => match code {
+            "forgot_cut_out" => is(w * h) || is(w * h + cw * ch),
+            "perimeter_area_confused" => is(2 * (w + h)),
+            _ => return None,
+        },
+        Problem::MissingSide {
+            total,
+            perimeter,
+            square,
+            other,
+        } => match code {
+            "two_sides_only" => {
+                *perimeter && (isr(Some(r(*total, 2))) || (!square && is(total - other)))
+            }
+            "wrong_operation" => !perimeter && is(total - other),
+            _ => return None,
+        },
+        Problem::Circle {
+            r: rad,
+            d_shown,
+            area,
+            ..
+        } => {
+            let (rad, d) = (*rad, 2 * rad);
+            match code {
+                "diameter_for_radius" => {
+                    *d_shown && is_pi_multiple(given, gf, if *area { d * d } else { 2 * d })
+                }
+                "radius_for_diameter" => !area && !d_shown && is_pi_multiple(given, gf, rad),
+                "area_circumference_confused" => {
+                    is_pi_multiple(given, gf, if *area { 2 * rad } else { rad * rad })
+                }
+                "forgot_pi" => {
+                    let k = if *area { rad * rad } else { d };
+                    gf.is_some_and(|g| near(g, k as f64, 0.05)) || given.trim() == k.to_string()
+                }
+                _ => return None,
+            }
+        }
+        Problem::Angle {
+            kind,
+            known,
+            opposite,
+        } => {
+            let sum: i64 = known.iter().sum();
+            match code {
+                "wrong_angle_total" => match kind {
+                    AngleKind::Straight | AngleKind::Triangle => is(360 - sum),
+                    AngleKind::Point => is(180 - sum),
+                    AngleKind::Vertical => false,
+                },
+                "opposite_adjacent_confused" => {
+                    *kind == AngleKind::Vertical
+                        && if *opposite {
+                            is(180 - known[0])
+                        } else {
+                            is(known[0])
+                        }
+                }
+                _ => return None,
+            }
+        }
+        Problem::Pyth { a, b, hyp_asked } => match code {
+            "added_legs" => *hyp_asked && is(a + b),
+            "forgot_square_root" => is(if *hyp_asked {
+                a * a + b * b
+            } else {
+                a * a - b * b
+            }),
+            "added_squares_for_leg" => {
+                !hyp_asked
+                    && gf.is_some_and(|g| {
+                        let root = ((a * a + b * b) as f64).sqrt();
+                        near(g, (root * 10.0).round() / 10.0, 0.05) || near(g, root, 0.051)
+                    })
+            }
+            _ => return None,
+        },
+        Problem::Volume { l, w, h } => match code {
+            "multiplied_base_exponent" => l == w && w == h && is(3 * l),
+            "forgot_dimension" => is(l * w) || is(l * h) || is(w * h),
+            "wrong_operation" => is(l + w + h),
+            _ => return None,
+        },
+        Problem::VolumeMissing { v, p: a, q: b } => match code {
+            "forgot_dimension" => isr(Some(r(*v, *a))) || isr(Some(r(*v, *b))),
+            "wrong_operation" => is(v - a * b),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// A world 8 case: the question with its figure.
+fn geo_code(
+    key: &str,
+    expr: &str,
+    prompt: &str,
+    answer: &str,
+    input: Input,
+    fig: crate::figure::Figure,
+    given: &str,
+) -> Option<&'static str> {
+    let p = problem::parse_full(key, expr, prompt, Some(&fig))?;
+    let tol = p.tolerance().map(ds);
+    let choices: Vec<String> = Vec::new();
+    diagnose(
+        &QuestionView {
+            skill_key: key,
+            expression: expr,
+            prompt_en: prompt,
+            answer,
+            input,
+            lowest_terms: false,
+            choices: (input == Input::Choice).then_some(&choices[..]),
+            figure: Some(&fig),
+            tolerance: tol.as_deref(),
+        },
+        given,
+    )
+    .map(|d| d.code)
+}
+
+#[test]
+fn world_7_constructed_cases() {
+    use Input::*;
+    let cases: &[(&str, &str, &str, &str, &str)] = &[
+        (
+            "evaluate_expressions",
+            "x = 3 → 4x − 5 = ?",
+            "7",
+            "38",
+            "juxtaposed_digits",
+        ),
+        (
+            "evaluate_expressions",
+            "x = 3 → x^2 + 1 = ?",
+            "10",
+            "7",
+            "multiplied_base_exponent",
+        ),
+        (
+            "evaluate_expressions",
+            "x = −3 → x^2 + 1 = ?",
+            "10",
+            "−8",
+            "squared_negative",
+        ),
+        (
+            "evaluate_expressions",
+            "x = 4 → 3(x + 7) = ?",
+            "33",
+            "19",
+            "ignored_brackets",
+        ),
+        (
+            "simplify_like_terms",
+            "3x + 5 + 4x = ?x + 5",
+            "7",
+            "12",
+            "combined_unlike_terms",
+        ),
+        (
+            "simplify_like_terms",
+            "4x − 6x = ?x",
+            "-2",
+            "10",
+            "ignored_sign",
+        ),
+        (
+            "one_step_equations",
+            "x + 7 = 12",
+            "5",
+            "19",
+            "moved_without_sign_change",
+        ),
+        (
+            "one_step_equations",
+            "3x = 21",
+            "7",
+            "18",
+            "wrong_operation",
+        ),
+        (
+            "one_step_equations",
+            "x/4 = 5",
+            "20",
+            "1.25",
+            "wrong_operation",
+        ),
+        (
+            "two_step_equations",
+            "2x + 3 = 11",
+            "4",
+            "8",
+            "divided_one_side",
+        ),
+        (
+            "two_step_equations",
+            "2x + 3 = 11",
+            "4",
+            "7",
+            "moved_without_sign_change",
+        ),
+        (
+            "two_step_equations",
+            "3(x − 2) = 12",
+            "6",
+            "14/3",
+            "ignored_brackets",
+        ),
+        (
+            "equations_negatives_fractions",
+            "4x = 6",
+            "3/2",
+            "2/3",
+            "fraction_inverted",
+        ),
+        (
+            "equations_negatives_fractions",
+            "5x + 2 = 2x − 7",
+            "-3",
+            "3",
+            "wrong_sign",
+        ),
+    ];
+    for (key, expr, answer, given, want) in cases {
+        let input = if answer.contains('/') {
+            Fraction
+        } else {
+            Integer
+        };
+        let got = code(key, expr, "", answer, input, given);
+        assert_eq!(got, Some(*want), "{key} {expr} answered {given}");
+        // And the independent check agrees.
+        let p = problem::parse(key, expr, "").unwrap();
+        if let Some(ok) = plausible_w78(&p, given, problem::given_value(given), want) {
+            assert!(ok, "{key} {expr} {given}: not plausible");
+        }
+    }
+    // The right answer in another form is never a mistake.
+    assert_eq!(
+        code(
+            "equations_negatives_fractions",
+            "4x = 6",
+            "",
+            "3/2",
+            Fraction,
+            "6/4"
+        ),
+        None
+    );
+    assert_eq!(
+        code(
+            "equations_negatives_fractions",
+            "4x = 6",
+            "",
+            "3/2",
+            Fraction,
+            "1.5"
+        ),
+        None
+    );
+}
+
+#[test]
+fn world_8_constructed_cases() {
+    use crate::figure::{labels, AngleKind, Figure, Position};
+    use Input::*;
+    let rect = |w: i64, h: i64, lw: &str, lh: &str| Figure::Rect {
+        w,
+        h,
+        equal_sides: false,
+        highlight: None,
+        labels: labels([("w", lw.into()), ("h", lh.into())]),
+    };
+    let circle = |r: i64, key: &str, label: &str| Figure::Circle {
+        r,
+        highlight: None,
+        labels: labels([(key, label.into())]),
+    };
+    let lshape = || Figure::Lshape {
+        w: 10,
+        h: 8,
+        cut_w: 4,
+        cut_h: 3,
+        highlight: None,
+        labels: labels([
+            ("bottom", "10 cm".into()),
+            ("left", "8 cm".into()),
+            ("step_h", "4 cm".into()),
+            ("step_v", "3 cm".into()),
+        ]),
+    };
+    let tri_h = Figure::Triangle {
+        points: [[0.0, 0.0], [12.0, 0.0], [8.0, 6.0]],
+        right_angle: None,
+        height: true,
+        highlight: None,
+        labels: labels([
+            ("AB", "12 cm".into()),
+            ("h", "6 cm".into()),
+            ("CA", "10 cm".into()),
+        ]),
+    };
+    let pyth = |ab: &str, ca: &str, bc: &str| Figure::Triangle {
+        points: [[0.0, 0.0], [8.0, 0.0], [0.0, 6.0]],
+        right_angle: Some("A".into()),
+        height: false,
+        highlight: None,
+        labels: labels([("AB", ab.into()), ("CA", ca.into()), ("BC", bc.into())]),
+    };
+    let angles = |kind, known: Vec<i64>, position| Figure::Angles {
+        kind,
+        known,
+        unknown: "x".into(),
+        position,
+    };
+    let cuboid = |l, w, h, ll: &str, lw: &str, lh: &str| Figure::Cuboid {
+        l,
+        w,
+        h,
+        labels: labels([("l", ll.into()), ("w", lw.into()), ("h", lh.into())]),
+    };
+    let circ_area = "Find the area of the circle. Use π ≈ 3.14 and round to 1 decimal place.";
+    let circ_len = "Find the circumference. Use π ≈ 3.14 and round to 1 decimal place.";
+    let cases: Vec<GeoCase> = vec![
+        (
+            "perimeter",
+            "P = ?",
+            "",
+            "26",
+            Integer,
+            rect(8, 5, "8 cm", "5 cm"),
+            "40",
+            "perimeter_area_confused",
+        ),
+        (
+            "perimeter",
+            "P = ?",
+            "",
+            "26",
+            Integer,
+            rect(8, 5, "8 cm", "5 cm"),
+            "13",
+            "two_sides_only",
+        ),
+        (
+            "perimeter",
+            "P = ?",
+            "",
+            "26",
+            Integer,
+            rect(8, 5, "8 cm", "5 cm"),
+            "36",
+            "off_by_ten",
+        ),
+        (
+            "perimeter",
+            "P = ?",
+            "",
+            "340",
+            Integer,
+            rect(120, 50, "1.2 m", "50 cm"),
+            "102.4",
+            "unit_confusion",
+        ),
+        (
+            "perimeter",
+            "P = ?",
+            "",
+            "36",
+            Integer,
+            lshape(),
+            "25",
+            "missing_sides",
+        ),
+        (
+            "perimeter",
+            "P = 36 cm, x = ?",
+            "",
+            "13",
+            Integer,
+            rect(13, 5, "x", "5 cm"),
+            "31",
+            "two_sides_only",
+        ),
+        (
+            "area_rect_triangle",
+            "A = ?",
+            "",
+            "40",
+            Integer,
+            rect(8, 5, "8 cm", "5 cm"),
+            "26",
+            "perimeter_area_confused",
+        ),
+        (
+            "area_rect_triangle",
+            "A = ?",
+            "",
+            "40",
+            Integer,
+            rect(8, 5, "8 cm", "5 cm"),
+            "13",
+            "wrong_operation",
+        ),
+        (
+            "area_rect_triangle",
+            "A = ?",
+            "",
+            "36",
+            Integer,
+            tri_h.clone(),
+            "72",
+            "forgot_to_halve",
+        ),
+        (
+            "area_rect_triangle",
+            "A = ?",
+            "",
+            "36",
+            Integer,
+            tri_h,
+            "60",
+            "used_slant_side",
+        ),
+        (
+            "area_rect_triangle",
+            "A = ?",
+            "",
+            "68",
+            Integer,
+            lshape(),
+            "80",
+            "forgot_cut_out",
+        ),
+        (
+            "area_circle_circumference",
+            "A = ?",
+            circ_area,
+            "50.2",
+            Decimal,
+            circle(4, "d", "8 cm"),
+            "201",
+            "diameter_for_radius",
+        ),
+        (
+            "area_circle_circumference",
+            "C = ?",
+            circ_len,
+            "25.1",
+            Decimal,
+            circle(4, "r", "4 cm"),
+            "12.6",
+            "radius_for_diameter",
+        ),
+        (
+            "area_circle_circumference",
+            "A = ?",
+            circ_area,
+            "50.2",
+            Decimal,
+            circle(4, "r", "4 cm"),
+            "25.1",
+            "area_circumference_confused",
+        ),
+        (
+            "area_circle_circumference",
+            "A = ?",
+            circ_area,
+            "50.2",
+            Decimal,
+            circle(4, "r", "4 cm"),
+            "16",
+            "forgot_pi",
+        ),
+        (
+            "angles",
+            "x = ?",
+            "",
+            "50",
+            Integer,
+            angles(AngleKind::Straight, vec![130], None),
+            "230",
+            "wrong_angle_total",
+        ),
+        (
+            "angles",
+            "x = ?",
+            "",
+            "70",
+            Integer,
+            angles(AngleKind::Vertical, vec![70], Some(Position::Opposite)),
+            "110",
+            "opposite_adjacent_confused",
+        ),
+        (
+            "pythagoras",
+            "x = ?",
+            "",
+            "10",
+            Integer,
+            pyth("8 cm", "6 cm", "x"),
+            "14",
+            "added_legs",
+        ),
+        (
+            "pythagoras",
+            "x = ?",
+            "",
+            "10",
+            Integer,
+            pyth("8 cm", "6 cm", "x"),
+            "100",
+            "forgot_square_root",
+        ),
+        (
+            "pythagoras",
+            "x = ?",
+            "",
+            "8",
+            Integer,
+            pyth("x", "6 cm", "10 cm"),
+            "11.7",
+            "added_squares_for_leg",
+        ),
+        (
+            "volume_cuboid",
+            "V = ?",
+            "",
+            "64",
+            Integer,
+            cuboid(4, 4, 4, "4 cm", "4 cm", "4 cm"),
+            "12",
+            "multiplied_base_exponent",
+        ),
+        (
+            "volume_cuboid",
+            "V = ?",
+            "",
+            "72",
+            Integer,
+            cuboid(6, 4, 3, "6 cm", "4 cm", "3 cm"),
+            "24",
+            "forgot_dimension",
+        ),
+        (
+            "volume_cuboid",
+            "V = ?",
+            "",
+            "72",
+            Integer,
+            cuboid(6, 4, 3, "6 cm", "4 cm", "3 cm"),
+            "13",
+            "wrong_operation",
+        ),
+    ];
+    let mut covered: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    for (key, expr, prompt, answer, input, fig, given, want) in cases {
+        let p = problem::parse_full(key, expr, prompt, Some(&fig))
+            .unwrap_or_else(|| panic!("{key} {expr}: does not parse"));
+        assert!(
+            answers_match(answer, &p.answer().unwrap().to_answer_string())
+                || p.tolerance().is_some(),
+            "{key} {expr}: answer {answer}"
+        );
+        let got = geo_code(key, expr, prompt, answer, input, fig, given);
+        assert_eq!(got, Some(want), "{key} {expr} answered {given}");
+        if let Some(ok) = plausible_w78(&p, given, problem::given_value(given), want) {
+            assert!(ok, "{key} {expr} {given}: not plausible");
+        }
+        covered.insert(want);
+    }
+    // Close enough to the rounded answer is right; a clearly wrong one is not.
+    let c = || circle(4, "r", "4 cm");
+    assert_eq!(
+        geo_code(
+            "area_circle_circumference",
+            "A = ?",
+            circ_area,
+            "50.2",
+            Decimal,
+            c(),
+            "50.3"
+        ),
+        None
+    );
+    assert_eq!(
+        geo_code(
+            "area_circle_circumference",
+            "A = ?",
+            circ_area,
+            "50.2",
+            Decimal,
+            c(),
+            "50.24"
+        ),
+        None
+    );
+    let p =
+        problem::parse_full("pythagoras", "x = ?", "", Some(&pyth("6 cm", "4 cm", "x"))).unwrap();
+    assert!(answers_match(
+        "7.2",
+        &p.answer().unwrap().to_answer_string()
+    ));
+    // Every new geometry code has a constructed case.
+    for c in [
+        "perimeter_area_confused",
+        "two_sides_only",
+        "missing_sides",
+        "unit_confusion",
+        "forgot_to_halve",
+        "used_slant_side",
+        "forgot_cut_out",
+        "diameter_for_radius",
+        "radius_for_diameter",
+        "area_circumference_confused",
+        "forgot_pi",
+        "wrong_angle_total",
+        "opposite_adjacent_confused",
+        "added_legs",
+        "forgot_square_root",
+        "added_squares_for_leg",
+        "forgot_dimension",
+    ] {
+        assert!(covered.contains(c), "no constructed case for {c}");
+    }
 }

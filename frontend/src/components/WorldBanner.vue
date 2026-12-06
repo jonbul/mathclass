@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapScene } from '@/utils/worlds'
-import { slicePath } from '@/utils/scenery'
+import { gearPath, slicePath } from '@/utils/scenery'
 
 /**
  * Header banner of a world (cycle 9): a small landscape strip that says where you are before the
@@ -8,6 +8,8 @@ import { slicePath } from '@/utils/scenery'
  */
 defineProps<{ scene: MapScene }>()
 const PIZZA = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 15))
+const GEAR = gearPath(10, 15, 11)
+const GEAR_SMALL = gearPath(7, 9, 6.5)
 </script>
 
 <template>
@@ -120,6 +122,70 @@ const PIZZA = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 15))
       <g transform="translate(240 66)"><path d="M-10 0 q8 -8 16 0 q-8 8 -16 0z M6 0 l6 -5 v10z" class="d" /></g>
     </template>
 
+    <template v-else-if="scene === 'workshop'">
+      <!-- puzzle workshop: shelf of x-boxes, gears on the wall, a balanced scale on the floor -->
+      <rect y="58" width="400" height="18" class="e" />
+      <path d="M0 64 H400 M70 58 v6 M170 64 v12 M290 58 v6 M360 64 v12" class="ln f" stroke-width="1.5" />
+      <rect x="18" y="30" width="96" height="4" rx="1" class="f" />
+      <g v-for="(lbl, i) in ['x', '?', 'y']" :key="i" :transform="`translate(${34 + i * 32} 30)`">
+        <rect x="-11" y="-20" width="22" height="20" rx="2" :class="i === 1 ? 'c' : 'e'" />
+        <text x="0" y="-5" class="lbl">{{ lbl }}</text>
+      </g>
+      <g transform="translate(300 28)"><path :d="GEAR" class="a" /><circle r="5" class="w" /></g>
+      <g transform="translate(324 46)"><path :d="GEAR_SMALL" class="d" /><circle r="3" class="w" /></g>
+      <g transform="translate(200 58)">
+        <path d="M-16 0 h32 l-5 -6 h-22z" class="f" />
+        <rect x="-2" y="-40" width="4" height="36" class="f" />
+        <rect x="-44" y="-44" width="88" height="5" rx="2.5" class="e" />
+        <path d="M-5 -39 l5 -7 5 7z" class="d" />
+        <path d="M-34 -41 l-9 18 M-34 -41 l9 18 M34 -41 l-9 18 M34 -41 l9 18" class="ln f" stroke-width="1.2" />
+        <path d="M-46 -23 h24 a12 6 0 0 1 -24 0z M22 -23 h24 a12 6 0 0 1 -24 0z" class="d" />
+        <rect x="-44" y="-36" width="13" height="13" rx="2" class="c" />
+        <text x="-37.5" y="-26" class="lbl lbl-sm">x</text>
+        <circle cx="-26" cy="-27" r="4" class="a" />
+        <circle cx="27" cy="-27" r="4" class="a" />
+        <circle cx="34" cy="-27" r="4" class="a" />
+        <circle cx="41" cy="-27" r="4" class="a" />
+      </g>
+    </template>
+
+    <template v-else-if="scene === 'builder'">
+      <!-- builder's town on blueprint paper: shapes as buildings, a crane, a ruler on the ground -->
+      <path d="M0 20 H400 M0 40 H400 M40 0 V58 M120 0 V58 M200 0 V58 M280 0 V58" class="ln grid" stroke-width="1" />
+      <rect y="58" width="400" height="18" class="e" />
+      <path d="M0 62 H400" class="ln d" stroke-width="5" />
+      <path d="M10 60 v4 M30 60 v3 M50 60 v4 M70 60 v3 M90 60 v4 M110 60 v3 M130 60 v4 M150 60 v3 M170 60 v4 M190 60 v3 M210 60 v4 M230 60 v3 M250 60 v4 M270 60 v3 M290 60 v4 M310 60 v3 M330 60 v4 M350 60 v3 M370 60 v4 M390 60 v3" class="ln f" stroke-width="1" />
+      <g transform="translate(64 58)">
+        <rect x="-22" y="-30" width="44" height="30" class="b" />
+        <path d="M-26 -29 L0 -48 L26 -29z" class="c" />
+        <rect x="-6" y="-14" width="12" height="14" class="f" />
+        <rect x="-17" y="-24" width="8" height="8" class="d lit" />
+        <rect x="9" y="-24" width="8" height="8" class="d lit" />
+      </g>
+      <g transform="translate(150 58)">
+        <rect x="-14" y="-46" width="28" height="46" class="a" />
+        <path d="M-14 -46 l7 -6 h28 l-7 6z" class="w o6" />
+        <path d="M14 -46 l7 -6 v46 l-7 6z" class="f o5" />
+        <rect x="-8" y="-38" width="6" height="6" class="d lit" />
+        <rect x="2" y="-38" width="6" height="6" class="d lit" />
+        <rect x="-8" y="-24" width="6" height="6" class="d lit" />
+        <rect x="2" y="-24" width="6" height="6" class="d lit" />
+      </g>
+      <g transform="translate(240 58)">
+        <rect x="-22" y="-18" width="44" height="18" class="b" />
+        <path d="M-22 -18 A22 22 0 0 1 22 -18z" class="d" />
+        <rect x="-5" y="-12" width="10" height="12" class="f" />
+      </g>
+      <g transform="translate(330 58)">
+        <path d="M-6 0 V-50 M2 0 V-50" class="ln d" stroke-width="3" />
+        <path d="M-6 -8 L2 -16 M-6 -22 L2 -30 M-6 -36 L2 -44" class="ln d" stroke-width="1.5" />
+        <path d="M-30 -50 H44" class="ln d" stroke-width="3.5" />
+        <rect x="-32" y="-55" width="9" height="9" class="f" />
+        <path d="M34 -50 V-28" class="ln k" stroke-width="1" />
+        <path d="M27 -28 h14 l-7 -10z" class="c" />
+      </g>
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -153,6 +219,19 @@ const PIZZA = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 15))
 .ln.a { stroke: var(--sa); }
 .ln.a2 { stroke: var(--sa); }
 .water { fill: var(--water); }
+.ln.d { stroke: var(--sd); }
+.ln.k { stroke: var(--sf); }
+.ln.grid { stroke: var(--grid); }
+.o5 { opacity: 0.5; }
+.o6 { opacity: 0.6; }
+.lbl {
+  fill: #ffffff;
+  text-anchor: middle;
+  font: italic 900 13px var(--font-num);
+}
+.lbl-sm {
+  font-size: 10px;
+}
 .foam { stroke: var(--foam); }
 .sun { fill: #ffd23f; }
 .sun-ray { stroke: #ffc61a; }
@@ -182,6 +261,8 @@ const PIZZA = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 15))
 .bn-bakery { --bsky: #ffe9f0; --sa: #51b8a8; --sb: #ffe7c2; --sc: #ff6b6b; --sd: #ffc94a; --se: #d9a066; --sf: #9a6232; }
 .bn-market { --bsky: #e3f7ec; --sa: #3fa45b; --sb: #ffd9a8; --sc: #ff5470; --sd: #ffc226; --se: #c48c58; --sf: #7d5530; }
 .bn-mountain { --bsky: #dcecff; --sa: #8b93b8; --sb: #b9c0dd; --sc: #ff7a59; --sd: #ffc94a; --se: #f2b880; --sf: #7a5a3a; --water: #5fb2e8; }
+.bn-workshop { --bsky: #fbeedd; --sa: #6c8cd5; --sb: #f3dcb4; --sc: #ff7a59; --sd: #ffc94a; --se: #c8915a; --sf: #7a5232; }
+.bn-builder { --bsky: #e3f1fd; --sa: #5aa9e6; --sb: #ffffff; --sc: #ff6b4a; --sd: #ffc226; --se: #c9d6e6; --sf: #44506a; --grid: rgba(40, 110, 190, 0.18); }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -196,5 +277,7 @@ const PIZZA = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 15))
 :root[data-theme='dark'] .bn-bakery { --bsky: #221636; --sa: #2f7f74; --sb: #5a4636; --sc: #c9545a; --sd: #ffcf5a; --se: #8a6440; --sf: #5e4026; }
 :root[data-theme='dark'] .bn-market { --bsky: #15203a; --sa: #2a7341; --sb: #5a4630; --sc: #d9465f; --se: #7a5636; --sf: #4e3620; }
 :root[data-theme='dark'] .bn-mountain { --bsky: #121a3c; --sa: #4a4f7a; --sb: #5d6390; --sc: #e06a4a; --sd: #e0b040; --se: #9a7250; --sf: #5a4028; --water: #13335c; }
+:root[data-theme='dark'] .bn-workshop { --bsky: #221a2e; --sa: #5a74b8; --sb: #6a5238; --sc: #d9643f; --sd: #e0b040; --se: #6a4e34; --sf: #3e2a18; }
+:root[data-theme='dark'] .bn-builder { --bsky: #0f2240; --sa: #3d7fbf; --sb: #2c4d78; --sc: #e0603f; --sd: #e0b040; --se: #1e3558; --sf: #8792ad; --grid: rgba(120, 180, 255, 0.16); }
 :root[data-theme='dark'] .bn-generic { --bsky: #18163a; }
 </style>

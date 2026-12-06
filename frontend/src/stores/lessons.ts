@@ -62,6 +62,7 @@ export function normalizeLesson(l: Partial<Lesson> | null | undefined, skillId: 
     example: {
       prompt: ex?.prompt ?? null,
       expression: ex?.expression ?? '',
+      figure: ex?.figure ?? null,
       steps: Array.isArray(ex?.steps) ? ex.steps : [],
       answer: ex?.answer ?? '',
     },

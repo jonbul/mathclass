@@ -12,8 +12,11 @@ mod world3;
 mod world4;
 mod world5;
 mod world6;
+mod world7;
+mod world8;
 
 use crate::answer::Input;
+use crate::figure::Figure;
 use crate::l10n::L10n;
 use serde::Serialize;
 
@@ -35,6 +38,8 @@ pub struct ExampleDef {
     pub input: Input,
     pub lowest_terms: bool,
     pub choices: Option<&'static [&'static str]>,
+    /// The example's drawing (world 8).
+    pub figure: Option<fn() -> Figure>,
 }
 
 pub struct LessonDef {
@@ -62,6 +67,8 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world4::LESSONS,
         world5::LESSONS,
         world6::LESSONS,
+        world7::LESSONS,
+        world8::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -81,6 +88,7 @@ pub struct StepOut {
 pub struct ExampleOut {
     prompt: L10n,
     expression: &'static str,
+    figure: Option<Figure>,
     steps: Vec<StepOut>,
     answer: &'static str,
 }
@@ -106,6 +114,7 @@ impl LessonDef {
             example: ExampleOut {
                 prompt: l(&self.example.prompt),
                 expression: self.example.expression,
+                figure: self.example.figure.map(|f| f()),
                 steps: self
                     .example
                     .steps
@@ -126,7 +135,7 @@ impl LessonDef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::answer::check_answer;
+    use crate::answer::check_answer_tol;
     use crate::curriculum::WORLDS;
     use crate::diagnosis::{eval, problem};
     use std::collections::HashSet;
@@ -148,7 +157,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 32);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 43);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -196,10 +205,52 @@ mod tests {
         }
     }
 
-    /// Characters of the documented expression notation.
+    /// Characters of the documented expression notation (with `x`, `π`, `≈` and the
+    /// geometry letters P, A, C, V since cycle 10).
     fn notation_ok(s: &str) -> bool {
         s.chars()
-            .all(|c| c.is_ascii_digit() || " +−×÷=^√%()/.:,?→€■□★<>".contains(c))
+            .all(|c| c.is_ascii_digit() || " +−×÷=^√%()/.:,?→€■□★<>xπ≈PACV".contains(c))
+    }
+
+    /// The value of one side of a step line: plain arithmetic, or an expression in x
+    /// evaluated at `x` (when known). `None` when it is not plain maths.
+    fn side_value(side: &str, x: Option<i64>) -> Option<crate::answer::Ratio> {
+        let side = side.trim();
+        if side.contains('x') {
+            crate::diagnosis::algebra::value_at(side, x?)
+        } else {
+            eval::eval(side)
+        }
+    }
+
+    /// Check a step line of worlds 7–8: `P = …`, `A ≈ …` prefixes dropped, every `=` side
+    /// equal (expressions in x at the example's solution), and every `≈` within 0.05.
+    fn check_w78_line(line: &str, x: Option<i64>) -> Option<bool> {
+        let mut line = line.trim();
+        for p in ["P = ", "A = ", "V = ", "C = ", "A ≈ ", "C ≈ "] {
+            if let Some(rest) = line.strip_prefix(p) {
+                line = rest;
+            }
+        }
+        let mut checked = false;
+        let mut prev: Option<crate::answer::Ratio> = None;
+        for (i, approx) in line.split(" ≈ ").enumerate() {
+            let vals: Option<Vec<_>> = approx.split(" = ").map(|s| side_value(s, x)).collect();
+            let vals = vals?;
+            if vals.windows(2).any(|w| w[0] != w[1]) {
+                return Some(false);
+            }
+            if i > 0 {
+                let a = prev?;
+                let b = vals[0];
+                if !crate::answer::within(a, b, crate::answer::Ratio::new(5, 100).unwrap()) {
+                    return Some(false);
+                }
+            }
+            prev = vals.last().copied();
+            checked = true;
+        }
+        checked.then_some(true)
     }
 
     #[test]
@@ -207,19 +258,22 @@ mod tests {
         for ls in all() {
             let ex = &ls.example;
             assert!(notation_ok(ex.expression), "{}: {}", ls.key, ex.expression);
-            let p = problem::parse(ls.key, ex.expression, ex.prompt[0])
+            let fig = ex.figure.map(|f| f());
+            let p = problem::parse_full(ls.key, ex.expression, ex.prompt[0], fig.as_ref())
                 .unwrap_or_else(|| panic!("{}: example does not parse: {}", ls.key, ex.expression));
             let solved = p.answer().unwrap().to_answer_string();
+            let tol = p.tolerance().map(crate::diagnosis::ds);
             let choices: Option<Vec<String>> = ex
                 .choices
                 .map(|c| c.iter().map(|s| s.to_string()).collect());
             assert_eq!(
-                check_answer(
+                check_answer_tol(
                     ex.input,
                     ex.lowest_terms,
                     &solved,
                     ex.answer,
-                    choices.as_deref()
+                    choices.as_deref(),
+                    tol.as_deref(),
                 ),
                 Ok(true),
                 "{}: example answer {} but the problem gives {solved}",
@@ -241,7 +295,43 @@ mod tests {
     #[test]
     fn step_expressions_are_true_maths() {
         let mut checked = 0;
+        let mut w78 = 0;
+        let new: Vec<&str> = WORLDS[6..]
+            .iter()
+            .flat_map(|w| w.skills.iter().map(|s| s.key))
+            .collect();
         for ls in all() {
+            if new.contains(&ls.key) {
+                // Worlds 7–8: x is the example's answer (equations, angles, Pythagoras), or
+                // any value for identities (like terms are checked at x = 2 and x = 5).
+                let ans = crate::answer::parse_number(ls.example.answer)
+                    .filter(|r| r.den == 1)
+                    .map(|r| r.num as i64);
+                let xs: Vec<Option<i64>> = if ls.key == "simplify_like_terms" {
+                    vec![Some(2), Some(5)]
+                } else {
+                    vec![ans]
+                };
+                for s in ls.example.steps {
+                    let Some(e) = s.expression else { continue };
+                    assert!(
+                        notation_ok(&e.replace(';', ",")),
+                        "{}: bad notation {e:?}",
+                        ls.key
+                    );
+                    assert!(!e.contains('-'), "{}: ASCII minus {e:?}", ls.key);
+                    for part in e.split([';', '→']) {
+                        for x in &xs {
+                            match check_w78_line(part, *x) {
+                                Some(false) => panic!("{}: false maths {part:?}", ls.key),
+                                Some(true) => w78 += 1,
+                                None => {}
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             for s in ls.example.steps {
                 let Some(e) = s.expression else { continue };
                 // ';' separates two lines of maths in one step.
@@ -262,6 +352,7 @@ mod tests {
             }
         }
         assert!(checked >= 60, "only {checked} lines verified");
+        assert!(w78 >= 25, "only {w78} world 7–8 lines verified");
     }
 
     /// Proofreading fixes from QA (cycle 7, round 1) stay fixed.
@@ -319,5 +410,19 @@ mod tests {
         assert!(st.get("expression").is_some());
         assert!(v["tips"].is_array() && v["common_mistakes"].is_array());
         assert_eq!(v.as_object().unwrap().len(), 7);
+        assert!(v["example"]["figure"].is_null());
+        let ls = find("pythagoras").unwrap();
+        let v = serde_json::to_value(ls.to_out(40, L10n::same("T"))).unwrap();
+        assert_eq!(v["example"]["figure"]["type"], "triangle");
+        assert_eq!(v["example"]["figure"]["labels"]["BC"], "x");
+    }
+
+    /// Every world 8 lesson has a figure, worlds 1–7 none.
+    #[test]
+    fn world_8_lessons_have_figures() {
+        for ls in all() {
+            let geometry = WORLDS[7].skills.iter().any(|s| s.key == ls.key);
+            assert_eq!(ls.example.figure.is_some(), geometry, "{}", ls.key);
+        }
     }
 }

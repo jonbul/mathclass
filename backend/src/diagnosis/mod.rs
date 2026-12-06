@@ -7,14 +7,19 @@
 //! is never used, and nothing is said about a correct answer, so a diagnosis is only claimed
 //! when the wrong answer is exactly what that mistake produces.
 
+pub mod algebra;
 pub mod eval;
 mod fractions;
+pub mod geometry;
 mod integers;
 mod numbers;
 mod percent;
 pub mod problem;
+mod world7;
+mod world8;
 
-use crate::answer::{check_answer, Input, Ratio};
+use crate::answer::{check_answer_tol, within, Input, Ratio};
+use crate::figure::Figure;
 use crate::l10n::L10n;
 use problem::{gcd, given_value, Ans, Problem};
 use serde::Serialize;
@@ -35,6 +40,10 @@ pub struct QuestionView<'a> {
     pub input: Input,
     pub lowest_terms: bool,
     pub choices: Option<&'a [String]>,
+    /// The question's drawing (world 8 questions are parsed from it).
+    pub figure: Option<&'a Figure>,
+    /// Numeric tolerance (decimal string), if the question has one.
+    pub tolerance: Option<&'a str>,
 }
 
 /// The value a mistake would produce.
@@ -42,6 +51,8 @@ pub struct QuestionView<'a> {
 pub(crate) enum Val {
     Num(Ratio),
     Text(String),
+    /// A value and how far from it an answer may be (rounded decimals).
+    Approx(Ratio, Ratio),
 }
 
 pub(crate) struct Cand {
@@ -62,6 +73,13 @@ impl Cand {
         Self {
             code,
             val: Val::Num(v),
+            msg,
+        }
+    }
+    pub fn approx(code: &'static str, v: Ratio, tol: Ratio, msg: L10n) -> Self {
+        Self {
+            code,
+            val: Val::Approx(v, tol),
             msg,
         }
     }
@@ -93,6 +111,7 @@ impl Given {
     fn matches(&self, v: &Val) -> bool {
         match v {
             Val::Num(r) => self.value == Some(*r),
+            Val::Approx(r, tol) => self.value.is_some_and(|g| within(g, *r, *tol)),
             Val::Text(t) => self.text == t.trim().to_lowercase(),
         }
     }
@@ -390,15 +409,25 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     fractions::candidates(p, given, &mut out);
     percent::candidates(p, given, &mut out);
     integers::candidates(p, given, &mut out);
+    world7::candidates(p, given, &mut out);
+    world8::candidates(p, given, &mut out);
     out
 }
 
 /// Diagnose a wrong answer. `None` when the answer is correct, malformed, or no heuristic fits.
 pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
-    if check_answer(q.input, q.lowest_terms, q.answer, given, q.choices) != Ok(false) {
+    if check_answer_tol(
+        q.input,
+        q.lowest_terms,
+        q.answer,
+        given,
+        q.choices,
+        q.tolerance,
+    ) != Ok(false)
+    {
         return None;
     }
-    let problem = problem::parse(q.skill_key, q.expression, q.prompt_en)?;
+    let problem = problem::parse_full(q.skill_key, q.expression, q.prompt_en, q.figure)?;
     let correct = problem.answer()?;
     // Only trust the parse if it reproduces the stored answer.
     let stored_ok = match &correct {
@@ -419,9 +448,14 @@ pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
         Ans::Text(t) => Val::Text(t.clone()),
         other => Val::Num(other.value()?),
     };
+    // A mistake that gives (about) the right answer is no mistake.
+    let same_as_correct = |v: &Val| match (v, &correct_val) {
+        (Val::Approx(r, tol), Val::Num(c)) => within(*c, *r, *tol),
+        (a, b) => a == b,
+    };
     candidates(q.skill_key, &problem, &g)
         .into_iter()
-        .find(|c| c.val != correct_val && g.matches(&c.val))
+        .find(|c| !same_as_correct(&c.val) && g.matches(&c.val))
         .map(|c| Diagnosis {
             code: c.code,
             message: c.msg,
@@ -478,6 +512,28 @@ pub const CODES: &[&str] = &[
     "power_zero_or_one",
     "exponent_off_by_one",
     "halved_instead_of_root",
+    "juxtaposed_digits",
+    "squared_negative",
+    "combined_unlike_terms",
+    "moved_without_sign_change",
+    "divided_one_side",
+    "perimeter_area_confused",
+    "two_sides_only",
+    "missing_sides",
+    "unit_confusion",
+    "forgot_to_halve",
+    "used_slant_side",
+    "forgot_cut_out",
+    "diameter_for_radius",
+    "radius_for_diameter",
+    "area_circumference_confused",
+    "forgot_pi",
+    "wrong_angle_total",
+    "opposite_adjacent_confused",
+    "added_legs",
+    "forgot_square_root",
+    "added_squares_for_leg",
+    "forgot_dimension",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

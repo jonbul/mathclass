@@ -6,7 +6,9 @@
 //! generated answer and every lesson example answer is right.
 
 use super::eval::{self, Tok};
+use super::{algebra, geometry};
 use crate::answer::{parse_number, Ratio};
+use crate::figure::{AngleKind, Figure, Position};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Num {
@@ -145,6 +147,91 @@ pub enum Problem {
     },
     Sqrt(i64),
     SqrtBetween(i64),
+    // ---------------------------------------------------------- world 7 (algebra)
+    /// The value of `expr` (in x) for `x`.
+    Evaluate {
+        x: i64,
+        expr: String,
+    },
+    /// `lhs = ?x + k` (`ask_x`) or `lhs = ax + ?`.
+    LikeTerms {
+        lhs: String,
+        ask_x: bool,
+    },
+    /// Choose the simplified form of `lhs`.
+    LikeChoice(String),
+    /// Linear equation `lhs = rhs`, solve for x.
+    Equation {
+        lhs: String,
+        rhs: String,
+    },
+    // ---------------------------------------------------------- world 8 (geometry)
+    /// Rectangle / square perimeter; `lw`, `lh` = the numbers as labelled (units may differ).
+    RectPerimeter {
+        w: i64,
+        h: i64,
+        square: bool,
+        lw: Ratio,
+        lh: Ratio,
+    },
+    TriPerimeter([i64; 3]),
+    LPerimeter {
+        w: i64,
+        h: i64,
+        cw: i64,
+        ch: i64,
+    },
+    RectArea {
+        w: i64,
+        h: i64,
+        square: bool,
+    },
+    /// Triangle area; `slant` = a labelled side that is not the height.
+    TriArea {
+        base: i64,
+        height: i64,
+        slant: Option<i64>,
+    },
+    LArea {
+        w: i64,
+        h: i64,
+        cw: i64,
+        ch: i64,
+    },
+    /// Side `x` of a rectangle (other side `other`) or square from its perimeter / area.
+    MissingSide {
+        total: i64,
+        perimeter: bool,
+        square: bool,
+        other: i64,
+    },
+    Circle {
+        r: i64,
+        d_shown: bool,
+        area: bool,
+        pi_terms: bool,
+    },
+    Angle {
+        kind: AngleKind,
+        known: Vec<i64>,
+        opposite: bool,
+    },
+    /// Right triangle: `hyp_asked` → legs `a`, `b`; else hypotenuse `a` and leg `b`.
+    Pyth {
+        a: i64,
+        b: i64,
+        hyp_asked: bool,
+    },
+    Volume {
+        l: i64,
+        w: i64,
+        h: i64,
+    },
+    VolumeMissing {
+        v: i64,
+        p: i64,
+        q: i64,
+    },
 }
 
 /// A correct answer.
@@ -289,6 +376,243 @@ fn euro_tok(s: &str) -> Option<i64> {
 }
 
 // ------------------------------------------------------------------ parse
+
+/// Number at the start of a figure label: `"8 cm"` → 8, `"1.2 m"` → 1.2.
+pub fn label_num(fig: &Figure, key: &str) -> Option<Ratio> {
+    parse_number(fig.label(key)?.split_whitespace().next()?)
+}
+
+fn label_int(fig: &Figure, key: &str) -> Option<i64> {
+    let r = label_num(fig, key)?;
+    (r.den == 1).then_some(r.num as i64)
+}
+
+fn is_x(fig: &Figure, key: &str) -> bool {
+    fig.label(key) == Some("x")
+}
+
+/// `"P = 36 cm, x = ?"` → 36 (the given total before the unknown).
+fn given_total(e: &str, sym: &str) -> Option<i64> {
+    let rest = e.strip_prefix(sym)?.strip_prefix(" = ")?;
+    let (total, ask) = rest.split_once(", ")?;
+    (ask == "x = ?").then_some(())?;
+    nat(total.split_whitespace().next()?)
+}
+
+/// World 8: the problem from the expression (what is asked) and the figure (the numbers).
+fn parse_geometry(key: &str, e: &str, p: &str, fig: &Figure) -> Option<Problem> {
+    use Problem as P;
+    Some(match (key, fig) {
+        (
+            "perimeter",
+            Figure::Rect {
+                w, h, equal_sides, ..
+            },
+        ) => {
+            if e == "P = ?" {
+                let lw = label_num(fig, "w")?;
+                let lh = if *equal_sides {
+                    label_num(fig, "h").unwrap_or(lw)
+                } else {
+                    label_num(fig, "h")?
+                };
+                P::RectPerimeter {
+                    w: *w,
+                    h: *h,
+                    square: *equal_sides,
+                    lw,
+                    lh,
+                }
+            } else {
+                let total = given_total(e, "P")?;
+                is_x(fig, "w").then_some(())?;
+                let other = if *equal_sides {
+                    0
+                } else {
+                    label_int(fig, "h")?
+                };
+                P::MissingSide {
+                    total,
+                    perimeter: true,
+                    square: *equal_sides,
+                    other,
+                }
+            }
+        }
+        ("perimeter", Figure::Triangle { .. }) => {
+            (e == "P = ?").then_some(())?;
+            P::TriPerimeter([
+                label_int(fig, "AB")?,
+                label_int(fig, "BC")?,
+                label_int(fig, "CA")?,
+            ])
+        }
+        (
+            "perimeter" | "area_rect_triangle",
+            Figure::Lshape {
+                w, h, cut_w, cut_h, ..
+            },
+        ) => {
+            let (w, h, cw, ch) = (*w, *h, *cut_w, *cut_h);
+            (w > cw && h > ch && cw > 0 && ch > 0).then_some(())?;
+            if key == "perimeter" {
+                (e == "P = ?").then_some(P::LPerimeter { w, h, cw, ch })?
+            } else {
+                (e == "A = ?").then_some(P::LArea { w, h, cw, ch })?
+            }
+        }
+        (
+            "area_rect_triangle",
+            Figure::Rect {
+                w, h, equal_sides, ..
+            },
+        ) => {
+            if e == "A = ?" {
+                P::RectArea {
+                    w: *w,
+                    h: *h,
+                    square: *equal_sides,
+                }
+            } else {
+                let total = given_total(e, "A")?;
+                (is_x(fig, "w") && !equal_sides).then_some(())?;
+                P::MissingSide {
+                    total,
+                    perimeter: false,
+                    square: false,
+                    other: label_int(fig, "h")?,
+                }
+            }
+        }
+        (
+            "area_rect_triangle",
+            Figure::Triangle {
+                right_angle,
+                height,
+                ..
+            },
+        ) => {
+            (e == "A = ?").then_some(())?;
+            let base = label_int(fig, "AB")?;
+            let (h, slant) = if *height {
+                let slant = label_int(fig, "CA").or_else(|| label_int(fig, "BC"));
+                (label_int(fig, "h")?, slant)
+            } else {
+                match right_angle.as_deref() {
+                    Some("A") => (label_int(fig, "CA")?, label_int(fig, "BC")),
+                    Some("B") => (label_int(fig, "BC")?, label_int(fig, "CA")),
+                    _ => return None,
+                }
+            };
+            P::TriArea {
+                base,
+                height: h,
+                slant,
+            }
+        }
+        ("area_circle_circumference", Figure::Circle { r, .. }) => {
+            let area = match e {
+                "A = ?" => true,
+                "C = ?" => false,
+                _ => return None,
+            };
+            let d_shown = fig.label("d").is_some();
+            let shown = if d_shown {
+                label_int(fig, "d")? == 2 * r
+            } else {
+                label_int(fig, "r")? == *r
+            };
+            (shown && *r > 0).then_some(P::Circle {
+                r: *r,
+                d_shown,
+                area,
+                pi_terms: p.contains("in terms of π"),
+            })?
+        }
+        (
+            "angles",
+            Figure::Angles {
+                kind,
+                known,
+                position,
+                ..
+            },
+        ) => {
+            (e == "x = ?" && !known.is_empty()).then_some(())?;
+            let opposite = match (kind, position) {
+                (AngleKind::Vertical, Some(Position::Opposite)) => true,
+                (AngleKind::Vertical, Some(Position::Adjacent)) => false,
+                (AngleKind::Vertical, None) => return None,
+                _ => false,
+            };
+            P::Angle {
+                kind: *kind,
+                known: known.clone(),
+                opposite,
+            }
+        }
+        ("pythagoras", Figure::Triangle { right_angle, .. }) => {
+            (e == "x = ?" && right_angle.as_deref() == Some("A")).then_some(())?;
+            if is_x(fig, "BC") {
+                P::Pyth {
+                    a: label_int(fig, "AB")?,
+                    b: label_int(fig, "CA")?,
+                    hyp_asked: true,
+                }
+            } else {
+                let leg = if is_x(fig, "AB") {
+                    label_int(fig, "CA")?
+                } else if is_x(fig, "CA") {
+                    label_int(fig, "AB")?
+                } else {
+                    return None;
+                };
+                let hyp = label_int(fig, "BC")?;
+                (hyp > leg).then_some(P::Pyth {
+                    a: hyp,
+                    b: leg,
+                    hyp_asked: false,
+                })?
+            }
+        }
+        ("volume_cuboid", Figure::Cuboid { l, w, h, .. }) => {
+            if e == "V = ?" {
+                P::Volume {
+                    l: *l,
+                    w: *w,
+                    h: *h,
+                }
+            } else {
+                let v = given_total(e, "V")?;
+                let known: Vec<i64> = ["l", "w", "h"]
+                    .iter()
+                    .filter(|k| !is_x(fig, k))
+                    .map(|k| label_int(fig, k))
+                    .collect::<Option<_>>()?;
+                let xs = ["l", "w", "h"].iter().filter(|k| is_x(fig, k)).count();
+                (xs == 1 && known.len() == 2).then_some(P::VolumeMissing {
+                    v,
+                    p: known[0],
+                    q: known[1],
+                })?
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// [`parse`] with the question's figure (needed for world 8).
+pub fn parse_full(
+    key: &str,
+    expression: &str,
+    prompt_en: &str,
+    figure: Option<&Figure>,
+) -> Option<Problem> {
+    match figure {
+        Some(f) => parse_geometry(key, expression.trim(), prompt_en, f),
+        None => parse(key, expression, prompt_en),
+    }
+}
 
 /// Recover the problem behind a question of skill `key`. `None` for anything unexpected.
 pub fn parse(key: &str, expression: &str, prompt_en: &str) -> Option<Problem> {
@@ -629,6 +953,50 @@ pub fn parse(key: &str, expression: &str, prompt_en: &str) -> Option<Problem> {
                 (isqrt(m).pow(2) != m).then_some(P::SqrtBetween(m))?
             }
         }
+        "evaluate_expressions" => {
+            let (xv, ex) = e.split_once(" → ")?;
+            let x = int_tok(xv.strip_prefix("x = ")?)?;
+            let ex = ex.strip_suffix(" = ?")?.trim();
+            algebra::value_at(ex, x)?;
+            P::Evaluate {
+                x,
+                expr: ex.to_string(),
+            }
+        }
+        "simplify_like_terms" => {
+            if let Some((lhs, rhs)) = e.split_once(" = ") {
+                let l = algebra::lin(lhs)?;
+                if let Some(rest) = rhs.strip_prefix("?x") {
+                    // The number term shown must be the real one.
+                    let shown = if rest.is_empty() {
+                        eval::int(0)
+                    } else {
+                        algebra::lin(&format!("0{rest}"))?.b
+                    };
+                    (shown == l.b).then_some(P::LikeTerms {
+                        lhs: lhs.to_string(),
+                        ask_x: true,
+                    })?
+                } else {
+                    let shown = algebra::lin(rhs.strip_suffix(" + ?")?)?;
+                    (shown.b == eval::int(0) && shown.a == l.a).then_some(P::LikeTerms {
+                        lhs: lhs.to_string(),
+                        ask_x: false,
+                    })?
+                }
+            } else {
+                algebra::lin(e)?;
+                P::LikeChoice(e.to_string())
+            }
+        }
+        "one_step_equations" | "two_step_equations" | "equations_negatives_fractions" => {
+            let (l, r) = e.split_once(" = ")?;
+            algebra::solve(l, r)?;
+            P::Equation {
+                lhs: l.to_string(),
+                rhs: r.to_string(),
+            }
+        }
         _ => return None,
     })
 }
@@ -763,6 +1131,84 @@ impl Problem {
             P::PowerExp { b, r } => n(exponent_of(*b, *r)?),
             P::Sqrt(m) => n(isqrt(*m)),
             P::SqrtBetween(m) => Some(Ans::Text(between_text(isqrt(*m), *m))),
+            P::Evaluate { x, expr } => Some(Ans::Num(algebra::value_at(expr, *x)?)),
+            P::LikeTerms { lhs, ask_x } => {
+                let l = algebra::lin(lhs)?;
+                Some(Ans::Num(if *ask_x { l.a } else { l.b }))
+            }
+            P::LikeChoice(lhs) => Some(Ans::Text(algebra::lin_text(algebra::lin(lhs)?)?)),
+            P::Equation { lhs, rhs } => Some(Ans::Num(algebra::solve(lhs, rhs)?)),
+            P::RectPerimeter { w, h, .. } => n(2 * (w + h)),
+            P::TriPerimeter(s) => n(s.iter().sum()),
+            P::LPerimeter { w, h, .. } => n(2 * (w + h)),
+            P::RectArea { w, h, .. } => n(w * h),
+            P::TriArea { base, height, .. } => Some(Ans::Num(q(base * height, 2))),
+            P::LArea { w, h, cw, ch } => n(w * h - cw * ch),
+            P::MissingSide {
+                total,
+                perimeter,
+                square,
+                other,
+            } => Some(Ans::Num(match (perimeter, square) {
+                (true, true) => q(*total, 4),
+                (true, false) => q(total - 2 * other, 2),
+                (false, _) => q(*total, *other),
+            })),
+            P::Circle {
+                r, area, pi_terms, ..
+            } => {
+                let k = if *area { r * r } else { 2 * r };
+                if *pi_terms {
+                    Some(Ans::Text(format!("{k}\u{3c0}")))
+                } else {
+                    Some(Ans::Num(geometry::circle(eval::int(k)).0))
+                }
+            }
+            P::Angle {
+                kind,
+                known,
+                opposite,
+            } => {
+                let sum: i64 = known.iter().sum();
+                n(match kind {
+                    AngleKind::Straight | AngleKind::Triangle => 180 - sum,
+                    AngleKind::Point => 360 - sum,
+                    AngleKind::Vertical if *opposite => known[0],
+                    AngleKind::Vertical => 180 - known[0],
+                })
+            }
+            P::Pyth { a, b, hyp_asked } => {
+                let sq = if *hyp_asked {
+                    a * a + b * b
+                } else {
+                    a * a - b * b
+                };
+                Some(Ans::Num(geometry::sqrt_rounded(sq)?.0))
+            }
+            P::Volume { l, w, h } => n(l * w * h),
+            P::VolumeMissing { v, p, q: k } => Some(Ans::Num(q(*v, p * k))),
+        }
+    }
+
+    /// Numeric tolerance of the answer (docs/API.md, "Rounding and tolerance"), if any.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn tolerance(&self) -> Option<Ratio> {
+        match self {
+            Problem::Circle {
+                r,
+                area,
+                pi_terms: false,
+                ..
+            } => Some(geometry::circle(eval::int(if *area { r * r } else { 2 * r })).1),
+            Problem::Pyth { a, b, hyp_asked } => {
+                let sq = if *hyp_asked {
+                    a * a + b * b
+                } else {
+                    a * a - b * b
+                };
+                geometry::sqrt_rounded(sq)?.1
+            }
+            _ => None,
         }
     }
 }

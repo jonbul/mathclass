@@ -2,6 +2,7 @@
 //! (first questions easy, last ones hardest) and numeric / multiple-choice questions are mixed.
 
 pub use crate::answer::Input;
+use crate::figure::Figure;
 use crate::l10n::L10n;
 use rand::seq::SliceRandom;
 use rand::Rng;
@@ -9,6 +10,8 @@ use rand::Rng;
 mod world4;
 mod world5;
 mod world6;
+mod world7;
+mod world8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -37,12 +40,28 @@ pub struct Question {
     pub input: Input,
     /// Server-side only: a correct answer must be fully reduced (`2/3`, not `4/6`).
     pub lowest_terms: bool,
+    /// Drawing shown with the question (world 8).
+    pub figure: Option<Figure>,
+    /// Server-side only: numeric tolerance (decimal string), see docs/API.md.
+    pub tolerance: Option<String>,
 }
 
 impl Question {
     /// Require the answer in lowest terms.
     fn lowest(mut self) -> Self {
         self.lowest_terms = true;
+        self
+    }
+
+    /// Attach a figure.
+    fn with_figure(mut self, f: Figure) -> Self {
+        self.figure = Some(f);
+        self
+    }
+
+    /// Accept numbers within `tol` of the answer.
+    fn with_tolerance(mut self, tol: impl Into<String>) -> Self {
+        self.tolerance = Some(tol.into());
         self
     }
 }
@@ -252,6 +271,8 @@ fn numeric<R: Rng + ?Sized>(
             explanation,
             input: Input::Choice,
             lowest_terms: false,
+            figure: None,
+            tolerance: None,
         }
     } else {
         typed(
@@ -281,6 +302,8 @@ fn typed(
         explanation,
         input,
         lowest_terms: false,
+        figure: None,
+        tolerance: None,
     }
 }
 
@@ -300,6 +323,8 @@ fn choice_q(
         explanation,
         input: Input::Choice,
         lowest_terms: false,
+        figure: None,
+        tolerance: None,
     }
 }
 
@@ -438,6 +463,27 @@ fn pick_choices<R: Rng + ?Sized>(
     pool.push(answer);
     pool.shuffle(rng);
     pool
+}
+
+/// Four choices: the answer and the first three distinct candidates (typical mistakes first),
+/// shuffled.
+pub(crate) fn ranked_choices<R: Rng + ?Sized>(
+    rng: &mut R,
+    answer: &str,
+    cands: Vec<String>,
+) -> Vec<String> {
+    use crate::answer::answers_match;
+    use rand::seq::SliceRandom;
+    let mut out: Vec<String> = Vec::new();
+    for c in cands {
+        if out.len() < 3 && !answers_match(answer, &c) && !out.iter().any(|o| answers_match(o, &c))
+        {
+            out.push(c);
+        }
+    }
+    out.push(answer.replace('-', MINUS));
+    out.shuffle(rng);
+    out
 }
 
 /// Four distinct integer options around `answer` (negatives allowed), including −answer.
@@ -1159,6 +1205,17 @@ gen_table! {
     "order_of_operations" => world6::order_of_operations,
     "powers" => world6::powers,
     "square_roots" => world6::square_roots,
+    "evaluate_expressions" => world7::evaluate_expressions,
+    "simplify_like_terms" => world7::simplify_like_terms,
+    "one_step_equations" => world7::one_step_equations,
+    "two_step_equations" => world7::two_step_equations,
+    "equations_negatives_fractions" => world7::equations_negatives_fractions,
+    "perimeter" => world8::perimeter,
+    "area_rect_triangle" => world8::area_rect_triangle,
+    "area_circle_circumference" => world8::area_circle_circumference,
+    "angles" => world8::angles,
+    "pythagoras" => world8::pythagoras,
+    "volume_cuboid" => world8::volume_cuboid,
 }
 
 /// Generate `count` questions for a skill, easiest first. `None` if the skill has no generator.
@@ -1174,7 +1231,9 @@ pub fn generate<R: rand::RngCore>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::answer::{answers_match, check_answer, parse_number, parse_ratio, Ratio};
+    use crate::answer::{
+        answers_match, check_answer, check_answer_tol, parse_number, parse_ratio, Ratio,
+    };
     use crate::curriculum::WORLDS;
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -1203,12 +1262,13 @@ mod tests {
                     }
                     // The stored answer is accepted by the same check the API runs.
                     assert_eq!(
-                        check_answer(
+                        check_answer_tol(
                             q.input,
                             q.lowest_terms,
                             &q.answer,
                             &q.answer,
-                            q.choices.as_deref()
+                            q.choices.as_deref(),
+                            q.tolerance.as_deref(),
                         ),
                         Ok(true),
                         "{key}: {q:?}"
@@ -1238,8 +1298,14 @@ mod tests {
                                 assert!(parse_ratio(&q.answer).is_some(), "{key}: {q:?}");
                             } else {
                                 let v = parse_number(&q.answer).unwrap();
-                                let negatives_ok =
-                                    ["add_sub_integers", "mul_div_integers"].contains(key);
+                                let negatives_ok = [
+                                    "add_sub_integers",
+                                    "mul_div_integers",
+                                    "evaluate_expressions",
+                                    "simplify_like_terms",
+                                    "equations_negatives_fractions",
+                                ]
+                                .contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -1518,6 +1584,17 @@ mod tests {
         "order_of_operations",
         "powers",
         "square_roots",
+        "evaluate_expressions",
+        "simplify_like_terms",
+        "one_step_equations",
+        "two_step_equations",
+        "equations_negatives_fractions",
+        "perimeter",
+        "area_rect_triangle",
+        "area_circle_circumference",
+        "angles",
+        "pythagoras",
+        "volume_cuboid",
     ];
 
     fn sessions(key: &str, seeds: u64) -> Vec<Question> {
@@ -2269,5 +2346,446 @@ mod tests {
         assert_eq!(pct(25).eu, "% 25");
         assert_eq!(pct(25).es, "25 %");
         assert_eq!(lcm(4, 6), 12);
+    }
+
+    // -------------------------------------------------------------- cycle 10: worlds 7–8
+    //
+    // Independent checks: a small floating-point evaluator written here (not the diagnosis
+    // parser), and geometry recomputed from the figure's labels.
+
+    /// Value of an expression in x (`2x + 5`, `3(x − 2)`, `x^2`, `x/4`, `−x`) at `x`.
+    fn fx(expr: &str, x: f64) -> f64 {
+        struct E<'a> {
+            c: &'a [char],
+            i: usize,
+            x: f64,
+        }
+        impl E<'_> {
+            fn peek(&self) -> Option<char> {
+                self.c.get(self.i).copied()
+            }
+            fn sum(&mut self) -> f64 {
+                let mut v = self.product();
+                while let Some(op) = self.peek() {
+                    match op {
+                        '+' => {
+                            self.i += 1;
+                            v += self.product();
+                        }
+                        '\u{2212}' | '-' => {
+                            self.i += 1;
+                            v -= self.product();
+                        }
+                        _ => break,
+                    }
+                }
+                v
+            }
+            fn product(&mut self) -> f64 {
+                let mut v = self.power();
+                loop {
+                    match self.peek() {
+                        Some('×') => {
+                            self.i += 1;
+                            v *= self.power();
+                        }
+                        Some('÷') | Some('/') => {
+                            self.i += 1;
+                            v /= self.power();
+                        }
+                        // Juxtaposition: 2x, 3(…), x(…).
+                        Some('x') | Some('(') => v *= self.power(),
+                        _ => return v,
+                    }
+                }
+            }
+            fn power(&mut self) -> f64 {
+                let b = self.atom();
+                if self.peek() == Some('^') {
+                    self.i += 1;
+                    let e = self.atom();
+                    return b.powf(e);
+                }
+                b
+            }
+            fn atom(&mut self) -> f64 {
+                match self.peek().expect("expression ends early") {
+                    '\u{2212}' | '-' => {
+                        self.i += 1;
+                        -self.power()
+                    }
+                    '(' => {
+                        self.i += 1;
+                        let v = self.sum();
+                        assert_eq!(self.peek(), Some(')'));
+                        self.i += 1;
+                        v
+                    }
+                    'x' => {
+                        self.i += 1;
+                        self.x
+                    }
+                    _ => {
+                        let st = self.i;
+                        while self.peek().is_some_and(|c| c.is_ascii_digit() || c == '.') {
+                            self.i += 1;
+                        }
+                        let t: String = self.c[st..self.i].iter().collect();
+                        t.parse().unwrap_or_else(|_| panic!("bad number at {st}"))
+                    }
+                }
+            }
+        }
+        let c: Vec<char> = expr.chars().filter(|c| !c.is_whitespace()).collect();
+        let mut e = E { c: &c, i: 0, x };
+        let v = e.sum();
+        assert_eq!(e.i, c.len(), "unparsed rest of {expr:?}");
+        v
+    }
+
+    fn fval(s: &str) -> f64 {
+        let r = parse_number(s).unwrap_or_else(|| panic!("not a number: {s}"));
+        r.num as f64 / r.den as f64
+    }
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-9
+    }
+
+    #[test]
+    fn evaluator_for_the_checks() {
+        assert!(close(fx("2x + 5", 3.0), 11.0));
+        assert!(close(fx("3(x − 2)", 4.0), 6.0));
+        assert!(close(fx("x^2 − 4", -3.0), 5.0));
+        assert!(close(fx("x/4 + 1", 8.0), 3.0));
+        assert!(close(fx("−x + 3", 2.0), 1.0));
+        assert!(close(fx("10 − 2x", -3.0), 16.0));
+    }
+
+    #[test]
+    fn world_7_answers_satisfy_the_question() {
+        let mut seen = std::collections::HashMap::new();
+        for key in [
+            "evaluate_expressions",
+            "simplify_like_terms",
+            "one_step_equations",
+            "two_step_equations",
+            "equations_negatives_fractions",
+        ] {
+            for q in sessions(key, 300) {
+                assert!(q.figure.is_none() && q.tolerance.is_none(), "{q:?}");
+                let e = q.expression.as_str();
+                if let Some((xpart, rest)) = e.split_once(" → ") {
+                    // x = v → expr = ?
+                    let x = fval(xpart.strip_prefix("x = ").unwrap());
+                    let expr = rest.strip_suffix(" = ?").unwrap();
+                    assert!(close(fx(expr, x), fval(&q.answer)), "{q:?}");
+                    *seen.entry("evaluate").or_insert(0) += 1;
+                } else if q.kind == Kind::Choice && key == "simplify_like_terms" {
+                    // The chosen form equals the expression for every x.
+                    for x in [-3.0, 2.0, 5.0] {
+                        assert!(close(fx(e, x), fx(&q.answer, x)), "{q:?}");
+                    }
+                    for c in q.choices.as_ref().unwrap() {
+                        if *c != q.answer {
+                            assert!(
+                                !close(fx(e, 2.0), fx(c, 2.0)) || !close(fx(e, 5.0), fx(c, 5.0)),
+                                "{q:?}"
+                            );
+                        }
+                    }
+                    *seen.entry("like_choice").or_insert(0) += 1;
+                } else if e.contains('?') {
+                    // lhs = ?x + k, lhs = ?x or lhs = ax + ?: fill in the answer.
+                    let (lhs, rhs) = e.split_once(" = ").unwrap();
+                    let a = format!("({})", q.answer.replace('-', "\u{2212}"));
+                    let rhs = if rhs.contains("?x") {
+                        rhs.replace("?x", &format!("{a}x"))
+                    } else {
+                        rhs.replace('?', &a)
+                    };
+                    for x in [-3.0, 2.0, 5.0] {
+                        assert!(close(fx(lhs, x), fx(&rhs, x)), "{q:?}");
+                    }
+                    *seen.entry("like").or_insert(0) += 1;
+                } else {
+                    // An equation: the answer makes both sides equal, and it is the only one.
+                    let (lhs, rhs) = e.split_once(" = ").unwrap();
+                    let x = fval(&q.answer);
+                    assert!(close(fx(lhs, x), fx(rhs, x)), "{q:?}");
+                    assert!(!close(fx(lhs, x + 1.0), fx(rhs, x + 1.0)), "{q:?}");
+                    let frac = parse_number(&q.answer).unwrap().den != 1;
+                    *seen
+                        .entry(if frac { "fraction" } else { "equation" })
+                        .or_insert(0) += 1;
+                    if x < 0.0 {
+                        *seen.entry("negative").or_insert(0) += 1;
+                    }
+                    if key != "equations_negatives_fractions" {
+                        assert!(!frac && x > 0.0, "{q:?}");
+                    }
+                }
+            }
+        }
+        for k in [
+            "evaluate",
+            "like_choice",
+            "like",
+            "equation",
+            "fraction",
+            "negative",
+        ] {
+            assert!(seen.get(k).copied().unwrap_or(0) > 20, "{k}: {seen:?}");
+        }
+    }
+
+    /// The number of a label (`"8 cm"` → 8); `None` for `x`.
+    fn cm(fig: &Figure, key: &str) -> Option<f64> {
+        fig.label(key)?.split_once(' ')?.0.parse().ok()
+    }
+
+    /// A label converted to cm (`"1.2 m"` → 120), for figures that mix units.
+    fn in_cm(fig: &Figure, key: &str) -> Option<f64> {
+        let (n, unit) = fig.label(key)?.split_once(' ')?;
+        let v: f64 = n.parse().ok()?;
+        Some(if unit == "m" { v * 100.0 } else { v })
+    }
+
+    /// The documented school value of π (3.14), written so clippy accepts it.
+    const ROUGH_PI: f64 = 314.0 / 100.0;
+
+    fn round1(v: f64) -> f64 {
+        (v * 10.0).round() / 10.0
+    }
+
+    #[test]
+    fn world_8_answers_follow_from_the_figure() {
+        use crate::figure::{AngleKind, Position};
+        let mut seen = std::collections::HashMap::new();
+        for key in [
+            "perimeter",
+            "area_rect_triangle",
+            "area_circle_circumference",
+            "angles",
+            "pythagoras",
+            "volume_cuboid",
+        ] {
+            for q in sessions(key, 300) {
+                let fig = q
+                    .figure
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{key}: no figure"));
+                let e = q.expression.as_str();
+                let ans = &q.answer;
+                // The number the question asks for, from the labels.
+                let expect: f64 = match fig {
+                    Figure::Rect {
+                        w, h, equal_sides, ..
+                    } => {
+                        let unit = |k| fig.label(k).and_then(|l| l.split_once(' ')).map(|u| u.1);
+                        let mixed =
+                            unit("w").is_some() && unit("h").is_some() && unit("w") != unit("h");
+                        if mixed {
+                            *seen.entry("mixed units").or_insert(0) += 1;
+                            assert!(q.prompt.en.contains("(in cm)"), "{q:?}");
+                        }
+                        let get = |k| if mixed { in_cm(fig, k) } else { cm(fig, k) };
+                        let lw = get("w");
+                        let lh = get("h").or(if *equal_sides { lw } else { None });
+                        if let (Some(a), Some(b)) = (lw, lh) {
+                            // The model sizes are the labels (in cm).
+                            assert!(close(a, *w as f64) && close(b, *h as f64), "{q:?}");
+                        }
+                        match (key, e) {
+                            ("perimeter", "P = ?") => 2.0 * (lw.unwrap() + lh.unwrap()),
+                            ("area_rect_triangle", "A = ?") => lw.unwrap() * lh.unwrap(),
+                            _ => {
+                                // P = 36 cm, x = ? / A = 48 cm², x = ?: x is the w label.
+                                assert_eq!(fig.label("w"), Some("x"), "{q:?}");
+                                let total = fval(e.split(' ').nth(2).unwrap());
+                                let x = fval(ans);
+                                let other = if *equal_sides {
+                                    x
+                                } else {
+                                    cm(fig, "h").unwrap()
+                                };
+                                let got = if e.starts_with("P = ") {
+                                    2.0 * (x + other)
+                                } else {
+                                    x * other
+                                };
+                                assert!(close(got, total), "{q:?}");
+                                *seen.entry("missing side").or_insert(0) += 1;
+                                x
+                            }
+                        }
+                    }
+                    Figure::Lshape {
+                        w, h, cut_w, cut_h, ..
+                    } => {
+                        assert!(w > cut_w && h > cut_h && *cut_w > 0 && *cut_h > 0);
+                        for (k, v) in [
+                            ("bottom", w),
+                            ("left", h),
+                            ("step_h", cut_w),
+                            ("step_v", cut_h),
+                        ] {
+                            if let Some(l) = cm(fig, k) {
+                                assert!(close(l, *v as f64), "{q:?}");
+                            }
+                        }
+                        let (w, h, cw, ch) = (*w as f64, *h as f64, *cut_w as f64, *cut_h as f64);
+                        // Walk round the six sides.
+                        let p = w + (h - ch) + cw + ch + (w - cw) + h;
+                        if e == "P = ?" {
+                            p
+                        } else {
+                            w * h - cw * ch
+                        }
+                    }
+                    Figure::Triangle {
+                        points,
+                        right_angle,
+                        height,
+                        ..
+                    } => {
+                        let side = |k| cm(fig, k);
+                        if let Some(r) = right_angle.as_deref() {
+                            // The marked corner really is a right angle in the drawing.
+                            let i = ["A", "B", "C"].iter().position(|c| *c == r).unwrap();
+                            let (p0, p1, p2) =
+                                (points[i], points[(i + 1) % 3], points[(i + 2) % 3]);
+                            let dot = (p1[0] - p0[0]) * (p2[0] - p0[0])
+                                + (p1[1] - p0[1]) * (p2[1] - p0[1]);
+                            assert!(dot.abs() < 1e-6, "{q:?}");
+                        }
+                        match key {
+                            "perimeter" => {
+                                side("AB").unwrap() + side("BC").unwrap() + side("CA").unwrap()
+                            }
+                            "area_rect_triangle" => {
+                                let base = side("AB").unwrap();
+                                let h = if *height {
+                                    side("h").unwrap()
+                                } else if right_angle.as_deref() == Some("A") {
+                                    side("CA").unwrap()
+                                } else {
+                                    assert_eq!(right_angle.as_deref(), Some("B"));
+                                    side("BC").unwrap()
+                                };
+                                base * h / 2.0
+                            }
+                            _ => {
+                                assert_eq!(right_angle.as_deref(), Some("A"), "{q:?}");
+                                let v = if fig.label("BC") == Some("x") {
+                                    (side("AB").unwrap().powi(2) + side("CA").unwrap().powi(2))
+                                        .sqrt()
+                                } else {
+                                    let leg = side("AB").or(side("CA")).unwrap();
+                                    (side("BC").unwrap().powi(2) - leg.powi(2)).sqrt()
+                                };
+                                if close(v, v.round()) {
+                                    *seen.entry("exact root").or_insert(0) += 1;
+                                    v
+                                } else {
+                                    *seen.entry("rounded root").or_insert(0) += 1;
+                                    if q.kind != Kind::Choice {
+                                        assert_eq!(q.tolerance.as_deref(), Some("0.05"), "{q:?}");
+                                    }
+                                    round1(v)
+                                }
+                            }
+                        }
+                    }
+                    Figure::Circle { .. } => {
+                        let r = match (cm(fig, "r"), cm(fig, "d")) {
+                            (Some(r), None) => r,
+                            (None, Some(d)) => d / 2.0,
+                            _ => panic!("{q:?}"),
+                        };
+                        assert!(close(r, *fig_r(fig) as f64), "{q:?}");
+                        let k = if e == "A = ?" { r * r } else { 2.0 * r };
+                        if let Some(m) = ans.strip_suffix('π') {
+                            // In terms of π.
+                            assert_eq!(q.kind, Kind::Choice);
+                            *seen.entry("pi terms").or_insert(0) += 1;
+                            assert!(close(fval(m), k), "{q:?}");
+                            continue;
+                        }
+                        *seen.entry("circle").or_insert(0) += 1;
+                        let tol = fval(q.tolerance.as_deref().expect("circle without tolerance"));
+                        let exact = std::f64::consts::PI * k;
+                        // Documented: 3.14·k to 1 dp, and the π-calculator answer is accepted too.
+                        assert!(close(fval(ans), round1(ROUGH_PI * k)), "{q:?}");
+                        assert!((round1(exact) - fval(ans)).abs() <= tol + 1e-9, "{q:?}");
+                        assert!(tol < 0.05 * k.max(10.0), "tolerance too wide: {q:?}");
+                        round1(ROUGH_PI * k)
+                    }
+                    Figure::Angles {
+                        kind,
+                        known,
+                        unknown,
+                        position,
+                    } => {
+                        assert_eq!(unknown, "x");
+                        let sum: i64 = known.iter().sum();
+                        assert!(known.iter().all(|k| *k > 0));
+                        let v = match kind {
+                            AngleKind::Straight => 180 - sum,
+                            AngleKind::Triangle => 180 - sum,
+                            AngleKind::Point => 360 - sum,
+                            AngleKind::Vertical => match position {
+                                Some(Position::Opposite) => known[0],
+                                Some(Position::Adjacent) => 180 - known[0],
+                                None => panic!("{q:?}"),
+                            },
+                        };
+                        assert!(v > 0, "{q:?}");
+                        *seen.entry(format!("{kind:?}").leak() as &str).or_insert(0) += 1;
+                        v as f64
+                    }
+                    Figure::Cuboid { l, w, h, .. } => {
+                        let ks = ["l", "w", "h"];
+                        for (k, v) in ks.iter().zip([l, w, h]) {
+                            if let Some(c) = cm(fig, k) {
+                                assert!(close(c, *v as f64), "{q:?}");
+                            }
+                        }
+                        if e == "V = ?" {
+                            (l * w * h) as f64
+                        } else {
+                            let v = fval(e.split(' ').nth(2).unwrap());
+                            let known: f64 = ks.iter().filter_map(|k| cm(fig, k)).product();
+                            assert_eq!(ks.iter().filter(|k| fig.label(k) == Some("x")).count(), 1);
+                            *seen.entry("missing edge").or_insert(0) += 1;
+                            v / known
+                        }
+                    }
+                };
+                assert!(close(fval(ans), expect), "{key}: expected {expect}: {q:?}");
+            }
+        }
+        for k in [
+            "missing side",
+            "exact root",
+            "rounded root",
+            "pi terms",
+            "circle",
+            "missing edge",
+            "mixed units",
+            "Straight",
+            "Point",
+            "Triangle",
+            "Vertical",
+        ] {
+            assert!(seen.get(k).copied().unwrap_or(0) > 10, "{k}: {seen:?}");
+        }
+    }
+
+    fn fig_r(fig: &Figure) -> &i64 {
+        match fig {
+            Figure::Circle { r, .. } => r,
+            _ => unreachable!(),
+        }
     }
 }

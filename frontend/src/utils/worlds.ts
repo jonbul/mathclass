@@ -2,8 +2,27 @@
  * Illustrated map of a world (cycle 9): background scenery, path style, node pads and header
  * banner, drawn by WorldScenery / WorldBanner. `generic` is for worlds this build doesn't know.
  */
-export type MapScene = 'meadow' | 'river' | 'orchard' | 'bakery' | 'market' | 'mountain' | 'generic'
-export const MAP_SCENES: MapScene[] = ['meadow', 'river', 'orchard', 'bakery', 'market', 'mountain', 'generic']
+export type MapScene =
+  | 'meadow'
+  | 'river'
+  | 'orchard'
+  | 'bakery'
+  | 'market'
+  | 'mountain'
+  | 'workshop'
+  | 'builder'
+  | 'generic'
+export const MAP_SCENES: MapScene[] = [
+  'meadow',
+  'river',
+  'orchard',
+  'bakery',
+  'market',
+  'mountain',
+  'workshop',
+  'builder',
+  'generic',
+]
 
 /** Visual identity of each world on the map: a colour theme (CSS class) and a badge symbol. */
 export interface WorldTheme {
@@ -20,6 +39,8 @@ export const WORLD_THEMES: WorldTheme[] = [
   { name: 'pink', icon: '½' },
   { name: 'green', icon: '%' },
   { name: 'blue', icon: '±' },
+  { name: 'plum', icon: 'x' },
+  { name: 'ochre', icon: '△' },
 ]
 
 const SCENE_BY_KEY: Record<string, MapScene> = {
@@ -29,6 +50,8 @@ const SCENE_BY_KEY: Record<string, MapScene> = {
   fractions_decimals: 'bakery', // bakery town with sliced pizzas and cakes
   percent_ratio: 'market', // market with scales
   integers_powers: 'mountain', // mountain above / sea below sea level, power tower
+  algebra_1: 'workshop', // puzzle workshop: balance scales, x-boxes, gears (cycle 10)
+  geometry: 'builder', // builder's town on blueprint paper: shapes, compasses, rulers (cycle 10)
 }
 
 /** Illustrated scene for a world key; unknown (future) worlds get the generic themed map. */
@@ -43,6 +66,8 @@ const BY_KEY: Record<string, number> = {
   fractions_decimals: 3,
   percent_ratio: 4,
   integers_powers: 5,
+  algebra_1: 6,
+  geometry: 7,
 }
 
 /** Theme for a world: by its key, or by its position for worlds this build doesn't know yet. */

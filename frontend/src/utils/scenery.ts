@@ -48,6 +48,8 @@ export const MOTIFS: Record<MapScene, string[]> = {
   bakery: ['house', 'pizza', 'cake', 'house', 'tart', 'bunting'],
   market: ['stall', 'scale', 'crate', 'tag', 'stall', 'lantern'],
   mountain: ['peak', 'cloud', 'bird', 'peak'],
+  workshop: ['balance', 'xbox', 'gear', 'puzzle', 'bench', 'xbox', 'lamp', 'gear'],
+  builder: ['crane', 'blocks', 'compass', 'setsquare', 'cone', 'blocks', 'protractor', 'compass'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -124,4 +126,56 @@ export function slicePath(k: number, of: number, r: number): string {
   const a1 = ((k + 1) / of) * Math.PI * 2 - Math.PI / 2
   const p = (a: number) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`
   return `M 0 0 L ${p(a0)} A ${r} ${r} 0 0 1 ${p(a1)} Z`
+}
+
+/**
+ * Depth ruler of the mountain scene (world 6). The labels sit LEFT of the ruler line (right-aligned)
+ * and the line hugs the path column's left edge, so on a 390px phone the labels never run into the
+ * node labels (each up to 150px wide, centred on its node; the leftmost column's labels start at
+ * scene x = SHIFT + nodeX(3) − 75 = 153). Marks every 75px around sea level.
+ */
+export const RULER = {
+  /** Ruler line x (scene space): just left of the path column. */
+  x: SHIFT - 3,
+  /** Labels end this far left of the line (text-anchor: end). */
+  labelDx: -6,
+  /** Widest label ("+3", "−3") at 11px heavy ≈ 15px; 16 for safety. */
+  labelW: 16,
+  /** Label font size (px). */
+  font: 11,
+} as const
+
+export function rulerMarks(seaY: number | null, height: number): { y: number; label: string }[] {
+  if (seaY == null) return []
+  const marks: { y: number; label: string }[] = []
+  for (let k = -3; k <= 3; k++) {
+    const y = seaY + k * 75
+    if (y < 24 || y > height - 12) continue
+    marks.push({ y, label: k === 0 ? '0' : k < 0 ? `+${-k}` : `−${k}` })
+  }
+  return marks
+}
+
+/** Closed gear outline (`teeth` square-ish teeth) centred at 0,0: one path keeps the SVG small. */
+export function gearPath(teeth: number, rOut: number, rIn: number): string {
+  const pts: string[] = []
+  const step = (Math.PI * 2) / teeth
+  const f = (a: number, r: number) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`
+  for (let k = 0; k < teeth; k++) {
+    const a = k * step
+    pts.push(f(a - step * 0.3, rIn), f(a - step * 0.18, rOut), f(a + step * 0.18, rOut), f(a + step * 0.3, rIn))
+  }
+  return `M ${pts.join(' L ')} Z`
+}
+
+/** Tick marks of a protractor of radius r (every 15°, longer every 45°), centred at 0,0, opening up. */
+export function protractorTicks(r: number): string {
+  const out: string[] = []
+  for (let deg = 0; deg <= 180; deg += 15) {
+    const a = Math.PI + (deg * Math.PI) / 180
+    const len = deg % 45 === 0 ? 5 : 3
+    const p = (rr: number) => `${(Math.cos(a) * rr).toFixed(1)} ${(Math.sin(a) * rr).toFixed(1)}`
+    out.push(`M ${p(r)} L ${p(r - len)}`)
+  }
+  return out.join(' ')
 }

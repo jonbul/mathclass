@@ -89,6 +89,13 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%):
   further skills by itself: the skill after it still needs ≥2 stars on it.
 - a world's `unlocked` = its first skill is unlocked.
 
+World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multiplication_division`,
+`fractions_decimals`, `percent_ratio`, `integers_powers`, `algebra_1` (skills
+`evaluate_expressions`, `simplify_like_terms`, `one_step_equations`, `two_step_equations`,
+`equations_negatives_fractions`), `geometry` (skills `perimeter`, `area_rect_triangle`,
+`area_circle_circumference`, `angles`, `pythagoras`, `volume_cuboid`). World 7 opens when every
+skill of world 6 has ≥2 stars, world 8 when every skill of world 7 has.
+
 ## Lessons (since cycle 7)
 Every skill has a hand-written lesson (all five languages).
 
@@ -106,6 +113,7 @@ Every skill has a hand-written lesson (all five languages).
  "steps": [L10n],
  "example": {"prompt": L10n,
              "expression": "47 + 38 = ?",
+             "figure": Figure | null,
              "steps": [{"text": L10n, "expression": "7 + 8 = 15" | null}],
              "answer": "85"},
  "tips": [L10n],
@@ -119,7 +127,10 @@ Every skill has a hand-written lesson (all five languages).
   ratios `12:8`, `220 €`, shaded bars `■■□`, stars `★`). `steps` are meant to be revealed one by
   one; each has a `text` and an optional `expression` (a line of maths in the same notation, or
   `null`). `answer` is written like `correct_answer` (ASCII: `85`, `2/3`, `0.75`, `3:2`, `-5`, or a
-  choice text such as `<` or `4 < √20 < 5`).
+  choice text such as `<` or `4 < √20 < 5`). `figure` (since cycle 10; always present): the
+  example's drawing (see "Figures" below), `null` for skills without figures (worlds 1–7). Step
+  expressions of world 7–8 lessons may use the algebra/geometry notation (`2x + 3 − 3 = 11 − 3`,
+  `x = 4`, `P = 2 × (8 + 5) = 26`, `A = 3.14 × 4^2 = 50.24 ≈ 50.2`, `x = 180 − 130 = 50`).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 
 ## Practice sessions
@@ -128,17 +139,40 @@ Every skill has a hand-written lesson (all five languages).
 {"session_id": "uuid", "skill_id": 1, "total": 10,
  "questions": [{"id": "uuid", "index": 0, "kind": "numeric" | "choice",
    "input": "integer" | "decimal" | "fraction" | "ratio" | "choice",
-   "prompt": L10n, "expression": "7 + 5 = ?", "choices": ["10","12","13"] | null}]}
+   "prompt": L10n, "expression": "7 + 5 = ?", "choices": ["10","12","13"] | null,
+   "figure": Figure | null}]}
 ```
   The server generates the questions (random, difficulty by skill) and keeps the answers.
   `input` (optional for clients; always sent since cycle 4) tells the UI which keys to offer:
-  `integer` (digits, and `-` in world 6 where answers can be negative), `decimal` (digits + `.`/`,`),
-  `fraction` (digits + `/`), `ratio` (digits + `:`), `choice` (= `kind: "choice"`).
+  `integer` (digits, and `-` in worlds 6–7 where answers can be negative), `decimal` (digits + `.`/`,`),
+  `fraction` (digits + `/`; in world 7 also `-`, answers can be negative fractions), `ratio`
+  (digits + `:`), `choice` (= `kind: "choice"`). Worlds 7–8 never need letters on the keypad:
+  every typed answer is a number (integer, fraction or decimal). Where typed answers can be
+  negative: world 6, and world 7 skills `evaluate_expressions`, `simplify_like_terms`,
+  `equations_negatives_fractions`. Decimal answers: world 8 `area_circle_circumference` and
+  `pythagoras` (rounded cases), sent with `input: "decimal"`.
+  `figure` (since cycle 10; always present): a drawing to show with the question (see "Figures"
+  below), `null` for questions without one (all of worlds 1–7; every world 8 question has one).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
   `80 € → 60 €`). Choices may contain the same notation (`3/8`, `−5`,
   `4 < √20 < 5`).
+  Algebra (world 7, since cycle 10): the unknown is always `x`; a number before `x` multiplies it
+  (`2x` = 2 × x, `−x`), `x^2`, brackets multiply (`3(x + 2)`), `x/4` = x ÷ 4. Shapes:
+  - evaluate: `x = 3 → 2x + 5 = ?` (the value of `x` first, then the expression);
+  - like terms: `3x + 5x = ?x` (answer: the coefficient, `8`), `4x + 3 − 6x = ?x + 3` (answer
+    `-2`), `5x + 3 + 2x − 7 = 7x + ?` (answer: the number term, `-4`); choice questions show the
+    expression alone (`3x + 2x − 4`) and choices are expressions (`5x − 4`, `5x + 4`, `x − 4`, …,
+    compared as text);
+  - equations: the equation itself, no `?` (`x + 7 = 12`, `3x = 21`, `x/4 = 5`, `2x + 3 = 11`,
+    `3(x − 2) = 12`, `5x + 2 = 2x − 7`); the answer is the value of `x`.
+  Geometry (world 8, since cycle 10): the expression names what is asked, the numbers are in the
+  `figure` (units in the prompt and labels): `P = ?` (perimeter), `A = ?` (area), `C = ?`
+  (circumference), `V = ?` (volume), `x = ?` (the side or angle labelled `x` in the figure). When
+  a total is given it comes first: `P = 36 cm, x = ?`, `A = 48 cm², x = ?`, `V = 120 cm³, x = ?`.
+  Choices of "in terms of π" questions look like `16π`, `8π` (compared as text). Units: `cm`,
+  `m`, `cm²`, `m²`, `cm³`, `m³`; angles in degrees `130°`; `π`; `≈` (approximately).
 - `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
   `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "diagnosis": Diagnosis | null,
    "answered": 3, "correct_count": 2}`
@@ -149,6 +183,9 @@ Every skill has a hand-written lesson (all five languages).
   - `decimal`: any number without `/`, else 400;
   - `integer` / `fraction`: any number (by value), else 400;
   - `choice`: must be one of the choices, else 400.
+  Some questions carry a `tolerance` (server-side only, not sent; since cycle 10): then a number
+  is correct when `|answer − correct_answer| ≤ tolerance` (exact decimal arithmetic), see
+  "Rounding and tolerance" below. Without a tolerance the value must be exact.
   Some questions are flagged `lowest_terms` (server-side only, not sent): then a correct value
   must also be fully reduced — `4/6` is **wrong** for "simplify 8/12" (`2/3` is right), `6:4` is
   wrong for "simplify 12:8", and a decimal is wrong where a fraction in lowest terms is asked.
@@ -212,6 +249,102 @@ Every skill has a hand-written lesson (all five languages).
   | `power_zero_or_one` | n^0 ≠ 1 or n^1 ≠ n confusion |
   | `exponent_off_by_one` | multiplied the base one time too many / too few |
   | `halved_instead_of_root` | √36 → 18 |
+  | `juxtaposed_digits` | (since cycle 10) `2x` with x = 3 read as 23 instead of 2 × 3 |
+  | `squared_negative` | (since cycle 10) the square of a negative number taken as negative ((−3)^2 → −9) |
+  | `combined_unlike_terms` | (since cycle 10) x terms and number terms added together (3x + 4 → 7x) |
+  | `moved_without_sign_change` | (since cycle 10) a term moved to the other side of the equation without changing its sign/operation (x + 7 = 12 → x = 19) |
+  | `divided_one_side` | (since cycle 10) only one side of the equation divided (2x + 3 = 11 → 2x = 8 → x = 8) |
+  | `perimeter_area_confused` | (since cycle 10) gave the area when the perimeter was asked, or vice versa |
+  | `two_sides_only` | (since cycle 10) perimeter of a rectangle: only one length and one width added |
+  | `missing_sides` | (since cycle 10) L-shape perimeter: only the labelled sides added (the two unlabelled ones forgotten) |
+  | `unit_confusion` | (since cycle 10) mixed units (m and cm) not converted to the same unit |
+  | `forgot_to_halve` | (since cycle 10) triangle area: base × height not divided by 2 |
+  | `used_slant_side` | (since cycle 10) triangle area: a slanted side used instead of the height |
+  | `forgot_cut_out` | (since cycle 10) L-shape area: the cut-out corner not subtracted |
+  | `diameter_for_radius` | (since cycle 10) circle: the diameter used as if it were the radius |
+  | `radius_for_diameter` | (since cycle 10) circle: the radius used where the diameter was needed (C = π × r) |
+  | `area_circumference_confused` | (since cycle 10) circle: area and circumference formulas swapped (also r² done as r × 2) |
+  | `forgot_pi` | (since cycle 10) circle: π left out (A = r²) |
+  | `wrong_angle_total` | (since cycle 10) used 360° where the angles add up to 180° (or the other way round) |
+  | `opposite_adjacent_confused` | (since cycle 10) vertically opposite angles are equal, neighbours on a line add up to 180°: mixed up |
+  | `added_legs` | (since cycle 10) Pythagoras: the two sides added instead of squared, added and square-rooted |
+  | `forgot_square_root` | (since cycle 10) Pythagoras: a² + b² (or c² − a²) given without the square root |
+  | `added_squares_for_leg` | (since cycle 10) Pythagoras: a shorter side found with c² + a² instead of c² − a² |
+  | `forgot_dimension` | (since cycle 10) volume: only two of the three dimensions multiplied |
+
+  Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
+  area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
+  (a negative x used as positive), `wrong_sign` (the solution with the wrong sign),
+  `fraction_inverted` (4x = 6 → x = 4/6), `multiplied_base_exponent` (x^2 → 2x; a cube's
+  side × 3 instead of side³), `off_by_ten` (an arithmetic slip of 10, e.g. 180 − 130 = 60).
+- **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
+  `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
+  width); the text to write on the drawing is in `labels`, already formatted and
+  language-neutral (`"8 cm"`, `"1.2 m"`, `"x"`): draw a label only when its key is present (an
+  edge without a label is drawn plain). The unknown the question asks about is labelled `x`.
+  Clients must ignore unknown fields and show nothing (not an error) for an unknown `type`.
+  `highlight` (optional, rect/triangle/circle/lshape): `"area"` = fill the inside (area is
+  asked), `"perimeter"` = emphasize the outline (perimeter/circumference is asked); absent = plain.
+  - `rect` — `{"type":"rect","w":8,"h":5,"equal_sides":false,"highlight":"perimeter",
+    "labels":{"w":"8 cm","h":"5 cm"}}`: a w × h rectangle, `w` horizontal. Label keys: `w` (bottom
+    edge), `h` (left edge). `equal_sides: true` (a square) → draw equal-side tick marks on all four
+    sides (then usually only `w` is labelled). Right angles are implied (no markers needed).
+  - `triangle` — `{"type":"triangle","points":[[0,0],[8,0],[3,4]],"right_angle":null,
+    "height":true,"highlight":"area","labels":{"AB":"8 cm","CA":"5 cm","h":"4 cm"}}`:
+    vertices A, B, C in that order, coordinates with the y axis **up**; A = (0,0), AB lies on
+    y = 0 (the base, at the bottom), C has y > 0 (coordinates may have 2 decimals). Label keys:
+    `AB`, `BC`, `CA` (the sides, written next to their midpoints, outside the triangle) and `h`.
+    `right_angle`: `"A"`, `"B"`, `"C"` or `null` = vertex that gets a small right-angle square.
+    `height: true` → dashed line from C straight down to AB (foot at (C.x, 0), always on AB),
+    with a right-angle square at the foot and label `h` next to it.
+  - `circle` — `{"type":"circle","r":4,"highlight":"area","labels":{"r":"4 cm"}}`: circle of
+    radius `r` with a dot at the centre. Exactly one of the label keys: `r` → draw a radius
+    (centre to the right edge) labelled with it; `d` → draw a diameter (left edge to right edge,
+    through the centre) labelled with it.
+  - `angles` — `{"type":"angles","kind":"straight","known":[130],"unknown":"x"}`: angles in
+    degrees; write known angles as `130°` and the unknown as its name (`x`). `kind`:
+    - `straight`: a horizontal straight line with rays from a point on it; going
+      counter-clockwise from the right half-line: the `known` angles in order, then the unknown
+      (last, ending at the left half-line). They add up to 180°.
+    - `point`: rays around a point; counter-clockwise from a ray pointing right: the `known`
+      angles in order, then the unknown. They add up to 360°.
+    - `triangle`: a triangle with base AB horizontal; angle at A (bottom left) = `known[0]`, at B
+      (bottom right) = `known[1]`, the unknown at C (top). A known angle of 90 also gets a
+      right-angle square. They add up to 180°.
+    - `vertical`: two straight lines crossing; one horizontal, the other at `known[0]` degrees
+      counter-clockwise from the right half-line. `known[0]` is marked in the sector between the
+      right half-line and the upper-right ray; `position` says where the unknown is:
+      `"opposite"` = the vertically opposite sector (lower left, equal to `known[0]`),
+      `"adjacent"` = the upper-left sector (its neighbour on the horizontal line).
+      `position` is only present for `vertical`.
+  - `cuboid` — `{"type":"cuboid","l":6,"w":4,"h":3,"labels":{"l":"6 cm","w":"4 cm","h":"3 cm"}}`:
+    a box drawn in oblique projection: `l` = front width (horizontal), `h` = height (vertical),
+    `w` = depth (the slanted edges). Label keys `l`, `w`, `h` (on a front-bottom, a slanted and a
+    front-side edge). A cube has l = w = h (often only `l` is labelled).
+  - `lshape` — `{"type":"lshape","w":10,"h":8,"cut_w":4,"cut_h":3,"highlight":"perimeter",
+    "labels":{"bottom":"10 cm","left":"8 cm","step_h":"4 cm","step_v":"3 cm"}}`: a w × h rectangle
+    with a cut_w × cut_h rectangle removed from its **top-right** corner. Outline, counter-clockwise
+    from the bottom-left corner: (0,0) → (w,0) → (w,h−cut_h) → (w−cut_w,h−cut_h) → (w−cut_w,h) →
+    (0,h). Edge label keys in that order: `bottom` (length w), `right` (h − cut_h), `step_h`
+    (cut_w, the inner horizontal edge), `step_v` (cut_h, the inner vertical edge), `top`
+    (w − cut_w), `left` (h).
+
+- **Rounding and tolerance** (since cycle 10). Every answer is exact unless stated here:
+  - World 7: exact. Fractions are compared by value and lowest terms are **not** required
+    (`3/2`, `6/4` and `1.5` are all right for 4x = 6); `correct_answer` is in lowest terms.
+  - `area_circle_circumference`: the prompt says "use π ≈ 3.14 and round to 1 decimal place".
+    `correct_answer` = the value with π = 3.14 rounded to 1 decimal (r = 4: 3.14 × 16 = 50.24 →
+    `"50.2"`; whole results are written without `.0`: `"314"`). Tolerance =
+    max(0.05, |round₁(π·k) − round₁(3.14·k)|), k = r² (area), 2r or d (circumference): the 3.14
+    value, its rounding and the calculator-π value rounded to 1 decimal are all accepted
+    (r = 4 area: 50.2, 50.24, 50.3 are right; 50.0 or 50.5 are wrong). "In terms of π" questions
+    are choices (`16π`), exact.
+  - `pythagoras`: integer triples are exact (`"5"`). When the side is not whole the prompt says
+    "round to 1 decimal place": `correct_answer` = the exact length rounded to 1 decimal (√52 =
+    7.211… → `"7.2"`), tolerance 0.05 (anything that rounds to 7.2 is right: 7.2, 7.21; 7.3 is
+    wrong).
+  - All other world 8 answers are whole numbers, exact.
+
 - `POST /api/sessions/{session_id}/finish` →
 ```json
 {"correct_count": 8, "total": 10, "stars": 2, "xp_gained": 80, "total_xp": 200,
@@ -239,7 +372,7 @@ Every skill has a hand-written lesson (all five languages).
 {"session_id": "uuid", "skill_id": 8, "finished": true, "total": 10, "answered": 10,
  "correct_count": 8,
  "questions": [{"id": "uuid", "index": 0, "kind": "numeric", "input": "integer",
-   "prompt": L10n, "expression": "47 + 38 = ?", "choices": null,
+   "prompt": L10n, "expression": "47 + 38 = ?", "choices": null, "figure": Figure | null,
    "your_answer": "75", "correct_answer": "85", "correct": false,
    "explanation": L10n | null, "diagnosis": Diagnosis | null}]}
 ```
@@ -279,8 +412,8 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `sessions_10`, `sessions_50`, `sessions_200` | `sessions` | `sessions` | N sessions played [sessions played] |
 | `streak_3`, `streak_7`, `streak_30` | `flame` | `streak` | a streak of N days (best ever) [current streak] |
 | `stars_10`, `stars_50`, `stars_100` | `star` | `stars` | N stars in total (sum of best stars per skill) [stars total] |
-| `world_complete_1` … `world_complete_6` | `globe` | `worlds` | ≥2 stars on every skill of world N (curriculum order; since cycle 6, was ≥1) [skills with ≥2 stars in that world] |
-| `mastery_world_1` … `mastery_world_6` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
+| `world_complete_1` … `world_complete_8` | `globe` | `worlds` | ≥2 stars on every skill of world N (curriculum order; since cycle 6, was ≥1) [skills with ≥2 stars in that world] |
+| `mastery_world_1` … `mastery_world_8` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
 | `level_5`, `level_10`, `level_20` | `level` | `level` | reach level N [current level] |
 
 Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`
