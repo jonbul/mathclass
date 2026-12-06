@@ -215,7 +215,7 @@ describe('FriendsView', () => {
     const before = calls.filter((c) => c.path === '/friends/requests').length
     await wrapper.find('[data-action="accept"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.alert[role="alert"]').text()).toContain('Not found.')
+    expect(wrapper.find('.alert[role="alert"]').text()).toContain('This request is no longer available.') // cycle 9 wording
     expect(calls.filter((c) => c.path === '/friends/requests').length).toBe(before + 1)
     wrapper.unmount()
   })

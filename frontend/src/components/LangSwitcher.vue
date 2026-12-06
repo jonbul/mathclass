@@ -194,7 +194,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
   background: var(--c-card);
   color: var(--c-ink);
   border-radius: var(--radius-sm);
-  box-shadow: 0 10px 30px rgba(29, 22, 64, 0.22), 0 2px 0 rgba(29, 22, 64, 0.08);
+  box-shadow: 0 10px 30px rgba(var(--shadow-rgb), 0.22), 0 2px 0 rgba(var(--shadow-rgb), 0.08);
   animation: pop 0.12s ease-out;
 }
 @keyframes pop {
@@ -257,6 +257,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
   flex: 1;
 }
 .check {
-  color: var(--c-primary);
+  color: var(--c-primary-dark);
 }
 </style>

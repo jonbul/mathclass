@@ -1,4 +1,5 @@
 // Types mirroring docs/API.md (v1)
+import type { ThemePref } from '@/utils/theme'
 
 export type Locale = 'en' | 'es' | 'eu' | 'ca' | 'gl'
 /** Display order of the language switcher. */
@@ -22,6 +23,7 @@ export type ErrorCode =
   | 'cannot_friend_self'
   | 'already_friends'
   | 'request_pending'
+  | 'too_many_pending' // cycle 9: 20 pending outgoing friend requests (429)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -39,6 +41,8 @@ export interface User {
   show_on_leaderboard?: boolean
   /** Pending friend requests received (cycle 8, for the nav badge). Older APIs omit it. */
   incoming_friend_requests?: number
+  /** Colour theme (cycle 9, default `system`). Older APIs omit it. */
+  theme?: ThemePref
 }
 
 export interface Health {

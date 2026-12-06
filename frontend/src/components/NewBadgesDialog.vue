@@ -85,15 +85,17 @@ function onBackdrop(e: MouseEvent) {
   max-width: min(460px, calc(100vw - 2rem));
   width: 100%;
   max-height: calc(100dvh - 2rem);
-  box-shadow: 0 20px 60px rgba(29, 22, 64, 0.35);
+  box-shadow: 0 20px 60px rgba(var(--shadow-rgb), 0.35);
   color: var(--c-ink);
+  background: var(--c-card);
   overflow: auto;
 }
 .nb-dialog[open] {
   animation: bounce-in 0.3s ease both;
 }
 .nb-dialog::backdrop {
-  background: rgba(29, 22, 64, 0.55);
+  /* literal: ::backdrop does not inherit custom properties in older engines */
+  background: rgba(20, 14, 52, 0.55);
 }
 .nb-body {
   position: relative;
@@ -189,8 +191,8 @@ h2 {
   gap: 0.75rem;
   margin: 1rem -1.25rem 0;
   padding: 0.75rem 1.25rem 1.25rem;
-  background: #fff;
-  box-shadow: 0 -8px 12px -10px rgba(29, 22, 64, 0.35);
+  background: var(--c-card);
+  box-shadow: 0 -8px 12px -10px rgba(var(--shadow-rgb), 0.35);
 }
 @media (prefers-reduced-motion: reduce) {
   .nb-dialog[open],

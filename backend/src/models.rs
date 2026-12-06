@@ -17,12 +17,14 @@ pub struct User {
     pub streak_days: i32,
     pub last_active_date: Option<NaiveDate>,
     pub show_on_leaderboard: bool,
+    /// UI theme: `system` | `light` | `dark` (since cycle 9).
+    pub theme: String,
     pub created_at: DateTime<Utc>,
 }
 
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
-     locale, xp, streak_days, last_active_date, show_on_leaderboard, created_at";
+     locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -36,6 +38,7 @@ pub struct UserOut {
     pub level: i64,
     pub streak_days: i32,
     pub show_on_leaderboard: bool,
+    pub theme: String,
     pub created_at: String,
     /// Pending friend requests received (since cycle 8).
     pub incoming_friend_requests: i64,
@@ -62,6 +65,7 @@ impl User {
             level: game::level_for_xp(self.xp),
             streak_days: self.current_streak(),
             show_on_leaderboard: self.show_on_leaderboard,
+            theme: self.theme.clone(),
             created_at: self
                 .created_at
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
@@ -110,11 +114,13 @@ mod tests {
             streak_days: 0,
             last_active_date: None,
             show_on_leaderboard: true,
+            theme: "dark".into(),
             created_at: Utc::now(),
         };
         let v = serde_json::to_value(UserEnvelope::new(&u, 3)).unwrap();
         assert_eq!(v["user"]["incoming_friend_requests"], 3);
         assert_eq!(v["user"]["level"], 2);
+        assert_eq!(v["user"]["theme"], "dark");
         assert!(v["user"].get("password_hash").is_none());
         let v = serde_json::to_value(UserEnvelope::new(&u, 0)).unwrap();
         assert_eq!(v["user"]["incoming_friend_requests"], 0);

@@ -6,7 +6,8 @@ import type { Friend, IncomingRequest, OutgoingRequest } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useL10n } from '@/composables/useL10n'
 import { formatDate } from '@/utils/format'
-import { activeDateIso, addFriendErrorKey, normalizeUsername } from '@/utils/friends'
+import { activeDateIso, addFriendErrorKey, normalizeUsername, REQUEST_ACTION_OVERRIDES } from '@/utils/friends'
+import type { ErrorOverrides } from '@/utils/errors'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
@@ -27,6 +28,8 @@ const loadError = ref<unknown>(null)
 const flash = ref('')
 /** Error of an accept/decline/cancel/remove action. */
 const actionError = ref<unknown>(null)
+/** Wording of `actionError` for the action that failed (stale request vs. removed friend). */
+const actionOverrides = ref<ErrorOverrides | undefined>(undefined)
 /** Key of the row whose action is running (`in-12`, `out-13`, `fr-ana`). */
 const busy = ref<string | null>(null)
 
@@ -101,10 +104,11 @@ async function add() {
 }
 
 // ---- answer / cancel / remove ----
-async function run(key: string, fn: () => Promise<void>) {
+async function run(key: string, fn: () => Promise<void>, overrides?: ErrorOverrides) {
   if (busy.value) return
   busy.value = key
   actionError.value = null
+  actionOverrides.value = overrides
   flash.value = ''
   try {
     await fn()
@@ -130,21 +134,21 @@ const accept = (r: IncomingRequest) =>
       friends.value = sortFriends([f, ...friends.value.filter((x) => x.username !== f.username)])
     } else friends.value = sortFriends(await api.friends())
     flash.value = t('friends.accepted', { name: r.username })
-  })
+  }, REQUEST_ACTION_OVERRIDES)
 
 const decline = (r: IncomingRequest) =>
   run(`in-${r.id}`, async () => {
     await api.declineFriendRequest(r.id)
     dropIncoming(r.id)
     flash.value = t('friends.declined', { name: r.username })
-  })
+  }, REQUEST_ACTION_OVERRIDES)
 
 const cancel = (r: OutgoingRequest) =>
   run(`out-${r.id}`, async () => {
     await api.cancelFriendRequest(r.id)
     outgoing.value = outgoing.value.filter((x) => x.id !== r.id)
     flash.value = t('friends.cancelled', { name: r.username })
-  })
+  }, REQUEST_ACTION_OVERRIDES)
 
 const toRemove = ref<Friend | null>(null)
 function confirmRemove() {
@@ -173,7 +177,7 @@ const lastActive = (f: Friend) => {
 
     <p class="sr-only" role="status" aria-live="polite">{{ flash }}</p>
     <p v-if="flash" class="flash" aria-hidden="true">✓ {{ flash }}</p>
-    <ErrorAlert :error="actionError" />
+    <ErrorAlert :error="actionError" :overrides="actionOverrides" />
 
     <section v-if="incoming.length" class="card incoming" aria-labelledby="fr-in-title" data-testid="incoming">
       <h2 id="fr-in-title">
@@ -376,7 +380,7 @@ h2 {
   padding: 0.7rem 1rem;
   border-radius: 14px;
   background: var(--c-green-soft);
-  color: #0b5a2d;
+  color: var(--c-green-ink);
   font-weight: 800;
   overflow-wrap: anywhere;
 }
@@ -387,14 +391,14 @@ h2 {
   height: 1.6rem;
   padding: 0 0.4rem;
   border-radius: 999px;
-  background: var(--c-pink);
+  background: #d81b60;
   color: #fff;
   font-size: 0.9rem;
   font-family: var(--font-num);
   vertical-align: middle;
 }
 .incoming {
-  border-color: #ffc2d6;
+  border-color: var(--c-pink-soft);
 }
 .rows {
   list-style: none;
@@ -411,7 +415,7 @@ h2 {
   gap: 0.5rem 0.75rem;
   padding: 0.5rem;
   border-radius: 14px;
-  background: #f8f7fc;
+  background: var(--c-surface-2);
 }
 .who {
   display: flex;
@@ -467,7 +471,7 @@ h2 {
   border-radius: 999px;
   padding: 0.05rem 0.5rem;
   background: var(--c-yellow-soft);
-  color: #6b4b00;
+  color: var(--c-yellow-ink);
 }
 .add h2 {
   margin-bottom: 0.4rem;
@@ -540,7 +544,7 @@ h2 {
 .level-box {
   font-weight: 900;
   background: var(--c-yellow);
-  color: var(--c-ink);
+  color: var(--c-on-yellow);
   border-radius: 999px;
   padding: 0.25rem 0.7rem;
   font-size: 0.9rem;
@@ -573,23 +577,23 @@ h2 {
 }
 .s-week {
   background: var(--c-primary-soft);
-  color: #3a22b8;
+  color: var(--c-primary-dark);
 }
 .s-xp {
-  background: #f1eefc;
-  color: #3a22b8;
+  background: var(--c-surface-2);
+  color: var(--c-primary-dark);
 }
 .s-streak {
-  background: #ffe9dc;
-  color: #8a3a00;
+  background: var(--c-orange-soft);
+  color: var(--c-orange-ink);
 }
 .s-stars {
-  background: #fff4cc;
-  color: #6b4b00;
+  background: var(--c-yellow-soft);
+  color: var(--c-yellow-ink);
 }
 .s-badges {
-  background: #dcf6f3;
-  color: #0a6159;
+  background: var(--c-teal-soft);
+  color: var(--c-teal-ink);
 }
 .friend-foot {
   display: flex;
@@ -599,7 +603,7 @@ h2 {
   gap: 0.25rem 0.75rem;
 }
 .remove {
-  color: var(--c-red);
+  color: var(--c-danger);
 }
 .remove:disabled {
   opacity: 0.55;

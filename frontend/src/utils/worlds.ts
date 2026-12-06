@@ -1,3 +1,10 @@
+/**
+ * Illustrated map of a world (cycle 9): background scenery, path style, node pads and header
+ * banner, drawn by WorldScenery / WorldBanner. `generic` is for worlds this build doesn't know.
+ */
+export type MapScene = 'meadow' | 'river' | 'orchard' | 'bakery' | 'market' | 'mountain' | 'generic'
+export const MAP_SCENES: MapScene[] = ['meadow', 'river', 'orchard', 'bakery', 'market', 'mountain', 'generic']
+
 /** Visual identity of each world on the map: a colour theme (CSS class) and a badge symbol. */
 export interface WorldTheme {
   /** CSS class suffix: `.world.theme-<name>` sets --w-main / --w-soft / --w-dark. */
@@ -14,6 +21,20 @@ export const WORLD_THEMES: WorldTheme[] = [
   { name: 'green', icon: '%' },
   { name: 'blue', icon: '±' },
 ]
+
+const SCENE_BY_KEY: Record<string, MapScene> = {
+  numbers: 'meadow', // meadow with counting stones
+  addition_subtraction: 'river', // river with bridges
+  multiplication_division: 'orchard', // orchard rows and grid fields
+  fractions_decimals: 'bakery', // bakery town with sliced pizzas and cakes
+  percent_ratio: 'market', // market with scales
+  integers_powers: 'mountain', // mountain above / sea below sea level, power tower
+}
+
+/** Illustrated scene for a world key; unknown (future) worlds get the generic themed map. */
+export function worldScene(key: string): MapScene {
+  return Object.prototype.hasOwnProperty.call(SCENE_BY_KEY, key) ? SCENE_BY_KEY[key] : 'generic'
+}
 
 const BY_KEY: Record<string, number> = {
   numbers: 0,
@@ -93,4 +114,57 @@ export function nextSkillAfter<S extends { id: number }>(worlds: { skills: S[] }
 export function showUnlockHint(stars: number, next: { unlocked: boolean } | null | undefined): boolean {
   if (stars !== 1 || next === null) return false
   return next === undefined || !next.unlocked
+}
+
+// ---------------------------------------------------------------- map geometry
+/** Winding path geometry (px) within a fixed 300px column; the scenery is 600px wide, centred. */
+export const MAP = { COL_W: 300, STEP: 150, TOP: 56, SCENE_W: 600 } as const
+const OFFSETS = [0, 72, 0, -72]
+/** Horizontal column (0–3) of node `i`: the CSS class `col-<n>` places it. */
+export const nodeCol = (i: number) => i % OFFSETS.length
+export const nodeX = (i: number) => MAP.COL_W / 2 + OFFSETS[nodeCol(i)]
+export const nodeY = (i: number) => MAP.TOP + i * MAP.STEP
+export const pathHeight = (n: number) => MAP.TOP + Math.max(0, n - 1) * MAP.STEP + 110
+
+type Pt = { x: number; y: number }
+function controls(i: number): [Pt, Pt, Pt, Pt] {
+  const x0 = nodeX(i)
+  const y0 = nodeY(i)
+  const x1 = nodeX(i + 1)
+  const y1 = nodeY(i + 1)
+  return [
+    { x: x0, y: y0 },
+    { x: x0, y: y0 + MAP.STEP / 2 },
+    { x: x1, y: y1 - MAP.STEP / 2 },
+    { x: x1, y: y1 },
+  ]
+}
+
+/** SVG path of the curve from node i to node i+1 (column coordinates). */
+export function segment(i: number): string {
+  const [a, b, c, d] = controls(i)
+  return `M ${a.x} ${a.y} C ${b.x} ${b.y}, ${c.x} ${c.y}, ${d.x} ${d.y}`
+}
+
+/** Point and direction (degrees, 0 = rightwards) of segment i at parameter t ∈ [0, 1]. */
+export function segmentPoint(i: number, t: number): { x: number; y: number; angle: number } {
+  const [p0, p1, p2, p3] = controls(i)
+  const u = 1 - t
+  const x = u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x
+  const y = u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y
+  const dx = 3 * u * u * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x)
+  const dy = 3 * u * u * (p1.y - p0.y) + 6 * u * t * (p2.y - p1.y) + 3 * t * t * (p3.y - p2.y)
+  return { x, y, angle: (Math.atan2(dy, dx) * 180) / Math.PI }
+}
+
+/** Where segment i crosses the horizontal line `y` (y grows monotonically along a segment). */
+export function segmentAtY(i: number, y: number): { x: number; y: number; angle: number } {
+  let lo = 0
+  let hi = 1
+  for (let k = 0; k < 30; k++) {
+    const mid = (lo + hi) / 2
+    if (segmentPoint(i, mid).y < y) lo = mid
+    else hi = mid
+  }
+  return segmentPoint(i, (lo + hi) / 2)
 }

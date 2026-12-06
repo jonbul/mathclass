@@ -458,7 +458,7 @@ async function doControl() {
   padding: 0.3rem 0.9rem;
   border-radius: 999px;
   border: 2px solid var(--c-line);
-  background: #fff;
+  background: var(--c-card);
   font: inherit;
   font-weight: 800;
   color: var(--c-ink);
@@ -498,7 +498,7 @@ async function doControl() {
   overflow-wrap: anywhere;
 }
 .sugg-reason {
-  background: #f4f2fb;
+  background: var(--c-surface-2);
   border-radius: 10px;
   padding: 0.5rem 0.7rem;
 }
@@ -512,7 +512,7 @@ async function doControl() {
 .sugg-err {
   margin: 0;
   min-height: 1.2em;
-  color: var(--c-red);
+  color: var(--c-danger);
   font-weight: 700;
   font-size: 0.92rem;
 }
@@ -569,17 +569,17 @@ async function doControl() {
 }
 .state-card {
   --st: var(--c-muted);
-  --st-soft: #f1f0f6;
-  background: linear-gradient(140deg, var(--st-soft), #fff 80%);
+  --st-soft: var(--c-locked-soft);
+  background: linear-gradient(140deg, var(--st-soft), var(--c-card) 80%);
   border-color: var(--st-soft);
 }
-.st-planning { --st: #5b3df5; --st-soft: #ece8ff; }
-.st-developing { --st: #0a7d73; --st-soft: #dcf6f3; }
-.st-testing { --st: #b65a00; --st-soft: #fff0e0; }
-.st-fixing { --st: #b3164f; --st-soft: #ffe4ee; }
-.st-deploying { --st: #0b6b35; --st-soft: #dcf8e7; }
-.st-idle { --st: #6e6890; --st-soft: #f1f0f6; }
-.st-paused { --st: #8a6100; --st-soft: #fff4cc; }
+.st-planning { --st: var(--c-primary-dark); --st-soft: var(--c-primary-soft); }
+.st-developing { --st: var(--c-teal-ink); --st-soft: var(--c-teal-soft); }
+.st-testing { --st: var(--c-orange-ink); --st-soft: var(--c-orange-soft); }
+.st-fixing { --st: var(--c-pink-ink); --st-soft: var(--c-pink-soft); }
+.st-deploying { --st: var(--c-green-ink); --st-soft: var(--c-green-soft); }
+.st-idle { --st: var(--c-muted); --st-soft: var(--c-locked-soft); }
+.st-paused { --st: var(--c-yellow-ink); --st-soft: var(--c-yellow-soft); }
 .cycle {
   margin: 0;
   font-weight: 800;
@@ -635,7 +635,7 @@ async function doControl() {
 }
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #f1eefe;
+  background: var(--c-surface-2);
   border-radius: 6px;
   padding: 0.05rem 0.4rem;
   font-size: 0.88em;
@@ -650,8 +650,8 @@ code {
   margin: 0;
 }
 .control-card.stopping {
-  border-color: #ffd98a;
-  background: #fffaf0;
+  border-color: var(--c-yellow-line);
+  background: var(--c-yellow-soft);
 }
 .ctl-state {
   font-weight: 800;
@@ -667,13 +667,13 @@ code {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 .agent {
-  --ag: #9a95b3;
+  --ag: var(--c-locked);
   padding: 1rem;
   border-left: 6px solid var(--ag);
 }
 .ag-working { --ag: var(--c-green); }
 .ag-waiting { --ag: var(--c-orange); }
-.ag-idle { --ag: #9a95b3; }
+.ag-idle { --ag: var(--c-locked); }
 .agent-head {
   display: flex;
   align-items: center;
@@ -748,7 +748,7 @@ code {
   gap: 0.75rem;
 }
 .plan-col {
-  background: #fff;
+  background: var(--c-card);
   border: 2px solid var(--c-line);
   border-radius: var(--radius);
   padding: 0.9rem;
@@ -770,13 +770,13 @@ code {
   gap: 0.5rem;
 }
 .plan {
-  background: #faf9ff;
+  background: var(--c-surface-2);
   border-radius: 12px;
   padding: 0.6rem 0.75rem;
 }
 .pc-done .plan-title {
   text-decoration: line-through;
-  text-decoration-color: rgba(18, 161, 80, 0.6);
+  text-decoration-color: color-mix(in srgb, var(--c-green) 60%, transparent);
 }
 .plan-title {
   font-weight: 800;
@@ -798,13 +798,13 @@ code {
   text-transform: uppercase;
   border-radius: 999px;
   padding: 0.05rem 0.5rem;
-  background: #eeedf3;
+  background: var(--c-locked-soft);
   color: var(--c-ink-soft);
   text-decoration: none;
 }
-.prio-high { background: var(--c-red-soft); color: #8a0f26; }
-.prio-medium { background: var(--c-yellow-soft); color: #6b4b00; }
-.prio-low { background: #e0f7f4; color: #0a6159; }
+.prio-high { background: var(--c-red-soft); color: var(--c-red-ink); }
+.prio-medium { background: var(--c-yellow-soft); color: var(--c-yellow-ink); }
+.prio-low { background: var(--c-teal-soft); color: var(--c-teal-ink); }
 
 .timeline {
   list-style: none;
@@ -837,7 +837,7 @@ code {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--c-card);
   border: 4px solid var(--c-primary);
   display: grid;
   place-items: center;

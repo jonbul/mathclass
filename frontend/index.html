@@ -2,9 +2,13 @@
 <html lang="eu">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#6c4cf5" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#5b3df5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2a1f78" />
+    <!-- Sets <html data-theme> before the first paint (classic, blocking, external: CSP-safe). -->
+    <script src="/theme-init.js"></script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>MathClass</title>
   </head>
   <body>

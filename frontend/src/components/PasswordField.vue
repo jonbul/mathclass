@@ -77,6 +77,6 @@ const id = useId()
   place-items: center;
 }
 .toggle:hover {
-  color: var(--c-primary);
+  color: var(--c-primary-dark);
 }
 </style>

@@ -22,6 +22,13 @@ const en = {
   lang: {
     label: 'Language',
   },
+  theme: {
+    label: "Appearance",
+    system: "Same as device",
+    light: "Light",
+    dark: "Dark",
+    hint: "“Same as device” follows the setting of your phone or computer.",
+  },
   footer: {
     version: 'Version {version}',
     tagline: 'Maths for everybody, in Basque, Spanish, Catalan, Galician and English',
@@ -203,6 +210,7 @@ const en = {
     seeBadges: 'See all',
     badgesEarned: '{n} of {total} badges earned',
     privacyTitle: 'Leaderboards',
+    appearanceTitle: "Appearance",
     showOnLeaderboard: 'Show me on leaderboards',
     showOnLeaderboardHint: 'Other players only see your username, level and XP. If you turn this off, you can still see your own position.',
     saved: 'Saved',
@@ -377,6 +385,7 @@ const en = {
     invalidUsername: "Use 3–24 letters, numbers or _.",
     notFound: "There is no player with that username.",
     tooMany: "Too many friend requests. Wait a while and try again.",
+    requestGone: "This request is no longer available.",
     incomingTitle: "Friend requests",
     wantsToBeFriends: "wants to be your friend",
     accept: "Accept",
@@ -423,6 +432,7 @@ const en = {
     cannot_friend_self: "You can't add yourself as a friend.",
     already_friends: "You are already friends.",
     request_pending: "You already sent a request to this player.",
+    too_many_pending: "You already have 20 sent requests waiting. Cancel one to send another.",
     network: "Can't reach the server. Check your connection.",
     skillLocked: 'This skill is still locked.',
   },

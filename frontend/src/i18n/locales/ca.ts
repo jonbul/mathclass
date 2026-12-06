@@ -24,6 +24,13 @@ const ca: MessageSchema = {
   lang: {
     label: 'Llengua',
   },
+  theme: {
+    label: "Aparença",
+    system: "Com el dispositiu",
+    light: "Clar",
+    dark: "Fosc",
+    hint: "«Com el dispositiu» segueix la configuració del teu mòbil o ordinador.",
+  },
   footer: {
     version: 'Versió {version}',
     tagline: 'Matemàtiques per a tothom, en basc, castellà, català, gallec i anglès',
@@ -205,6 +212,7 @@ const ca: MessageSchema = {
     seeBadges: 'Mostra-les totes',
     badgesEarned: '{n} de {total} insígnies aconseguides',
     privacyTitle: 'Classificacions',
+    appearanceTitle: "Aparença",
     showOnLeaderboard: 'Mostra’m a les classificacions',
     showOnLeaderboardHint: 'Els altres només veuen el teu nom d’usuari, el teu nivell i la teva XP. Si ho desactives, tu continuaràs veient la teva posició.',
     saved: 'Desat',
@@ -379,6 +387,7 @@ const ca: MessageSchema = {
     invalidUsername: "Fes servir de 3 a 24 lletres, xifres o _.",
     notFound: "No hi ha cap jugador amb aquest nom d’usuari.",
     tooMany: "Massa sol·licituds d’amistat. Espera una estona i torna-ho a provar.",
+    requestGone: "Aquesta sol·licitud ja no està disponible.",
     incomingTitle: "Sol·licituds d’amistat",
     wantsToBeFriends: "vol ser el teu amic",
     accept: "Accepta",
@@ -425,6 +434,7 @@ const ca: MessageSchema = {
     cannot_friend_self: "No et pots afegir a tu mateix com a amic.",
     already_friends: "Ja sou amics.",
     request_pending: "Ja has enviat una sol·licitud a aquest jugador.",
+    too_many_pending: "Ja tens 20 sol·licituds enviades esperant resposta. Cancel·la’n una per enviar-ne una altra.",
     network: 'No es pot connectar amb el servidor. Comprova la connexió.',
     skillLocked: 'Aquesta habilitat encara està bloquejada.',
   },

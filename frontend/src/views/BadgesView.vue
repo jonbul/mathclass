@@ -121,14 +121,14 @@ const list = computed(() => store.badges)
   min-width: 0;
 }
 .badge.earned {
-  border: 2px solid #ffe08a;
-  background: linear-gradient(160deg, #fffdf3, #fff);
+  border: 2px solid var(--c-yellow-line);
+  background: linear-gradient(160deg, var(--c-yellow-soft), var(--c-card) 70%);
 }
 .badge.earned:hover :deep(.badge-icon) {
   transform: rotate(-6deg) scale(1.05);
 }
 .badge.locked {
-  background: #f8f7fc;
+  background: var(--c-surface-2);
   color: var(--c-ink-soft);
 }
 .info {
@@ -149,7 +149,7 @@ const list = computed(() => store.badges)
   margin: 0;
   font-weight: 800;
   font-size: 0.88rem;
-  color: #6b4b00;
+  color: var(--c-yellow-ink);
 }
 .b-locked {
   margin: 0 0 0.3rem;
@@ -169,11 +169,11 @@ progress {
   height: 12px;
   border: 0;
   border-radius: 999px;
-  background: #e4e0f5;
+  background: var(--c-line);
   overflow: hidden;
 }
 progress::-webkit-progress-bar {
-  background: #e4e0f5;
+  background: var(--c-line);
   border-radius: 999px;
 }
 progress::-webkit-progress-value {

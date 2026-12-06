@@ -1,3 +1,4 @@
+import type { ThemePref } from '@/utils/theme'
 import type {
   AdminSuggestion,
   AnswerResult,
@@ -43,6 +44,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'cannot_friend_self',
   'already_friends',
   'request_pending',
+  'too_many_pending',
   'network',
 ]
 
@@ -166,7 +168,7 @@ export const api = {
   me: () => get<{ user: User }>('/auth/me').then((r) => r.user),
   changePassword: (b: { current_password: string; new_password: string }) =>
     post<{ user: User }>('/auth/change-password', b).then((r) => r.user),
-  updateMe: (b: { locale?: Locale; show_on_leaderboard?: boolean }) => patch<{ user: User }>('/me', b).then((r) => r.user),
+  updateMe: (b: { locale?: Locale; show_on_leaderboard?: boolean; theme?: ThemePref }) => patch<{ user: User }>('/me', b).then((r) => r.user),
 
   // learning
   curriculum: () => get<Curriculum>('/curriculum'),

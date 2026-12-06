@@ -28,8 +28,8 @@ const message = computed(() => (props.error ? t(errorKey(props.error, props.over
   padding: 0.75rem 1rem;
   border-radius: 14px;
   background: var(--c-red-soft);
-  border: 2px solid #ffb3c0;
-  color: #8a0f26;
+  border: 2px solid var(--c-red-line);
+  color: var(--c-red-ink);
   font-weight: 700;
   animation: bounce-in 0.25s ease both;
 }

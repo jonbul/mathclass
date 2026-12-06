@@ -6,7 +6,8 @@ Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorize
 `password_change_required` (403), `forbidden` (403), `not_found` (404),
 `method_not_allowed` (405), `email_taken` / `username_taken` (409), `payload_too_large` (413),
 `rate_limited` (429), `internal` (500). Friends (since cycle 8): `cannot_friend_self` (400),
-`already_friends` (409), `request_pending` (409). Framework-generated errors (wrong method, body too large,
+`already_friends` (409), `request_pending` (409), `too_many_pending` (429, since cycle 9: the
+20-pending-outgoing limit; cancel a sent request instead of waiting). Framework-generated errors (wrong method, body too large,
 …) use the same JSON shape.
 
 Invalid JSON bodies (since cycle 6) → 400 `validation_error` with a short, stable `message`
@@ -35,23 +36,27 @@ Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", 
 - `POST /api/auth/logout` → 204, cookie cleared.
 - `GET /api/auth/me` → `{user}` or 401.
 - `POST /api/auth/change-password` `{current_password, new_password}` → `{user}` (clears `must_change_password`; new ≠ current).
-- `PATCH /api/me` `{locale?, show_on_leaderboard?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no
+- `PATCH /api/me` `{locale?, show_on_leaderboard?, theme?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no
   trimming); anything else (including `""` and padded values) → 400 `validation_error`.
-  `show_on_leaderboard` must be a JSON boolean (`"true"`, `1`, … → 400 `validation_error`); `null` or
-  omitted fields are left unchanged. Both fields may be sent together.
+  `show_on_leaderboard` must be a JSON boolean (`"true"`, `1`, … → 400 `validation_error`).
+  `theme` (since cycle 9) exactly `system|light|dark` (no trimming, case-sensitive); anything else
+  (including `""`, `"Dark"`, numbers) → 400 `validation_error`. `null` or omitted fields are left
+  unchanged. Any combination of fields may be sent together.
 
 `User`:
 ```json
 {"id": 1, "username": "ana", "email": "a@b.c", "is_admin": false,
  "must_change_password": false, "locale": "eu", "xp": 120, "level": 2,
- "streak_days": 3, "show_on_leaderboard": true, "created_at": "RFC3339",
- "incoming_friend_requests": 2}
+ "streak_days": 3, "show_on_leaderboard": true, "theme": "system",
+ "created_at": "RFC3339", "incoming_friend_requests": 2}
 ```
 `incoming_friend_requests` (since cycle 8): number of pending friend requests the user has
 received (for a nav badge); present in every `{user}` response (register, login, auth/me,
 change-password, PATCH /me).
 `show_on_leaderboard` (since cycle 5, default `true`): when false the user is hidden from other
 people's leaderboards (see Leaderboards).
+`theme` (since cycle 9, default `"system"`): UI color theme, one of `"system"` (follow the OS
+`prefers-color-scheme`), `"light"`, `"dark"`. Stored per user; present in every `{user}` response.
 While `must_change_password` is true, every endpoint except `auth/me`, `auth/logout`,
 `auth/change-password`, `health` returns 403 `password_change_required`.
 
@@ -350,8 +355,9 @@ Endpoints:
   4. already friends → 409 `already_friends`;
   5. you already sent this user a request that is still pending → 409 `request_pending`
      (a pending request *from* them is accepted instead, see the 200 above);
-  6. you already have **20 pending outgoing** requests → 429 `rate_limited`
-     (`message`: "you already have 20 pending friend requests; wait until they are answered").
+  6. you already have **20 pending outgoing** requests → 429 `too_many_pending` (since cycle 9;
+     was `rate_limited`) (`message`: "you already have 20 pending friend requests; cancel one to
+     send a new one"). Not time-based: cancelling a sent request frees a slot immediately.
 - `GET /api/friends/requests` → `{"incoming": [IncomingRequest], "outgoing": [OutgoingRequest]}`,
   both newest first (by `created_at`, then `id`); `incoming` at most 200 (the count in
   `User.incoming_friend_requests` is exact).

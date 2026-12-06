@@ -7,7 +7,19 @@ import { useL10n } from '@/composables/useL10n'
 import type { Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
-import { playTargetSkillId, scrollTargetSkillId, shouldMoveFocus, worldTheme } from '@/utils/worlds'
+import {
+  MAP,
+  nodeCol,
+  pathHeight,
+  playTargetSkillId,
+  scrollTargetSkillId,
+  segment,
+  shouldMoveFocus,
+  worldScene,
+  worldTheme,
+} from '@/utils/worlds'
+import WorldScenery from '@/components/WorldScenery.vue'
+import WorldBanner from '@/components/WorldBanner.vue'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
@@ -56,23 +68,9 @@ const worlds = computed<World[]>(() => store.data?.worlds ?? [])
 const nextSkillId = computed(() => playTargetSkillId(worlds.value))
 
 const themes = computed(() => worlds.value.map((w, i) => worldTheme(w.key, i)))
-
-// Winding path geometry (px, within a fixed 300px column).
-const COL_W = 300
-const STEP = 150
-const TOP = 56
-const OFFSETS = [0, 72, 0, -72]
-const nodeX = (i: number) => COL_W / 2 + OFFSETS[i % OFFSETS.length]
-const nodeY = (i: number) => TOP + i * STEP
-const pathHeight = (n: number) => TOP + (n - 1) * STEP + 110
-
-function segment(i: number): string {
-  const x0 = nodeX(i)
-  const y0 = nodeY(i)
-  const x1 = nodeX(i + 1)
-  const y1 = nodeY(i + 1)
-  return `M ${x0} ${y0} C ${x0} ${y0 + STEP / 2}, ${x1} ${y1 - STEP / 2}, ${x1} ${y1}`
-}
+/** Illustrated map per world (generic for worlds this build doesn't know). */
+const scenes = computed(() => worlds.value.map((w) => worldScene(w.key)))
+const COL_W = MAP.COL_W
 
 function worldStars(w: World) {
   return w.skills.reduce((a, s) => a + (s.stars || 0), 0)
@@ -120,9 +118,11 @@ function skillAria(s: Skill): string {
         v-for="(w, wi) in worlds"
         :key="w.id"
         class="world"
-        :class="[`theme-${themes[wi].name}`, { locked: !w.unlocked }]"
+        :class="[`theme-${themes[wi].name}`, `scene-${scenes[wi]}`, { locked: !w.unlocked }]"
         :aria-labelledby="`world-${w.id}`"
+        :data-scene="scenes[wi]"
       >
+        <WorldBanner :scene="scenes[wi]" />
         <header class="world-head" :data-icon="themes[wi].icon">
           <div class="world-badge" :class="{ 'badge-long': themes[wi].icon.length > 2 }" aria-hidden="true">
             {{ themes[wi].icon }}
@@ -142,78 +142,81 @@ function skillAria(s: Skill): string {
           </div>
         </header>
 
-        <div class="path" :style="{ width: `${COL_W}px`, height: `${pathHeight(w.skills.length)}px` }">
-          <svg
-            class="path-svg"
-            :width="COL_W"
-            :height="pathHeight(w.skills.length)"
-            :viewBox="`0 0 ${COL_W} ${pathHeight(w.skills.length)}`"
-            aria-hidden="true"
-          >
-            <template v-for="(s, si) in w.skills.slice(0, -1)" :key="s.id">
-              <path :d="segment(si)" class="seg-bg" />
-              <path :d="segment(si)" class="seg" :class="{ done: w.skills[si + 1]?.unlocked }" />
-            </template>
-          </svg>
-
-          <ol class="nodes">
-            <li
-              v-for="(s, si) in w.skills"
-              :key="s.id"
-              class="node-wrap"
-              :style="{ left: `${nodeX(si)}px`, top: `${nodeY(si) - 38}px` }"
+        <div class="map">
+          <WorldScenery :scene="scenes[wi]" :count="w.skills.length" />
+          <div class="path">
+            <svg
+              class="path-svg"
+              :width="COL_W"
+              :height="pathHeight(w.skills.length)"
+              :viewBox="`0 0 ${COL_W} ${pathHeight(w.skills.length)}`"
+              aria-hidden="true"
             >
-              <RouterLink
-                v-if="s.unlocked"
-                :to="{ name: 'practice', params: { skillId: s.id } }"
-                class="node"
-                :class="{ next: s.id === nextSkillId, mastered: s.stars >= 3 }"
-                :data-skill-id="s.id"
-                :aria-label="skillAria(s)"
+              <template v-for="(s, si) in w.skills.slice(0, -1)" :key="s.id">
+                <path :d="segment(si)" class="seg-bg" />
+                <path :d="segment(si)" class="seg" :class="{ done: w.skills[si + 1]?.unlocked }" />
+              </template>
+            </svg>
+
+            <ol class="nodes">
+              <li
+                v-for="(s, si) in w.skills"
+                :key="s.id"
+                class="node-wrap"
+                :class="`col-${nodeCol(si)}`"
               >
-                <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>
-                <span v-if="s.id === nextSkillId" class="next-tag" aria-hidden="true">{{ t('learn.play') }}</span>
-              </RouterLink>
-              <RouterLink
-                v-if="s.unlocked"
-                :to="{ name: 'lesson', params: { skillId: s.id } }"
-                class="lesson-link"
-                :data-lesson-id="s.id"
-                :aria-label="t('lesson.openFor', { skill: l(s.title) })"
-                :title="t('lesson.open')"
-              >
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                  <path
-                    d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </RouterLink>
-              <button
-                v-else
-                type="button"
-                class="node node-locked"
-                :data-skill-id="s.id"
-                :aria-label="skillAria(s)"
-                @click="showLocked(lockedKind(w))"
-              >
-                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-                  <rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor" />
-                  <path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="currentColor" stroke-width="2.4" />
-                </svg>
-              </button>
-              <div class="node-label" aria-hidden="true">
-                <span class="node-title">{{ l(s.title) }}</span>
-                <span class="node-meta">
-                  <StarRow :stars="s.stars" :size="18" />
-                  <span v-if="s.best_time_ms != null" class="node-time">⏱ {{ formatDuration(s.best_time_ms) }}</span>
-                </span>
-              </div>
-            </li>
-          </ol>
+                <RouterLink
+                  v-if="s.unlocked"
+                  :to="{ name: 'practice', params: { skillId: s.id } }"
+                  class="node"
+                  :class="{ next: s.id === nextSkillId, mastered: s.stars >= 3 }"
+                  :data-skill-id="s.id"
+                  :aria-label="skillAria(s)"
+                >
+                  <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>
+                  <span v-if="s.id === nextSkillId" class="next-tag" aria-hidden="true">{{ t('learn.play') }}</span>
+                </RouterLink>
+                <RouterLink
+                  v-if="s.unlocked"
+                  :to="{ name: 'lesson', params: { skillId: s.id } }"
+                  class="lesson-link"
+                  :data-lesson-id="s.id"
+                  :aria-label="t('lesson.openFor', { skill: l(s.title) })"
+                  :title="t('lesson.open')"
+                >
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path
+                      d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </RouterLink>
+                <button
+                  v-else
+                  type="button"
+                  class="node node-locked"
+                  :data-skill-id="s.id"
+                  :aria-label="skillAria(s)"
+                  @click="showLocked(lockedKind(w))"
+                >
+                  <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                    <rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor" />
+                    <path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="currentColor" stroke-width="2.4" />
+                  </svg>
+                </button>
+                <div class="node-label" aria-hidden="true">
+                  <span class="node-title">{{ l(s.title) }}</span>
+                  <span class="node-meta">
+                    <StarRow :stars="s.stars" :size="18" />
+                    <span v-if="s.best_time_ms != null" class="node-time">⏱ {{ formatDuration(s.best_time_ms) }}</span>
+                  </span>
+                </div>
+              </li>
+            </ol>
+          </div>
         </div>
       </section>
     </div>
@@ -251,11 +254,11 @@ function skillAria(s: Skill): string {
   margin: 0;
   max-width: 28rem;
   background: var(--c-ink);
-  color: #fff;
+  color: var(--c-card);
   padding: 0.75rem 1.1rem;
   border-radius: 14px;
   font-weight: 700;
-  box-shadow: 0 10px 30px rgba(29, 22, 64, 0.3);
+  box-shadow: 0 10px 30px rgba(var(--shadow-rgb), 0.3);
 }
 .toast-enter-active,
 .toast-leave-active {
@@ -271,40 +274,194 @@ function skillAria(s: Skill): string {
   display: grid;
   gap: 1.5rem;
 }
-/* World colour themes (classes, not inline styles: CSP style-src 'self'). */
+/*
+ * World colour themes (classes, not inline styles: CSP style-src 'self').
+ *  --w-main   paths, decorations       --w-node   node fill (white number on it: ≥ 3:1, large text)
+ *  --w-shadow node 3D edge             --w-soft   tinted surface   --w-dark text on soft / card (AA)
+ * tests/theme.spec.ts checks the contrast of these in both themes.
+ */
 .world,
 .theme-violet {
   --w-main: #5b3df5;
+  --w-node: #5b3df5;
+  --w-shadow: #3a22b8;
   --w-soft: #ece8ff;
   --w-dark: #3a22b8;
 }
 .theme-teal {
   --w-main: #0fb5a6;
+  --w-node: #0b8f83;
+  --w-shadow: #075f57;
   --w-soft: #dcf6f3;
-  --w-dark: #0a7d73;
+  --w-dark: #086e65;
 }
 .theme-orange {
   --w-main: #ff8a1f;
+  --w-node: #d9600a;
+  --w-shadow: #8f3d00;
   --w-soft: #fff0e0;
-  --w-dark: #b65a00;
+  --w-dark: #9a4c00;
 }
 .theme-pink {
   --w-main: #ff4f8b;
+  --w-node: #e0306e;
+  --w-shadow: #9c1146;
   --w-soft: #ffe4ee;
   --w-dark: #b3164f;
 }
 .theme-green {
   --w-main: #12a150;
+  --w-node: #12a150;
+  --w-shadow: #0b6b35;
   --w-soft: #dcf8e7;
   --w-dark: #0b6b35;
 }
 .theme-blue {
   --w-main: #1f7ae0;
+  --w-node: #1f7ae0;
+  --w-shadow: #1456a3;
   --w-soft: #e0eeff;
   --w-dark: #1456a3;
 }
+:root[data-theme='dark'] .world,
+:root[data-theme='dark'] .theme-violet {
+  --w-main: #8b74ff;
+  --w-node: #5b3df5;
+  --w-shadow: #2a1a8a;
+  --w-soft: #2a2560;
+  --w-dark: #c4b8ff;
+}
+:root[data-theme='dark'] .theme-teal {
+  --w-main: #22c7b7;
+  --w-node: #0b8f83;
+  --w-shadow: #054b45;
+  --w-soft: #0f3633;
+  --w-dark: #7fe9de;
+}
+:root[data-theme='dark'] .theme-orange {
+  --w-main: #ff9a3d;
+  --w-node: #c85a08;
+  --w-shadow: #6b2e00;
+  --w-soft: #3d2610;
+  --w-dark: #ffc08a;
+}
+:root[data-theme='dark'] .theme-pink {
+  --w-main: #ff5c96;
+  --w-node: #d22a66;
+  --w-shadow: #7a0d37;
+  --w-soft: #431a30;
+  --w-dark: #ffa8c9;
+}
+:root[data-theme='dark'] .theme-green {
+  --w-main: #2fc472;
+  --w-node: #11924a;
+  --w-shadow: #075229;
+  --w-soft: #123826;
+  --w-dark: #8ef0b7;
+}
+:root[data-theme='dark'] .theme-blue {
+  --w-main: #4a9bff;
+  --w-node: #1f6fd0;
+  --w-shadow: #0f4485;
+  --w-soft: #13294a;
+  --w-dark: #9cc8ff;
+}
+
+/*
+ * Map scenes: ground colours and the path's look (dirt track with stepping stones, sandy bank,
+ * tractor track, cobbles, market carpet, rope trail). Light first, then the night versions.
+ */
 .world {
-  background: #fff;
+  --g1: color-mix(in srgb, var(--w-soft) 60%, var(--c-card));
+  --g2: var(--w-soft);
+  --path-bg: color-mix(in srgb, var(--w-soft) 70%, var(--c-card));
+  --path-dot: var(--c-locked);
+  --path-dash: 2 14;
+}
+.scene-meadow {
+  --g1: #eef9e4;
+  --g2: #dcf2cc;
+  --path-bg: #ecd9ab;
+  --path-dot: #b3a98f;
+  --path-dash: 9 11;
+}
+.scene-river {
+  --g1: #e8f7e6;
+  --g2: #d3efd6;
+  --path-bg: #f3e4b9;
+  --path-dot: #c9ad70;
+  --path-dash: 3 10;
+}
+.scene-orchard {
+  --g1: #f8f5dc;
+  --g2: #e9f2c8;
+  --path-bg: #dcc298;
+  --path-dot: #a57c4c;
+  --path-dash: 3 6;
+}
+.scene-bakery {
+  --g1: #fff6ea;
+  --g2: #ffe9dc;
+  --path-bg: #efdcc6;
+  --path-dot: #c8a37c;
+  --path-dash: 12 5;
+}
+.scene-market {
+  --g1: #eefaf3;
+  --g2: #fff1e0;
+  --path-bg: #ffc9d6;
+  --path-dot: #e0a100;
+  --path-dash: 2 9;
+}
+.scene-mountain {
+  --g1: #e4efff;
+  --g2: #f0f5ff;
+  --path-bg: #e1e5f4;
+  --path-dot: #8d7a66;
+  --path-dash: 6 7;
+}
+:root[data-theme='dark'] .world {
+  --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
+}
+:root[data-theme='dark'] .scene-meadow {
+  --g1: #15223a;
+  --g2: #142f2a;
+  --path-bg: #3d3626;
+  --path-dot: #6d6588;
+}
+:root[data-theme='dark'] .scene-river {
+  --g1: #13213a;
+  --g2: #12302b;
+  --path-bg: #423a28;
+  --path-dot: #8a7444;
+}
+:root[data-theme='dark'] .scene-orchard {
+  --g1: #1c1d34;
+  --g2: #1f2a24;
+  --path-bg: #47392a;
+  --path-dot: #7d5a36;
+}
+:root[data-theme='dark'] .scene-bakery {
+  --g1: #221a36;
+  --g2: #2a1d33;
+  --path-bg: #3d3046;
+  --path-dot: #7a6070;
+}
+:root[data-theme='dark'] .scene-market {
+  --g1: #15243a;
+  --g2: #2a1d30;
+  --path-bg: #4f2340;
+  --path-dot: #b88a1a;
+}
+:root[data-theme='dark'] .scene-mountain {
+  --g1: #121a3c;
+  --g2: #16204a;
+  --path-bg: #33395f;
+  --path-dot: #8a7a6a;
+}
+
+.world {
+  background: var(--c-card);
   border-radius: 24px;
   border: 3px solid var(--w-soft);
   box-shadow: var(--shadow);
@@ -315,8 +472,8 @@ function skillAria(s: Skill): string {
   overflow: hidden;
   display: flex;
   gap: 1rem;
-  padding: 1.25rem;
-  background: linear-gradient(135deg, var(--w-soft), #fff 85%);
+  padding: 1rem 1.25rem 1.25rem;
+  background: linear-gradient(180deg, var(--g1), var(--c-card) 85%);
   border-bottom: 3px dashed var(--w-soft);
 }
 .world-head::after {
@@ -330,7 +487,7 @@ function skillAria(s: Skill): string {
   font-weight: 900;
   line-height: 1;
   color: var(--w-main);
-  opacity: 0.09;
+  opacity: 0.08;
   pointer-events: none;
 }
 .world-text {
@@ -342,14 +499,18 @@ function skillAria(s: Skill): string {
   flex: none;
   width: 56px;
   height: 56px;
+  margin-top: -2.4rem;
   border-radius: 18px;
   display: grid;
   place-items: center;
   font-size: 1.7rem;
   font-weight: 900;
   color: #fff;
-  background: var(--w-main);
-  box-shadow: 0 4px 0 var(--w-dark);
+  background: var(--w-node);
+  border: 3px solid var(--c-card);
+  box-shadow: 0 4px 0 var(--w-shadow);
+  position: relative;
+  z-index: 1;
 }
 .world-badge.badge-long {
   font-size: 1.15rem;
@@ -370,7 +531,7 @@ function skillAria(s: Skill): string {
 .lock-pill {
   text-transform: none;
   letter-spacing: 0;
-  background: #eeedf3;
+  background: var(--c-locked-soft);
   color: var(--c-ink-soft);
 }
 .world-head h2 {
@@ -383,7 +544,7 @@ function skillAria(s: Skill): string {
 .world-stars {
   margin: 0;
   font-weight: 800;
-  color: #8a6100;
+  color: var(--c-yellow-ink);
 }
 .world-stars span {
   color: var(--c-yellow);
@@ -395,47 +556,113 @@ function skillAria(s: Skill): string {
 }
 .world.locked .world-badge {
   background: var(--c-locked);
-  box-shadow: 0 4px 0 #9590ab;
+  box-shadow: 0 4px 0 var(--c-locked-ink);
+}
+.world.locked :deep(.banner),
+.world.locked :deep(.scenery) {
+  opacity: 0.5;
 }
 
+/* The map: scenery behind, the 300px path column centred on top. */
+.map {
+  position: relative;
+  overflow: hidden;
+  /* a cheap ground texture (CSS gradient, no extra nodes) over the scene's ground colours */
+  background-image: var(--g-tex), linear-gradient(180deg, var(--g1), var(--g2));
+  background-size: var(--g-tex-size), auto;
+  padding-bottom: 0.5rem;
+}
+.world {
+  --g-tex: radial-gradient(circle, color-mix(in srgb, var(--w-main) 14%, transparent) 1.5px, transparent 2px);
+  --g-tex-size: 28px 28px;
+}
+.scene-meadow,
+.scene-river {
+  --g-tex: radial-gradient(circle at 30% 40%, rgba(40, 130, 60, 0.13) 1.6px, transparent 2.2px);
+  --g-tex-size: 24px 24px;
+}
+.scene-orchard {
+  --g-tex: repeating-linear-gradient(90deg, rgba(150, 130, 40, 0.09) 0 3px, transparent 3px 26px);
+  --g-tex-size: auto;
+}
+.scene-bakery {
+  --g-tex: radial-gradient(ellipse 5px 3.5px, rgba(200, 140, 100, 0.16) 90%, transparent 100%);
+  --g-tex-size: 22px 16px;
+}
+.scene-market {
+  --g-tex: repeating-conic-gradient(rgba(255, 255, 255, 0.4) 0 25%, transparent 0 50%);
+  --g-tex-size: 40px 40px;
+}
+.scene-mountain {
+  --g-tex: linear-gradient(transparent, transparent);
+  --g-tex-size: auto;
+}
+:root[data-theme='dark'] .scene-meadow,
+:root[data-theme='dark'] .scene-river {
+  --g-tex: radial-gradient(circle at 30% 40%, rgba(140, 220, 160, 0.08) 1.6px, transparent 2.2px);
+}
+:root[data-theme='dark'] .scene-orchard {
+  --g-tex: repeating-linear-gradient(90deg, rgba(220, 200, 120, 0.05) 0 3px, transparent 3px 26px);
+}
+:root[data-theme='dark'] .scene-bakery {
+  --g-tex: radial-gradient(ellipse 5px 3.5px, rgba(220, 180, 255, 0.07) 90%, transparent 100%);
+}
+:root[data-theme='dark'] .scene-market {
+  --g-tex: repeating-conic-gradient(rgba(255, 255, 255, 0.04) 0 25%, transparent 0 50%);
+}
 .path {
   position: relative;
+  width: 300px;
   margin: 0 auto;
 }
 .path-svg {
-  position: absolute;
-  inset: 0;
+  display: block;
 }
 .seg-bg {
   fill: none;
-  stroke: #efedf7;
-  stroke-width: 18;
+  stroke: var(--path-bg);
+  stroke-width: 22;
   stroke-linecap: round;
 }
 .seg {
   fill: none;
-  stroke: #cfcadf;
-  stroke-width: 6;
+  stroke: var(--path-dot);
+  stroke-width: 7;
   stroke-linecap: round;
-  stroke-dasharray: 2 14;
+  stroke-dasharray: var(--path-dash);
 }
 .seg.done {
   stroke: var(--w-main);
   stroke-dasharray: none;
 }
 .nodes {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* node i's circle (76px) is centred on (x_i, 56 + 150·i): rows are 150px tall */
+  padding: 18px 0 0;
 }
 .node-wrap {
-  position: absolute;
-  /* the circle (76px) is centered on the path point; the label hangs below */
-  transform: translateX(-50%);
+  position: relative;
+  height: 150px;
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 150px;
+}
+/* x of each column minus half the 150px label width (see MAP / nodeX) */
+.col-0,
+.col-2 {
+  margin-left: 75px;
+}
+.col-1 {
+  margin-left: 147px;
+}
+.col-3 {
+  margin-left: 3px;
 }
 .node {
   position: relative;
@@ -447,10 +674,10 @@ function skillAria(s: Skill): string {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--w-main);
+  background: var(--w-node);
   color: #fff;
   border: 4px solid #fff;
-  box-shadow: 0 6px 0 var(--w-dark), 0 8px 18px rgba(29, 22, 64, 0.18);
+  box-shadow: 0 6px 0 var(--w-shadow), 0 8px 18px rgba(var(--shadow-rgb), 0.18);
   text-decoration: none;
   font-weight: 900;
   font-size: 1.8rem;
@@ -463,16 +690,16 @@ function skillAria(s: Skill): string {
 }
 .node:active {
   transform: translateY(4px);
-  box-shadow: 0 2px 0 var(--w-dark);
+  box-shadow: 0 2px 0 var(--w-shadow);
 }
 .node:focus-visible {
-  box-shadow: 0 6px 0 var(--w-dark), var(--focus);
+  box-shadow: 0 6px 0 var(--w-shadow), var(--focus);
   border-radius: 50%;
 }
 .node.mastered {
   background: radial-gradient(circle at 35% 30%, #ffe27a, var(--c-yellow) 60%);
-  color: var(--c-ink);
-  box-shadow: 0 6px 0 #c48f00, 0 8px 18px rgba(29, 22, 64, 0.18);
+  color: #1d1640;
+  box-shadow: 0 6px 0 #c48f00, 0 8px 18px rgba(var(--shadow-rgb), 0.18);
 }
 .node.next {
   animation: pulse-ring 1.6s ease-out infinite;
@@ -483,7 +710,7 @@ function skillAria(s: Skill): string {
   left: 50%;
   transform: translateX(-50%);
   background: var(--c-yellow);
-  color: var(--c-ink);
+  color: var(--c-on-yellow);
   font-size: 0.75rem;
   font-weight: 900;
   padding: 0.05rem 0.55rem;
@@ -501,10 +728,10 @@ function skillAria(s: Skill): string {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #fff;
+  background: var(--c-card);
   color: var(--w-dark);
   border: 2px solid var(--w-soft);
-  box-shadow: 0 3px 0 var(--w-soft), 0 4px 10px rgba(29, 22, 64, 0.12);
+  box-shadow: 0 3px 0 var(--w-soft), 0 4px 10px rgba(var(--shadow-rgb), 0.12);
   text-decoration: none;
   z-index: 2;
   transition: transform 0.12s ease;
@@ -517,10 +744,10 @@ function skillAria(s: Skill): string {
   box-shadow: var(--focus);
 }
 .node-locked {
-  background: #e7e5ef;
-  color: #8f8aa8;
-  box-shadow: 0 6px 0 #c6c2d6;
-  border-color: #fff;
+  background: var(--c-locked-soft);
+  color: var(--c-locked-ink);
+  box-shadow: 0 6px 0 var(--c-locked);
+  border-color: var(--c-card);
   font: inherit;
 }
 .node-locked:hover {
@@ -534,9 +761,10 @@ function skillAria(s: Skill): string {
   flex-direction: column;
   align-items: center;
   gap: 0.1rem;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--c-plate);
   border-radius: 10px;
-  padding: 0.1rem 0.4rem;
+  padding: 0.1rem 0.45rem;
+  box-shadow: 0 1px 0 rgba(var(--shadow-rgb), 0.08);
 }
 .node-title {
   font-weight: 800;
