@@ -255,19 +255,38 @@ pub async fn list_friends(
     Ok(Json(list))
 }
 
+/// Removes the friendship and, in the same transaction (both users locked, like duel
+/// creation), cancels every open duel between the two (cycle 12).
 pub async fn remove_friend(
     State(st): State<AppState>,
     CurrentUser(user): CurrentUser,
     Path(username): Path<String>,
 ) -> AppResult<StatusCode> {
-    let removed: Option<i64> = sqlx::query_scalar(fr::DELETE_FRIENDSHIP_SQL)
-        .bind(user.id)
+    let not_found = || AppError::not_found("friend not found");
+    let other: Option<(i64, String)> = sqlx::query_as(fr::FIND_USER_SQL)
         .bind(username.trim())
         .fetch_optional(&st.pool)
         .await?;
-    removed
-        .map(|_| StatusCode::NO_CONTENT)
-        .ok_or_else(|| AppError::not_found("friend not found"))
+    let (other_id, _) = other.ok_or_else(not_found)?;
+    if other_id == user.id {
+        return Err(not_found());
+    }
+    let mut tx = st.pool.begin().await?;
+    lock_pair(&mut tx, user.id, other_id).await?;
+    let removed: Option<i64> = sqlx::query_scalar(fr::DELETE_FRIENDSHIP_SQL)
+        .bind(user.id)
+        .bind(username.trim())
+        .fetch_optional(&mut *tx)
+        .await?;
+    removed.ok_or_else(not_found)?;
+    sqlx::query(crate::duel::UNFRIEND_CANCEL_SQL)
+        .bind(user.id)
+        .bind(other_id)
+        .bind(Utc::now())
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]

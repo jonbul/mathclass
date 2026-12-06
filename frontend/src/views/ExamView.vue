@@ -17,19 +17,9 @@ import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useBadgesStore } from '@/stores/badges'
 import { useL10n } from '@/composables/useL10n'
-import {
-  TYPED_KEY,
-  editAnswer,
-  inputHintKey,
-  inputMode,
-  isSubmittable,
-  keyLabel,
-  keypadLayout,
-  negativesPossible,
-  sanitizeWithCaret,
-} from '@/utils/answer'
+import { negativesPossible } from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
-import { decimalSeparator, formatDateTime, formatDuration } from '@/utils/format'
+import { formatDateTime, formatDuration } from '@/utils/format'
 import { URGENT_MS, countdownParts, forgetExam, formatCountdown, loadExam, msUntil, saveExam } from '@/utils/exam'
 import { mistakesOf } from '@/utils/review'
 import { isCoarsePointer } from '@/utils/device'
@@ -39,6 +29,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import MathText from '@/components/MathText.vue'
 import FigureView from '@/components/FigureView.vue'
+import QuestionCard from '@/components/QuestionCard.vue'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 
@@ -65,10 +56,7 @@ const status = ref<ExamStatus | null>(null)
 const retryAt = ref<string | null>(null)
 const exam = ref<ExamSession | null>(null)
 const idx = ref(0)
-const input = ref('')
-const inputHint = ref('')
 const feedback = ref<AnswerResult | null>(null)
-const chosen = ref<string | null>(null)
 const submitting = ref(false)
 const starting = ref(false)
 const actionError = ref<unknown>(null)
@@ -82,15 +70,12 @@ const unlockedSkills = ref<Skill[]>([])
 const badgesOpen = ref(false)
 const quitOpen = ref(false)
 const resTitleEl = ref<HTMLElement | null>(null)
-const inputEl = ref<HTMLInputElement | null>(null)
 const nextBtn = ref<HTMLButtonElement | null>(null)
-const questionEl = ref<HTMLElement | null>(null)
+const cardEl = ref<InstanceType<typeof QuestionCard> | null>(null)
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
 const coarse = isCoarsePointer()
-const showKeypad = ref(coarse)
-const decimalKey = computed(() => decimalSeparator(locale.value))
 
 const worldIndex = computed(() => curriculum.data?.worlds.findIndex((w) => w.key === props.worldKey) ?? -1)
 const world = computed(() => (worldIndex.value >= 0 ? curriculum.data!.worlds[worldIndex.value] : null))
@@ -105,15 +90,8 @@ const missed = computed(() => outcomes.value.filter((o) => o === false).length)
 const isLast = computed(() => outcomes.value.every((o, i) => o !== null || i === idx.value))
 const choices = computed(() => question.value?.choices ?? [])
 const isChoice = computed(() => question.value?.kind === 'choice' && choices.value.length > 0)
-const inputType = computed(() => question.value?.input ?? null)
 const skillOf = computed(() => (question.value?.skill_id != null ? curriculum.findSkill(question.value.skill_id)?.skill ?? null : null))
 const negatives = computed(() => negativesPossible(props.worldKey, question.value?.expression ?? '', skillOf.value?.key))
-const keypadInfo = computed(() => keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: negatives.value }))
-const hintText = computed(() => {
-  const example = `3${decimalKey.value}5`
-  return t(inputHintKey(inputType.value, negatives.value), { decimal: example, example })
-})
-const answerInputMode = computed(() => (showKeypad.value ? 'none' : inputMode(inputType.value, negatives.value)))
 
 const timeLeft = computed(() => msUntil(exam.value?.expires_at, now.value))
 const urgent = computed(() => timeLeft.value <= URGENT_MS)
@@ -170,7 +148,7 @@ async function start() {
     } else if (e instanceof ApiError && e.code === 'exam_in_progress' && e.field('exam_id')) {
       const w = e.field('world_key')
       if (!w || w === props.worldKey) await resume(e.field('exam_id')!)
-      else router.replace({ name: 'exam', params: { worldKey: w } })
+      else await showConflict(e, w)
     } else if (e instanceof ApiError && e.code === 'exam_not_needed') {
       curriculum.invalidate()
       await load()
@@ -180,6 +158,29 @@ async function start() {
   } finally {
     starting.value = false
   }
+}
+
+/**
+ * Another world's exam is running (start refused with `exam_in_progress`): say so with the time it
+ * has left and a way to it, instead of jumping there (cycle 12).
+ */
+async function showConflict(e: ApiError, worldKey: string) {
+  let active = status.value?.active_exam ?? null
+  try {
+    const s = await api.examStatus(props.worldKey)
+    status.value = s
+    active = s.active_exam ?? active
+  } catch {
+    /* keep what the error said */
+  }
+  const expires = e.field('expires_at') ?? active?.expires_at ?? null
+  status.value = {
+    ...(status.value as ExamStatus),
+    available: false,
+    reason: 'other_exam_in_progress',
+    active_exam: { exam_id: e.field('exam_id')!, world_key: worldKey, expires_at: expires ?? '' },
+  }
+  phase.value = 'intro'
 }
 
 function begin(e: ExamSession, done: (boolean | null)[]) {
@@ -238,17 +239,18 @@ async function resume(examId: string) {
 }
 
 function resetQuestion() {
-  input.value = ''
-  inputHint.value = ''
   feedback.value = null
-  chosen.value = null
   actionError.value = null
 }
 
+/**
+ * A new question starts at the top of the page (phones: the header, dots and question stay in view
+ * instead of the page keeping the previous scroll position); focus never scrolls (cycle 12).
+ */
 function focusQuestion() {
   nextTick(() => {
-    if (isChoice.value) questionEl.value?.focus()
-    else inputEl.value?.focus({ preventScroll: true })
+    scrollToTop()
+    cardEl.value?.focus()
   })
 }
 
@@ -270,14 +272,8 @@ async function submit(answer: string) {
   const q = question.value
   if (!q || !exam.value || feedback.value || submitting.value) return
   const value = answer.trim()
-  if (!isChoice.value && !isSubmittable(value)) {
-    inputHint.value = t('practice.empty')
-    inputEl.value?.focus()
-    return
-  }
   submitting.value = true
   actionError.value = null
-  chosen.value = isChoice.value ? answer : null
   try {
     const r = await api.examAnswer(exam.value.exam_id, { question_id: q.id, answer: value })
     feedback.value = r
@@ -300,12 +296,15 @@ async function submit(answer: string) {
     await nextTick()
     nextBtn.value?.focus()
   } catch (e) {
-    chosen.value = null
     if (e instanceof ApiError && e.code === 'exam_expired') finish()
     else actionError.value = e
   } finally {
     submitting.value = false
   }
+}
+
+function scrollToTop() {
+  if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
 }
 
 function next() {
@@ -361,70 +360,6 @@ async function loadReview(id: string) {
   }
 }
 
-// ---------------------------------------------------------------- input
-function setCaret(el: HTMLInputElement, pos: number) {
-  try {
-    el.setSelectionRange(pos, pos)
-  } catch {
-    /* some input types refuse selection APIs */
-  }
-}
-function onInput(e: Event) {
-  const el = e.target as HTMLInputElement
-  const { value, caret } = sanitizeWithCaret(el.value, el.selectionStart)
-  if (value !== el.value) {
-    el.value = value
-    setCaret(el, caret)
-  }
-  input.value = value
-  inputHint.value = ''
-}
-function keypad(k: string) {
-  if (feedback.value || submitting.value) return
-  inputHint.value = ''
-  const el = inputEl.value
-  const cur = el ? el.value : input.value
-  const { value, caret } = editAnswer(cur, el?.selectionStart ?? null, el?.selectionEnd ?? null, k)
-  input.value = value
-  if (el) {
-    el.value = value
-    if (document.activeElement !== el) el.focus({ preventScroll: true })
-    setCaret(el, caret)
-  }
-}
-function onKey(e: KeyboardEvent) {
-  if (phase.value !== 'question' || quitOpen.value || e.ctrlKey || e.metaKey || e.altKey) return
-  const tag = (e.target as HTMLElement | null)?.tagName
-  const interactive = tag === 'INPUT' || tag === 'BUTTON' || tag === 'A' || tag === 'TEXTAREA'
-  if (e.key === 'Enter') {
-    if (interactive) return
-    e.preventDefault()
-    if (feedback.value) next()
-    else if (!isChoice.value) submit(input.value)
-    return
-  }
-  if (feedback.value || tag === 'INPUT') return
-  if (isChoice.value && /^[1-9]$/.test(e.key)) {
-    const c = choices.value[Number(e.key) - 1]
-    if (c !== undefined) {
-      e.preventDefault()
-      submit(c)
-    }
-  } else if (!isChoice.value && TYPED_KEY.test(e.key)) {
-    e.preventDefault()
-    keypad(e.key)
-    inputEl.value?.focus()
-  } else if (!isChoice.value && e.key === 'Backspace') {
-    e.preventDefault()
-    keypad('back')
-  }
-}
-function choiceState(c: string): string {
-  if (!feedback.value) return chosen.value === c ? 'pending' : ''
-  if (c === chosen.value) return feedback.value.correct ? 'right' : 'wrong'
-  return 'dim'
-}
-
 // ---------------------------------------------------------------- leaving
 let leaveConfirmed = false
 let pendingLeave: RouteLocationRaw | null = null
@@ -470,9 +405,12 @@ function goToWorld() {
 
 const isForbidden = computed(() => loadError.value instanceof ApiError && (loadError.value.code === 'forbidden' || loadError.value.code === 'not_found'))
 const introReason = computed(() => status.value?.reason ?? null)
+/** World 1 is where everyone starts: it has no exam (cycle 12: say so instead of "not available yet"). */
+const isFirstWorld = computed(() => introReason.value === 'first_world' || worldIndex.value === 0)
+/** Time left on the exam running in another world. */
+const runningLeft = computed(() => msUntil(status.value?.active_exam?.expires_at, now.value))
 
 onMounted(() => {
-  window.addEventListener('keydown', onKey)
   startClock()
   load()
 })
@@ -483,7 +421,6 @@ watch(
   },
 )
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey)
   clearInterval(clock)
 })
 </script>
@@ -493,8 +430,10 @@ onBeforeUnmount(() => {
     <div v-if="phase === 'loading'" class="loading"><span class="spinner" />{{ t('exam.loading') }}</div>
 
     <div v-else-if="phase === 'error'" class="card center">
-      <p class="big-emoji" aria-hidden="true">{{ isForbidden ? '🔒' : '😕' }}</p>
-      <p role="alert" class="err-text">{{ isForbidden ? t('exam.notAvailableAny') : t(errorKey(loadError)) }}</p>
+      <p class="big-emoji" aria-hidden="true">{{ isForbidden ? (isFirstWorld ? '🏁' : '🔒') : '😕' }}</p>
+      <p role="alert" class="err-text">
+        {{ isForbidden ? (isFirstWorld ? t('exam.firstWorld') : t('exam.notAvailableAny')) : t(errorKey(loadError)) }}
+      </p>
       <div class="row">
         <RouterLink to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>
         <button v-if="!isForbidden" type="button" class="btn" @click="load">{{ t('common.retry') }}</button>
@@ -535,10 +474,17 @@ onBeforeUnmount(() => {
                 ? t('exam.alreadyUnlocked')
                 : introReason === 'other_exam_in_progress'
                   ? t('exam.otherRunningAny')
-                  : worldNumber > 2
-                    ? t('exam.notAvailable', { n: worldNumber - 1 })
-                    : t('exam.notAvailableAny')
+                  : isFirstWorld
+                    ? t('exam.firstWorld')
+                    : worldNumber > 2
+                      ? t('exam.notAvailable', { n: worldNumber - 1 })
+                      : t('exam.notAvailableAny')
           }}
+        </p>
+        <p v-if="introReason === 'other_exam_in_progress' && runningLeft > 0" class="intro-lead" data-testid="running-left">
+          {{ t('exam.timeLeftLead') }}
+          <span class="countdown" aria-hidden="true">{{ formatCountdown(runningLeft) }}</span>
+          <span class="sr-only">{{ spoken(runningLeft) }}</span>
         </p>
         <div class="row">
           <RouterLink
@@ -606,76 +552,18 @@ onBeforeUnmount(() => {
       </div>
       <p class="world-line muted">{{ worldName }}<template v-if="skillOf"> · {{ l(skillOf.title) }}</template></p>
 
-      <section :key="`q-${idx}`" class="qcard card" :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }">
-        <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
-        <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-        <p class="expression"><MathText :text="question.expression" :locale="locale" /></p>
-
-        <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
-          <button
-            v-for="(c, ci) in choices"
-            :key="c + ci"
-            type="button"
-            class="choice"
-            :class="choiceState(c)"
-            :disabled="!!feedback || submitting"
-            @click="submit(c)"
-          >
-            <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
-            <span class="choice-val"><MathText :text="c" :locale="locale" /></span>
-          </button>
-        </div>
-
-        <form v-else class="answer-form" novalidate @submit.prevent="submit(input)">
-          <label for="exam-answer" class="sr-only">{{ t('practice.yourAnswer') }}</label>
-          <input
-            id="exam-answer"
-            ref="inputEl"
-            :value="input"
-            class="answer-input"
-            :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
-            type="text"
-            :inputmode="answerInputMode"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            enterkeyhint="done"
-            maxlength="24"
-            placeholder="?"
-            :readonly="!!feedback || submitting"
-            aria-describedby="exam-answer-hint"
-            @input="onInput"
-          />
-          <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
-            {{ t('practice.check') }}
-          </button>
-          <p id="exam-answer-hint" class="hint" :class="{ warn: inputHint }">{{ inputHint || hintText }}</p>
-          <div v-if="showKeypad && !feedback" class="keypad" role="group" :aria-label="t('practice.keypad')">
-            <button
-              v-for="k in keypadInfo.keys"
-              :key="k"
-              type="button"
-              class="key"
-              :data-key="k"
-              @pointerdown.prevent
-              @click="keypad(k)"
-            >
-              {{ keyLabel(k) }}
-            </button>
-            <button
-              type="button"
-              class="key key-back"
-              :class="`span-${keypadInfo.backSpan}`"
-              :aria-label="t('practice.backspace')"
-              @pointerdown.prevent
-              @click="keypad('back')"
-            >
-              ⌫
-            </button>
-          </div>
-        </form>
-      </section>
+      <QuestionCard
+        :key="`q-${idx}`"
+        ref="cardEl"
+        :question="question"
+        :feedback="feedback"
+        :submitting="submitting"
+        :negatives="negatives"
+        :active="phase === 'question' && !quitOpen"
+        input-id="exam-answer"
+        @submit="submit"
+        @next="next"
+      />
 
       <ErrorAlert :error="actionError" class="mt" />
 
@@ -785,7 +673,7 @@ onBeforeUnmount(() => {
                 <dt>{{ t('review.yourAnswer') }}</dt>
                 <dd :class="{ struck: !!m.your_answer }">
                   <MathText v-if="m.your_answer" :text="m.your_answer" :locale="locale" />
-                  <span v-else class="muted">{{ t('review.noAnswer') }}</span>
+                  <span v-else class="no-answer">{{ t('review.noAnswer') }}</span>
                 </dd>
               </div>
               <div class="ri-correct">
@@ -1012,172 +900,6 @@ onBeforeUnmount(() => {
   font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
-.qcard {
-  text-align: center;
-  padding: 1.5rem 1.25rem;
-  border-width: 3px;
-  animation: bounce-in 0.3s ease both;
-}
-.qcard.ok {
-  border-color: var(--c-green);
-}
-.qcard.bad {
-  border-color: var(--c-red);
-}
-.prompt {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--c-ink-soft);
-  margin: 0 0 0.5rem;
-}
-.prompt:focus {
-  outline: none;
-}
-.prompt:focus-visible {
-  box-shadow: var(--focus);
-}
-.expression {
-  font-family: var(--font-num);
-  font-size: clamp(2.2rem, 10vw, 3.4rem);
-  font-weight: 900;
-  margin: 0.25rem 0 1.25rem;
-  color: var(--c-ink);
-  letter-spacing: 0.02em;
-  word-break: break-word;
-}
-.choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.75rem;
-}
-.choice {
-  position: relative;
-  min-height: 72px;
-  border-radius: 16px;
-  border: 3px solid var(--c-line);
-  background: var(--c-card);
-  font: inherit;
-  font-family: var(--font-num);
-  font-size: 1.7rem;
-  font-weight: 900;
-  color: var(--c-ink);
-  cursor: pointer;
-  box-shadow: 0 4px 0 var(--c-line);
-  touch-action: manipulation;
-}
-.choice:hover:not(:disabled) {
-  border-color: var(--c-primary);
-  background: var(--c-primary-soft);
-}
-.choice:disabled {
-  cursor: default;
-}
-.choice.pending {
-  border-color: var(--c-primary);
-}
-.choice.right {
-  border-color: var(--c-green);
-  background: var(--c-green-soft);
-  box-shadow: 0 4px 0 var(--c-green);
-}
-.choice.wrong {
-  border-color: var(--c-red);
-  background: var(--c-red-soft);
-  box-shadow: 0 4px 0 var(--c-red);
-}
-.choice.dim {
-  opacity: 0.55;
-}
-.kbd {
-  position: absolute;
-  top: 6px;
-  left: 8px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: var(--c-muted);
-  border: 1.5px solid var(--c-line);
-  border-radius: 6px;
-  padding: 0 0.3rem;
-  font-family: var(--font);
-}
-.answer-form {
-  display: grid;
-  gap: 0.75rem;
-  justify-items: center;
-}
-.answer-input {
-  width: min(100%, 280px);
-  min-height: 72px;
-  text-align: center;
-  font-family: var(--font-num);
-  font-size: 2.2rem;
-  font-weight: 900;
-  color: var(--c-ink);
-  border: 3px solid var(--c-line);
-  border-radius: 18px;
-  background: var(--c-surface-2);
-  caret-color: var(--c-primary);
-}
-.answer-input:focus {
-  outline: none;
-  border-color: var(--c-primary);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--c-primary) 28%, transparent);
-}
-.answer-input.ok {
-  border-color: var(--c-green);
-  background: var(--c-green-soft);
-}
-.answer-input.bad {
-  border-color: var(--c-red);
-  background: var(--c-red-soft);
-  text-decoration: line-through;
-}
-.check {
-  width: min(100%, 280px);
-}
-.hint {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--c-muted);
-}
-.hint.warn {
-  color: var(--c-danger);
-  font-weight: 800;
-}
-.keypad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
-  width: min(100%, 300px);
-}
-.key {
-  min-height: 56px;
-  border-radius: 14px;
-  border: 2px solid var(--c-line);
-  background: var(--c-card);
-  font: inherit;
-  font-family: var(--font-num);
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: var(--c-ink);
-  box-shadow: 0 3px 0 var(--c-line);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.key:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--c-line);
-  background: var(--c-primary-soft);
-}
-.key-back {
-  color: var(--c-danger);
-}
-.key-back.span-2 {
-  grid-column: span 2;
-}
-.key-back.span-3 {
-  grid-column: span 3;
-}
 .feedback {
   margin-top: 1rem;
   border-radius: var(--radius);
@@ -1237,8 +959,7 @@ onBeforeUnmount(() => {
   margin-top: 1.25rem;
 }
 @media (pointer: coarse) {
-  .kbd-hint,
-  .kbd {
+  .kbd-hint {
     display: none;
   }
 }
@@ -1383,6 +1104,13 @@ onBeforeUnmount(() => {
 .ri-yours {
   background: var(--c-red-soft);
   color: var(--c-red-ink);
+}
+.ri-yours .no-answer {
+  /* the red ink of the box (≥ 4.5:1 on the pink in both themes), not the muted grey */
+  color: var(--c-red-ink);
+  font-style: italic;
+  font-family: var(--font);
+  font-size: 1.05rem;
 }
 .ri-yours dd.struck {
   text-decoration: line-through;

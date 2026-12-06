@@ -18,6 +18,13 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `src/routes/exams.rs` wires them up, reusing the session answer checker/diagnosis/review; expired
   exams are closed lazily (curriculum, exam status, start). A pass inserts `world_unlocks`, which
   the unlock rule (`game::unlocked_skills`, `WorldSkills::exam_unlocked`) treats as "whole world open".
+- `src/duel.rs` – friend duels (cycle 12): pure rules (creation checks: friends only, skill unlocked
+  for both, one open duel per pair, 5 open per user; lifecycle pending 48 h → active 72 h →
+  finished/forfeit/expired; 30 min per play; score then time then draw; result privacy until
+  finished; reactions enum; stats/head-to-head) and every SQL statement (a test checks none touches
+  XP/stars/streak/sessions/users writes). `src/routes/duels.rs` wires them up (reusing the session
+  answer checker/review), closes due duels lazily per user, awards `first_duel`/`duel_wins_*` to
+  both players when a duel finishes. Unfriending (`routes/friends.rs`) cancels the pair's open duels.
 - `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world8.rs` (world 8 examples carry a figure); tests
   check every example with the answer checker and every step's arithmetic with the exact evaluator.
 - `src/diagnosis/` – wrong-answer diagnosis: `eval.rs` (exact evaluator of the practice notation),
@@ -58,7 +65,9 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `suggestions`; `0005` adds `lesson_views` (user_id, skill_id, seen_at; PK on both ids); `0006` adds
   `friend_requests` (pending only; unique per unordered pair) and `friendships` (`user_a < user_b`);
   `0009` adds `world_exams` (partial unique index: one unfinished exam per user), `exam_questions`
-  (with `skill_id`) and `world_unlocks` (user, world).
+  (with `skill_id`) and `world_unlocks` (user, world); `0010` adds `duels` (partial unique index:
+  one open duel per pair), `duel_questions` (shared by both players), `duel_plays`, `duel_answers`
+  and `duel_reactions` (closed enum CHECK).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`

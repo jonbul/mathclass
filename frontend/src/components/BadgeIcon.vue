@@ -78,6 +78,22 @@ const num = computed(() => badgeNumber(props.badgeKey))
       <path d="M33 17l8 6-8 6z" />
       <rect x="17" y="43" width="30" height="3.5" rx="1.75" />
     </g>
+    <g v-else-if="art === 'duel'" class="emblem">
+      <!-- two pencils crossed like swords: a friendly maths duel -->
+      <g class="lines" fill="none" stroke-width="5" stroke-linecap="round">
+        <path d="M20 19l22 22" />
+        <path d="M44 19L22 41" />
+      </g>
+      <circle cx="20" cy="19" r="3.2" class="accent" />
+      <circle cx="44" cy="19" r="3.2" class="accent" />
+    </g>
+    <g v-else-if="art === 'trophy'" class="emblem">
+      <path d="M23 16h18v8a9 9 0 0 1-18 0z" />
+      <path d="M23 19h-4a4 4 0 0 0 4 6M41 19h4a4 4 0 0 1-4 6" class="arc" fill="none" stroke-width="2.6" />
+      <rect x="29.5" y="32" width="5" height="6" />
+      <rect x="23" y="38" width="18" height="4.5" rx="2" />
+      <circle cx="32" cy="22" r="2.6" class="accent" />
+    </g>
     <g v-else class="emblem">
       <circle cx="32" cy="31" r="12" />
       <polygon
@@ -151,9 +167,15 @@ const num = computed(() => badgeNumber(props.badgeKey))
 .art-crown { --ring: #7a4cf5; --emblem: #e0a100; --accent: #ff4f8b; }
 .art-level { --ring: #2f7de1; --emblem: #1d5fb8; }
 .art-shortcut { --ring: #0fb5a6; --emblem: #5b3df5; --accent: #ffc61a; }
-.art-shortcut .arc {
+.art-shortcut .arc,
+.art-trophy .arc {
   stroke: var(--emblem);
 }
+.art-duel { --ring: #ff4f8b; --emblem: #5b3df5; --accent: #ffc61a; }
+.art-duel .emblem .lines {
+  stroke: var(--emblem);
+}
+.art-trophy { --ring: #ffc61a; --emblem: #d08b00; --accent: #fff4cc; }
 .locked {
   filter: grayscale(1);
   opacity: 0.45;

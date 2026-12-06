@@ -136,7 +136,7 @@ pub async fn register(
         StatusCode::CREATED,
         a::session_cookie(&token, st.config.cookie_secure),
         // A brand-new account can't have received friend requests yet.
-        UserEnvelope::new(&user, 0),
+        UserEnvelope::new(&user, 0, 0),
     ))
 }
 

@@ -8,6 +8,7 @@ mod config;
 mod curriculum;
 mod db;
 mod diagnosis;
+mod duel;
 mod error;
 mod exam;
 mod figure;

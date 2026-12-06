@@ -2,7 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError } from '@/api/client'
-import type { Friend, IncomingRequest, OutgoingRequest } from '@/api/types'
+import type { Duel, DuelStats, Friend, IncomingRequest, OutgoingRequest } from '@/api/types'
+import { useRouter } from 'vue-router'
+import { headToHead, waitingCount } from '@/utils/duels'
+import ChallengeDialog from '@/components/ChallengeDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useL10n } from '@/composables/useL10n'
 import { formatDate } from '@/utils/format'
@@ -18,6 +21,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 const { t } = useI18n()
 const { locale } = useL10n()
 const auth = useAuthStore()
+const router = useRouter()
 
 const friends = ref<Friend[]>([])
 const incoming = ref<IncomingRequest[]>([])
@@ -38,9 +42,33 @@ const sortFriends = (list: Friend[]) =>
     (a, b) => b.weekly_xp - a.weekly_xp || a.username.toLowerCase().localeCompare(b.username.toLowerCase()),
   )
 
+// ---- duels (cycle 12): the record per friend, what waits for you, "Challenge" ----
+const duels = ref<Duel[]>([])
+const duelStats = ref<DuelStats | null>(null)
+const duelsWaiting = computed(() => waitingCount(duels.value))
+/** The friend's open duel with you, if any (one per pair). */
+const openDuelWith = (f: Friend) =>
+  duels.value.find((d) => (d.status === 'pending' || d.status === 'active') && d.friend.username.toLowerCase() === f.username.toLowerCase()) ?? null
+async function loadDuels() {
+  try {
+    const r = await api.duels()
+    duels.value = r.duels
+    duelStats.value = r.stats
+    auth.setDuelsWaiting(r.waiting ?? waitingCount(r.duels))
+  } catch {
+    /* the friends list works without duels */
+  }
+}
+const challengeFor = ref<string | null>(null)
+function onDuelCreated(d: Duel) {
+  challengeFor.value = null
+  router.push({ name: 'duel', params: { id: d.id } })
+}
+
 async function load() {
   loading.value = true
   loadError.value = null
+  loadDuels()
   try {
     const [f, r] = await Promise.all([api.friends(), api.friendRequests()])
     friends.value = sortFriends(f)
@@ -158,6 +186,14 @@ function confirmRemove() {
   run(`fr-${f.username}`, async () => {
     await api.removeFriend(f.username)
     friends.value = friends.value.filter((x) => x.username !== f.username)
+    // unfriending cancels the open duels between the two (docs/API.md)
+    const gone = f.username.toLowerCase()
+    duels.value = duels.value.map((d) =>
+      d.friend.username.toLowerCase() === gone && (d.status === 'pending' || d.status === 'active')
+        ? { ...d, status: 'cancelled', action: 'none', end_reason: 'unfriended' }
+        : d,
+    )
+    auth.setDuelsWaiting(waitingCount(duels.value))
     flash.value = t('friends.removed', { name: f.username })
   })
 }
@@ -178,6 +214,18 @@ const lastActive = (f: Friend) => {
     <p class="sr-only" role="status" aria-live="polite">{{ flash }}</p>
     <p v-if="flash" class="flash" aria-hidden="true">✓ {{ flash }}</p>
     <ErrorAlert :error="actionError" :overrides="actionOverrides" />
+
+    <RouterLink to="/duels" class="card duels-card" :class="{ hot: duelsWaiting > 0 }" data-testid="duels-card">
+      <span class="duels-icon" aria-hidden="true">⚔️</span>
+      <span class="duels-text">
+        <strong>{{ t('duels.title') }}</strong>
+        <span class="small">
+          {{ duelsWaiting > 0 ? t('duels.waitingForYou', { n: duelsWaiting }, duelsWaiting) : t('duels.cardHint') }}
+        </span>
+      </span>
+      <span v-if="duelsWaiting > 0" class="count" data-testid="duels-waiting">{{ duelsWaiting }}</span>
+      <span class="chev" aria-hidden="true">›</span>
+    </RouterLink>
 
     <section v-if="incoming.length" class="card incoming" aria-labelledby="fr-in-title" data-testid="incoming">
       <h2 id="fr-in-title">
@@ -298,6 +346,29 @@ const lastActive = (f: Friend) => {
               <dd>{{ f.badges_count }}</dd>
             </div>
           </dl>
+          <div class="duel-line">
+            <span v-if="duelStats" class="h2h" data-testid="h2h">
+              ⚔️ {{ t('duels.h2h', { ...headToHead(duelStats, f.username) }) }}
+            </span>
+            <RouterLink
+              v-if="openDuelWith(f)"
+              :to="{ name: 'duel', params: { id: openDuelWith(f)!.id } }"
+              class="btn btn-sm btn-yellow"
+              data-action="open-duel"
+            >
+              {{ t('duels.openDuel') }}
+            </RouterLink>
+            <button
+              v-else
+              type="button"
+              class="btn btn-sm"
+              :aria-label="t('duels.challengeFor', { name: f.username })"
+              data-action="challenge"
+              @click="challengeFor = f.username"
+            >
+              ⚔️ {{ t('duels.challenge') }}
+            </button>
+          </div>
           <div class="friend-foot">
             <span class="muted small">{{ t('friends.since', { date: formatDate(f.since, locale) }) }}</span>
             <button
@@ -349,6 +420,8 @@ const lastActive = (f: Friend) => {
       @confirm="confirmRemove"
       @cancel="toRemove = null"
     />
+
+    <ChallengeDialog :friend="challengeFor" @close="challengeFor = null" @created="onDuelCreated" />
   </div>
 </template>
 
@@ -604,6 +677,59 @@ h2 {
 }
 .remove {
   color: var(--c-danger);
+}
+.duels-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  text-decoration: none;
+  color: var(--c-ink);
+  min-width: 0;
+}
+.duels-card.hot {
+  border-color: #d81b60;
+  border-width: 3px;
+}
+.duels-card:hover {
+  border-color: var(--c-primary);
+}
+.duels-icon {
+  font-size: 1.8rem;
+  flex: none;
+}
+.duels-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.duels-text strong {
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+.duels-text .small {
+  color: var(--c-ink-soft);
+  overflow-wrap: anywhere;
+}
+.chev {
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: var(--c-primary-dark);
+}
+.duel-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+.h2h {
+  font-weight: 800;
+  color: var(--c-ink-soft);
+  font-size: 0.92rem;
+}
+.duel-line .btn {
+  margin-left: auto;
 }
 .remove:disabled {
   opacity: 0.55;

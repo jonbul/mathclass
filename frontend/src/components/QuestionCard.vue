@@ -1,0 +1,404 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { AnswerResult, Question } from '@/api/types'
+import { useL10n } from '@/composables/useL10n'
+import {
+  TYPED_KEY,
+  editAnswer,
+  inputHintKey,
+  inputMode,
+  isSubmittable,
+  keyLabel,
+  keypadLayout,
+  sanitizeWithCaret,
+} from '@/utils/answer'
+import { decimalSeparator } from '@/utils/format'
+import { isCoarsePointer } from '@/utils/device'
+import MathText from '@/components/MathText.vue'
+import FigureView from '@/components/FigureView.vue'
+
+/**
+ * One question of an exam-style screen (world exams, cycle 11; friend duels, cycle 12): prompt,
+ * figure, expression, choices or the answer box with the practice keypad, and the physical
+ * keyboard. No lesson, hint, "Why?" or XP here: the parent shows right/wrong and moves on.
+ * Mount it with a `:key` per question so its state starts fresh.
+ */
+const props = defineProps<{
+  question: Question
+  feedback: AnswerResult | null
+  submitting: boolean
+  /** Minus key / hint for negative answers. */
+  negatives: boolean
+  /** Keyboard shortcuts are live (off while a dialog is open or the screen is finishing). */
+  active: boolean
+  /** id of the answer input (the label points at it). */
+  inputId?: string
+}>()
+const emit = defineEmits<{ submit: [answer: string]; next: [] }>()
+
+const { t } = useI18n()
+const { l, locale } = useL10n()
+
+const coarse = isCoarsePointer()
+const showKeypad = ref(coarse)
+const input = ref('')
+const inputHint = ref('')
+const chosen = ref<string | null>(null)
+const inputEl = ref<HTMLInputElement | null>(null)
+const questionEl = ref<HTMLElement | null>(null)
+
+const id = computed(() => props.inputId ?? 'q-answer')
+const decimalKey = computed(() => decimalSeparator(locale.value))
+const choices = computed(() => props.question.choices ?? [])
+const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
+const inputType = computed(() => props.question.input ?? null)
+const keypadInfo = computed(() => keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: props.negatives }))
+const hintText = computed(() => {
+  const example = `3${decimalKey.value}5`
+  return t(inputHintKey(inputType.value, props.negatives), { decimal: example, example })
+})
+const answerInputMode = computed(() => (showKeypad.value ? 'none' : inputMode(inputType.value, props.negatives)))
+
+// A refused answer (network, server error) frees the choice again.
+watch(
+  () => [props.submitting, props.feedback] as const,
+  ([s, f]) => {
+    if (!s && !f) chosen.value = null
+  },
+)
+
+function submit(answer: string) {
+  if (props.feedback || props.submitting) return
+  const value = answer.trim()
+  if (!isChoice.value && !isSubmittable(value)) {
+    inputHint.value = t('practice.empty')
+    inputEl.value?.focus({ preventScroll: true })
+    return
+  }
+  chosen.value = isChoice.value ? answer : null
+  emit('submit', value)
+}
+
+/** Focus the question (choices) or the answer box, never scrolling the page. */
+function focus() {
+  nextTick(() => {
+    if (isChoice.value) questionEl.value?.focus({ preventScroll: true })
+    else inputEl.value?.focus({ preventScroll: true })
+  })
+}
+defineExpose({ focus })
+
+function setCaret(el: HTMLInputElement, pos: number) {
+  try {
+    el.setSelectionRange(pos, pos)
+  } catch {
+    /* some input types refuse selection APIs */
+  }
+}
+function onInput(e: Event) {
+  const el = e.target as HTMLInputElement
+  const { value, caret } = sanitizeWithCaret(el.value, el.selectionStart)
+  if (value !== el.value) {
+    el.value = value
+    setCaret(el, caret)
+  }
+  input.value = value
+  inputHint.value = ''
+}
+function keypad(k: string) {
+  if (props.feedback || props.submitting) return
+  inputHint.value = ''
+  const el = inputEl.value
+  const cur = el ? el.value : input.value
+  const { value, caret } = editAnswer(cur, el?.selectionStart ?? null, el?.selectionEnd ?? null, k)
+  input.value = value
+  if (el) {
+    el.value = value
+    if (document.activeElement !== el) el.focus({ preventScroll: true })
+    setCaret(el, caret)
+  }
+}
+function onKey(e: KeyboardEvent) {
+  if (!props.active || e.ctrlKey || e.metaKey || e.altKey) return
+  const tag = (e.target as HTMLElement | null)?.tagName
+  const interactive = tag === 'INPUT' || tag === 'BUTTON' || tag === 'A' || tag === 'TEXTAREA'
+  if (e.key === 'Enter') {
+    if (interactive) return
+    e.preventDefault()
+    if (props.feedback) emit('next')
+    else if (!isChoice.value) submit(input.value)
+    return
+  }
+  if (props.feedback || tag === 'INPUT') return
+  if (isChoice.value && /^[1-9]$/.test(e.key)) {
+    const c = choices.value[Number(e.key) - 1]
+    if (c !== undefined) {
+      e.preventDefault()
+      submit(c)
+    }
+  } else if (!isChoice.value && TYPED_KEY.test(e.key)) {
+    e.preventDefault()
+    keypad(e.key)
+    inputEl.value?.focus({ preventScroll: true })
+  } else if (!isChoice.value && e.key === 'Backspace') {
+    e.preventDefault()
+    keypad('back')
+  }
+}
+function choiceState(c: string): string {
+  if (!props.feedback) return chosen.value === c ? 'pending' : ''
+  if (c === chosen.value) return props.feedback.correct ? 'right' : 'wrong'
+  return 'dim'
+}
+
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+</script>
+
+<template>
+  <section class="qcard card" :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }">
+    <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
+    <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
+    <p class="expression"><MathText :text="question.expression" :locale="locale" /></p>
+
+    <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
+      <button
+        v-for="(c, ci) in choices"
+        :key="c + ci"
+        type="button"
+        class="choice"
+        :class="choiceState(c)"
+        :disabled="!!feedback || submitting"
+        @click="submit(c)"
+      >
+        <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
+        <span class="choice-val"><MathText :text="c" :locale="locale" /></span>
+      </button>
+    </div>
+
+    <form v-else class="answer-form" novalidate @submit.prevent="submit(input)">
+      <label :for="id" class="sr-only">{{ t('practice.yourAnswer') }}</label>
+      <input
+        :id="id"
+        ref="inputEl"
+        :value="input"
+        class="answer-input"
+        :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
+        type="text"
+        :inputmode="answerInputMode"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="done"
+        maxlength="24"
+        placeholder="?"
+        :readonly="!!feedback || submitting"
+        :aria-describedby="`${id}-hint`"
+        @input="onInput"
+      />
+      <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
+        {{ t('practice.check') }}
+      </button>
+      <p :id="`${id}-hint`" class="hint" :class="{ warn: inputHint }">{{ inputHint || hintText }}</p>
+      <div v-if="showKeypad && !feedback" class="keypad" role="group" :aria-label="t('practice.keypad')">
+        <button
+          v-for="k in keypadInfo.keys"
+          :key="k"
+          type="button"
+          class="key"
+          :data-key="k"
+          @pointerdown.prevent
+          @click="keypad(k)"
+        >
+          {{ keyLabel(k) }}
+        </button>
+        <button
+          type="button"
+          class="key key-back"
+          :class="`span-${keypadInfo.backSpan}`"
+          :aria-label="t('practice.backspace')"
+          @pointerdown.prevent
+          @click="keypad('back')"
+        >
+          ⌫
+        </button>
+      </div>
+    </form>
+  </section>
+</template>
+
+<style scoped>
+.qcard {
+  text-align: center;
+  padding: 1.5rem 1.25rem;
+  border-width: 3px;
+  animation: bounce-in 0.3s ease both;
+}
+.qcard.ok {
+  border-color: var(--c-green);
+}
+.qcard.bad {
+  border-color: var(--c-red);
+}
+.prompt {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--c-ink-soft);
+  margin: 0 0 0.5rem;
+}
+.prompt:focus {
+  outline: none;
+}
+.prompt:focus-visible {
+  box-shadow: var(--focus);
+}
+.expression {
+  font-family: var(--font-num);
+  font-size: clamp(2.2rem, 10vw, 3.4rem);
+  font-weight: 900;
+  margin: 0.25rem 0 1.25rem;
+  color: var(--c-ink);
+  letter-spacing: 0.02em;
+  word-break: break-word;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.75rem;
+}
+.choice {
+  position: relative;
+  min-height: 72px;
+  border-radius: 16px;
+  border: 3px solid var(--c-line);
+  background: var(--c-card);
+  font: inherit;
+  font-family: var(--font-num);
+  font-size: 1.7rem;
+  font-weight: 900;
+  color: var(--c-ink);
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--c-line);
+  touch-action: manipulation;
+}
+.choice:hover:not(:disabled) {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+.choice:disabled {
+  cursor: default;
+}
+.choice.pending {
+  border-color: var(--c-primary);
+}
+.choice.right {
+  border-color: var(--c-green);
+  background: var(--c-green-soft);
+  box-shadow: 0 4px 0 var(--c-green);
+}
+.choice.wrong {
+  border-color: var(--c-red);
+  background: var(--c-red-soft);
+  box-shadow: 0 4px 0 var(--c-red);
+}
+.choice.dim {
+  opacity: 0.55;
+}
+.kbd {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--c-muted);
+  border: 1.5px solid var(--c-line);
+  border-radius: 6px;
+  padding: 0 0.3rem;
+  font-family: var(--font);
+}
+.answer-form {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+.answer-input {
+  width: min(100%, 280px);
+  min-height: 72px;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: var(--c-ink);
+  border: 3px solid var(--c-line);
+  border-radius: 18px;
+  background: var(--c-surface-2);
+  caret-color: var(--c-primary);
+}
+.answer-input:focus {
+  outline: none;
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--c-primary) 28%, transparent);
+}
+.answer-input.ok {
+  border-color: var(--c-green);
+  background: var(--c-green-soft);
+}
+.answer-input.bad {
+  border-color: var(--c-red);
+  background: var(--c-red-soft);
+  text-decoration: line-through;
+}
+.check {
+  width: min(100%, 280px);
+}
+.hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--c-muted);
+}
+.hint.warn {
+  color: var(--c-danger);
+  font-weight: 800;
+}
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  width: min(100%, 300px);
+}
+.key {
+  min-height: 56px;
+  border-radius: 14px;
+  border: 2px solid var(--c-line);
+  background: var(--c-card);
+  font: inherit;
+  font-family: var(--font-num);
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--c-ink);
+  box-shadow: 0 3px 0 var(--c-line);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.key:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--c-line);
+  background: var(--c-primary-soft);
+}
+.key-back {
+  color: var(--c-danger);
+}
+.key-back.span-2 {
+  grid-column: span 2;
+}
+.key-back.span-3 {
+  grid-column: span 3;
+}
+@media (pointer: coarse) {
+  .kbd {
+    display: none;
+  }
+}
+</style>

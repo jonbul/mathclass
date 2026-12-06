@@ -40,5 +40,11 @@ Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). 
    `history ...`, `plan-set <id> done`, `task-clear`, delete the branch.
 6. Back to 0.
 
+Models (owner-approved, saves usage limits): Backend/Frontend feature work → Opus. **Tester →
+Sonnet** (`model: "sonnet"`) for every QA round, EXCEPT every 5th cycle (cycle number divisible by 5:
+15, 20, 25…), whose first QA round runs on **Opus** as a deep audit of the cycle AND a full-app
+regression (maths re-solving, anti-farming, privacy, concurrency). Small fixes (QA minors, wording,
+layout) → Sonnet. Keep agent reports concise.
+
 Rules: never commit secrets (`.state/`, `*.env`). Never add chat/messaging between users.
 DB migrations are additive only (release data must survive). Release only rebuilds after QA PASS.

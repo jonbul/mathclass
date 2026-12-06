@@ -7,6 +7,13 @@ import type {
   Control,
   ControlAction,
   Curriculum,
+  Duel,
+  DuelFinishResult,
+  DuelList,
+  DuelPlay,
+  DuelReaction,
+  DuelReview,
+  DuelSkill,
   ErrorCode,
   ExamFinishResult,
   ExamReview,
@@ -53,6 +60,13 @@ const KNOWN_CODES: ErrorCode[] = [
   'exam_in_progress',
   'exam_expired',
   'exam_cooldown',
+  'not_friends',
+  'duel_skill_locked',
+  'duel_exists',
+  'duel_wrong_state',
+  'duel_expired',
+  'already_reacted',
+  'too_many_duels',
   'network',
 ]
 
@@ -232,6 +246,36 @@ export const api = {
   declineFriendRequest: (id: number) => request<void>('POST', `/friends/requests/${id}/decline`),
   cancelFriendRequest: (id: number) => request<void>('DELETE', `/friends/requests/${id}`),
   removeFriend: (username: string) => request<void>('DELETE', `/friends/${encodeURIComponent(username)}`),
+
+  // friend duels (cycle 12): usernames, skill ids and a fixed reaction enum only — no free text
+  duelSkills: (friend: string) =>
+    get<{ friend?: string; skills?: DuelSkill[] }>(`/duels/skills?friend=${encodeURIComponent(friend)}`).then((r) =>
+      Array.isArray(r?.skills) ? r.skills : [],
+    ),
+  createDuel: (friend: string, skillId: number) =>
+    post<unknown>('/duels', { friend, skill_id: skillId }).then((r) => one<Duel>(r, 'duel')),
+  duels: (o?: { signal?: AbortSignal }) =>
+    get<Partial<DuelList> | null>('/duels', o).then((r) => ({
+      duels: Array.isArray(r?.duels) ? r.duels : [],
+      stats: r?.stats ?? { wins: 0, losses: 0, draws: 0, played: 0, head_to_head: [] },
+      waiting: typeof r?.waiting === 'number' ? r.waiting : null,
+    })),
+  duel: (id: string) => get<unknown>(`/duels/${encodeURIComponent(id)}`).then((r) => one<Duel>(r, 'duel')),
+  acceptDuel: (id: string) => post<unknown>(`/duels/${encodeURIComponent(id)}/accept`).then((r) => one<Duel>(r, 'duel')),
+  declineDuel: (id: string) => post<unknown>(`/duels/${encodeURIComponent(id)}/decline`).then((r) => one<Duel>(r, 'duel')),
+  cancelDuel: (id: string) => post<unknown>(`/duels/${encodeURIComponent(id)}/cancel`).then((r) => one<Duel>(r, 'duel')),
+  startDuel: (id: string) => post<DuelPlay>(`/duels/${encodeURIComponent(id)}/start`),
+  duelAnswer: (id: string, b: { question_id: string; answer: string }) =>
+    post<AnswerResult>(`/duels/${encodeURIComponent(id)}/answer`, b),
+  duelFinish: (id: string) => post<DuelFinishResult>(`/duels/${encodeURIComponent(id)}/finish`),
+  duelReview: (id: string) =>
+    get<DuelReview>(`/duels/${encodeURIComponent(id)}/review`).then((r) => ({
+      ...r,
+      questions: list<DuelReview['questions'][number]>(r, 'questions'),
+    })),
+  duelReaction: (id: string, reaction: DuelReaction) =>
+    post<unknown>(`/duels/${encodeURIComponent(id)}/reaction`, { reaction }).then((r) => one<Duel>(r, 'duel')),
+  rematch: (id: string) => post<unknown>(`/duels/${encodeURIComponent(id)}/rematch`).then((r) => one<Duel>(r, 'duel')),
 
   // suggestions (own only)
   createSuggestion: (text: string) =>
