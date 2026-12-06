@@ -1715,11 +1715,140 @@ mod tests {
                 shaded
             };
             assert_eq!(n * total, want * d, "{q:?}");
-            assert!(q
-                .prompt
-                .en
-                .contains(&format!("{shaded} of {total} equal parts")));
+            // The bar carries the information; the prompt must not give the answer away.
+            for t in q.prompt.all() {
+                assert!(!t.chars().any(|c| c.is_ascii_digit()), "{t}");
+            }
         }
+    }
+
+    #[test]
+    fn fraction_of_shape_prompt_is_only_the_question() {
+        let qs = sessions("fraction_of_shape", 50);
+        let plain = qs.iter().find(|q| !q.prompt.en.contains("NOT")).unwrap();
+        assert_eq!(plain.prompt.en, "What fraction of the bar is shaded?");
+        assert_eq!(plain.prompt.es, "¿Qué fracción de la barra está coloreada?");
+    }
+
+    #[test]
+    fn fraction_to_decimal_simplifies_first() {
+        let e = world4::fraction_to_decimal_expl(6, 8, "0.75");
+        assert!(e.en.ends_with("6/8 = 3/4 = 75/100 = 0.75"), "{}", e.en);
+        assert!(e.en.starts_with("Simplify first"));
+        for t in e.all() {
+            assert!(t.contains("6/8 = 3/4 = 75/100 = 0.75"), "{t}");
+        }
+        // Already reduced: no simplification step.
+        let e = world4::fraction_to_decimal_expl(3, 4, "0.75");
+        assert!(e.en.ends_with(": 3/4 = 75/100 = 0.75"), "{}", e.en);
+        assert!(e.en.starts_with("Find an equivalent"));
+        // Simplifying straight to a power of ten: no repeated step.
+        let e = world4::fraction_to_decimal_expl(4, 40, "0.1");
+        assert!(e.en.ends_with(": 4/40 = 1/10 = 0.1"), "{}", e.en);
+        // Every generated explanation chain is arithmetically consistent.
+        for q in sessions("decimals_fractions", 300) {
+            if !q.expression.contains('/') {
+                continue;
+            }
+            let ex = q.explanation.as_ref().unwrap();
+            let chain = ex.en.rsplit(": ").next().unwrap();
+            let parts: Vec<&str> = chain.split(" = ").collect();
+            let want = value(parts[parts.len() - 1]);
+            for part in &parts {
+                if let Some((a, b)) = part.split_once(" ÷ ") {
+                    assert_eq!(value(&format!("{a}/{b}")), want, "{}", ex.en);
+                } else {
+                    assert_eq!(value(part), want, "{}", ex.en);
+                }
+            }
+            if !parts[0].contains('/') {
+                continue;
+            }
+            let (num, den) = parts[0].split_once('/').unwrap();
+            let (rn, rd): (i128, i128) = (num.parse().unwrap(), den.parse().unwrap());
+            let g = gcd(rn as i64, rd as i64);
+            if g > 1 && ![10, 100, 1000].contains(&rd) {
+                assert!(ex.en.starts_with("Simplify first"), "{}", ex.en);
+                assert_eq!(
+                    frac_value(parts[1]),
+                    (rn / g as i128, rd / g as i128),
+                    "{}",
+                    ex.en
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn percent_change_expression_shows_euros() {
+        let qs = sessions("percent_change", 100);
+        for q in &qs {
+            assert!(q.expression.contains(" € "), "{}", q.expression);
+            if !q.expression.contains('→') {
+                assert!(q.expression.ends_with("% = ?"), "{}", q.expression);
+            }
+        }
+        assert!(qs.iter().any(|q| q.expression.contains(" € + ")));
+        assert!(qs
+            .iter()
+            .any(|q| q.expression.contains(&format!(" € {MINUS} "))));
+    }
+
+    #[test]
+    fn basque_percent_of_number_explanation() {
+        let e = world5::percent_of_expl(90, 80, 72);
+        assert_eq!(
+            e.eu,
+            "80 zenbakiaren % 10 hau da: 80 ÷ 10 = 8; beraz, % 90 hau da: 9 × 8 = 72"
+        );
+        // Generated "10 % first" explanations use the same wording.
+        let mut seen = 0;
+        for q in sessions("percent_of_number", 200) {
+            let eu = &q.explanation.as_ref().unwrap().eu;
+            if eu.contains("beraz") {
+                seen += 1;
+                assert!(eu.contains("zenbakiaren % 10 hau da: "), "{eu}");
+                assert!(!eu.ends_with(" da"), "{eu}");
+            }
+        }
+        assert!(seen > 0);
+    }
+
+    #[test]
+    fn catalan_uses_es_sumen() {
+        for (_, t) in all_texts() {
+            assert!(!t.contains("se sumen"), "{t}");
+            assert!(!t.contains("se resten"), "{t}");
+        }
+        let mut found = false;
+        for q in sessions("add_sub_integers", 100)
+            .into_iter()
+            .chain(sessions("add_sub_fractions", 100))
+        {
+            if let Some(e) = &q.explanation {
+                assert!(!e.ca.contains("se sumen"), "{}", e.ca);
+                found |= e.ca.contains("es sumen");
+            }
+        }
+        assert!(found);
+    }
+
+    #[test]
+    fn compare_integers_equal_case_says_same_number() {
+        let mut seen = false;
+        for q in sessions("compare_integers", 400) {
+            if q.answer != "=" {
+                continue;
+            }
+            seen = true;
+            let e = q.explanation.as_ref().unwrap();
+            assert!(e.en.starts_with("Same number: "), "{}", e.en);
+            assert!(e.es.starts_with("Es el mismo número: "));
+            assert!(e.eu.starts_with("Zenbaki bera da: "));
+            assert!(e.ca.starts_with("És el mateix nombre: "));
+            assert!(e.gl.starts_with("É o mesmo número: "));
+        }
+        assert!(seen);
     }
 
     #[test]

@@ -21,7 +21,8 @@ import {
   keyLabel,
   keypadLayout,
   negativesPossible,
-  sanitizeAnswer,
+  editAnswer,
+  sanitizeWithCaret,
 } from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
 import { decimalSeparator } from '@/utils/format'
@@ -34,6 +35,9 @@ import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import MathText from '@/components/MathText.vue'
+import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
+import BadgeIcon from '@/components/BadgeIcon.vue'
+import { useBadgesStore } from '@/stores/badges'
 
 const props = defineProps<{ skillId: number }>()
 
@@ -42,6 +46,7 @@ const { l, locale } = useL10n()
 const router = useRouter()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
+const badgesStore = useBadgesStore()
 
 type Phase = 'loading' | 'error' | 'question' | 'finishing' | 'results'
 const phase = ref<Phase>('loading')
@@ -70,6 +75,8 @@ const result = ref<FinishResult | null>(null)
 const unlockedSkills = ref<Skill[]>([])
 const xpShown = ref(0)
 const quitOpen = ref(false)
+const badgesOpen = ref(false)
+const newBadges = computed(() => result.value?.new_badges ?? [])
 /** Stars the skill had when this session started (3 → replay gives reduced XP, see docs/API.md). */
 const starsBefore = ref(0)
 
@@ -110,6 +117,7 @@ async function start() {
   outcomes.value = []
   result.value = null
   unlockedSkills.value = []
+  badgesOpen.value = false
   resetQuestion()
   try {
     const [, s] = await Promise.all([curriculum.load().catch(() => null), api.startSession(props.skillId)])
@@ -189,6 +197,10 @@ async function finish() {
     auth.patchProgress({ xp: r.total_xp, level: r.level, streak_days: r.streak_days })
     phase.value = 'results'
     animateXp(r.xp_gained)
+    if (r.new_badges?.length) {
+      badgesStore.award(r.new_badges)
+      badgesOpen.value = true
+    }
     if (r.unlocked_skill_ids?.length) {
       await curriculum.load(true)
       unlockedSkills.value = r.unlocked_skill_ids
@@ -221,19 +233,40 @@ function animateXp(target: number) {
   raf = requestAnimationFrame(step)
 }
 
+function setCaret(el: HTMLInputElement, pos: number) {
+  try {
+    el.setSelectionRange(pos, pos)
+  } catch {
+    /* some input types refuse selection APIs */
+  }
+}
+
 function onInput(e: Event) {
   const el = e.target as HTMLInputElement
-  const clean = sanitizeAnswer(el.value)
-  if (clean !== el.value) el.value = clean
-  input.value = clean
+  // Typing in the middle is native; only re-place the caret when sanitising changed the text.
+  const { value, caret } = sanitizeWithCaret(el.value, el.selectionStart)
+  if (value !== el.value) {
+    el.value = value
+    setCaret(el, caret)
+  }
+  input.value = value
   inputHint.value = ''
 }
 
+/** On-screen keypad / typed key while focus is elsewhere: edit at the caret (or selection). */
 function keypad(k: string) {
   if (feedback.value || submitting.value) return
   inputHint.value = ''
-  if (k === 'back') input.value = input.value.slice(0, -1)
-  else input.value = sanitizeAnswer(input.value + k)
+  const el = inputEl.value
+  const cur = el ? el.value : input.value
+  const { value, caret } = editAnswer(cur, el?.selectionStart ?? null, el?.selectionEnd ?? null, k)
+  input.value = value
+  if (el) {
+    el.value = value
+    // Keep focus in the box (inputmode="none" with the keypad: no phone keyboard pops up).
+    if (document.activeElement !== el) el.focus({ preventScroll: true })
+    setCaret(el, caret)
+  }
 }
 
 function onKey(e: KeyboardEvent) {
@@ -533,6 +566,19 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
+
+      <div v-if="newBadges.length" class="new-badges">
+        <p class="unlocked-title">{{ t('newBadges.title', newBadges.length) }}</p>
+        <ul>
+          <li v-for="b in newBadges" :key="b.key">
+            <RouterLink to="/badges" class="nb-link">
+              <BadgeIcon :icon="b.icon" :badge-key="b.key" :category="b.category" :size="40" />
+              <span>{{ l(b.title) }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+      </div>
+      <NewBadgesDialog v-if="newBadges.length" :badges="newBadges" :open="badgesOpen" @close="badgesOpen = false" />
 
       <div class="row">
         <button type="button" class="btn btn-lg btn-ghost" @click="start">{{ t('results.again') }}</button>
@@ -973,5 +1019,30 @@ onBeforeUnmount(() => {
   list-style: none;
   padding: 0;
   margin: 0.4rem 0 0;
+}
+.new-badges {
+  margin: 0 auto 1rem;
+  background: var(--c-yellow-soft);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  max-width: 480px;
+}
+.new-badges ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+}
+.nb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--c-ink);
+  font-weight: 800;
 }
 </style>

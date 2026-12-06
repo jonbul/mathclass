@@ -1,9 +1,11 @@
 //! HTTP routes under `/api`.
 
 mod auth;
+mod badges;
 mod claude;
 mod curriculum;
 mod health;
+mod leaderboard;
 mod me;
 mod sessions;
 
@@ -27,6 +29,8 @@ pub fn router(state: AppState) -> Router {
         .route("/me", patch(me::update_me))
         .route("/me/stats", get(me::stats))
         .route("/curriculum", get(curriculum::get_curriculum))
+        .route("/badges", get(badges::list))
+        .route("/leaderboard", get(leaderboard::get_leaderboard))
         .route("/skills/{skill_id}/sessions", post(sessions::start))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))

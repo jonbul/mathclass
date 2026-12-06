@@ -11,6 +11,7 @@ export type MathToken =
   | { type: 'frac'; num: string; den: string }
   | { type: 'pow'; base: string; exp: string }
   | { type: 'sqrt'; arg: string }
+  | { type: 'bar'; shaded: number; total: number; text: string }
 
 const NUM = String.raw`\d+(?:[.,]\d+)?`
 /** A parenthesised group without nested parentheses: `(−2)`, `(2/3)`. */
@@ -30,6 +31,8 @@ const PATTERN = new RegExp(
     String.raw`(${NUM}|\?|${GROUP})([${SUPERS}]+)`,
     // 6: numerator, 7: denominator — whole numbers only, not part of a decimal or a longer run
     String.raw`(?<![\d.,?/])(\d+|\?)\/(\d+|\?)(?![\d?/]|[.,]\d)`,
+    // 8: shaded bar — a run of ■ (shaded) and □ (empty) cells
+    String.raw`([■□]{2,})`,
   ].join('|'),
   'g',
 )
@@ -50,7 +53,10 @@ export function parseMath(text: string): MathToken[] {
     else if (m[2] !== undefined) out.push({ type: 'pow', base: m[2], exp: m[3].replace(/^\((.*)\)$/, '$1').replace('-', '−') })
     else if (m[4] !== undefined)
       out.push({ type: 'pow', base: m[4], exp: [...m[5]].map((c) => SUPER_TO_PLAIN[c]).join('') })
-    else out.push({ type: 'frac', num: m[6], den: m[7] })
+    else if (m[8] !== undefined) {
+      const cells = [...m[8]]
+      out.push({ type: 'bar', shaded: cells.filter((c) => c === '■').length, total: cells.length, text: m[8] })
+    } else out.push({ type: 'frac', num: m[6], den: m[7] })
     last = at + m[0].length
   }
   pushText(text.slice(last))
@@ -66,6 +72,16 @@ export function hasMath(text: string): boolean {
 export function localizeDecimals(text: string, locale: Locale): string {
   const sep = decimalSeparator(locale)
   return text.replace(/(\d)[.,](?=\d)/g, `$1${sep}`)
+}
+
+/**
+ * Percent sign in the locale's typography: "10%" stays in English, becomes "10 %" in es/ca/gl and
+ * "% 10" in Basque (no-break space, so the sign never wraps away from its number).
+ */
+export function localizePercent(text: string, locale: Locale): string {
+  return text.replace(/([−-]?\d+(?:[.,]\d+)?)[ \u00a0]?%/g, (_m, n: string) =>
+    locale === 'en' ? `${n}%` : locale === 'eu' ? `%\u00a0${n}` : `${n}\u00a0%`,
+  )
 }
 
 /** Typographic minus for a signed number ("-4" → "−4"); subtraction "a - b" with spaces is kept. */
@@ -92,5 +108,7 @@ export function spokenToken(tk: MathToken, t: Translate): string {
       return t('math.power', { base: spokenMath(tk.base, t), exp: tk.exp })
     case 'sqrt':
       return t('math.sqrt', { x: spokenMath(tk.arg.replace(/^\((.*)\)$/, '$1'), t) })
+    case 'bar':
+      return t(tk.shaded === 1 ? 'math.barOne' : 'math.bar', { n: String(tk.total), k: String(tk.shaded) })
   }
 }

@@ -16,12 +16,13 @@ pub struct User {
     pub xp: i64,
     pub streak_days: i32,
     pub last_active_date: Option<NaiveDate>,
+    pub show_on_leaderboard: bool,
     pub created_at: DateTime<Utc>,
 }
 
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
-     locale, xp, streak_days, last_active_date, created_at";
+     locale, xp, streak_days, last_active_date, show_on_leaderboard, created_at";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -34,6 +35,7 @@ pub struct UserOut {
     pub xp: i64,
     pub level: i64,
     pub streak_days: i32,
+    pub show_on_leaderboard: bool,
     pub created_at: String,
 }
 
@@ -57,6 +59,7 @@ impl User {
             xp: self.xp,
             level: game::level_for_xp(self.xp),
             streak_days: self.current_streak(),
+            show_on_leaderboard: self.show_on_leaderboard,
             created_at: self
                 .created_at
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),

@@ -16,7 +16,9 @@ Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). 
 ## Cycle
 0. `ops/status.py stop-requested` → if stop requested: `state paused`, all agents idle, schedule a
    30-min heartbeat that only re-checks control.json (resume → continue at step 1). Otherwise go on.
-1. **Plan** (`state planning --cycle N`): pick the top `planned` item from plans.json (or add new
+1. **Plan** (`state planning --cycle N`): first review user suggestions that are `pending` in the
+   release DB (once the suggestions feature exists): accept (add/merge into plans.json) or reject with a
+   clear, polite reason in the user's language. Then pick the top `planned` item from plans.json (or add new
    improvement ideas: content, UX, performance, accessibility, bugs found in production).
    `plan-set <id> in_progress`, `task ...`, `git checkout -b cycle-N-<slug>` from main.
    Write the spec into `docs/cycles/cycle-N.md` (API changes go into `docs/API.md` first).

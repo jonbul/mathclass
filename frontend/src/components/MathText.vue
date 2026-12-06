@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
-import { localizeDecimals, parseMath, prettyMinus, spokenToken, type MathToken } from '@/utils/math'
+import { localizeDecimals, localizePercent, parseMath, prettyMinus, spokenToken, type MathToken } from '@/utils/math'
 
 /**
  * Renders a question text with stacked fractions, superscript powers and square roots.
@@ -10,11 +10,13 @@ import { localizeDecimals, parseMath, prettyMinus, spokenToken, type MathToken }
  * say "3 over 4" instead of "3 slash 4".
  */
 const props = defineProps<{ text: string; locale?: Locale }>()
-const { t } = useI18n()
+const { t, locale: uiLocale } = useI18n()
 
-const tokens = computed<MathToken[]>(() =>
-  parseMath(prettyMinus(props.locale ? localizeDecimals(props.text, props.locale) : props.text)),
-)
+const tokens = computed<MathToken[]>(() => {
+  // Decimals only when asked (prompts may contain lists like "3,4"); the percent sign always follows the locale.
+  const text = props.locale ? localizeDecimals(props.text, props.locale) : props.text
+  return parseMath(prettyMinus(localizePercent(text, props.locale ?? (uiLocale.value as Locale))))
+})
 const label = (tk: MathToken) => spokenToken(tk, (k, p) => t(k, p))
 const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
 </script>
@@ -27,6 +29,9 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
     >
     <span v-else-if="tk.type === 'pow'" class="m-pow" role="img" :aria-label="label(tk)"
       ><span class="m-base"><MathText :text="tk.base" /></span><sup class="m-exp">{{ tk.exp }}</sup></span
+    >
+    <span v-else-if="tk.type === 'bar'" class="m-bar" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true">{{ tk.text }}</span></span
     >
     <span v-else class="m-sqrt" role="img" :aria-label="label(tk)"
       ><span class="m-rad" aria-hidden="true">√</span><span class="m-arg"><MathText :text="unwrap(tk.arg)" /></span></span
@@ -61,6 +66,10 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
   line-height: 0;
   vertical-align: super;
   margin-left: 0.04em;
+}
+.m-bar {
+  white-space: nowrap;
+  letter-spacing: 0.04em;
 }
 .m-sqrt {
   display: inline-flex;

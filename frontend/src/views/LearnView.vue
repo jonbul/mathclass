@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
@@ -7,7 +7,7 @@ import { useL10n } from '@/composables/useL10n'
 import type { Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
-import { worldTheme } from '@/utils/worlds'
+import { scrollTargetSkillId, shouldMoveFocus, worldTheme } from '@/utils/worlds'
 
 const { t } = useI18n()
 const { l } = useL10n()
@@ -17,7 +17,37 @@ const store = useCurriculumStore()
 const hint = ref('')
 let hintTimer: ReturnType<typeof setTimeout> | undefined
 
-onMounted(() => store.load(true))
+onMounted(async () => {
+  await store.load(true)
+  await nextTick()
+  scrollToNext()
+})
+
+/** Bring the next pending skill into view (once per visit) so advanced players skip finished worlds. */
+function scrollToNext() {
+  const id = scrollTargetSkillId(worlds.value)
+  if (id == null) return
+  const el = document.querySelector<HTMLElement>(`.node[data-skill-id="${id}"]`)
+  if (!el) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const r = el.getBoundingClientRect()
+  const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0
+  const visible = r.top >= header + 8 && r.bottom <= window.innerHeight - 80
+  if (!visible && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+  }
+  if (shouldMoveFocus(document.activeElement, document.body)) {
+    el.focus({ preventScroll: true })
+  } else {
+    // Chrome starts sequential Tab navigation near the scrolled-to content; reset the starting
+    // point to the top of the document so the first Tab still lands on the skip link.
+    const body = document.body
+    const had = body.hasAttribute('tabindex')
+    if (!had) body.setAttribute('tabindex', '-1')
+    body.focus({ preventScroll: true })
+    if (!had) body.removeAttribute('tabindex')
+  }
+}
 
 const worlds = computed<World[]>(() => store.data?.worlds ?? [])
 
@@ -137,6 +167,7 @@ function skillAria(s: Skill): string {
                 :to="{ name: 'practice', params: { skillId: s.id } }"
                 class="node"
                 :class="{ next: s.id === nextSkillId, mastered: s.stars >= 3 }"
+                :data-skill-id="s.id"
                 :aria-label="skillAria(s)"
               >
                 <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>
@@ -146,6 +177,7 @@ function skillAria(s: Skill): string {
                 v-else
                 type="button"
                 class="node node-locked"
+                :data-skill-id="s.id"
                 :aria-label="skillAria(s)"
                 @click="showLocked(lockedKind(w))"
               >
@@ -186,6 +218,12 @@ function skillAria(s: Skill): string {
   pointer-events: none;
   z-index: 30;
   padding: 0 1rem;
+}
+/* Above the bottom tab bar on small screens. */
+@media (max-width: 759px) {
+  .toast-wrap {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
 }
 .toast {
   margin: 0;
@@ -379,6 +417,9 @@ function skillAria(s: Skill): string {
 }
 .node {
   position: relative;
+  /* keep the sticky header from covering a node scrolled into view */
+  scroll-margin-top: 96px;
+  scroll-margin-bottom: 96px;
   width: 76px;
   height: 76px;
   border-radius: 50%;
