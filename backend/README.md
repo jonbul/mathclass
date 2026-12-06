@@ -10,8 +10,14 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   with a short stable message naming the field, via `serde_path_to_error`).
 - `src/auth.rs` – argon2 passwords, session tokens (sha256-hashed in DB, 30 days), cookie, extractors
   (`AnyUser`, `CurrentUser` = blocks `must_change_password`, `AdminUser`), client IP, rate limiter.
-- `src/routes/` – one file per area (auth, me, curriculum, sessions (incl. review), lessons, badges,
-  leaderboard, suggestions, friends, claude, health).
+- `src/routes/` – one file per area (auth, me, curriculum, sessions (incl. review), exams, lessons,
+  badges, leaderboard, suggestions, friends, claude, health).
+- `src/exam.rs` – world skip exams (cycle 11): question mix (12 questions, every skill of the world,
+  harder positions), availability/reason, 24 h cooldown per world, 30 min expiry, one running exam,
+  12/12 pass, and every SQL statement (a test checks none touches XP/stars/streak/sessions).
+  `src/routes/exams.rs` wires them up, reusing the session answer checker/diagnosis/review; expired
+  exams are closed lazily (curriculum, exam status, start). A pass inserts `world_unlocks`, which
+  the unlock rule (`game::unlocked_skills`, `WorldSkills::exam_unlocked`) treats as "whole world open".
 - `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world8.rs` (world 8 examples carry a figure); tests
   check every example with the answer checker and every step's arithmetic with the exact evaluator.
 - `src/diagnosis/` – wrong-answer diagnosis: `eval.rs` (exact evaluator of the practice notation),
@@ -50,7 +56,9 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `session_id`, backfilled at startup from `practice_sessions`); `0004` adds
   `skill_progress.best_time_ms` (backfilled at startup, only ever lowered → idempotent) and
   `suggestions`; `0005` adds `lesson_views` (user_id, skill_id, seen_at; PK on both ids); `0006` adds
-  `friend_requests` (pending only; unique per unordered pair) and `friendships` (`user_a < user_b`).
+  `friend_requests` (pending only; unique per unordered pair) and `friendships` (`user_a < user_b`);
+  `0009` adds `world_exams` (partial unique index: one unfinished exam per user), `exam_questions`
+  (with `skill_id`) and `world_unlocks` (user, world).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`

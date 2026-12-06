@@ -8,6 +8,10 @@ import type {
   ControlAction,
   Curriculum,
   ErrorCode,
+  ExamFinishResult,
+  ExamReview,
+  ExamSession,
+  ExamStatus,
   FinishResult,
   Friend,
   FriendRequests,
@@ -45,6 +49,10 @@ const KNOWN_CODES: ErrorCode[] = [
   'already_friends',
   'request_pending',
   'too_many_pending',
+  'exam_not_needed',
+  'exam_in_progress',
+  'exam_expired',
+  'exam_cooldown',
   'network',
 ]
 
@@ -52,13 +60,22 @@ export class ApiError extends Error {
   readonly code: ErrorCode
   readonly status: number
   readonly serverMessage: string
+  /** Extra fields of the error body (e.g. `retry_at` of `exam_cooldown`, cycle 11). */
+  readonly extra: Record<string, unknown>
 
-  constructor(code: ErrorCode, status: number, serverMessage = '') {
+  constructor(code: ErrorCode, status: number, serverMessage = '', extra: Record<string, unknown> = {}) {
     super(serverMessage || code)
     this.name = 'ApiError'
     this.code = code
     this.status = status
     this.serverMessage = serverMessage
+    this.extra = extra
+  }
+
+  /** A string extra field, or null. */
+  field(name: string): string | null {
+    const v = this.extra[name]
+    return typeof v === 'string' && v ? v : null
   }
 }
 
@@ -133,7 +150,10 @@ export async function request<T>(
       obj.error && (KNOWN_CODES as string[]).includes(obj.error)
         ? (obj.error as ErrorCode)
         : codeFromStatus(res.status)
-    const err = new ApiError(code, res.status, obj.message ?? '')
+    const extra: Record<string, unknown> = { ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}) }
+    delete extra.error
+    delete extra.message
+    const err = new ApiError(code, res.status, obj.message ?? '', extra)
     listeners.forEach((l) => l(err, path))
     throw err
   }
@@ -183,6 +203,17 @@ export const api = {
     })),
   lesson: (skillId: number) => get<unknown>(`/skills/${skillId}/lesson`).then((r) => one<Lesson>(r, 'lesson')),
   lessonSeen: (skillId: number) => post<unknown>(`/skills/${skillId}/lesson/seen`),
+  // world skip exams (cycle 11)
+  examStatus: (worldKey: string) => get<ExamStatus>(`/worlds/${encodeURIComponent(worldKey)}/exam`),
+  startExam: (worldKey: string) => post<ExamSession>(`/worlds/${encodeURIComponent(worldKey)}/exam/start`),
+  examAnswer: (examId: string, b: { question_id: string; answer: string }) =>
+    post<AnswerResult>(`/exams/${encodeURIComponent(examId)}/answer`, b),
+  examFinish: (examId: string) => post<ExamFinishResult>(`/exams/${encodeURIComponent(examId)}/finish`),
+  examReview: (examId: string) =>
+    get<ExamReview>(`/exams/${encodeURIComponent(examId)}/review`).then((r) => ({
+      ...r,
+      questions: list<ExamReview['questions'][number]>(r, 'questions'),
+    })),
   stats: () => get<Stats>('/me/stats'),
   badges: () => get<BadgesResponse>('/badges').then((r) => r.badges ?? []),
   leaderboard: (period: LeaderboardPeriod, o?: { signal?: AbortSignal; scope?: LeaderboardScope }) =>

@@ -129,10 +129,12 @@ pub fn effective_streak(last_active: Option<NaiveDate>, stored: i32, today: Naiv
 }
 
 /// Minimal view of curriculum structure needed for unlock rules.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct WorldSkills {
     /// Skill ids ordered by skill order.
     pub skill_ids: Vec<i32>,
+    /// The user passed this world's skip exam: every skill of it is unlocked.
+    pub exam_unlocked: bool,
 }
 
 /// Stars a skill needs before the next one unlocks (2 stars = >= 80%).
@@ -146,6 +148,8 @@ pub const UNLOCK_STARS: i16 = 2;
 ///   (a world without skills passes the previous world's state on);
 /// * grandfathering: every skill in `practised` (progress row or finished session) stays
 ///   unlocked. It doesn't unlock anything after it unless it has >= 2 stars itself.
+/// * a world unlocked by exam (`exam_unlocked`) has every skill unlocked. That gives no stars:
+///   the next world still needs >= 2 stars on every skill of it (or its own exam).
 ///
 /// `worlds` must be ordered by world order.
 pub fn unlocked_skills(
@@ -159,7 +163,7 @@ pub fn unlocked_skills(
     for world in worlds {
         let mut prev_open = world_open;
         for id in &world.skill_ids {
-            let open = prev_open || practised.contains(id);
+            let open = prev_open || world.exam_unlocked || practised.contains(id);
             if open {
                 unlocked.insert(*id);
             }
@@ -293,11 +297,16 @@ mod tests {
         vec![
             WorldSkills {
                 skill_ids: vec![1, 2, 3],
+                ..Default::default()
             },
             WorldSkills {
                 skill_ids: vec![4, 5],
+                ..Default::default()
             },
-            WorldSkills { skill_ids: vec![6] },
+            WorldSkills {
+                skill_ids: vec![6],
+                ..Default::default()
+            },
         ]
     }
 
@@ -359,9 +368,18 @@ mod tests {
         assert!(!unlocked_skills(&worlds, &s, &practised).contains(&4));
         // Empty worlds don't block.
         let w = vec![
-            WorldSkills { skill_ids: vec![1] },
-            WorldSkills { skill_ids: vec![] },
-            WorldSkills { skill_ids: vec![2] },
+            WorldSkills {
+                skill_ids: vec![1],
+                ..Default::default()
+            },
+            WorldSkills {
+                skill_ids: vec![],
+                ..Default::default()
+            },
+            WorldSkills {
+                skill_ids: vec![2],
+                ..Default::default()
+            },
         ];
         assert_eq!(
             unlocked_skills(&w, &HashMap::from([(1, 2)]), &none),
@@ -400,6 +418,47 @@ mod tests {
         assert_eq!(
             unlocked_skills(&worlds, &HashMap::new(), &p),
             HashSet::from([1, 6])
+        );
+    }
+
+    fn with_exam(mut w: Vec<WorldSkills>, passed: &[usize]) -> Vec<WorldSkills> {
+        for i in passed {
+            w[*i].exam_unlocked = true;
+        }
+        w
+    }
+
+    #[test]
+    fn exam_unlocks_every_skill_of_its_world_only() {
+        let none = HashSet::new();
+        // Passed world 2's exam with nothing played: all of world 2 opens, world 3 stays shut.
+        let w = with_exam(worlds3(), &[1]);
+        assert_eq!(
+            unlocked_skills(&w, &HashMap::new(), &none),
+            HashSet::from([1, 4, 5])
+        );
+        // Exam-unlocked skills have 0 stars: the next world's first skill still needs
+        // 2 stars on every skill of world 2 ...
+        let stars = HashMap::from([(4, 2)]);
+        assert!(!unlocked_skills(&w, &stars, &none).contains(&6));
+        let stars = HashMap::from([(4, 2), (5, 3)]);
+        assert!(unlocked_skills(&w, &stars, &none).contains(&6));
+        // ... or world 3's own exam.
+        let w = with_exam(worlds3(), &[1, 2]);
+        assert_eq!(
+            unlocked_skills(&w, &HashMap::new(), &none),
+            HashSet::from([1, 4, 5, 6])
+        );
+        // World 3's exam alone opens only world 3.
+        let w = with_exam(worlds3(), &[2]);
+        assert_eq!(
+            unlocked_skills(&w, &HashMap::new(), &none),
+            HashSet::from([1, 6])
+        );
+        // Without any exam nothing changes (regression guard for the old rule).
+        assert_eq!(
+            unlocked_skills(&worlds3(), &HashMap::new(), &none),
+            HashSet::from([1])
         );
     }
 

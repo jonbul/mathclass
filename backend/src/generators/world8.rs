@@ -169,6 +169,20 @@ fn dec(r: Ratio) -> String {
 
 // ------------------------------------------------------------------ figures
 
+/// Sides of something called a rectangle: never equal (that would be a square).
+fn rect_dims<R: Rng + ?Sized>(
+    rng: &mut R,
+    w: std::ops::RangeInclusive<i64>,
+    h: std::ops::RangeInclusive<i64>,
+) -> (i64, i64) {
+    loop {
+        let (a, b) = (rng.gen_range(w.clone()), rng.gen_range(h.clone()));
+        if a != b {
+            return (a, b);
+        }
+    }
+}
+
 fn rect_fig(w: i64, h: i64, square: bool, hl: Highlight, l: Labels) -> Figure {
     Figure::Rect {
         w,
@@ -393,7 +407,7 @@ pub(super) fn perimeter<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Que
                     fig,
                 )
             } else {
-                let (w, h) = (rng.gen_range(4..=20), rng.gen_range(2..=12));
+                let (w, h) = rect_dims(rng, 4..=20, 2..=12);
                 let p = 2 * (w + h);
                 let fig = rect_fig(
                     w,
@@ -427,12 +441,7 @@ pub(super) fn perimeter<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Que
         }
         // rectangle
         _ => {
-            let (w, h) = loop {
-                let (w, h) = (rng.gen_range(3..=20), rng.gen_range(2..=12));
-                if w != h {
-                    break (w, h);
-                }
-            };
+            let (w, h) = rect_dims(rng, 3..=20, 2..=12);
             let fig = rect_fig(
                 w,
                 h,
@@ -666,12 +675,7 @@ pub(super) fn area_rect_triangle<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usiz
             )
         }
         5 => {
-            let (w, h) = loop {
-                let (w, h) = (rng.gen_range(3..=15), rng.gen_range(2..=12));
-                if w != h {
-                    break (w, h);
-                }
-            };
+            let (w, h) = rect_dims(rng, 3..=15, 2..=12);
             let a = w * h;
             let expl = lead(
                 [
@@ -701,12 +705,7 @@ pub(super) fn area_rect_triangle<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usiz
             )
         }
         _ => {
-            let (w, h) = loop {
-                let (w, h) = (rng.gen_range(3..=15), rng.gen_range(2..=12));
-                if w != h {
-                    break (w, h);
-                }
-            };
+            let (w, h) = rect_dims(rng, 3..=15, 2..=12);
             let a = w * h;
             let expl = lead(
                 [
@@ -842,28 +841,31 @@ pub(super) fn area_circle_circumference<R: Rng + ?Sized>(
     };
     if wants_choice(i) {
         let k = if area { r * r } else { d };
-        let ans = format!("{k}π");
+        let ans = geometry::pi_term(k);
         let cands = if area {
             vec![
-                format!("{d}π"),
-                format!("{}π", d * d),
-                format!("{r}π"),
-                format!("{}π", k + 1),
-                format!("{}π", 2 * k),
+                geometry::pi_term(d),
+                geometry::pi_term(d * d),
+                geometry::pi_term(r),
+                geometry::pi_term(k + 1),
+                geometry::pi_term(2 * k),
             ]
         } else {
             vec![
-                format!("{}π", r * r),
-                format!("{r}π"),
-                format!("{}π", 4 * r),
-                format!("{}π", k + 1),
-                format!("{}π", 2 * k),
+                geometry::pi_term(r * r),
+                geometry::pi_term(r),
+                geometry::pi_term(4 * r),
+                geometry::pi_term(k + 1),
+                geometry::pi_term(2 * k),
             ]
         };
         let f = if area {
-            format!("A = π × r^2 = π × {r}^2 = {k}π {unit}")
+            format!("A = π × r^2 = π × {r}^2 = {} {unit}", geometry::pi_term(k))
         } else {
-            format!("C = 2 × π × r = 2 × π × {r} = {k}π {unit}")
+            format!(
+                "C = 2 × π × r = 2 × π × {r} = {} {unit}",
+                geometry::pi_term(k)
+            )
         };
         let expl = super::join(&half, "", &L10n::same(f));
         let choices = ranked_choices(rng, &ans, cands);

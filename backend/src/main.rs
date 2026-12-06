@@ -9,6 +9,7 @@ mod curriculum;
 mod db;
 mod diagnosis;
 mod error;
+mod exam;
 mod figure;
 mod friends;
 mod game;

@@ -30,6 +30,8 @@ pub enum Metric {
     WorldMastered(usize),
     /// Level from total XP.
     Level,
+    /// World skip exams passed (worlds unlocked by exam).
+    ExamsPassed,
 }
 
 #[derive(Debug)]
@@ -57,6 +59,8 @@ pub struct Facts {
     /// Skills with >= 2 stars per world (`world_complete_<n>`).
     pub world_complete: Vec<i64>,
     pub world_mastered: Vec<i64>,
+    /// Worlds unlocked by a passed skip exam.
+    pub exams_passed: i64,
 }
 
 impl Facts {
@@ -76,6 +80,7 @@ impl Facts {
             Metric::WorldComplete(i) => self.world_complete.get(i).copied().unwrap_or(0),
             Metric::WorldMastered(i) => self.world_mastered.get(i).copied().unwrap_or(0),
             Metric::Level => self.level,
+            Metric::ExamsPassed => self.exams_passed,
         }
     }
 
@@ -393,6 +398,27 @@ fn build_catalogue() -> Vec<BadgeDef> {
             ),
         ));
     }
+    v.push(def(
+        "exam_passed",
+        "shortcut",
+        "exams",
+        Metric::ExamsPassed,
+        1,
+        L10n::new(
+            "Shortcut!",
+            "¡Atajo!",
+            "Lasterbidea!",
+            "Drecera!",
+            "Atallo!",
+        ),
+        L10n::new(
+            "Pass a world exam with a perfect score (12/12).",
+            "Aprueba el examen de un mundo con nota perfecta (12/12).",
+            "Gainditu mundu baten azterketa nota perfektuarekin (12/12).",
+            "Aprova l’examen d’un món amb una nota perfecta (12/12).",
+            "Aproba o exame dun mundo cunha nota perfecta (12/12).",
+        ),
+    ));
     v
 }
 
@@ -449,6 +475,9 @@ const WORLD_FACTS_SQL: &str = "SELECT w.key,
      WHERE sp.user_id = $1
      GROUP BY w.key";
 
+/// Worlds unlocked by a passed skip exam (`exam_passed`).
+const EXAMS_PASSED_SQL: &str = "SELECT COUNT(*) FROM world_unlocks WHERE user_id = $1";
+
 /// Idempotent insert: existing (user, badge) rows are left untouched (date kept).
 const AWARD_SQL: &str = "INSERT INTO user_badges (user_id, badge_key)
      SELECT $1, k FROM UNNEST($2::TEXT[]) AS k
@@ -486,6 +515,10 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         .bind(user_id)
         .fetch_all(&mut *conn)
         .await?;
+    let exams_passed: i64 = sqlx::query_scalar(EXAMS_PASSED_SQL)
+        .bind(user_id)
+        .fetch_one(&mut *conn)
+        .await?;
     let world = |key: &str| worlds.iter().find(|w| w.0 == key);
     let today = Utc::now().date_naive();
     Ok(Facts {
@@ -504,6 +537,7 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
             .iter()
             .map(|w| world(w.key).map_or(0, |r| r.2))
             .collect(),
+        exams_passed,
     })
 }
 
@@ -616,13 +650,15 @@ mod tests {
         ] {
             assert!(keys.contains(&k), "{k}");
         }
-        assert_eq!(c.len(), 14 + 2 * WORLDS.len());
+        assert_eq!(c.len(), 15 + 2 * WORLDS.len());
         let unique: HashSet<&str> = keys.iter().copied().collect();
         assert_eq!(unique.len(), keys.len());
         let icons = [
-            "play", "target", "sessions", "flame", "star", "globe", "crown", "level",
+            "play", "target", "sessions", "flame", "star", "globe", "crown", "level", "shortcut",
         ];
-        let cats = ["sessions", "streak", "stars", "worlds", "mastery", "level"];
+        let cats = [
+            "sessions", "streak", "stars", "worlds", "mastery", "level", "exams",
+        ];
         for d in c {
             assert!(icons.contains(&d.icon), "{}", d.key);
             assert!(cats.contains(&d.category), "{}", d.key);
@@ -637,6 +673,38 @@ mod tests {
         }
         assert!(find("streak_7").is_some());
         assert!(find("nope").is_none());
+    }
+
+    #[test]
+    fn exam_badge_is_one_off_and_needs_a_passed_exam() {
+        let b = find("exam_passed").unwrap();
+        assert_eq!((b.icon, b.category, b.target), ("shortcut", "exams", 1));
+        assert_eq!(b.metric, Metric::ExamsPassed);
+        assert_eq!(b.title.en, "Shortcut!");
+        assert_eq!(b.title.es, "¡Atajo!");
+        assert!(b.description.en.contains("12/12"));
+        let mut f = facts();
+        assert!(!earned_keys(&f).contains(&"exam_passed".to_string()));
+        assert_eq!(
+            b.progress(&f),
+            Progress {
+                current: 0,
+                target: 1
+            }
+        );
+        // A perfect practice session does not count as an exam ...
+        f.perfect_sessions = 1;
+        f.best_correct = 10;
+        assert!(!earned_keys(&f).contains(&"exam_passed".to_string()));
+        // ... and a passed exam gives no session/star/world badge by itself.
+        let mut g = facts();
+        g.exams_passed = 1;
+        assert_eq!(earned_keys(&g), vec!["exam_passed".to_string()]);
+        // Passing more exams does not award it again (already earned → not missing).
+        g.exams_passed = 3;
+        let already = HashSet::from(["exam_passed".to_string()]);
+        assert!(missing_badges(&g, &already).is_empty());
+        assert!(EXAMS_PASSED_SQL.contains("FROM world_unlocks WHERE user_id = $1"));
     }
 
     #[test]

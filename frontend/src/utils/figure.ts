@@ -348,14 +348,108 @@ function triangleModel(f: TriangleFigure): FigModel {
     const toward: Pt = foot[0] - Math.min(A[0], B[0]) > Math.max(A[0], B[0]) - foot[0] ? [-1, 0] : [1, 0]
     paths.push(rightMark(foot, [0, -1], toward, 9))
     const t = f.labels?.h
-    if (t) {
-      const y = (C[1] + foot[1]) / 2
-      // write h on the roomier side of the dashed line (the side the foot's square opens to);
-      // at half height that side is at least a quarter of the base wide
-      labels.push(lbl([foot[0] + toward[0] * 6, y], t, toward[0] > 0 ? 'start' : 'end'))
-    }
+    if (t) labels.push(heightLabel(P, foot, toward, t, paths, labels))
   }
   return finish('triangle', paths, labels, P)
+}
+
+/** Box of a label's text (upper bounds, see CHAR_W) grown by `m` on every side. */
+export function labelBox(l: FigLabel, m = 0): [number, number, number, number] {
+  const w = textWidth(l.text)
+  const left = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - w : l.x - w / 2
+  return [left - m, l.y - FONT / 2 - m, left + w + m, l.y + FONT / 2 + m]
+}
+const boxesOverlap = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+/** Does segment p→q cross (or lie in) the box [x0, y0, x1, y1]? (Liang–Barsky clipping) */
+export function segmentHitsBox(p: Pt, q: Pt, b: number[]): boolean {
+  const dx = q[0] - p[0]
+  const dy = q[1] - p[1]
+  let t0 = 0
+  let t1 = 1
+  const checks: [number, number][] = [
+    [-dx, p[0] - b[0]],
+    [dx, b[2] - p[0]],
+    [-dy, p[1] - b[1]],
+    [dy, b[3] - p[1]],
+  ]
+  for (const [pp, qq] of checks) {
+    if (pp === 0) {
+      if (qq < 0) return false
+    } else {
+      const r = qq / pp
+      if (pp < 0) t0 = Math.max(t0, r)
+      else t1 = Math.min(t1, r)
+      if (t0 > t1) return false
+    }
+  }
+  return true
+}
+
+function inTriangle([a, b, c]: Pt[], p: Pt): boolean {
+  const s = (u: Pt, v: Pt) => (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])
+  const d1 = s(a, b)
+  const d2 = s(b, c)
+  const d3 = s(c, a)
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
+}
+
+/** Clearance kept between the h label and any line or other label. */
+const CLEAR = 2
+
+/**
+ * The height's label. Preferably beside the dashed line, inside the triangle (roomier side first,
+ * from half height outwards) where its whole text box clears every side, the dashed line, the
+ * foot's square and the other labels. Tall, narrow triangles (e.g. points [[0,0],[7,0],[5,12]])
+ * have no such spot: the height is then measured outside the triangle with a dimension line
+ * (a line with end ticks between the apex level and the base level) and h written next to it.
+ */
+function heightLabel(P: Pt[], foot: Pt, toward: Pt, text: string, paths: FigPath[], others: FigLabel[]): FigLabel {
+  const [A, B, C] = P
+  const H = foot[1] - C[1]
+  const segs: [Pt, Pt][] = [
+    [A, B],
+    [B, C],
+    [C, A],
+    [C, foot],
+  ]
+  // the foot's square (size 9) and the dotted base extension, if any
+  const sq = add(foot, mul(toward, 9))
+  segs.push([sq, [sq[0], sq[1] - 9]], [[foot[0], foot[1] - 9], [sq[0], sq[1] - 9]])
+  const lo = Math.min(A[0], B[0])
+  const hi = Math.max(A[0], B[0])
+  if (foot[0] < lo) segs.push([foot, [lo, A[1]]])
+  if (foot[0] > hi) segs.push([[hi, A[1]], foot])
+  const fits = (l: FigLabel, extra: [Pt, Pt][] = []) => {
+    const b = labelBox(l, CLEAR)
+    return !segs.concat(extra).some(([p, q]) => segmentHitsBox(p, q, b)) && !others.some((o) => boxesOverlap(b, labelBox(o)))
+  }
+  // Beside the dashed line: inside the triangle (no side crosses the box, so its centre decides),
+  // or anywhere when the dashed line itself runs outside (foot beyond the base). Never just outside
+  // a side, where it would read as that side's length.
+  for (const f of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]) {
+    const y = foot[1] - f * H
+    for (const side of [toward[0], -toward[0]]) {
+      const l = lbl([foot[0] + side * 6, y], text, side > 0 ? 'start' : 'end')
+      const b = labelBox(l)
+      if (fits(l) && (inTriangle(P, [(b[0] + b[2]) / 2, y]) || !inTriangle(P, [foot[0], y]))) return l
+    }
+  }
+  // Outside: a dimension line beside the drawing, past any label in the way (right side unless the
+  // left one is clearer).
+  const xs = P.map((p) => p[0]).concat(foot[0])
+  const y = (C[1] + foot[1]) / 2
+  const band = others.map((o) => labelBox(o, CLEAR + 2)).filter((b) => b[1] < foot[1] && b[3] > C[1])
+  const rightX = Math.max(Math.max(...xs), ...band.map((b) => b[2])) + 14
+  const leftX = Math.min(Math.min(...xs), ...band.map((b) => b[0])) - 14
+  const side: 1 | -1 = Math.min(...xs) - 14 - leftX < rightX - (Math.max(...xs) + 14) ? -1 : 1
+  const x = side > 0 ? rightX : leftX
+  // extension lines from the apex and from the base end nearest to the line
+  const baseEnd: Pt = side > 0 ? [Math.max(hi, foot[0]), A[1]] : [Math.min(lo, foot[0]), A[1]]
+  paths.push(
+    { d: `${line(C, [x + side * 4, C[1]])} ${line(baseEnd, [x + side * 4, A[1]])}`, cls: 'line dash thin' },
+    { d: `${line([x, C[1]], [x, foot[1]])} ${line([x - 4, C[1]], [x + 4, C[1]])} ${line([x - 4, foot[1]], [x + 4, foot[1]])}`, cls: 'line thin' },
+  )
+  return lbl([x + side * 8, y], text, side > 0 ? 'start' : 'end')
 }
 
 // ---- circle

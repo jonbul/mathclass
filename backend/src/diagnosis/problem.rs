@@ -1159,7 +1159,7 @@ impl Problem {
             } => {
                 let k = if *area { r * r } else { 2 * r };
                 if *pi_terms {
-                    Some(Ans::Text(format!("{k}\u{3c0}")))
+                    Some(Ans::Text(super::geometry::pi_term(k)))
                 } else {
                     Some(Ans::Num(geometry::circle(eval::int(k)).0))
                 }
