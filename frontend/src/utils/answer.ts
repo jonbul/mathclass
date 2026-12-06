@@ -1,11 +1,96 @@
-/** Characters allowed in a numeric answer: digits, sign, decimal separators, fraction bar, spaces. */
-export const ANSWER_CHARS = /^[0-9\-.,/ ]*$/
+import type { InputType } from '@/api/types'
+
+/**
+ * Characters allowed in a typed answer: digits, sign, decimal separators, fraction bar, ratio
+ * colon, spaces. Typing stays lenient whatever the question's `input` type is (the server is the
+ * judge); only the on-screen keypad adapts.
+ */
+export const ANSWER_CHARS = /^[0-9\-.,/: ]*$/
 
 export function sanitizeAnswer(raw: string): string {
-  return raw.replace(/[^0-9\-.,/ ]/g, '').slice(0, 24)
+  return raw
+    .replace(/[−–]/g, '-')
+    .replace(/[^0-9\-.,/: ]/g, '')
+    .slice(0, 24)
 }
 
 /** Light client-side check so we don't send obviously empty answers. Real validation is server-side. */
 export function isSubmittable(raw: string): boolean {
   return /[0-9]/.test(raw.trim())
+}
+
+/** Physical keys that type into the answer when focus is elsewhere on the page. */
+export const TYPED_KEY = /^[0-9.,\-/:]$/
+
+const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+
+export interface KeypadOptions {
+  input?: InputType | null
+  /** Locale decimal separator ("," or "."). */
+  decimal: string
+  /** Show the minus key (negative answers are possible). */
+  negatives: boolean
+}
+
+export interface KeypadLayout {
+  /** Keys before the backspace key, in grid order (3 columns). */
+  keys: string[]
+  /** Columns the backspace key spans so the last row is full (1–3). */
+  backSpan: 1 | 2 | 3
+}
+
+/** On-screen keypad for a question's `input` type; no `input` → the generic pad (all keys). */
+export function keypadLayout({ input, decimal, negatives }: KeypadOptions): KeypadLayout {
+  let keys: string[]
+  switch (input) {
+    case 'integer':
+      keys = [...DIGITS, ...(negatives ? ['-'] : []), '0']
+      break
+    case 'decimal':
+      keys = [...DIGITS, ...(negatives ? ['-'] : []), '0', decimal]
+      break
+    case 'fraction':
+      keys = [...DIGITS, ...(negatives ? ['-'] : []), '0', '/']
+      break
+    case 'ratio':
+      keys = [...DIGITS, ':', '0']
+      break
+    default:
+      keys = [...DIGITS, '-', '0', decimal, '/']
+  }
+  const rest = keys.length % 3
+  return { keys, backSpan: rest === 0 ? 3 : ((3 - rest) as 1 | 2) }
+}
+
+/** Visible label of a keypad key (a real minus sign instead of the hyphen it types). */
+export function keyLabel(k: string): string {
+  return k === '-' ? '−' : k
+}
+
+/** Could the answer be negative? World 6 (integers) or a signed number in the question. */
+export function negativesPossible(worldKey: string | undefined, expression: string): boolean {
+  return worldKey === 'integers_powers' || /(^|[^\d\s)])\s*[−-]\d|\([−-]\d/.test(expression)
+}
+
+/** i18n key of the hint under the answer box. */
+export function inputHintKey(input: InputType | null | undefined, negatives: boolean): string {
+  switch (input) {
+    case 'integer':
+      return negatives ? 'practice.hintNegative' : 'practice.hintInteger'
+    case 'decimal':
+      return 'practice.hintDecimal'
+    case 'fraction':
+      return 'practice.hintFraction'
+    case 'ratio':
+      return 'practice.hintRatio'
+    default:
+      return 'practice.inputHint'
+  }
+}
+
+/** `inputmode` for the answer box when the on-screen keypad is not shown. */
+export function inputMode(input: InputType | null | undefined, negatives: boolean): 'numeric' | 'decimal' | 'text' {
+  if (input === 'fraction' || input === 'ratio' || negatives) return 'text'
+  if (input === 'integer') return 'numeric'
+  return 'decimal'
 }

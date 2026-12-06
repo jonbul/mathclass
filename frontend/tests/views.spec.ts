@@ -45,12 +45,12 @@ async function mountAt(path: string) {
   return { wrapper, router, auth }
 }
 
-function curriculum(stars: number) {
+function curriculum(stars: number, worldKey = 'w') {
   return {
     worlds: [
       {
         id: 1,
-        key: 'w',
+        key: worldKey,
         order: 1,
         title: { en: 'W', es: 'W', eu: 'W' },
         description: { en: '', es: '', eu: '' },
@@ -293,6 +293,130 @@ describe('PracticeView', () => {
     await router.push('/profile')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('profile')
+    wrapper.unmount()
+  })
+})
+
+describe('PracticeView — question input types (cycle 4)', () => {
+  type Q = { input?: string; expression?: string; kind?: 'numeric' | 'choice'; choices?: string[] | null; prompt?: string }
+  function routes(question: Q, worldKey = 'w', answer: Record<string, unknown> = {}): Route[] {
+    const qq = {
+      id: 'q0',
+      index: 0,
+      kind: question.kind ?? 'numeric',
+      prompt: { en: question.prompt ?? 'Solve', es: 'Resuelve', eu: 'Ebatzi', ca: 'Resol', gl: 'Resolve' },
+      expression: question.expression ?? '1 + 1 = ?',
+      choices: question.choices ?? null,
+      ...(question.input ? { input: question.input } : {}),
+    }
+    return [
+      { path: '/curriculum', body: curriculum(0, worldKey) },
+      { method: 'POST', path: '/skills/7/sessions', body: { session_id: 's1', skill_id: 7, total: 1, questions: [qq] } },
+      {
+        method: 'POST',
+        path: '/sessions/s1/answer',
+        body: { correct: false, correct_answer: '2', explanation: null, answered: 1, correct_count: 0, ...answer },
+      },
+    ]
+  }
+  const keyValues = (w: ReturnType<typeof mount>) => w.findAll('.keypad .key[data-key]').map((k) => k.attributes('data-key'))
+
+  it.each<[string, string, string[], string[], string]>([
+    ['fraction', 'fractions_decimals', ['/'], [':', '-', '.'], 'fraction'],
+    ['ratio', 'percent_ratio', [':'], ['/', '-', '.'], 'ratio'],
+    ['decimal', 'fractions_decimals', ['.'], ['/', ':', '-'], 'Write decimals like 3.5'],
+    ['integer', 'integers_powers', ['-'], ['/', ':', '.'], 'negatives'],
+    ['integer', 'numbers', [], ['/', ':', '.', '-'], 'whole number'],
+  ])('%s keypad (%s) shows the right keys and hint', async (input, world, has, hasNot, hint) => {
+    mockMatchMedia(true)
+    routeFetch(routes({ input }, world))
+    const { wrapper } = await mountAt('/practice/7')
+    const keys = keyValues(wrapper)
+    for (const k of has) expect(keys).toContain(k)
+    for (const k of hasNot) expect(keys).not.toContain(k)
+    expect(wrapper.find('#answer-hint').text()).toContain(hint)
+    wrapper.unmount()
+  })
+
+  it('typing with the keypad builds a ratio answer and sends it', async () => {
+    mockMatchMedia(true)
+    const calls = routeFetch(routes({ input: 'ratio', expression: '6:8' }, 'percent_ratio'))
+    const { wrapper } = await mountAt('/practice/7')
+    for (const k of ['3', ':', '4']) await wrapper.find(`.keypad .key[data-key="${k}"]`).trigger('click')
+    expect((wrapper.find('input#answer').element as HTMLInputElement).value).toBe('3:4')
+    await wrapper.find('form.answer-form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.path === '/sessions/s1/answer')?.body).toEqual({ question_id: 'q0', answer: '3:4' })
+    wrapper.unmount()
+  })
+
+  it('the minus key shows a minus sign and types a hyphen', async () => {
+    mockMatchMedia(true)
+    routeFetch(routes({ input: 'integer', expression: '−3 − 4 = ?' }, 'integers_powers'))
+    const { wrapper } = await mountAt('/practice/7')
+    const minus = wrapper.find('.keypad .key[data-key="-"]')
+    expect(minus.text()).toBe('−')
+    await minus.trigger('click')
+    await wrapper.find('.keypad .key[data-key="7"]').trigger('click')
+    expect((wrapper.find('input#answer').element as HTMLInputElement).value).toBe('-7')
+    wrapper.unmount()
+  })
+
+  it('a physical ":" key types into the answer', async () => {
+    routeFetch(routes({ input: 'ratio' }, 'percent_ratio'))
+    const { wrapper } = await mountAt('/practice/7')
+    ;(wrapper.find('.prompt').element as HTMLElement).focus()
+    for (const key of ['2', ':', '5']) window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+    await flushPromises()
+    expect((wrapper.find('input#answer').element as HTMLInputElement).value).toBe('2:5')
+    wrapper.unmount()
+  })
+
+  it('without an input field falls back to the generic pad and hint', async () => {
+    mockMatchMedia(true)
+    routeFetch(routes({}))
+    const { wrapper } = await mountAt('/practice/7')
+    expect(keyValues(wrapper)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '0', '.', '/'])
+    expect(wrapper.find('.key-back').classes()).toContain('span-2')
+    expect(wrapper.find('#answer-hint').text()).toBe('Whole numbers, decimals (3.5) or fractions (3/4)')
+    wrapper.unmount()
+  })
+
+  it('renders fractions, powers and roots in the question, choices and feedback', async () => {
+    routeFetch(
+      routes(
+        { kind: 'choice', input: 'choice', expression: '3/4 ? 2/3', prompt: 'Compare 3/4 and 2/3', choices: ['<', '=', '>'] },
+        'fractions_decimals',
+        { correct_answer: '>', explanation: { en: '3/4 = 9/12 and 2/3 = 8/12', es: '', eu: '', ca: '', gl: '' } },
+      ),
+    )
+    const { wrapper } = await mountAt('/practice/7')
+    expect(wrapper.find('.expression .m-frac').attributes('aria-label')).toBe('3 over 4')
+    expect(wrapper.find('.prompt .m-frac').exists()).toBe(true)
+    expect(wrapper.find('.expression').attributes('aria-label')).toBeUndefined()
+    expect(wrapper.find('.keypad').exists()).toBe(false)
+    await wrapper.findAll('.choice')[0]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.feedback .m-frac').map((f) => f.attributes('aria-label'))).toEqual([
+      '3 over 4',
+      '9 over 12',
+      '2 over 3',
+      '8 over 12',
+    ])
+    wrapper.unmount()
+  })
+
+  it('shows a fraction correct answer stacked and powers as superscripts', async () => {
+    routeFetch(routes({ input: 'fraction', expression: '2^3 + √16 = ?' }, 'integers_powers', { correct_answer: '1/2' }))
+    const { wrapper } = await mountAt('/practice/7')
+    expect(wrapper.find('.expression sup').text()).toBe('3')
+    expect(wrapper.find('.expression .m-sqrt').attributes('aria-label')).toBe('square root of 16')
+    await wrapper.find('input#answer').setValue('1')
+    await wrapper.find('form.answer-form').trigger('submit')
+    await flushPromises()
+    const ans = wrapper.find('.feedback .m-frac')
+    expect(ans.attributes('aria-label')).toBe('1 over 2')
+    expect(wrapper.find('.feedback').text()).toContain('The correct answer is')
     wrapper.unmount()
   })
 })

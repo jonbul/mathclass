@@ -1,9 +1,14 @@
 //! Question generators, one per skill key. Difficulty ramps up within a session
 //! (first questions easy, last ones hardest) and numeric / multiple-choice questions are mixed.
 
+pub use crate::answer::Input;
 use crate::l10n::L10n;
 use rand::seq::SliceRandom;
 use rand::Rng;
+
+mod world4;
+mod world5;
+mod world6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -28,6 +33,18 @@ pub struct Question {
     pub choices: Option<Vec<String>>,
     pub answer: String,
     pub explanation: Option<L10n>,
+    /// Which keys the UI should offer.
+    pub input: Input,
+    /// Server-side only: a correct answer must be fully reduced (`2/3`, not `4/6`).
+    pub lowest_terms: bool,
+}
+
+impl Question {
+    /// Require the answer in lowest terms.
+    fn lowest(mut self) -> Self {
+        self.lowest_terms = true;
+        self
+    }
 }
 
 /// Questions per practice session.
@@ -233,16 +250,37 @@ fn numeric<R: Rng + ?Sized>(
             choices: Some(numeric_choices(rng, answer, spread)),
             answer: answer.to_string(),
             explanation,
+            input: Input::Choice,
+            lowest_terms: false,
         }
     } else {
-        Question {
-            kind: Kind::Numeric,
+        typed(
+            Input::Integer,
             prompt,
             expression,
-            choices: None,
-            answer: answer.to_string(),
+            answer.to_string(),
             explanation,
-        }
+        )
+    }
+}
+
+/// A typed (non-choice) question expecting `input`.
+fn typed(
+    input: Input,
+    prompt: L10n,
+    expression: String,
+    answer: String,
+    explanation: Option<L10n>,
+) -> Question {
+    Question {
+        kind: Kind::Numeric,
+        prompt,
+        expression,
+        choices: None,
+        answer,
+        explanation,
+        input,
+        lowest_terms: false,
     }
 }
 
@@ -260,7 +298,172 @@ fn choice_q(
         choices: Some(choices),
         answer,
         explanation,
+        input: Input::Choice,
+        lowest_terms: false,
     }
+}
+
+// ---------------------------------------------------------------- shared helpers (worlds 4–6)
+
+fn tr(
+    en: impl Into<String>,
+    es: impl Into<String>,
+    eu: impl Into<String>,
+    ca: impl Into<String>,
+    gl: impl Into<String>,
+) -> L10n {
+    L10n::new(en, es, eu, ca, gl)
+}
+
+/// Join two localized texts language by language with `sep`.
+fn join(a: &L10n, sep: &str, b: &L10n) -> L10n {
+    tr(
+        format!("{}{sep}{}", a.en, b.en),
+        format!("{}{sep}{}", a.es, b.es),
+        format!("{}{sep}{}", a.eu, b.eu),
+        format!("{}{sep}{}", a.ca, b.ca),
+        format!("{}{sep}{}", a.gl, b.gl),
+    )
+}
+
+fn gcd(a: i64, b: i64) -> i64 {
+    let (mut a, mut b) = (a.abs(), b.abs());
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
+fn lcm(a: i64, b: i64) -> i64 {
+    a / gcd(a, b) * b
+}
+
+/// Integer for display, with a real minus sign (−5).
+fn int(n: i64) -> String {
+    if n < 0 {
+        format!("{MINUS}{}", -n)
+    } else {
+        n.to_string()
+    }
+}
+
+/// Integer for display as a second operand: negatives in brackets, "(−5)".
+fn par(n: i64) -> String {
+    if n < 0 {
+        format!("({})", int(n))
+    } else {
+        n.to_string()
+    }
+}
+
+/// "n/d" as written.
+fn frac(n: i64, d: i64) -> String {
+    format!("{n}/{d}")
+}
+
+/// n/d in lowest terms, or a whole number when the denominator becomes 1.
+fn frac_reduced(n: i64, d: i64) -> String {
+    let g = gcd(n, d).max(1);
+    let (n, d) = if d < 0 {
+        (-n / g, -d / g)
+    } else {
+        (n / g, d / g)
+    };
+    if d == 1 {
+        n.to_string()
+    } else {
+        frac(n, d)
+    }
+}
+
+/// Exact decimal notation of n/d (with `.`), if it terminates within 6 places.
+fn decimal_str(n: i64, d: i64) -> Option<String> {
+    if d <= 0 {
+        return None;
+    }
+    let mut scale = 1i64;
+    let mut places = 0usize;
+    while (n * scale) % d != 0 {
+        scale *= 10;
+        places += 1;
+        if places > 6 {
+            return None;
+        }
+    }
+    let v = n * scale / d;
+    if places == 0 {
+        return Some(v.to_string());
+    }
+    let sign = if v < 0 { "-" } else { "" };
+    let v = v.abs();
+    let p = 10i64.pow(places as u32);
+    Some(format!("{sign}{}.{:0places$}", v / p, v % p))
+}
+
+/// Catalan "de" before a number: elided before vowel sounds (d’1, d’11), "de" otherwise.
+fn ca_de(n: i64) -> String {
+    if n == 1 || n == 11 || (1_000_000..2_000_000).contains(&n) {
+        format!("d’{n}")
+    } else {
+        format!("de {}", int(n))
+    }
+}
+
+/// Localized percentage: "25%" (en), "25 %" (es, ca, gl), "% 25" (eu).
+fn pct(p: i64) -> L10n {
+    tr(
+        format!("{p}%"),
+        format!("{p} %"),
+        format!("% {p}"),
+        format!("{p} %"),
+        format!("{p} %"),
+    )
+}
+
+/// Answer plus up to three distractors with distinct values (by `answers_match`), shuffled.
+fn pick_choices<R: Rng + ?Sized>(
+    rng: &mut R,
+    answer: String,
+    candidates: Vec<String>,
+) -> Vec<String> {
+    use crate::answer::answers_match;
+    let mut pool: Vec<String> = Vec::new();
+    for c in candidates {
+        if !answers_match(&answer, &c) && !pool.iter().any(|p| answers_match(p, &c)) {
+            pool.push(c);
+        }
+    }
+    pool.shuffle(rng);
+    pool.truncate(3);
+    pool.push(answer);
+    pool.shuffle(rng);
+    pool
+}
+
+/// Four distinct integer options around `answer` (negatives allowed), including −answer.
+fn int_choices<R: Rng + ?Sized>(rng: &mut R, answer: i64, spread: i64) -> Vec<String> {
+    let spread = spread.max(2);
+    let mut cands = Vec::new();
+    if answer != 0 {
+        cands.push(-answer);
+    }
+    for _ in 0..20 {
+        let delta = rng.gen_range(1..=spread);
+        cands.push(if rng.gen_bool(0.5) {
+            answer + delta
+        } else {
+            answer - delta
+        });
+    }
+    cands.extend([answer + 1, answer - 1, answer + 2]);
+    let mut out = vec![answer];
+    for c in cands {
+        if out.len() < 4 && !out.contains(&c) {
+            out.push(c);
+        }
+    }
+    out.shuffle(rng);
+    out.into_iter().map(int).collect()
 }
 
 // ---------------------------------------------------------------- world 1: numbers
@@ -910,7 +1113,7 @@ fn division_remainder<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Quest
 type GenFn = fn(&mut dyn rand::RngCore, usize, usize) -> Question;
 
 macro_rules! gen_table {
-    ($($key:literal => $f:ident),* $(,)?) => {
+    ($($key:literal => $f:path),* $(,)?) => {
         /// Skill keys that have a generator.
         #[cfg_attr(not(test), allow(dead_code))]
         pub const GENERATOR_KEYS: &[&str] = &[$($key),*];
@@ -939,6 +1142,23 @@ gen_table! {
     "division_facts" => division_facts,
     "multiply_one_digit" => multiply_one_digit,
     "division_remainder" => division_remainder,
+    "fraction_of_shape" => world4::fraction_of_shape,
+    "equivalent_fractions" => world4::equivalent_fractions,
+    "simplify_fractions" => world4::simplify_fractions,
+    "compare_fractions" => world4::compare_fractions,
+    "add_sub_fractions" => world4::add_sub_fractions,
+    "decimals_fractions" => world4::decimals_fractions,
+    "percent_to_fraction_decimal" => world5::percent_to_fraction_decimal,
+    "percent_of_number" => world5::percent_of_number,
+    "percent_change" => world5::percent_change,
+    "ratios" => world5::ratios,
+    "proportions" => world5::proportions,
+    "compare_integers" => world6::compare_integers,
+    "add_sub_integers" => world6::add_sub_integers,
+    "mul_div_integers" => world6::mul_div_integers,
+    "order_of_operations" => world6::order_of_operations,
+    "powers" => world6::powers,
+    "square_roots" => world6::square_roots,
 }
 
 /// Generate `count` questions for a skill, easiest first. `None` if the skill has no generator.
@@ -954,7 +1174,7 @@ pub fn generate<R: rand::RngCore>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::answer::{answers_match, parse_number};
+    use crate::answer::{answers_match, check_answer, parse_number, parse_ratio, Ratio};
     use crate::curriculum::WORLDS;
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -978,9 +1198,24 @@ mod tests {
                 assert_eq!(qs.len(), QUESTIONS_PER_SESSION);
                 for q in &qs {
                     assert!(!q.expression.is_empty());
-                    assert!(answers_match(&q.answer, &q.answer));
+                    if NEW_KEYS.contains(key) {
+                        assert!(q.explanation.is_some(), "{key}: no explanation {q:?}");
+                    }
+                    // The stored answer is accepted by the same check the API runs.
+                    assert_eq!(
+                        check_answer(
+                            q.input,
+                            q.lowest_terms,
+                            &q.answer,
+                            &q.answer,
+                            q.choices.as_deref()
+                        ),
+                        Ok(true),
+                        "{key}: {q:?}"
+                    );
                     match q.kind {
                         Kind::Choice => {
+                            assert_eq!(q.input, Input::Choice);
                             let ch = q.choices.as_ref().unwrap();
                             assert!(ch.len() >= 3, "{key}: {:?}", q);
                             assert_eq!(
@@ -989,11 +1224,24 @@ mod tests {
                                 "{key}: {:?}",
                                 q
                             );
+                            // No two choices are the same value.
+                            for (a, x) in ch.iter().enumerate() {
+                                for y in &ch[a + 1..] {
+                                    assert!(!answers_match(x, y), "{key}: duplicate {ch:?}");
+                                }
+                            }
                         }
                         Kind::Numeric => {
                             assert!(q.choices.is_none());
-                            let v = parse_number(&q.answer).unwrap();
-                            assert!(v.num >= 0, "{key}: negative answer {:?}", q);
+                            assert_ne!(q.input, Input::Choice);
+                            if q.input == Input::Ratio {
+                                assert!(parse_ratio(&q.answer).is_some(), "{key}: {q:?}");
+                            } else {
+                                let v = parse_number(&q.answer).unwrap();
+                                let negatives_ok =
+                                    ["add_sub_integers", "mul_div_integers"].contains(key);
+                                assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
+                            }
                         }
                     }
                 }
@@ -1248,5 +1496,649 @@ mod tests {
     fn unknown_skill() {
         let mut rng = StdRng::seed_from_u64(1);
         assert!(generate("nope", &mut rng, 10).is_none());
+    }
+
+    // ------------------------------------------------------------ worlds 4–6
+
+    const NEW_KEYS: &[&str] = &[
+        "fraction_of_shape",
+        "equivalent_fractions",
+        "simplify_fractions",
+        "compare_fractions",
+        "add_sub_fractions",
+        "decimals_fractions",
+        "percent_to_fraction_decimal",
+        "percent_of_number",
+        "percent_change",
+        "ratios",
+        "proportions",
+        "compare_integers",
+        "add_sub_integers",
+        "mul_div_integers",
+        "order_of_operations",
+        "powers",
+        "square_roots",
+    ];
+
+    fn sessions(key: &str, seeds: u64) -> Vec<Question> {
+        (0..seeds)
+            .flat_map(|seed| {
+                let mut rng = StdRng::seed_from_u64(seed);
+                generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap()
+            })
+            .collect()
+    }
+
+    fn value(s: &str) -> Ratio {
+        parse_number(s).unwrap_or_else(|| panic!("not a number: {s:?}"))
+    }
+
+    /// Evaluate "p/q" or "x" (U+2212 allowed) exactly.
+    fn frac_value(s: &str) -> (i128, i128) {
+        let r = value(s);
+        (r.num, r.den)
+    }
+
+    /// Pull the integers out of a string (U+2212 / '-' as sign).
+    fn ints(s: &str) -> Vec<i64> {
+        let s = s.replace('\u{2212}', "-");
+        let mut out = Vec::new();
+        let mut cur = String::new();
+        for c in s.chars().chain(std::iter::once(' ')) {
+            if c.is_ascii_digit() || (c == '-' && cur.is_empty()) {
+                cur.push(c);
+            } else {
+                if cur != "-" && !cur.is_empty() {
+                    out.push(cur.parse().unwrap());
+                }
+                cur.clear();
+                if c == '-' {
+                    cur.push(c);
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn new_skills_registered_with_typed_inputs() {
+        for k in NEW_KEYS {
+            assert!(GENERATOR_KEYS.contains(k), "{k}");
+        }
+        let input_of =
+            |key: &str| -> Vec<Input> { sessions(key, 50).iter().map(|q| q.input).collect() };
+        assert!(input_of("simplify_fractions").contains(&Input::Fraction));
+        assert!(input_of("decimals_fractions").contains(&Input::Decimal));
+        assert!(input_of("decimals_fractions").contains(&Input::Fraction));
+        assert!(input_of("ratios").contains(&Input::Ratio));
+        assert!(input_of("add_sub_integers").contains(&Input::Integer));
+        assert!(input_of("compare_fractions")
+            .iter()
+            .all(|i| *i == Input::Choice));
+        // Old skills are integer/choice only.
+        assert!(input_of("times_tables")
+            .iter()
+            .all(|i| matches!(i, Input::Integer | Input::Choice)));
+    }
+
+    #[test]
+    fn difficulty_rises_within_a_session() {
+        // Last questions use bigger numbers than the first ones on average.
+        for key in [
+            "equivalent_fractions",
+            "percent_of_number",
+            "square_roots",
+            "add_sub_integers",
+        ] {
+            let (mut first, mut last) = (0i64, 0i64);
+            for seed in 0..200u64 {
+                let mut rng = StdRng::seed_from_u64(seed);
+                let qs = generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap();
+                let size = |q: &Question| {
+                    ints(&q.expression)
+                        .iter()
+                        .map(|v| v.abs())
+                        .max()
+                        .unwrap_or(0)
+                };
+                first += size(&qs[0]) + size(&qs[1]);
+                last += size(&qs[8]) + size(&qs[9]);
+            }
+            assert!(last > first, "{key}: {first} vs {last}");
+        }
+    }
+
+    #[test]
+    fn simplify_fractions_needs_lowest_terms() {
+        let mut typed_seen = 0;
+        for q in sessions("simplify_fractions", 200) {
+            let (a, b) = {
+                let v = ints(&q.expression);
+                (v[0], v[1])
+            };
+            let (n, d) = frac_value(&q.answer);
+            // Same value, fully reduced, and not a whole number.
+            assert_eq!(a as i128 * d, b as i128 * n, "{q:?}");
+            assert_eq!(gcd(n as i64, d as i64), 1);
+            assert!(d > 1);
+            assert!(gcd(a, b) > 1, "question must be reducible: {q:?}");
+            if q.kind == Kind::Numeric {
+                typed_seen += 1;
+                assert!(q.lowest_terms);
+                let unreduced = format!("{a}/{b}");
+                let check = |g: &str| check_answer(q.input, q.lowest_terms, &q.answer, g, None);
+                assert_eq!(check(&unreduced), Ok(false), "{q:?}");
+                assert_eq!(check(&format!("{}/{}", n * 2, d * 2)), Ok(false));
+                assert_eq!(check(&q.answer), Ok(true));
+            }
+        }
+        assert!(typed_seen > 100);
+    }
+
+    #[test]
+    fn equivalent_fractions_answers() {
+        for q in sessions("equivalent_fractions", 200) {
+            // "p/q = ?/Q" — substitute the answer and both sides must be equal.
+            let filled = q.expression.replace('?', &q.answer);
+            let (l, r) = filled.split_once(" = ").unwrap();
+            assert_eq!(value(l), value(r), "{q:?}");
+        }
+    }
+
+    #[test]
+    fn compare_fractions_answers() {
+        for q in sessions("compare_fractions", 200) {
+            let (l, r) = q.expression.split_once(" ? ").unwrap();
+            let (a, b) = frac_value(l);
+            let (c, d) = frac_value(r);
+            let expect = match (a * d).cmp(&(c * b)) {
+                std::cmp::Ordering::Less => "<",
+                std::cmp::Ordering::Greater => ">",
+                std::cmp::Ordering::Equal => "=",
+            };
+            assert_eq!(q.answer, expect, "{q:?}");
+        }
+    }
+
+    #[test]
+    fn add_sub_fractions_answers() {
+        let mut diff_den = 0;
+        for q in sessions("add_sub_fractions", 200) {
+            let e = q.expression.trim_end_matches(" = ?");
+            let (l, op, r) = if let Some((l, r)) = e.split_once(" + ") {
+                (l, '+', r)
+            } else {
+                let (l, r) = e.split_once(" \u{2212} ").unwrap();
+                (l, '-', r)
+            };
+            let (a, b) = frac_value(l);
+            let (c, d) = frac_value(r);
+            let num = if op == '+' {
+                a * d + c * b
+            } else {
+                a * d - c * b
+            };
+            let expect = Ratio::new(num, b * d).unwrap();
+            assert!(expect.num > 0, "{q:?}");
+            assert_eq!(value(&q.answer), expect, "{q:?}");
+            // Answer is given simplified; any equivalent typed answer is accepted.
+            assert!(crate::answer::is_lowest_terms(&q.answer), "{q:?}");
+            if q.kind == Kind::Numeric {
+                let unsimplified = format!("{}/{}", expect.num * 3, expect.den * 3);
+                assert_eq!(
+                    check_answer(q.input, q.lowest_terms, &q.answer, &unsimplified, None),
+                    Ok(true)
+                );
+            }
+            let raw_dens = (ints(l)[1], ints(r)[1]);
+            if raw_dens.0 != raw_dens.1 {
+                diff_den += 1;
+                let ex = &q.explanation.as_ref().unwrap();
+                assert!(ex.en.contains("Common denominator"), "{ex:?}");
+                assert!(
+                    ex.es.contains("Denominador común") && ex.eu.contains("Izendatzaile komuna")
+                );
+            }
+        }
+        assert!(diff_den > 100);
+    }
+
+    #[test]
+    fn fraction_of_shape_answers() {
+        for q in sessions("fraction_of_shape", 200) {
+            let shaded = q.expression.matches('■').count() as i128;
+            let total = q.expression.chars().count() as i128;
+            let (n, d) = frac_value(&q.answer);
+            let want = if q.prompt.en.contains("NOT") {
+                total - shaded
+            } else {
+                shaded
+            };
+            assert_eq!(n * total, want * d, "{q:?}");
+            assert!(q
+                .prompt
+                .en
+                .contains(&format!("{shaded} of {total} equal parts")));
+        }
+    }
+
+    #[test]
+    fn decimals_fractions_answers() {
+        for q in sessions("decimals_fractions", 300) {
+            let given = q.expression.trim_end_matches(" = ?");
+            assert_eq!(value(given), value(&q.answer), "{q:?}");
+            match q.input {
+                Input::Decimal => assert!(!q.answer.contains('/')),
+                Input::Fraction => {
+                    assert!(q.lowest_terms);
+                    assert!(crate::answer::is_lowest_terms(&q.answer));
+                    // Typing the decimal back is not a fraction answer.
+                    assert_eq!(
+                        check_answer(q.input, true, &q.answer, given, None),
+                        Ok(false)
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn percent_answers() {
+        for q in sessions("percent_to_fraction_decimal", 300) {
+            let e = q
+                .expression
+                .trim_end_matches(" = ?")
+                .trim_end_matches(" = ?%");
+            if let Some(p) = e.strip_suffix('%') {
+                let p: i128 = p.parse().unwrap();
+                assert_eq!(value(&q.answer), Ratio::new(p, 100).unwrap(), "{q:?}");
+            } else {
+                // decimal or fraction → percentage
+                let v = value(e);
+                assert_eq!(
+                    Ratio::new(v.num * 100, v.den).unwrap(),
+                    value(&q.answer),
+                    "{q:?}"
+                );
+            }
+        }
+        for q in sessions("percent_of_number", 300) {
+            let v = ints(&q.expression);
+            assert_eq!(v[0] * v[1], value(&q.answer).num as i64 * 100, "{q:?}");
+        }
+        for q in sessions("percent_change", 300) {
+            let v = ints(&q.expression);
+            let ans = value(&q.answer).num as i64;
+            if q.expression.contains('→') {
+                let (a, b) = (v[0], v[1]);
+                assert_eq!((b - a).abs() * 100, ans * a, "{q:?}");
+            } else {
+                let (price, p) = (v[0], v[1].abs());
+                let d = price * p / 100;
+                assert_eq!(price * p % 100, 0);
+                let expect = if q.expression.contains('+') {
+                    price + d
+                } else {
+                    price - d
+                };
+                assert_eq!(ans, expect, "{q:?}");
+                assert!(q.prompt.en.contains(&format!("{price} euros")));
+            }
+        }
+    }
+
+    #[test]
+    fn ratio_answers() {
+        let mut typed = 0;
+        for q in sessions("ratios", 300) {
+            if q.input == Input::Ratio {
+                typed += 1;
+                assert!(q.lowest_terms);
+                let v = ints(&q.expression.replace(':', " "));
+                let (a, b) = parse_ratio(&q.answer).unwrap();
+                assert_eq!(v[0] as i128 * b, v[1] as i128 * a, "{q:?}");
+                assert_eq!(gcd(a as i64, b as i64), 1);
+                let unreduced = format!("{}:{}", v[0], v[1]);
+                assert_eq!(
+                    check_answer(q.input, true, &q.answer, &unreduced, None),
+                    Ok(false)
+                );
+                assert!(check_answer(q.input, true, &q.answer, "3/2", None).is_err());
+            } else {
+                // a:b = c:? → a·? = b·c
+                let v = ints(&q.expression.replace(':', " "));
+                let ans = value(&q.answer).num as i64;
+                assert_eq!(v[0] * ans, v[1] * v[2], "{q:?}");
+            }
+        }
+        assert!(typed > 100);
+    }
+
+    #[test]
+    fn proportion_answers() {
+        for q in sessions("proportions", 300) {
+            let v = ints(&q.expression);
+            let (a, total, b) = (v[0], v[1], v[2]);
+            let ans = value(&q.answer).num as i64;
+            assert_eq!(total * b, ans * a, "{q:?}");
+            assert!(a >= 2 && b >= 2 && a != b);
+            for t in q.prompt.all() {
+                assert!(t.contains(&total.to_string()) && !t.contains('{'), "{t}");
+            }
+        }
+    }
+
+    #[test]
+    fn integer_answers() {
+        for q in sessions("add_sub_integers", 300) {
+            let v = ints(&q.expression.replace(['(', ')'], " "));
+            let ans = value(&q.answer).num as i64;
+            let expect = if q.expression.contains(" + ") {
+                v[0] + v[1]
+            } else {
+                v[0] - v[1]
+            };
+            assert_eq!(ans, expect, "{q:?}");
+        }
+        let mut neg = 0;
+        for q in sessions("mul_div_integers", 300) {
+            let v = ints(&q.expression.replace(['(', ')'], " "));
+            let ans = value(&q.answer).num as i64;
+            if q.expression.contains('×') {
+                assert_eq!(ans, v[0] * v[1], "{q:?}");
+            } else {
+                assert_eq!(ans * v[1], v[0], "{q:?}");
+            }
+            if ans < 0 {
+                neg += 1;
+            }
+            assert!(q
+                .explanation
+                .as_ref()
+                .unwrap()
+                .es
+                .contains("Regla de los signos"));
+        }
+        assert!(neg > 100);
+        for q in sessions("compare_integers", 300) {
+            let v = ints(&q.expression);
+            if q.expression.contains('?') {
+                let expect = match v[0].cmp(&v[1]) {
+                    std::cmp::Ordering::Less => "<",
+                    std::cmp::Ordering::Greater => ">",
+                    std::cmp::Ordering::Equal => "=",
+                };
+                assert_eq!(q.answer, expect, "{q:?}");
+            } else {
+                let ans = value(&q.answer).num as i64;
+                let expect = if q.prompt.en.contains("biggest") {
+                    *v.iter().max().unwrap()
+                } else {
+                    *v.iter().min().unwrap()
+                };
+                assert_eq!(ans, expect, "{q:?}");
+            }
+        }
+    }
+
+    /// Independent evaluator for the order-of-operations expressions (recursive descent).
+    fn eval_expr(s: &str) -> i64 {
+        let s: Vec<char> = s
+            .replace('\u{2212}', "-")
+            .replace('×', "*")
+            .replace('÷', "/")
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        fn expr(s: &[char], i: &mut usize) -> i64 {
+            let mut v = term(s, i);
+            while *i < s.len() && (s[*i] == '+' || s[*i] == '-') {
+                let op = s[*i];
+                *i += 1;
+                let r = term(s, i);
+                v = if op == '+' { v + r } else { v - r };
+            }
+            v
+        }
+        fn term(s: &[char], i: &mut usize) -> i64 {
+            let mut v = power(s, i);
+            while *i < s.len() && (s[*i] == '*' || s[*i] == '/') {
+                let op = s[*i];
+                *i += 1;
+                let r = power(s, i);
+                if op == '*' {
+                    v *= r;
+                } else {
+                    assert_eq!(v % r, 0);
+                    v /= r;
+                }
+            }
+            v
+        }
+        fn power(s: &[char], i: &mut usize) -> i64 {
+            let b = atom(s, i);
+            if *i < s.len() && s[*i] == '^' {
+                *i += 1;
+                let e = atom(s, i);
+                return b.pow(e as u32);
+            }
+            b
+        }
+        fn atom(s: &[char], i: &mut usize) -> i64 {
+            if s[*i] == '(' {
+                *i += 1;
+                let v = expr(s, i);
+                assert_eq!(s[*i], ')');
+                *i += 1;
+                return v;
+            }
+            let start = *i;
+            while *i < s.len() && s[*i].is_ascii_digit() {
+                *i += 1;
+            }
+            s[start..*i].iter().collect::<String>().parse().unwrap()
+        }
+        let mut i = 0;
+        let v = expr(&s, &mut i);
+        assert_eq!(i, s.len());
+        v
+    }
+
+    #[test]
+    fn order_of_operations_answers_and_steps() {
+        let mut with_power = 0;
+        for q in sessions("order_of_operations", 300) {
+            let e = q.expression.trim_end_matches(" = ?");
+            let ans = value(&q.answer).num as i64;
+            assert_eq!(eval_expr(e), ans, "{q:?}");
+            if e.contains('^') {
+                with_power += 1;
+            }
+            // Every step of the chain has the same value.
+            let ex = q.explanation.as_ref().unwrap();
+            let chain = ex.en.split_once(": ").unwrap().1;
+            let steps: Vec<&str> = chain.split(" = ").collect();
+            assert!(steps.len() >= 3, "{chain}");
+            assert_eq!(steps[0], e);
+            for st in &steps {
+                assert_eq!(eval_expr(st), ans, "{chain}");
+            }
+            for l in ex.all() {
+                assert!(l.ends_with(&format!(" = {ans}")), "{l}");
+            }
+        }
+        assert!(with_power > 20);
+        assert_eq!(eval_expr("3 + 4 × 2"), 11);
+        assert_eq!(eval_expr("(3 + 4) × 2"), 14);
+    }
+
+    #[test]
+    fn powers_answers() {
+        let (mut zero, mut one, mut ten, mut missing) = (0, 0, 0, 0);
+        for q in sessions("powers", 400) {
+            let ex = q.explanation.as_ref().unwrap();
+            if q.expression.contains("^?") {
+                missing += 1;
+                let v = ints(&q.expression.replace('^', " "));
+                let e = value(&q.answer).num as u32;
+                assert_eq!(v[0].pow(e), v[1], "{q:?}");
+                continue;
+            }
+            let v = ints(&q.expression.replace('^', " "));
+            let (b, e) = (v[0], v[1] as u32);
+            assert_eq!(value(&q.answer).num as i64, b.pow(e), "{q:?}");
+            match e {
+                0 => {
+                    zero += 1;
+                    assert!(
+                        ex.en.contains("power of 0 is 1") && ex.es.contains("elevado a 0 es 1")
+                    );
+                }
+                1 => {
+                    one += 1;
+                    assert!(ex.en.contains("power of 1 is itself"));
+                }
+                _ if b == 10 => {
+                    ten += 1;
+                    assert!(ex.en.contains("followed by"));
+                }
+                _ => assert!(ex.en.contains(" × "), "{ex:?}"),
+            }
+        }
+        assert!(zero > 10 && one > 10 && ten > 10 && missing > 10);
+    }
+
+    #[test]
+    fn square_root_answers() {
+        let mut between = 0;
+        for q in sessions("square_roots", 300) {
+            let m = ints(&q.expression)[0];
+            if q.kind == Kind::Choice && q.answer.contains('<') {
+                between += 1;
+                let v = ints(&q.answer);
+                let (lo, hi) = (v[0], v[2]);
+                assert_eq!(v[1], m);
+                assert!(lo * lo < m && m < hi * hi && hi == lo + 1, "{q:?}");
+            } else {
+                let k = value(&q.answer).num as i64;
+                assert_eq!(k * k, m, "{q:?}");
+            }
+        }
+        assert!(between > 50);
+    }
+
+    #[test]
+    fn new_skill_texts_in_five_languages_with_maths_vocabulary() {
+        let lang_words: &[(&str, [&str; 5])] = &[
+            (
+                "simplify_fractions",
+                [
+                    "greatest common divisor",
+                    "máximo común divisor",
+                    "zatitzaile komunetako handiena",
+                    "màxim comú divisor",
+                    "máximo común divisor",
+                ],
+            ),
+            (
+                "equivalent_fractions",
+                [
+                    "numerator",
+                    "numerador",
+                    "zenbakitzailea",
+                    "numerador",
+                    "numerador",
+                ],
+            ),
+            (
+                "fraction_of_shape",
+                [
+                    "denominator",
+                    "denominador",
+                    "izendatzailea",
+                    "denominador",
+                    "denominador",
+                ],
+            ),
+            (
+                "powers",
+                [
+                    "exponent",
+                    "exponente",
+                    "berretzailea",
+                    "exponent",
+                    "expoñente",
+                ],
+            ),
+        ];
+        for (key, words) in lang_words {
+            let qs = sessions(key, 100);
+            for (li, w) in words.iter().enumerate() {
+                assert!(
+                    qs.iter().any(|q| {
+                        let t = |l: &L10n| l.all()[li].to_lowercase();
+                        t(&q.prompt).contains(w)
+                            || q.explanation.as_ref().is_some_and(|e| t(e).contains(w))
+                    }),
+                    "{key}: language {li} never uses {w:?}"
+                );
+            }
+        }
+        let roots = sessions("square_roots", 50);
+        let p = &roots
+            .iter()
+            .find(|q| q.kind == Kind::Numeric)
+            .unwrap()
+            .prompt;
+        assert_eq!(
+            p.all(),
+            [
+                "Calculate the square root",
+                "Calcula la raíz cuadrada",
+                "Kalkulatu erro karratua",
+                "Calcula l’arrel quadrada",
+                "Calcula a raíz cadrada"
+            ]
+        );
+        for key in NEW_KEYS {
+            for q in sessions(key, 100) {
+                for l in std::iter::once(&q.prompt).chain(q.explanation.as_ref()) {
+                    for (li, t) in l.all().iter().enumerate() {
+                        assert!(!t.trim().is_empty(), "{key}: {l:?}");
+                        assert!(!t.contains('{') && !t.contains('}'), "{key}: {t}");
+                        if li == 3 {
+                            // Catalan uses ’ and elides "de" before 1/11.
+                            assert!(!t.contains('\''), "{key}: {t}");
+                            for bad in ["de 1 ", "de 11 ", "de 1:", "de 11:", "de 1?", "de 11?"] {
+                                assert!(!t.contains(bad), "{key}: {t}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn helpers() {
+        assert_eq!(decimal_str(3, 4).as_deref(), Some("0.75"));
+        assert_eq!(decimal_str(7, 4).as_deref(), Some("1.75"));
+        assert_eq!(decimal_str(1, 8).as_deref(), Some("0.125"));
+        assert_eq!(decimal_str(5, 100).as_deref(), Some("0.05"));
+        assert_eq!(decimal_str(20, 10).as_deref(), Some("2"));
+        assert_eq!(decimal_str(1, 3), None);
+        assert_eq!(frac_reduced(10, 12), "5/6");
+        assert_eq!(frac_reduced(12, 6), "2");
+        assert_eq!(int(-5), "\u{2212}5");
+        assert_eq!(par(-5), "(\u{2212}5)");
+        assert_eq!(par(5), "5");
+        assert_eq!(ca_de(1), "d’1");
+        assert_eq!(ca_de(11), "d’11");
+        assert_eq!(ca_de(8), "de 8");
+        assert_eq!(ca_de(-1), "de \u{2212}1");
+        assert_eq!(pct(25).eu, "% 25");
+        assert_eq!(pct(25).es, "25 %");
+        assert_eq!(lcm(4, 6), 12);
     }
 }

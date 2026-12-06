@@ -13,9 +13,18 @@ import type { AnswerResult, FinishResult, PracticeSession, Skill } from '@/api/t
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
-import { isSubmittable, sanitizeAnswer } from '@/utils/answer'
+import {
+  TYPED_KEY,
+  inputHintKey,
+  inputMode,
+  isSubmittable,
+  keyLabel,
+  keypadLayout,
+  negativesPossible,
+  sanitizeAnswer,
+} from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
-import { decimalSeparator, localizeDecimal } from '@/utils/format'
+import { decimalSeparator } from '@/utils/format'
 import { xpPerCorrect } from '@/utils/level'
 import { isCoarsePointer } from '@/utils/device'
 import { needsLeaveConfirm } from '@/utils/leave'
@@ -24,6 +33,7 @@ import StarRow from '@/components/StarRow.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
+import MathText from '@/components/MathText.vue'
 
 const props = defineProps<{ skillId: number }>()
 
@@ -70,7 +80,6 @@ const questionEl = ref<HTMLElement | null>(null)
 const coarse = isCoarsePointer()
 const showKeypad = ref(coarse)
 const decimalKey = computed(() => decimalSeparator(locale.value))
-const keypadKeys = computed(() => ['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '0', decimalKey.value, '/'])
 const answerXp = computed(() => xpPerCorrect(starsBefore.value))
 
 const skillInfo = computed(() => curriculum.findSkill(props.skillId))
@@ -81,6 +90,16 @@ const answeredCount = computed(() => outcomes.value.length)
 const correctSoFar = computed(() => outcomes.value.filter(Boolean).length)
 const choices = computed(() => question.value?.choices ?? [])
 const isChoice = computed(() => question.value?.kind === 'choice' && choices.value.length > 0)
+const inputType = computed(() => question.value?.input ?? null)
+const negatives = computed(() => negativesPossible(skillInfo.value?.world.key, question.value?.expression ?? ''))
+const keypadInfo = computed(() =>
+  keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: negatives.value }),
+)
+const hintText = computed(() => {
+  const example = `3${decimalKey.value}5`
+  return t(inputHintKey(inputType.value, negatives.value), { decimal: example, example })
+})
+const answerInputMode = computed(() => (showKeypad.value ? 'none' : inputMode(inputType.value, negatives.value)))
 
 async function start() {
   phase.value = 'loading'
@@ -237,7 +256,7 @@ function onKey(e: KeyboardEvent) {
       e.preventDefault()
       submit(c)
     }
-  } else if (!isChoice.value && /^[0-9.,\-/]$/.test(e.key)) {
+  } else if (!isChoice.value && TYPED_KEY.test(e.key)) {
     e.preventDefault()
     keypad(e.key)
     inputEl.value?.focus()
@@ -360,8 +379,8 @@ onBeforeUnmount(() => {
         class="qcard card"
         :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
       >
-        <h1 ref="questionEl" class="prompt" tabindex="-1">{{ l(question.prompt) }}</h1>
-        <p class="expression" :aria-label="question.expression">{{ question.expression }}</p>
+        <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
+        <p class="expression"><MathText :text="question.expression" :locale="locale" /></p>
 
         <!-- Multiple choice -->
         <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
@@ -375,7 +394,7 @@ onBeforeUnmount(() => {
             @click="submit(c)"
           >
             <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
-            <span class="choice-val">{{ localizeDecimal(c, locale) }}</span>
+            <span class="choice-val"><MathText :text="c" :locale="locale" /></span>
           </button>
         </div>
 
@@ -389,7 +408,7 @@ onBeforeUnmount(() => {
             class="answer-input"
             :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
             type="text"
-            :inputmode="showKeypad ? 'none' : 'decimal'"
+            :inputmode="answerInputMode"
             autocomplete="off"
             autocorrect="off"
             autocapitalize="off"
@@ -404,20 +423,28 @@ onBeforeUnmount(() => {
           <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
             {{ t('practice.check') }}
           </button>
-          <p id="answer-hint" class="hint" :class="{ warn: inputHint }">{{ inputHint || t('practice.inputHint', { decimal: `3${decimalKey}5` }) }}</p>
+          <p id="answer-hint" class="hint" :class="{ warn: inputHint }">{{ inputHint || hintText }}</p>
 
           <div v-if="showKeypad && !feedback" class="keypad" role="group" :aria-label="t('practice.keypad')">
             <button
-              v-for="k in keypadKeys"
+              v-for="k in keypadInfo.keys"
               :key="k"
               type="button"
               class="key"
+              :data-key="k"
               @pointerdown.prevent
               @click="keypad(k)"
             >
-              {{ k }}
+              {{ keyLabel(k) }}
             </button>
-            <button type="button" class="key key-back" :aria-label="t('practice.backspace')" @pointerdown.prevent @click="keypad('back')">
+            <button
+              type="button"
+              class="key key-back"
+              :class="`span-${keypadInfo.backSpan}`"
+              :aria-label="t('practice.backspace')"
+              @pointerdown.prevent
+              @click="keypad('back')"
+            >
               ⌫
             </button>
           </div>
@@ -438,9 +465,11 @@ onBeforeUnmount(() => {
                 <span v-if="feedback.correct" class="xp-float" aria-hidden="true">{{ t('results.xpGained', { xp: answerXp }) }}</span>
               </p>
               <p v-if="!feedback.correct" class="fb-detail">
-                {{ t('practice.correctAnswer', { answer: localizeDecimal(feedback.correct_answer, locale) }) }}
+                <i18n-t keypath="practice.correctAnswer" tag="span" scope="global">
+                  <template #answer><MathText :text="feedback.correct_answer" :locale="locale" /></template>
+                </i18n-t>
               </p>
-              <p v-if="feedback.explanation" class="fb-detail">{{ l(feedback.explanation) }}</p>
+              <p v-if="feedback.explanation" class="fb-detail"><MathText :text="l(feedback.explanation)" :locale="locale" /></p>
             </div>
             <button
               ref="nextBtn"
@@ -747,8 +776,13 @@ onBeforeUnmount(() => {
   background: var(--c-primary-soft);
 }
 .key-back {
-  grid-column: span 2;
   color: var(--c-red);
+}
+.key-back.span-2 {
+  grid-column: span 2;
+}
+.key-back.span-3 {
+  grid-column: span 3;
 }
 
 .feedback-slot {
@@ -807,6 +841,9 @@ onBeforeUnmount(() => {
 .fb-detail {
   margin: 0.35rem 0 0;
   font-weight: 700;
+}
+.fb-detail :deep(.m-frac) {
+  font-size: 0.9em;
 }
 .xp-float {
   flex: none;

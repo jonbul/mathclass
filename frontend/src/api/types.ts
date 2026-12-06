@@ -64,6 +64,9 @@ export interface Curriculum {
   worlds: World[]
 }
 
+/** Which keys the answer pad should offer (optional; absent = generic numeric pad). */
+export type InputType = 'integer' | 'decimal' | 'fraction' | 'ratio' | 'choice'
+
 export interface Question {
   id: string
   index: number
@@ -71,6 +74,7 @@ export interface Question {
   prompt: L10n
   expression: string
   choices: string[] | null
+  input?: InputType | null
 }
 
 export interface PracticeSession {

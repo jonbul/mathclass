@@ -240,9 +240,10 @@ pub async fn change_password(
     Ok(Json(UserEnvelope::from(&updated)))
 }
 
-/// Locale for a new account: trimmed, one of `LOCALES`, default `en` when missing/blank.
+/// Locale for a new account: exactly one of `LOCALES` (no trimming; `""` or padded values are
+/// rejected), default `en` only when the field is omitted.
 fn register_locale(locale: Option<&str>) -> AppResult<String> {
-    match locale.map(str::trim).filter(|s| !s.is_empty()) {
+    match locale {
         None => Ok("en".to_string()),
         Some(l) if is_valid_locale(l) => Ok(l.to_string()),
         Some(_) => Err(AppError::validation(LOCALE_ERROR)),
@@ -258,9 +259,11 @@ mod tests {
         for l in ["en", "es", "eu", "ca", "gl"] {
             assert_eq!(register_locale(Some(l)).unwrap(), l);
         }
-        assert_eq!(register_locale(Some(" ca ")).unwrap(), "ca");
         assert_eq!(register_locale(None).unwrap(), "en");
-        assert_eq!(register_locale(Some("  ")).unwrap(), "en");
+        // Empty, blank and whitespace-padded values are rejected (no trimming).
+        for l in ["", "  ", " ca ", "ca ", " es", "eu\n"] {
+            assert!(register_locale(Some(l)).is_err(), "{l:?}");
+        }
         assert!(register_locale(Some("fr")).is_err());
         assert!(register_locale(Some("gl-ES")).is_err());
     }
