@@ -20,7 +20,8 @@ Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). 
    release DB (once the suggestions feature exists): accept (add/merge into plans.json) or reject with a
    clear, polite reason in the user's language. ALSO pick up suggestions the owner already
    reviewed on /claude: every `accepted` suggestion must have a plan whose id starts with
-   `sugg-<id>-` (create it if missing). Then pick the top `planned` item from plans.json (or add new
+   `sugg-<id>-` (create it if missing). **At most ONE suggestion plan per cycle**, alternating with roadmap
+   work, so suggestions never block the roadmap. Then pick the top `planned` item from plans.json (or add new
    improvement ideas: content, UX, performance, accessibility, bugs found in production).
    `plan-set <id> in_progress`, `task ...`, `git checkout -b cycle-N-<slug>` from main.
    Write the spec into `docs/cycles/cycle-N.md` (API changes go into `docs/API.md` first).
