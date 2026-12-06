@@ -274,7 +274,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
         tips: &[[
             "Think of the sign as a hungry mouth: it always opens towards the bigger number.",
             "Imagina que el signo es una boca con hambre: siempre se abre hacia el número mayor.",
-            "Pentsatu ikurra ahoa dela, gose dena: beti zenbaki handienerantz irekitzen da.",
+            "Pentsatu ikurra aho gose bat dela: beti zenbaki handienerantz irekitzen da.",
             "Imagina que el signe és una boca amb gana: sempre s’obre cap al nombre més gran.",
             "Imaxina que o signo é unha boca con fame: sempre se abre cara ao número maior.",
         ]],

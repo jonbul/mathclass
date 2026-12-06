@@ -176,7 +176,7 @@ const eu: MessageSchema = {
     practise: "Praktikatu orain",
     backToPractice: "Itzuli galderetara",
     autoIntro: "Trebetasun berria! Begiratu nola egiten den, eta gero praktikatu.",
-    missing: "Ikasgai hau ez dago prest oraindik. Hala ere, praktikatu dezakezu!",
+    notFound: "Ez dugu ikasgai hau aurkitu. Aukeratu trebetasun bat mapan.",
   },
   review: {
     title: "Berrikusi zure akatsak",

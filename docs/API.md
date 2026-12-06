@@ -155,7 +155,7 @@ Every skill has a hand-written lesson (all five languages).
 
   | code | mistake |
   |------|---------|
-  | `off_by_one` | one more / one less than the answer (counting slip) |
+  | `off_by_one` | exactly one more / one less than the answer (counting slip) |
   | `off_by_ten` | ten more / ten less (tens miscounted) |
   | `wrong_direction` | the number before instead of after (or the other way round), or a sequence continued the wrong way |
   | `counted_by_ones` | sequence continued in steps of 1 instead of its real step |
@@ -171,7 +171,7 @@ Every skill has a hand-written lesson (all five languages).
   | `smaller_from_larger` | subtracted the smaller digit from the larger (52 − 27 → 35) |
   | `forgot_borrow` | borrowed for the ones but the tens did not go down |
   | `digit_transposition` | right digits, swapped order (85 → 58) |
-  | `times_off_by_one` | one group too many / too few (7 × 6 answered 49) |
+  | `times_off_by_one` | one group too many / too few (7 × 6 answered 49); only when the number of groups is ≤ 12; adding the factors (`wrong_operation`) wins when both fit |
   | `partial_product` | only part of the number multiplied / place value lost (43 × 3 → 21) |
   | `remainder_quotient_swapped` | gave the quotient when the remainder was asked, or vice versa |
   | `remainder_too_big` | remainder ≥ divisor |
@@ -191,13 +191,13 @@ Every skill has a hand-written lesson (all five languages).
   | `percent_as_number` | the percentage used as a plain number (25% of 80 → 80 − 25) |
   | `complement` | the other part (100% − p%) instead of p% |
   | `only_the_change` | gave the discount/increase instead of the final price |
-  | `wrong_base` | percentage change computed on the new price instead of the original |
+  | `wrong_base` | percentage change computed on the new price instead of the original (also matched when rounded or cut to a whole number) |
   | `ratio_reversed` | a:b written as b:a |
   | `divided_wrong_way` | rule of three upside down (total × a ÷ b) |
   | `wrong_sign` | right size, wrong sign (sign rules) |
   | `subtracting_negative` | a − (−b) treated as a − b |
-  | `left_to_right` | worked strictly left to right instead of the order of operations |
-  | `ignored_brackets` | brackets not done first |
+  | `left_to_right` | worked strictly left to right instead of the order of operations (the message lists the correct steps in order) |
+  | `ignored_brackets` | brackets not done first (the message lists the correct steps in order) |
   | `multiplied_base_exponent` | 2^3 → 6 |
   | `power_zero_or_one` | n^0 ≠ 1 or n^1 ≠ n confusion |
   | `exponent_off_by_one` | multiplied the base one time too many / too few |

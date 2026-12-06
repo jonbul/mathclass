@@ -10,7 +10,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
         intro: [
             "Per cent means “out of 100”: 35% is 35 out of every 100, that is, 35/100.",
             "Por ciento significa «de cada 100»: el 35 % son 35 de cada 100, es decir, 35/100.",
-            "Ehunekoak «100etik» esan nahi du: % 35 100etik 35 da, hau da, 35/100.",
+            "Ehunekoak «100etik» esan nahi du: % 35 esan nahi du 100etik 35, hau da, 35/100.",
             "Per cent vol dir «de cada 100»: el 35 % són 35 de cada 100, és a dir, 35/100.",
             "Por cento significa «de cada 100»: o 35 % son 35 de cada 100, é dicir, 35/100.",
         ],
@@ -51,7 +51,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
                     text: [
                         "35% means 35 out of 100.",
                         "El 35 % son 35 de cada 100.",
-                        "% 35 100etik 35 da.",
+                        "% 35 esan nahi du 100etik 35.",
                         "El 35 % són 35 de cada 100.",
                         "O 35 % son 35 de cada 100.",
                     ],
@@ -94,7 +94,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             [
                 "Using 10 as the denominator: 35% is 35/100, not 35/10.",
                 "Usar 10 como denominador: el 35 % es 35/100, no 35/10.",
-                "10 izendatzaile gisa erabiltzea: % 35 35/100 da, ez 35/10.",
+                "10 izendatzaile gisa erabiltzea: % 35 idazteko, 35/100 erabili behar da, ez 35/10.",
                 "Fer servir 10 com a denominador: el 35 % és 35/100, no 35/10.",
                 "Usar 10 como denominador: o 35 % é 35/100, non 35/10.",
             ],
@@ -128,7 +128,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             [
                 "Build the percentage you need from it: 30% is 3 times 10%.",
                 "A partir de él, construye el que necesitas: el 30 % es 3 veces el 10 %.",
-                "Hortik abiatuta, osatu behar duzun ehunekoa: % 30 % 10 bider 3 da.",
+                "Hortik abiatuta, osatu behar duzun ehunekoa: % 30 lortzeko, hartu % 10 hiru aldiz.",
                 "A partir d’aquí, construeix el que necessites: el 30 % és 3 vegades el 10 %.",
                 "A partir del, constrúe o que precisas: o 30 % é 3 veces o 10 %.",
             ],
@@ -154,7 +154,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
                     text: [
                         "10% of 80 is 80 ÷ 10.",
                         "El 10 % de 80 es 80 ÷ 10.",
-                        "80 zenbakiaren % 10 80 ÷ 10 da.",
+                        "80 zenbakiaren % 10 kalkulatzeko, zatitu 80 10ez.",
                         "El 10 % de 80 és 80 ÷ 10.",
                         "O 10 % de 80 é 80 ÷ 10.",
                     ],
@@ -164,7 +164,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
                     text: [
                         "30% is 3 times 10%.",
                         "El 30 % es 3 veces el 10 %.",
-                        "% 30 % 10 bider 3 da.",
+                        "% 30 lortzeko, hartu % 10 hiru aldiz.",
                         "El 30 % és 3 vegades el 10 %.",
                         "O 30 % é 3 veces o 10 %.",
                     ],
@@ -184,7 +184,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
                     text: [
                         "30% of 80 is 24.",
                         "El 30 % de 80 es 24.",
-                        "80 zenbakiaren % 30 24 da.",
+                        "Beraz, 80 zenbakiaren % 30 = 24.",
                         "El 30 % de 80 és 24.",
                         "O 30 % de 80 é 24.",
                     ],
@@ -199,7 +199,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
         tips: &[[
             "Shortcuts: 50% is half, 25% is a quarter, 10% is a tenth, 5% is half of 10%.",
             "Atajos: el 50 % es la mitad, el 25 % la cuarta parte, el 10 % la décima parte y el 5 % la mitad del 10 %.",
-            "Lasterbideak: % 50 erdia da, % 25 laurdena, % 10 hamarrena, eta % 5, % 10aren erdia.",
+            "Lasterbideak: % 50 erdia da, % 25 laurdena, % 10 hamarrena, eta % 5, berriz, % 10aren erdia.",
             "Dreceres: el 50 % és la meitat, el 25 % la quarta part, el 10 % la desena part i el 5 % la meitat del 10 %.",
             "Atallos: o 50 % é a metade, o 25 % a cuarta parte, o 10 % a décima parte e o 5 % a metade do 10 %.",
         ]],
@@ -214,7 +214,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             [
                 "Giving the other part: 80 − 24 = 56 is 70% of 80, not 30%.",
                 "Dar la otra parte: 80 − 24 = 56 es el 70 % de 80, no el 30 %.",
-                "Beste zatia ematea: 80 − 24 = 56 80 zenbakiaren % 70 da, ez % 30.",
+                "Beste zatia ematea: 80 − 24 = 56, eta hori 80 zenbakiaren % 70 da, ez % 30.",
                 "Donar l’altra part: 80 − 24 = 56 és el 70 % de 80, no el 30 %.",
                 "Dar a outra parte: 80 − 24 = 56 é o 70 % de 80, non o 30 %.",
             ],
@@ -454,7 +454,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             [
                 "In one go: total × new quantity ÷ known quantity.",
                 "De una vez: total × nueva cantidad ÷ cantidad conocida.",
-                "Behin batean: guztira × kantitate berria ÷ kantitate ezaguna.",
+                "Urrats bakarrean: guztira × kantitate berria ÷ kantitate ezaguna.",
                 "D’una vegada: total × quantitat nova ÷ quantitat coneguda.",
                 "Dunha vez: total × nova cantidade ÷ cantidade coñecida.",
             ],

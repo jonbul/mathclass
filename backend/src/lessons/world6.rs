@@ -182,7 +182,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             [
                 "Treating − (−8) as − 8: two minus signs together make a plus.",
                 "Tratar − (−8) como − 8: dos signos menos seguidos son un más.",
-                "− (−8) − 8 balitz bezala hartzea: bi ken zeinu jarraian plus bat dira.",
+                "− (−8) − 8 balitz bezala hartzea: bi ken zeinu jarraian gehi bat dira.",
                 "Tractar − (−8) com si fos − 8: dos signes menys seguits fan un més.",
                 "Tratar − (−8) coma se fose − 8: dous signos menos seguidos son un máis.",
             ],
@@ -565,7 +565,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
                         "That's it! So √64 = 8.",
                         "¡Eso es! Así que √64 = 8.",
                         "Hori da! Beraz, √64 = 8.",
-                        "Això és! Per tant, √64 = 8.",
+                        "Això mateix! Per tant, √64 = 8.",
                         "Iso é! Polo tanto, √64 = 8.",
                     ],
                     expression: Some("√64 = 8"),

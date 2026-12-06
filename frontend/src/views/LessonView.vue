@@ -43,8 +43,9 @@ async function load() {
     document.getElementById('lesson-title')?.focus({ preventScroll: true })
   } catch (e) {
     error.value = e
-    // A lesson that isn't available must not block practising (no redirect loop).
-    if (!isLocked.value) lessons.markSeen(props.skillId)
+    // A lesson that fails to load must not block practising (no redirect loop). Locked or unknown
+    // skills (403/404) have nothing to practise, so the server isn't told anything.
+    if (!isLocked.value && !isMissing.value) lessons.markSeen(props.skillId)
   } finally {
     loading.value = false
   }
@@ -65,14 +66,14 @@ watch(
 
     <div v-else-if="error || !lesson" class="card center">
       <p class="big-emoji" aria-hidden="true">{{ isLocked ? '🔒' : '📖' }}</p>
-      <h1 class="err-title">{{ skillTitle || t('lesson.kicker') }}</h1>
+      <h1 class="err-title">{{ (!isMissing && skillTitle) || t('lesson.kicker') }}</h1>
       <p role="alert" class="err-text">
-        {{ isLocked ? t('errors.skillLocked') : isMissing ? t('lesson.missing') : t(errorKey(error)) }}
+        {{ isLocked ? t('errors.skillLocked') : isMissing ? t('lesson.notFound') : t(errorKey(error)) }}
       </p>
       <div class="row">
         <RouterLink to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>
         <button v-if="!isLocked && !isMissing" type="button" class="btn btn-ghost" @click="load">{{ t('common.retry') }}</button>
-        <RouterLink v-if="!isLocked" :to="{ name: 'practice', params: { skillId } }" class="btn btn-green">
+        <RouterLink v-if="!isLocked && !isMissing" :to="{ name: 'practice', params: { skillId } }" class="btn btn-green">
           {{ t('lesson.practise') }}
         </RouterLink>
       </div>

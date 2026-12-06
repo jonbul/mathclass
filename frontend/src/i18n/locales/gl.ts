@@ -176,7 +176,7 @@ const gl: MessageSchema = {
     practise: "Practicar agora",
     backToPractice: "Volver ás preguntas",
     autoIntro: "Habilidade nova! Bótalle unha ollada a como se fai e despois practica.",
-    missing: "Esta lección aínda non está lista. Podes practicar igualmente!",
+    notFound: "Non atopamos esta lección. Escolle unha habilidade no mapa.",
   },
   review: {
     title: "Repasa os teus erros",

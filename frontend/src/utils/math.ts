@@ -26,7 +26,7 @@ const PATTERN = new RegExp(
     // 1: square root argument
     String.raw`√\s?(${NUM}|\?|${GROUP})`,
     // 2: power base, 3: exponent (caret form)
-    String.raw`(${NUM}|\?|${GROUP})\^(\(?[−-]?\d+\)?|\?)`,
+    String.raw`(${NUM}|\?|${GROUP}|(?<![\p{L}\d])\p{L})\^(\(?[−-]?\d+\)?|\?)`,
     // 4: power base, 5: exponent (Unicode superscripts)
     String.raw`(${NUM}|\?|${GROUP})([${SUPERS}]+)`,
     // 6: numerator, 7: denominator — whole numbers only, not part of a decimal or a longer run
@@ -34,7 +34,7 @@ const PATTERN = new RegExp(
     // 8: shaded bar — a run of ■ (shaded) and □ (empty) cells
     String.raw`([■□]{2,})`,
   ].join('|'),
-  'g',
+  'gu',
 )
 
 export function parseMath(text: string): MathToken[] {
@@ -76,10 +76,12 @@ export function localizeDecimals(text: string, locale: Locale): string {
 
 /**
  * Percent sign in the locale's typography: "10%" stays in English, becomes "10 %" in es/ca/gl and
- * "% 10" in Basque (no-break space, so the sign never wraps away from its number).
+ * "% 10" in Basque (no-break space, so the sign never wraps away from its number). Idempotent.
  */
 export function localizePercent(text: string, locale: Locale): string {
-  return text.replace(/([−-]?\d+(?:[.,]\d+)?)[ \u00a0]?%/g, (_m, n: string) =>
+  // A number already written "% N" (Basque form) is never touched again: "% 30 % 10" stays as it is,
+  // and localizing twice gives the same text as once.
+  return text.replace(/(?<!%[ \u00a0]?[−-]?)(?<![\d.,])([−-]?\d+(?:[.,]\d+)?)[ \u00a0]?%/g, (_m, n: string) =>
     locale === 'en' ? `${n}%` : locale === 'eu' ? `%\u00a0${n}` : `${n}\u00a0%`,
   )
 }

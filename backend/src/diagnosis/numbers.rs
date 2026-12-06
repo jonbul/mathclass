@@ -2,7 +2,8 @@
 //! subtraction, multiplication and division of whole numbers.
 
 use super::problem::{sign_of, MissingForm, Num, Problem};
-use super::{cde, l5, n, off_by_one, rs, slips, wrong_op, Cand, Given, Op};
+use super::{cde, join, l5, n, off_by_one, rs, slips, wrong_op, Cand, Given, Op};
+use crate::l10n::L10n;
 
 /// "43 = 40 + 3", "40 = 4 × 10", "7 = 7".
 fn decompose(x: i64) -> String {
@@ -157,18 +158,53 @@ pub(super) fn candidates(key: &str, p: &Problem, given: &Given, out: &mut Vec<Ca
     match p {
         P::Count(c) => {
             let g = given.int().map(n).unwrap_or_default();
+            let c = *c;
+            // "There are 12 stars" / "There is 1 star", in every language.
+            let there = if c == 1 {
+                L10n::new(
+                    "There is 1 star",
+                    "Hay 1 estrella",
+                    "Izar 1 dago",
+                    "Hi ha 1 estrella",
+                    "Hai 1 estrela",
+                )
+            } else {
+                l5!(
+                    "There are {c} stars",
+                    "Hay {c} estrellas",
+                    "{c} izar daude",
+                    "Hi ha {c} estrelles",
+                    "Hai {c} estrelas",
+                )
+            };
+            let how = if c >= 5 {
+                L10n::new(
+                    " Count the groups of 5 first, then the rest one by one.",
+                    " Cuenta primero los grupos de 5 y después el resto, de una en una.",
+                    " Zenbatu lehenik 5eko taldeak, eta gero gainerakoak, banan-banan.",
+                    " Compta primer els grups de 5 i després la resta, d’una en una.",
+                    " Conta primeiro os grupos de 5 e despois o resto, dunha en unha.",
+                )
+            } else {
+                L10n::new(
+                    " Touch each star once as you count.",
+                    " Toca cada estrella una sola vez al contar.",
+                    " Ukitu izar bakoitza behin bakarrik zenbatzean.",
+                    " Toca cada estrella una sola vegada quan comptis.",
+                    " Toca cada estrela unha soa vez ao contar.",
+                )
+            };
+            let start = l5!("Almost! ", "¡Casi! ", "Ia-ia! ", "Gairebé! ", "Case! ");
+            let not_g = l5!(
+                ", not {g}.",
+                ", no {g}.",
+                ", ez {g}.",
+                ", no {g}.",
+                ", non {g}."
+            );
+            let msg = join(&join(&join(&start, &there), &not_g), &how);
             for d in [1, -1] {
-                out.push(Cand::int(
-                    "off_by_one",
-                    c + d,
-                    l5!(
-                        "Almost! There are {c} stars, not {g}. Count the groups of 5 first, then the rest one by one.",
-                        "¡Casi! Hay {c} estrellas, no {g}. Cuenta primero los grupos de 5 y después el resto, de una en una.",
-                        "Ia-ia! {c} izar daude, ez {g}. Zenbatu lehenik 5eko taldeak, eta gero gainerakoak, banan-banan.",
-                        "Gairebé! Hi ha {c} estrelles, no {g}. Compta primer els grups de 5 i després la resta, d’una en una.",
-                        "Case! Hai {c} estrelas, non {g}. Conta primeiro os grupos de 5 e despois o resto, dunha en unha.",
-                    ),
-                ));
+                out.push(Cand::int("off_by_one", c + d, msg.clone()));
             }
         }
         P::Next(x) => {
@@ -215,7 +251,9 @@ pub(super) fn candidates(key: &str, p: &Problem, given: &Given, out: &mut Vec<Ca
         }
         P::Between(a, c) => {
             let m = a + 1;
-            for v in [*a, *c, a - 1, c + 1] {
+            // Only the neighbours themselves are 1 away from the answer (a − 1 and c + 1 are 2
+            // away and get no diagnosis).
+            for v in [*a, *c] {
                 out.push(Cand::int(
                     "off_by_one",
                     v,
@@ -283,7 +321,8 @@ pub(super) fn candidates(key: &str, p: &Problem, given: &Given, out: &mut Vec<Ca
                 }
                 let g = digit(*x, other);
                 let o = place_words(other);
-                let (pen, pes, peu, pca, pgl) = (w[0], w[1], w[3], w[4], w[5]);
+                let (pen, pes, pca, pgl) = (w[0], w[1], w[4], w[5]);
+                let peu = capitalized(w[3]);
                 let (oen, oes, oeu, oca, ogl) = (o[0], o[1], o[3], o[4], o[5]);
                 out.push(Cand::int(
                     "place_confused",
@@ -577,9 +616,17 @@ pub(super) fn candidates(key: &str, p: &Problem, given: &Given, out: &mut Vec<Ca
             if key == "multiply_one_digit" && *a >= 10 {
                 mul_column_cands(*a, *b, &chain, out);
             }
-            // One group too many / too few, for either factor.
+            // Adding instead of multiplying is the likelier slip (4 × 2 answered 6).
+            out.push(Cand::int(
+                "wrong_operation",
+                a + b,
+                wrong_op(Op::Add, &format!("{a} + {b} = {}", a + b), "×", &chain),
+            ));
+            // One group too many / too few, for either factor: "y groups of x". Only when the
+            // number of groups is small (a times-table count); "one 3 too few" in 3 × 46 is no
+            // help.
             for (x, y) in [(*a, *b), (*b, *a)] {
-                if x < 2 {
+                if x < 2 || y > 12 {
                     continue;
                 }
                 let (up, down) = (y + 1, y - 1);
@@ -609,11 +656,6 @@ pub(super) fn candidates(key: &str, p: &Problem, given: &Given, out: &mut Vec<Ca
                     ));
                 }
             }
-            out.push(Cand::int(
-                "wrong_operation",
-                a + b,
-                wrong_op(Op::Add, &format!("{a} + {b} = {}", a + b), "×", &chain),
-            ));
             slips(out, p, &chain);
         }
         P::Div(a, d) => {
@@ -759,7 +801,7 @@ fn mul_column_cands(a: i64, b: i64, chain: &str, out: &mut Vec<Cand>) {
                 "{d} × {b} = {x}: write {u} and carry {c} to the next column; don't forget to add it. {chain}.",
                 "{d} × {b} = {x}: escribe {u} y llevas {c} a la columna siguiente; no olvides sumarlo. {chain}.",
                 "{d} × {b} = {x}: idatzi {u} eta eraman {c} hurrengo zutabera; ez ahaztu hura batzea. {chain}.",
-                "{d} × {b} = {x}: escriu {u} i en portes {c} a la columna següent; no oblidis sumar-ho. {chain}.",
+                "{d} × {b} = {x}: escriu {u} i te n’emportes {c} a la columna següent; no oblidis sumar-les. {chain}.",
                 "{d} × {b} = {x}: escribe {u} e levas {c} á columna seguinte; non esquezas sumalo. {chain}.",
             ),
         ));
@@ -793,4 +835,13 @@ fn mul_column_cands(a: i64, b: i64, chain: &str, out: &mut Vec<Cand>) {
             "Só multiplicaches as unidades. Hai que multiplicar por {b} cada parte de {a}: {chain}.",
         ),
     ));
+}
+
+/// First letter in upper case (sentence start).
+fn capitalized(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
+    }
 }

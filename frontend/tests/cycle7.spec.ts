@@ -16,6 +16,7 @@ import gl from '@/i18n/locales/gl'
 import { mistakesOf, wrongStreak, STUCK_AFTER } from '@/utils/review'
 import { playTargetSkillId, scrollTargetSkillId } from '@/utils/worlds'
 import { effectiveCounts } from '@/utils/suggestions'
+import { localizePercent, parseMath, spokenMath } from '@/utils/math'
 import LessonContent from '@/components/LessonContent.vue'
 import LearnView from '@/views/LearnView.vue'
 import LessonView from '@/views/LessonView.vue'
@@ -221,6 +222,61 @@ describe('client: lesson / review endpoints', () => {
   })
 })
 
+// ---------------------------------------------------------------- QA round 1 (math notation)
+describe('localizePercent never re-localizes "% N" (QA #2)', () => {
+  const NB = '\u00a0'
+  it('keeps Basque text that is already in "% N" form', () => {
+    expect(localizePercent('% 30 % 10 bider 3 da', 'eu')).toBe('% 30 % 10 bider 3 da')
+    expect(localizePercent(`%${NB}30 %${NB}10 bider 3 da`, 'eu')).toBe(`%${NB}30 %${NB}10 bider 3 da`)
+    expect(localizePercent('% 25 + 10%', 'eu')).toBe(`% 25 + %${NB}10`)
+    expect(localizePercent('% −5 %', 'eu')).toBe('% −5 %')
+  })
+  it('still converts plain "N%" in every locale', () => {
+    expect(localizePercent('30% of 10', 'en')).toBe('30% of 10')
+    expect(localizePercent('30 % of 10', 'en')).toBe('30% of 10')
+    expect(localizePercent('el 30% de 10', 'es')).toBe(`el 30${NB}% de 10`)
+    expect(localizePercent('el 2,5% de 10', 'ca')).toBe(`el 2,5${NB}% de 10`)
+    expect(localizePercent('o 30% de 10', 'gl')).toBe(`o 30${NB}% de 10`)
+    expect(localizePercent('10%ren 30', 'eu')).toBe(`%${NB}10ren 30`)
+    expect(localizePercent('5-10%', 'es')).toBe(`5-10${NB}%`)
+  })
+  it.each<Locale>(['eu', 'es', 'ca', 'gl', 'en'])('is idempotent on mixed strings (%s)', (loc) => {
+    for (const s of ['% 30 % 10 bider 3 da', '30% of 10 = 3', '12,5 % + 7.5% = 20 %', `%${NB}40 eta 40${NB}%`, '−20% → 80 €']) {
+      const once = localizePercent(s, loc)
+      expect(localizePercent(once, loc)).toBe(once)
+    }
+  })
+})
+
+describe('parseMath: single-letter power bases (QA #3)', () => {
+  const t = (k: string, p: Record<string, string>) => i18n.global.t(k, p)
+  it('renders n^1, n^0, x^2 as powers', () => {
+    expect(parseMath('n^1 = n, and n^0 = 1')).toEqual([
+      { type: 'pow', base: 'n', exp: '1' },
+      { type: 'text', text: ' = n, and ' },
+      { type: 'pow', base: 'n', exp: '0' },
+      { type: 'text', text: ' = 1' },
+    ])
+    expect(parseMath('x^2')).toEqual([{ type: 'pow', base: 'x', exp: '2' }])
+    expect(spokenMath('n^0 = 1', t)).toBe('n to the power of 0 = 1')
+  })
+  it('does not grab the last letter of a word, and numbers still work', () => {
+    expect(parseMath('abc^2')).toEqual([{ type: 'text', text: 'abc^2' }])
+    expect(parseMath('2^3')).toEqual([{ type: 'pow', base: '2', exp: '3' }])
+  })
+  it('MathText shows a superscript with an aria-label, no raw caret', () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const lesson = { ...LESSON, tips: [L('n^1 = n, and n^0 = 1')] }
+    const w = mount(LessonContent, { props: { lesson }, global: { plugins: [pinia, i18n] } })
+    const tip = w.find('.lc-tips li')
+    expect(tip.text()).not.toContain('^')
+    expect(tip.findAll('.m-pow')).toHaveLength(2)
+    expect(tip.find('.m-pow').attributes('aria-label')).toBe('n to the power of 1')
+    w.unmount()
+  })
+})
+
 // ---------------------------------------------------------------- Cycle-6 leftovers
 describe('Play marker / auto-scroll target (cycle-6 leftover)', () => {
   const sk = (id: number, unlocked: boolean, stars: number) => ({ id, unlocked, stars })
@@ -389,10 +445,36 @@ describe('LessonView (/lesson/:skillId)', () => {
     wrapper.unmount()
   })
 
-  it('missing lesson (404) never blocks practising', async () => {
-    const { wrapper } = await mountAt('/lesson/8', routes({ path: '/skills/8/lesson', status: 404, body: { error: 'not_found' } }))
-    expect(wrapper.find('[role="alert"]').text()).toBe(i18n.global.t('lesson.missing'))
+  it('unknown skill (404): "not found", only "Back to map", lesson not marked seen', async () => {
+    const { wrapper, calls } = await mountAt('/lesson/9999', [
+      { path: '/curriculum', body: curriculum() },
+      { path: '/skills/9999/lesson', status: 404, body: { error: 'not_found' } },
+    ])
+    expect(wrapper.find('[role="alert"]').text()).toBe("We couldn't find this lesson. Pick a skill on the map.")
+    expect(wrapper.find('a[href="/practice/9999"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/learn"]').exists()).toBe(true)
+    expect(wrapper.findAll('.row .btn')).toHaveLength(1)
+    expect(calls.some((c) => c.path.endsWith('/lesson/seen'))).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each<Locale>(['es', 'eu', 'ca', 'gl'])('"lesson not found" is translated (%s)', async (loc) => {
+    applyLocale(loc)
+    const { wrapper } = await mountAt('/lesson/9999', [
+      { path: '/curriculum', body: curriculum() },
+      { path: '/skills/9999/lesson', status: 404, body: { error: 'not_found' } },
+    ])
+    const text = wrapper.find('[role="alert"]').text()
+    expect(text).toBe(i18n.global.t('lesson.notFound'))
+    expect(text).not.toBe(en.lesson.notFound)
+    wrapper.unmount()
+  })
+
+  it('a server/network error never blocks practising (marked seen, practise + retry offered)', async () => {
+    const { wrapper, calls } = await mountAt('/lesson/8', routes({ path: '/skills/8/lesson', status: 500, body: { error: 'internal' } }))
     expect(wrapper.find('a[href="/practice/8"]').exists()).toBe(true)
+    expect(wrapper.find('.row button').text()).toBe('Try again')
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/skills/8/lesson/seen')).toBe(true)
     wrapper.unmount()
   })
 

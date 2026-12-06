@@ -1056,12 +1056,28 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     let p = problem::parse(key, &q.expression, &q.prompt.en).unwrap();
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
+        // "You are 1 away" must be literally true, for every skill.
         "off_by_one" => match p {
-            Problem::SqrtBetween(_) => true,
-            Problem::Missing { .. } | Problem::Div(..) | Problem::DivRem { .. } => {
-                diff.map(|x| x.abs()) == Some(1)
+            Problem::SqrtBetween(_) => match (between_low(given), between_low(&q.answer)) {
+                (Some(g), Some(a)) => (g - a).abs() == 1,
+                _ => false,
+            },
+            _ => diff.map(|x| x.abs()) == Some(1),
+        },
+        "times_off_by_one" => match p {
+            Problem::Mul(a, b) => {
+                diff.is_some_and(|x| x.abs() == a as i128 || x.abs() == b as i128)
             }
-            _ => diff.map(|x| x.abs()) == Some(1) || matches!(p, Problem::Between(..)),
+            _ => false,
+        },
+        "wrong_base" => match (p, gv) {
+            (Problem::PctChange { a, b }, Some(g)) => {
+                let c = (b - a).abs() as i128;
+                let b = b as i128;
+                g == problem::q((c * 100) as i64, b as i64)
+                    || (g.den == 1 && (g.num == c * 100 / b || g.num == (c * 200 + b) / (2 * b)))
+            }
+            _ => false,
         },
         "off_by_ten" => diff.map(|x| x.abs()) == Some(10),
         "wrong_sign" => gv.is_some() && av.is_some() && gv.unwrap().num == -av.unwrap().num,
@@ -1118,7 +1134,18 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
         "power_zero_or_one" => matches!(p, Problem::Power(_, e) if e <= 1),
         "multiplied_base_exponent" => matches!(p, Problem::Power(..) | Problem::PowerExp { .. }),
         "exponent_off_by_one" => matches!(p, Problem::Power(..) | Problem::PowerExp { .. }),
-        "left_to_right" | "ignored_brackets" => matches!(p, Problem::Ops(_)),
+        "left_to_right" | "ignored_brackets" => match &p {
+            Problem::Ops(e) => {
+                let mode = if d.code == "left_to_right" {
+                    eval::Mode::LeftToRight
+                } else {
+                    eval::Mode::IgnoreBrackets
+                };
+                let t = problem::ops_tokens(e).unwrap();
+                gv.is_some() && eval::eval_tokens(&t, mode) == gv
+            }
+            _ => false,
+        },
         "subtracting_negative" => matches!(p, Problem::IntAddSub { b, sub: true, .. } if b < 0),
         c => CODES.contains(&c),
     }
@@ -1209,4 +1236,198 @@ fn messages_never_use_ascii_minus_for_numbers() {
             }
         }
     }
+}
+
+// ------------------------------------------------------------------ QA cycle 7, round 1
+
+#[test]
+fn between_only_the_neighbours_are_off_by_one() {
+    let c = |g| code("before_after", "12, ?, 14", "", "13", Input::Integer, g);
+    assert_eq!(c("12"), Some("off_by_one"));
+    assert_eq!(c("14"), Some("off_by_one"));
+    // 11 and 15 are 2 away: "you are 1 away" would be false.
+    assert_ne!(c("11"), Some("off_by_one"));
+    assert_ne!(c("15"), Some("off_by_one"));
+}
+
+#[test]
+fn count_message_grammar_and_groups_hint() {
+    let msg = |expr: &str, ans: &str, g: &str| {
+        case("count_to_20", expr, "", ans, Input::Integer, false, g)
+            .unwrap_or_else(|| panic!("{expr} {g}"))
+            .message
+    };
+    let one = msg("★", "1", "2");
+    assert!(one.en.contains("There is 1 star, not 2."), "{}", one.en);
+    assert!(one.es.contains("Hay 1 estrella,"), "{}", one.es);
+    assert!(one.eu.contains("Izar 1 dago,"), "{}", one.eu);
+    assert!(one.ca.contains("Hi ha 1 estrella,"), "{}", one.ca);
+    assert!(one.gl.contains("Hai 1 estrela,"), "{}", one.gl);
+    let few = msg("★★★", "3", "4");
+    assert!(few.en.contains("There are 3 stars"), "{}", few.en);
+    for t in few.all() {
+        assert!(!t.contains('5'), "no groups of 5 with 3 stars: {t}");
+    }
+    let many = msg("★★★★★ ★★", "7", "8");
+    assert!(many.en.contains("There are 7 stars") && many.en.contains("groups of 5"));
+    for t in many.all() {
+        assert!(t.contains('5'), "{t}");
+    }
+}
+
+#[test]
+fn basque_place_message_starts_sentences_with_capitals() {
+    let d = case(
+        "place_value",
+        "47",
+        "How many tens does this number have?",
+        "4",
+        Input::Integer,
+        false,
+        "7",
+    )
+    .unwrap();
+    assert!(
+        d.message.eu.contains(". Hamarrekoen zifra 4 da."),
+        "{}",
+        d.message.eu
+    );
+}
+
+#[test]
+fn catalan_multiplication_carry_wording() {
+    // 47 × 3: 7 × 3 = 21, carry 2; without the carry 4 × 3 = 12 → 121.
+    let d = case(
+        "multiply_one_digit",
+        "47 × 3 = ?",
+        "",
+        "141",
+        Input::Integer,
+        false,
+        "121",
+    )
+    .unwrap();
+    assert_eq!(d.code, "forgot_carry");
+    assert!(d.message.ca.contains("te n’emportes 2"), "{}", d.message.ca);
+    assert!(!d.message.ca.contains("en portes"));
+}
+
+#[test]
+fn likelier_mistake_wins_and_no_odd_group_messages() {
+    // 4 × 2 answered 6: "you added" beats "2 × 3".
+    assert_eq!(
+        code("times_tables", "4 × 2 = ?", "", "8", Input::Integer, "6"),
+        Some("wrong_operation")
+    );
+    // 123 × 4 answered 488 (= 4 × 122): "one 4 too few" is no help, so not said.
+    assert_ne!(
+        code(
+            "multiply_one_digit",
+            "123 × 4 = ?",
+            "",
+            "492",
+            Input::Integer,
+            "488"
+        ),
+        Some("times_off_by_one")
+    );
+    // One group of 123 too few is still explained.
+    assert_eq!(
+        code(
+            "multiply_one_digit",
+            "123 × 4 = ?",
+            "",
+            "492",
+            Input::Integer,
+            "369"
+        ),
+        Some("times_off_by_one")
+    );
+}
+
+#[test]
+fn order_messages_show_the_correct_steps() {
+    let d = case(
+        "order_of_operations",
+        "3 + 4 × 2 = ?",
+        "",
+        "11",
+        Input::Integer,
+        false,
+        "14",
+    )
+    .unwrap();
+    assert_eq!(d.code, "left_to_right");
+    assert!(
+        d.message.en.contains("first 4 × 2 = 8, then 3 + 8 = 11"),
+        "{}",
+        d.message.en
+    );
+    assert!(d
+        .message
+        .es
+        .contains("primero 4 × 2 = 8, después 3 + 8 = 11"));
+    assert!(d.message.eu.contains("lehenik 4 × 2 = 8, gero 3 + 8 = 11"));
+    let d = case(
+        "order_of_operations",
+        "2 × (3 + 4) = ?",
+        "",
+        "14",
+        Input::Integer,
+        false,
+        "10",
+    )
+    .unwrap();
+    assert_eq!(d.code, "ignored_brackets");
+    assert!(
+        d.message.en.contains("first 3 + 4 = 7, then 2 × 7 = 14"),
+        "{}",
+        d.message.en
+    );
+    assert!(d
+        .message
+        .gl
+        .contains("primeiro 3 + 4 = 7, despois 2 × 7 = 14"));
+}
+
+#[test]
+fn worked_steps_follow_the_order_of_operations() {
+    let steps = |e: &str| eval::worked_steps(&eval::tokenize(e).unwrap()).unwrap().1;
+    assert_eq!(steps("3 − 6 ÷ 6"), ["6 ÷ 6 = 1", "3 − 1 = 2"]);
+    assert_eq!(
+        steps("3 + 4 × (6 − 1)"),
+        ["6 − 1 = 5", "4 × 5 = 20", "3 + 20 = 23"]
+    );
+    assert_eq!(steps("2^3 − √9"), ["2^3 = 8", "√9 = 3", "8 − 3 = 5"]);
+    assert_eq!(steps("5 − (−2) × 3"), ["−2 × 3 = −6", "5 − (−6) = 11"]);
+}
+
+#[test]
+fn wrong_base_matches_rounded_whole_number() {
+    // 100 € → 150 €: the change 50 € over the new price is 33.3…%.
+    let c = |g| {
+        code(
+            "percent_change",
+            "100 € → 150 €",
+            "",
+            "50",
+            Input::Integer,
+            g,
+        )
+    };
+    assert_eq!(c("33"), Some("wrong_base"));
+    assert_ne!(c("34"), Some("wrong_base"));
+    // 2/3 of 100 = 66.6…: rounded 67 and cut 66 both match.
+    let c = |g| {
+        code(
+            "percent_change",
+            "100 € → 300 €",
+            "",
+            "200",
+            Input::Integer,
+            g,
+        )
+    };
+    assert_eq!(c("67"), Some("wrong_base"));
+    assert_eq!(c("66"), Some("wrong_base"));
 }

@@ -264,6 +264,44 @@ mod tests {
         assert!(checked >= 60, "only {checked} lines verified");
     }
 
+    /// Proofreading fixes from QA (cycle 7, round 1) stay fixed.
+    #[test]
+    fn proofread_phrases_stay_fixed() {
+        let banned = [
+            (2, "Kentzea kentzea"),
+            (2, "10etik beherako"),
+            (2, "Behin batean"),
+            (2, "plus bat"),
+            (2, "ahoa dela"),
+            (3, "Això és!"),
+            (3, "en portes"),
+        ];
+        for ls in all() {
+            for t in all_texts(ls) {
+                for (lang, b) in banned {
+                    assert!(!t[lang].contains(b), "{}: {:?}", ls.key, t[lang]);
+                }
+                // Basque: two percentages in a row ("% 30 % 10 …") or a percentage followed
+                // straight by another number ("% 35 100etik") read badly.
+                let w: Vec<&str> = t[2].split_whitespace().collect();
+                for i in 0..w.len().saturating_sub(2) {
+                    let num = |s: &str| s.starts_with(|c: char| c.is_ascii_digit());
+                    // "% 40, 3/4" is a list, fine; "% 30 % 10" is not.
+                    let bare = w[i + 1].chars().all(|c| c.is_ascii_digit());
+                    if w[i] == "%" && bare {
+                        let next = w[i + 2];
+                        assert!(
+                            next != "%" && !num(next),
+                            "{}: awkward percentages in {:?}",
+                            ls.key,
+                            t[2]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn serializes_contract_shape() {
         let ls = find("add_within_100").unwrap();

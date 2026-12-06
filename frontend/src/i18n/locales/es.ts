@@ -176,7 +176,7 @@ const es: MessageSchema = {
     practise: "Practicar ahora",
     backToPractice: "Volver a las preguntas",
     autoIntro: "¡Habilidad nueva! Echa un vistazo a cómo se hace y luego practica.",
-    missing: "Esta lección aún no está lista. ¡Puedes practicar igualmente!",
+    notFound: "No hemos encontrado esta lección. Elige una habilidad en el mapa.",
   },
   review: {
     title: "Repasa tus errores",

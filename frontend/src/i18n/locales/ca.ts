@@ -176,7 +176,7 @@ const ca: MessageSchema = {
     practise: "Practica ara",
     backToPractice: "Torna a les preguntes",
     autoIntro: "Habilitat nova! Fes una ullada a com es fa i després practica.",
-    missing: "Aquesta lliçó encara no està a punt. Pots practicar igualment!",
+    notFound: "No hem trobat aquesta lliçó. Tria una habilitat al mapa.",
   },
   review: {
     title: "Repassa els teus errors",

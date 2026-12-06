@@ -232,6 +232,36 @@ pub(crate) fn wrong_op(did: Op, wrong: &str, sign: &str, right: &str) -> L10n {
     )
 }
 
+/// Worked steps in order: "first 6 ÷ 6 = 1, then 3 − 1 = 2".
+pub(crate) fn in_order(steps: &[String]) -> L10n {
+    let words: [(&str, &str); 5] = [
+        ("first", "then"),
+        ("primero", "después"),
+        ("lehenik", "gero"),
+        ("primer", "després"),
+        ("primeiro", "despois"),
+    ];
+    let mut out = words.map(|(first, then)| {
+        let mut s = String::new();
+        for (i, st) in steps.iter().enumerate() {
+            if i == 0 {
+                if steps.len() > 1 {
+                    s.push_str(first);
+                    s.push(' ');
+                }
+            } else {
+                s.push_str(", ");
+                s.push_str(then);
+                s.push(' ');
+            }
+            s.push_str(st);
+        }
+        s
+    });
+    let [en, es, eu, ca, gl] = std::mem::take(&mut out);
+    L10n::new(en, es, eu, ca, gl)
+}
+
 pub(crate) fn off_by_one(chain: &str) -> L10n {
     l5!(
         "Almost! You are 1 away. Count again carefully: {chain}.",

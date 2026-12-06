@@ -174,7 +174,7 @@ const en = {
     practise: "Practise now",
     backToPractice: "Back to the questions",
     autoIntro: "New skill! Take a quick look at how it works, then practise.",
-    missing: "This lesson isn't ready yet. You can practise anyway!",
+    notFound: "We couldn't find this lesson. Pick a skill on the map.",
   },
   review: {
     title: "Review your mistakes",

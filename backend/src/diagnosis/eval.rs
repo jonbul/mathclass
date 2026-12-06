@@ -146,6 +146,18 @@ struct Parser<'a> {
     t: &'a [Tok],
     i: usize,
     mode: Mode,
+    /// Each operation as it is worked out ("6 ÷ 6 = 1"), in evaluation order.
+    trace: Vec<String>,
+}
+
+/// Number for a worked step; a negative second operand goes in brackets.
+fn show(v: Ratio, second: bool) -> String {
+    let s = super::rs(v);
+    if second && v.num < 0 {
+        format!("({s})")
+    } else {
+        s
+    }
 }
 
 impl Parser<'_> {
@@ -163,14 +175,21 @@ impl Parser<'_> {
         }
     }
 
-    fn apply(op: char, a: Ratio, b: Ratio) -> Option<Ratio> {
-        match op {
-            '+' => add(a, b),
-            '-' => sub(a, b),
-            '*' => mul(a, b),
-            '/' => div(a, b),
-            _ => None,
-        }
+    fn apply(&mut self, op: char, a: Ratio, b: Ratio) -> Option<Ratio> {
+        let (r, sym) = match op {
+            '+' => (add(a, b)?, "+"),
+            '-' => (sub(a, b)?, "\u{2212}"),
+            '*' => (mul(a, b)?, "×"),
+            '/' => (div(a, b)?, "÷"),
+            _ => return None,
+        };
+        self.trace.push(format!(
+            "{} {sym} {} = {}",
+            show(a, false),
+            show(b, true),
+            show(r, false)
+        ));
+        Some(r)
     }
 
     /// Whole expression at the current bracket level.
@@ -179,14 +198,14 @@ impl Parser<'_> {
             let mut v = self.unary()?;
             while let Some(op) = self.eat_op(&['+', '-', '*', '/']) {
                 let b = self.unary()?;
-                v = Self::apply(op, v, b)?;
+                v = self.apply(op, v, b)?;
             }
             return Some(v);
         }
         let mut v = self.term()?;
         while let Some(op) = self.eat_op(&['+', '-']) {
             let b = self.term()?;
-            v = Self::apply(op, v, b)?;
+            v = self.apply(op, v, b)?;
         }
         Some(v)
     }
@@ -195,7 +214,7 @@ impl Parser<'_> {
         let mut v = self.unary()?;
         while let Some(op) = self.eat_op(&['*', '/']) {
             let b = self.unary()?;
-            v = Self::apply(op, v, b)?;
+            v = self.apply(op, v, b)?;
         }
         Some(v)
     }
@@ -211,7 +230,14 @@ impl Parser<'_> {
         let base = self.postfix()?;
         if self.eat_op(&['^']).is_some() {
             let e = self.unary()?;
-            return pow(base, e);
+            let r = pow(base, e)?;
+            self.trace.push(format!(
+                "{}^{} = {}",
+                show(base, true),
+                show(e, false),
+                show(r, false)
+            ));
+            return Some(r);
         }
         Some(base)
     }
@@ -250,7 +276,11 @@ impl Parser<'_> {
             }
             Tok::Sqrt => {
                 self.i += 1;
-                sqrt(self.atom()?)
+                let a = self.atom()?;
+                let r = sqrt(a)?;
+                self.trace
+                    .push(format!("√{} = {}", show(a, false), show(r, false)));
+                Some(r)
             }
             _ => None,
         }
@@ -270,9 +300,24 @@ pub fn eval_tokens(tokens: &[Tok], mode: Mode) -> Option<Ratio> {
     } else {
         tokens
     };
-    let mut p = Parser { t, i: 0, mode };
+    eval_traced(t, mode).map(|(v, _)| v)
+}
+
+fn eval_traced(t: &[Tok], mode: Mode) -> Option<(Ratio, Vec<String>)> {
+    let mut p = Parser {
+        t,
+        i: 0,
+        mode,
+        trace: Vec::new(),
+    };
     let v = p.expr()?;
-    (p.i == t.len()).then_some(v)
+    (p.i == t.len()).then_some((v, p.trace))
+}
+
+/// The correct value and every operation in the order it is worked out, e.g.
+/// `3 − 6 ÷ 6` → `["6 ÷ 6 = 1", "3 − 1 = 2"]`.
+pub fn worked_steps(tokens: &[Tok]) -> Option<(Ratio, Vec<String>)> {
+    eval_traced(tokens, Mode::Correct)
 }
 
 pub fn eval(s: &str) -> Option<Ratio> {

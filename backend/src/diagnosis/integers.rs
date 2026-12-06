@@ -2,7 +2,7 @@
 
 use super::eval::{self, Mode};
 use super::problem::{between_text, isqrt, ops_tokens, Problem};
-use super::{between_low, l5, n, off_by_one, par, rs, wrong_op, Cand, Given, Op};
+use super::{between_low, in_order, l5, n, off_by_one, par, rs, wrong_op, Cand, Given, Op};
 use crate::l10n::L10n;
 
 /// Sign rule explanation for x + y (y may be negative), ending with `chain`.
@@ -154,21 +154,23 @@ pub(super) fn candidates(p: &Problem, given: &Given, out: &mut Vec<Cand>) {
         }
         P::Ops(expr) => {
             let Some(t) = ops_tokens(expr) else { return };
-            let Some(ans) = eval::eval_tokens(&t, Mode::Correct) else {
+            let Some((ans, steps)) = eval::worked_steps(&t) else {
                 return;
             };
-            let full = format!("{expr} = {}", rs(ans));
+            let ans_s = rs(ans);
+            let order = in_order(&steps);
+            let (oen, oes, oeu, oca, ogl) = (order.en, order.es, order.eu, order.ca, order.gl);
             if let Some(v) = eval::eval_tokens(&t, Mode::LeftToRight) {
                 let g = rs(v);
                 out.push(Cand::num(
                     "left_to_right",
                     v,
                     l5!(
-                        "You worked from left to right ({g}). Follow the order: brackets, powers, × and ÷, then + and −: {full}.",
-                        "Has calculado de izquierda a derecha ({g}). Sigue el orden: paréntesis, potencias, × y ÷, y después + y −: {full}.",
-                        "Ezkerretik eskuinera kalkulatu duzu ({g}). Jarraitu ordena: parentesiak, berreketak, × eta ÷, eta gero + eta −: {full}.",
-                        "Has calculat d’esquerra a dreta ({g}). Segueix l’ordre: parèntesis, potències, × i ÷, i després + i −: {full}.",
-                        "Calculaches de esquerda a dereita ({g}). Segue a orde: parénteses, potencias, × e ÷, e despois + e −: {full}.",
+                        "You worked from left to right ({g}). Brackets and powers come first, then × and ÷, then + and −: {oen}. The answer is {ans_s}.",
+                        "Has calculado de izquierda a derecha ({g}). Primero van los paréntesis y las potencias, luego × y ÷, y al final + y −: {oes}. El resultado es {ans_s}.",
+                        "Ezkerretik eskuinera kalkulatu duzu ({g}). Lehenik parentesiak eta berreketak, gero × eta ÷, eta azkenik + eta −: {oeu}. Emaitza {ans_s} da.",
+                        "Has calculat d’esquerra a dreta ({g}). Primer van els parèntesis i les potències, després × i ÷, i al final + i −: {oca}. El resultat és {ans_s}.",
+                        "Calculaches de esquerda a dereita ({g}). Primeiro van as parénteses e as potencias, logo × e ÷, e ao final + e −: {ogl}. O resultado é {ans_s}.",
                     ),
                 ));
             }
@@ -178,11 +180,11 @@ pub(super) fn candidates(p: &Problem, given: &Given, out: &mut Vec<Cand>) {
                         "ignored_brackets",
                         v,
                         l5!(
-                            "Do the brackets first: they change the order. {full}.",
-                            "Primero los paréntesis: cambian el orden. {full}.",
-                            "Lehenik parentesiak: ordena aldatzen dute. {full}.",
-                            "Primer els parèntesis: canvien l’ordre. {full}.",
-                            "Primeiro as parénteses: cambian a orde. {full}.",
+                            "The brackets change the order, so work them out first: {oen}. The answer is {ans_s}.",
+                            "Los paréntesis cambian el orden; por eso se calculan primero: {oes}. El resultado es {ans_s}.",
+                            "Parentesiek ordena aldatzen dute; horregatik, lehenik kalkulatzen dira: {oeu}. Emaitza {ans_s} da.",
+                            "Els parèntesis canvien l’ordre; per això es calculen primer: {oca}. El resultat és {ans_s}.",
+                            "As parénteses cambian a orde; por iso calcúlanse primeiro: {ogl}. O resultado é {ans_s}.",
                         ),
                     ));
                 }

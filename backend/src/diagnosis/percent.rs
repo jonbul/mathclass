@@ -237,17 +237,22 @@ pub(super) fn candidates(p: &Problem, given: &Given, out: &mut Vec<Cand>) {
                     "{c} € é o que cambiou o prezo. Como porcentaxe do prezo inicial: {ratio}, é dicir, o {pgl}.",
                 ),
             ));
-            out.push(Cand::num(
-                "wrong_base",
-                q(c * 100, b),
-                l5!(
+            let wb_msg = l5!(
                     "Compare the change with the original price ({a} €), not the new one ({b} €): {ratio}, so {pen}.",
                     "Compara el cambio con el precio inicial ({a} €), no con el nuevo ({b} €): {ratio}, es decir, el {pes}.",
                     "Alderatu aldaketa hasierako prezioarekin ({a} €), ez berriarekin ({b} €): {ratio}; hau da, {peu}.",
                     "Compara el canvi amb el preu inicial ({a} €), no amb el nou ({b} €): {ratio}, és a dir, el {pca}.",
                     "Compara o cambio co prezo inicial ({a} €), non co novo ({b} €): {ratio}, é dicir, o {pgl}.",
-                ),
-            ));
+                );
+            // Divided by the new price: the exact value, or that value rounded / cut to a whole
+            // number (33 for 100/3).
+            let exact = q(c * 100, b);
+            out.push(Cand::num("wrong_base", exact, wb_msg.clone()));
+            if (c * 100) % b != 0 {
+                for w in [(c * 100) / b, (c * 200 + b) / (2 * b)] {
+                    out.push(Cand::int("wrong_base", w, wb_msg.clone()));
+                }
+            }
         }
         P::RatioSimplify(x, y) => {
             let (x, y) = (*x, *y);

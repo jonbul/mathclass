@@ -117,7 +117,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
         intro: [
             "Subtracting means taking away. To subtract across 10, go down to 10 first.",
             "Restar es quitar. Para restar pasando por el 10, baja primero hasta 10.",
-            "Kentzea kentzea da. 10etik beherako kenketetan, jaitsi lehenik 10era.",
+            "Kentzea zerbait kendu edo gutxitzea da. 10a zeharkatzen duten kenketetan, jaitsi lehenik 10era.",
             "Restar és treure. Per restar passant pel 10, baixa primer fins a 10.",
             "Restar é quitar. Para restar pasando polo 10, baixa primeiro ata 10.",
         ],
