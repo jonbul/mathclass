@@ -10,6 +10,9 @@ Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorize
 20-pending-outgoing limit; cancel a sent request instead of waiting). World exams (since cycle 11):
 `exam_not_needed` (409), `exam_in_progress` (409, extra fields `exam_id`, `world_key`),
 `exam_expired` (409), `exam_cooldown` (429, extra field `retry_at`) — see "World exams".
+Duels (since cycle 12): `not_friends` (403), `duel_skill_locked` (409, extra field `locked_for`),
+`duel_exists` (409, extra field `duel_id`), `duel_wrong_state` (409), `duel_expired` (409),
+`already_reacted` (409), `too_many_duels` (429, extra field `limit_for`) — see "Duels".
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
 carry extra fields next to `error`/`message` (documented per code); clients must ignore unknown
 fields.
@@ -52,8 +55,11 @@ Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", 
 {"id": 1, "username": "ana", "email": "a@b.c", "is_admin": false,
  "must_change_password": false, "locale": "eu", "xp": 120, "level": 2,
  "streak_days": 3, "show_on_leaderboard": true, "theme": "system",
- "created_at": "RFC3339", "incoming_friend_requests": 2}
+ "created_at": "RFC3339", "incoming_friend_requests": 2, "duels_waiting": 1}
 ```
+`duels_waiting` (since cycle 12): number of open duels waiting for the user to act (a challenge
+to answer, or a duel to play/resume; see `Duel.action` in "Duels") — for the Friends tab badge;
+present in every `{user}` response.
 `incoming_friend_requests` (since cycle 8): number of pending friend requests the user has
 received (for a nav badge); present in every `{user}` response (register, login, auth/me,
 change-password, PATCH /me).
@@ -172,8 +178,9 @@ Endpoints (all auth; `CurrentUser` rules as usual):
   Questions are like practice questions plus `skill_id` (which skill it tests). Errors, checked in
   this order: unknown world → 404 `not_found`; world 1 or previous world not reachable → 403
   `forbidden`; exam already passed or world already fully unlocked → 409 `exam_not_needed`; an exam
-  already running (any world) → 409 `exam_in_progress` with extra fields `"exam_id"` and
-  `"world_key"` of the running exam; cooldown → 429 `exam_cooldown` with extra field
+  already running (any world) → 409 `exam_in_progress` with extra fields `"exam_id"`,
+  `"world_key"` and (since cycle 12) `"expires_at"` (RFC3339) of the running exam — show its
+  remaining time; cooldown → 429 `exam_cooldown` with extra field
   `"retry_at": "RFC3339"`, e.g.
   `{"error": "exam_cooldown", "message": "you can retry this exam at …", "retry_at": "2026-12-07T10:15:00Z"}`.
 - `POST /api/exams/{exam_id}/answer` `{question_id, answer}` → same shape and validation as the
@@ -531,11 +538,14 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `mastery_world_1` … `mastery_world_8` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
 | `level_5`, `level_10`, `level_20` | `level` | `level` | reach level N [current level] |
 | `exam_passed` | `shortcut` | `exams` | (since cycle 11) pass any world's skip exam with 12/12 — title "Shortcut!" [exams passed, target 1] |
+| `first_duel` | `duel` | `duels` | (since cycle 12) play your first duel to the end (a `finished` duel in which you played) — title "Challenger" [duels played, target 1] |
+| `duel_wins_5`, `duel_wins_25` | `trophy` | `duels` | (since cycle 12) win N duels (forfeit wins count) — titles "Duelist", "Champion" [duels won] |
 
 Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`,
-`shortcut` (since cycle 11) (the frontend draws them; the same icon may appear with different
-numbers/colours). Categories: `sessions`, `streak`, `stars`, `worlds`, `mastery`, `level`, `exams`
-(since cycle 11). Exams never count for the session, star, world or mastery badges. New badges may be appended later;
+`shortcut` (since cycle 11), `duel`, `trophy` (since cycle 12) (the frontend draws them; the same
+icon may appear with different numbers/colours). Categories: `sessions`, `streak`, `stars`,
+`worlds`, `mastery`, `level`, `exams` (since cycle 11), `duels` (since cycle 12). Exams and duels
+never count for the session, star, world or mastery badges. New badges may be appended later;
 clients must tolerate unknown keys/icons/categories.
 
 ## Leaderboards
@@ -623,11 +633,189 @@ Endpoints:
   (case-insensitive).
 - `DELETE /api/friends/{username}` → 204: removes the friendship for both sides (case-insensitive
   username). Not friends or unknown user → 404 `not_found`. Either side may remove; the other side
-  is not notified. You can send a new request afterwards.
+  is not notified. You can send a new request afterwards. Since cycle 12 it also cancels every
+  open duel between the two (`end_reason: "unfriended"`).
 
 Concurrency: requests are unique per pair of users (in either direction) and the two user rows are
 locked while a request is created, so crossed requests sent at the same time always end in exactly
 one friendship.
+
+## Duels (since cycle 12)
+A friend challenges a friend on one skill: both answer the **same 10 questions**, each at their own
+time (asynchronous). **No chat or free text**: a duel carries no message; after it the players can
+only send one predefined reaction each. Duels are visible only to their two players (there is no
+admin view). Admin accounts can duel their friends like anyone (as in the friends leaderboard).
+Duels give **no XP, no stars, no best times**, never count for the streak, `last_active_date`,
+`sessions_played`, the leaderboards or the session/star/world/mastery badges. Only the duel badges
+(see "Badges") and the duel stats below change. All endpoints require auth (`CurrentUser`: 401 /
+403 `password_change_required` as usual). Users are named by `username` (no ids, no emails).
+
+Rules:
+- **Only between friends.** The skill must be **unlocked for both** players (same unlock rule as
+  the curriculum, including worlds opened by exam).
+- The 10 questions are generated **once** when the duel is created (same generators as a practice
+  session of that skill, easiest first) and stored: both players get exactly the same questions in
+  the same order. Same answer checker, tolerance and figures as practice. **No lesson, explanation
+  or diagnosis during play** (`explanation` / `diagnosis` are `null` in answer responses); the
+  review shows them once the viewer's play is over.
+- Each player has one **play**: `start` begins it (the clock starts), `finish` ends it. A play
+  lasts at most **30 minutes** (and never past the duel's `expires_at`): after its `deadline`
+  answers are refused (409 `duel_expired`) and the play is closed automatically with the answers
+  given (unanswered = wrong, time = until the deadline). A started play always counts as played.
+- **Score** = correct answers. Higher score wins; equal score → the **shorter total time**
+  (`duration_ms`, server clock, `finish − start`) wins; same score and same time → **draw**.
+- **Lifecycle**: `pending` (the friend has not accepted yet) → `active` (accepted) → `finished`.
+  - The challenger may play right away (while `pending`); the challenged friend plays after
+    accepting.
+  - The challenged friend may **decline** (`pending` → `declined`); the challenger may **cancel**
+    while `pending` (→ `cancelled`).
+  - `pending` expires **48 h** after creation (→ `expired`, no result, even if the challenger
+    already played).
+  - `active` lasts **72 h** after acceptance. When both have played the duel is `finished` at
+    once. At the end of the 72 h: whoever did not play **loses by forfeit** (`finished`,
+    `forfeit: true`); if neither played → `expired`, no result.
+  - **Unfriending** cancels every open (`pending`/`active`) duel between the two
+    (→ `cancelled`, `end_reason: "unfriended"`, no result).
+  - Expired/forfeited duels are closed automatically the next time either player loads or acts
+    on a duel (or loads their user).
+- **Limits**: at most **5 open** (`pending` + `active`) duels per user, counting both sides
+  (429 `too_many_duels`, for the caller or for the friend); at most **one open duel per pair of
+  friends**, whoever challenged (409 `duel_exists`).
+- **Result privacy**: the friend's score, time, outcome, reactions and question-by-question
+  ✓/✗ are shown **only once the duel is `finished`** — i.e. after both played (or after a
+  forfeit). While you have not played, you only see whether your friend has already played
+  (`friend.state`), never their numbers; after you played you see "waiting for <friend>" until
+  they finish.
+- **Reactions**: once the duel is `finished`, each player may send **one** reaction from a fixed
+  set (no text, cannot be changed): `well_played` (👏 "Well played"), `rematch` (🔥 "Rematch?"),
+  `good_game` (🤝 "Good game"). Anything else → 400 `validation_error`; a second one → 409
+  `already_reacted`. The frontend owns the emoji/labels (5 languages).
+- **Rematch**: one call creates a new duel on the same skill with the caller as challenger (all
+  creation rules apply). Allowed from a `finished` duel only.
+
+`Duel`:
+```json
+{"id": "uuid", "status": "pending" | "active" | "finished" | "declined" | "cancelled" | "expired",
+ "role": "challenger" | "challenged",
+ "friend": {"username": "bob", "level": 3},
+ "skill": {"id": 8, "key": "add_within_100", "world_key": "addition_subtraction",
+           "title": L10n},
+ "total": 10,
+ "created_at": "RFC3339", "accepted_at": "RFC3339" | null,
+ "expires_at": "RFC3339" | null, "ended_at": "RFC3339" | null,
+ "action": "respond" | "play" | "resume" | "wait" | "none",
+ "me": DuelSide, "friend_side": DuelSide,
+ "outcome": "win" | "loss" | "draw" | null, "forfeit": false,
+ "end_reason": null | "played" | "forfeit" | "declined" | "cancelled" | "unfriended" | "expired",
+ "reactions": {"me": "well_played" | "rematch" | "good_game" | null,
+               "friend": "well_played" | "rematch" | "good_game" | null},
+ "rematch_of": "uuid" | null}
+```
+`DuelSide = {"state": "not_started" | "playing" | "finished", "correct_count": 7 | null,
+"duration_ms": 95000 | null, "deadline": "RFC3339" | null}`
+
+- `role`: the caller's side; `friend`: the other player (stored capitalization, current level).
+- `expires_at`: end of the current phase (`pending`: created + 48 h; `active`: accepted + 72 h);
+  `null` once closed. `ended_at`: when it closed, `null` while open.
+- `action` (for the caller): `respond` = a `pending` challenge sent to you (accept/decline);
+  `play` = you can start your play; `resume` = your play is running; `wait` = you played, waiting
+  for your friend (or, as challenger, for them to accept); `none` = closed. `respond`, `play` and
+  `resume` count in `User.duels_waiting` / `waiting`.
+- `me`: your own play. `correct_count`/`duration_ms` are set once your play is finished;
+  `deadline` while it is running (else `null`).
+- `friend_side`: the friend's play. `state` is always given (so "waiting for bob" can be shown);
+  `correct_count` and `duration_ms` are `null` unless `status == "finished"` and they played;
+  `deadline` is always `null`.
+- `outcome`, `reactions.friend`: `null` unless `status == "finished"` (`reactions.me` is always
+  yours). `forfeit`: `true` when finished because one player did not play in time.
+- `end_reason`: `null` while open; `played` (both played), `forfeit`, `declined`, `cancelled`
+  (by the challenger), `unfriended`, `expired`.
+
+`DuelStats`:
+```json
+{"wins": 4, "losses": 2, "draws": 1, "played": 7,
+ "head_to_head": [{"username": "bob", "wins": 3, "losses": 1, "draws": 0}]}
+```
+Counts over `finished` duels (forfeits included; a forfeit loss counts as a loss). `played` =
+wins + losses + draws. `head_to_head`: one entry per **current friend** with at least one finished
+duel, sorted by username (case-insensitive).
+
+Endpoints:
+- `GET /api/duels/skills?friend=<username>` → skills you can duel this friend on (unlocked for
+  both), curriculum order:
+  `{"friend": "bob", "skills": [{"id": 8, "key": "add_within_100", "world_key":
+  "addition_subtraction", "title": L10n}]}` (may be empty). `friend` missing/invalid → 400
+  `validation_error`; unknown user → 404 `not_found`; yourself → 400 `validation_error`; not a
+  friend → 403 `not_friends`.
+- `POST /api/duels` `{"friend": "Bob", "skill_id": 8}` → **201** `{"duel": Duel}`. `friend` is
+  trimmed and must look like a username, `skill_id` an integer (else 400 `validation_error`).
+  Errors, checked in this order: unknown user → 404 `not_found`; yourself → 400
+  `validation_error`; not friends → 403 `not_friends`; unknown skill → 404 `not_found`; skill
+  locked → 409 `duel_skill_locked` with extra field `"locked_for": "you" | "friend" | "both"`
+  (nothing else is revealed); an open duel with this friend already exists → 409 `duel_exists`
+  with extra field `"duel_id"`; 5 open duels already → 429 `too_many_duels` with extra field
+  `"limit_for": "you" | "friend"`.
+- `GET /api/duels` →
+  `{"duels": [Duel], "stats": DuelStats, "waiting": 2}` — every open duel of the caller plus the
+  50 most recently closed ones, newest first (`created_at`, then id); `waiting` = same number as
+  `User.duels_waiting`.
+- `GET /api/duels/{id}` → `{"duel": Duel}`.
+- `POST /api/duels/{id}/accept` (challenged only, `pending`) → `{"duel": Duel}` (`active`).
+- `POST /api/duels/{id}/decline` (challenged only, `pending`) → `{"duel": Duel}` (`declined`).
+- `POST /api/duels/{id}/cancel` (challenger only, `pending`) → `{"duel": Duel}` (`cancelled`).
+- `POST /api/duels/{id}/start` (no body) → starts your play (idempotent: while it is running it
+  returns the same questions and deadline; use the review to see what you already answered):
+```json
+{"duel_id": "uuid", "total": 10, "started_at": "RFC3339", "deadline": "RFC3339",
+ "questions": [{"id": "uuid", "index": 0, "kind": "numeric" | "choice", "input": "integer",
+   "prompt": L10n, "expression": "47 + 38 = ?", "choices": null, "figure": Figure | null}]}
+```
+  (practice question shape). Allowed for the challenger while `pending` or `active`, for the
+  challenged player while `active`; else 409 `duel_wrong_state` (also when your play is already
+  finished).
+- `POST /api/duels/{id}/answer` `{question_id, answer}` → same shape and validation as the
+  practice answer, with `explanation` and `diagnosis` **always `null`**:
+  `{"correct": false, "correct_answer": "85", "explanation": null, "diagnosis": null,
+   "answered": 3, "correct_count": 2}`. Play not started or already finished → 409
+  `duel_wrong_state`; past the play `deadline` → 409 `duel_expired`; unknown/malformed question
+  id → 404 `not_found`; question already answered → 400 `validation_error`.
+- `POST /api/duels/{id}/finish` (no body) → ends your play:
+```json
+{"duel": Duel, "correct_count": 8, "total": 10, "duration_ms": 95000, "expired": false,
+ "new_badges": [Badge]}
+```
+  Unanswered questions count as wrong. `expired`: finished after the deadline (time capped at
+  it). No `stars`, `xp_gained`, `level`, `streak_days` or `new_record`. If your friend already
+  played, `duel` is now `finished` with the outcome. `new_badges`: duel badges just earned by
+  you (usually `[]`). Play not started or already finished → 409 `duel_wrong_state`.
+- `GET /api/duels/{id}/review` → your questions:
+```json
+{"duel_id": "uuid", "finished": true, "total": 10, "answered": 10, "correct_count": 8,
+ "questions": [ReviewQuestion + {"friend_correct": true | false | null}]}
+```
+  `finished` = your play is over (or the duel is closed). While your play is running it behaves
+  like a running exam review (answered questions show `your_answer`/`correct`/`correct_answer`,
+  unanswered ones `correct_answer: null`; `explanation`/`diagnosis` `null` for all). Afterwards
+  everything is shown with diagnoses. `friend_correct`: your friend's ✓/✗ for that question, only
+  when `status == "finished"` (else `null`; also `null` for a question they left unanswered, and
+  their answers themselves are never sent). Before your play has started on an open duel → 409
+  `duel_wrong_state` (the questions are not revealed before the clock starts).
+- `POST /api/duels/{id}/reaction` `{"reaction": "well_played" | "rematch" | "good_game"}` →
+  `{"duel": Duel}`. Not `finished` → 409 `duel_wrong_state`; already reacted → 409
+  `already_reacted`; anything else in `reaction` → 400 `validation_error`.
+- `POST /api/duels/{id}/rematch` (no body) → **201** `{"duel": Duel}` (new duel, same skill,
+  caller = challenger, `rematch_of` = this duel). Not `finished` → 409 `duel_wrong_state`; then
+  the same errors as `POST /api/duels` (`not_friends`, `duel_skill_locked`, `duel_exists`,
+  `too_many_duels`).
+
+For every `{id}` endpoint: unknown/malformed id or a duel the caller is not part of → 404
+`not_found`; the wrong side (e.g. the challenger accepting) → 403 `forbidden`; wrong status → 409
+`duel_wrong_state`.
+
+Concurrency: creating a duel locks both user rows (id order) and a unique index allows one open
+duel per pair, so two crossed challenges end in exactly one duel (the other gets `duel_exists`).
+Actions on a duel lock its row; unfriending locks both users and cancels the pair's open duels in
+the same transaction.
 
 ## Suggestions
 Private feedback from a user to the admins (not chat: never visible to other users).

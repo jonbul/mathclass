@@ -32,6 +32,10 @@ pub enum Metric {
     Level,
     /// World skip exams passed (worlds unlocked by exam).
     ExamsPassed,
+    /// Finished duels the user played in.
+    DuelsPlayed,
+    /// Duels won (forfeit wins included).
+    DuelWins,
 }
 
 #[derive(Debug)]
@@ -61,6 +65,10 @@ pub struct Facts {
     pub world_mastered: Vec<i64>,
     /// Worlds unlocked by a passed skip exam.
     pub exams_passed: i64,
+    /// Finished duels the user played in (`first_duel`).
+    pub duels_played: i64,
+    /// Duels won (`duel_wins_<n>`).
+    pub duel_wins: i64,
 }
 
 impl Facts {
@@ -81,6 +89,8 @@ impl Facts {
             Metric::WorldMastered(i) => self.world_mastered.get(i).copied().unwrap_or(0),
             Metric::Level => self.level,
             Metric::ExamsPassed => self.exams_passed,
+            Metric::DuelsPlayed => self.duels_played,
+            Metric::DuelWins => self.duel_wins,
         }
     }
 
@@ -419,6 +429,54 @@ fn build_catalogue() -> Vec<BadgeDef> {
             "Aproba o exame dun mundo cunha nota perfecta (12/12).",
         ),
     ));
+    v.push(def(
+        "first_duel",
+        "duel",
+        "duels",
+        Metric::DuelsPlayed,
+        1,
+        L10n::new(
+            "Challenger",
+            "Retador",
+            "Erronkalaria",
+            "Desafiador",
+            "Retador",
+        ),
+        L10n::new(
+            "Play your first duel against a friend to the end.",
+            "Juega tu primer duelo contra un amigo hasta el final.",
+            "Jokatu zure lehen dueloa lagun baten aurka amaiera arte.",
+            "Juga el teu primer duel contra un amic fins al final.",
+            "Xoga o teu primeiro duelo contra un amigo ata o final.",
+        ),
+    ));
+    for (n, en, es, eu, ca, gl) in [
+        (
+            5i64,
+            "Duelist",
+            "Duelista",
+            "Duelaria",
+            "Duel·lista",
+            "Duelista",
+        ),
+        (25, "Champion", "Campeón", "Txapelduna", "Campió", "Campión"),
+    ] {
+        v.push(def(
+            format!("duel_wins_{n}"),
+            "trophy",
+            "duels",
+            Metric::DuelWins,
+            n,
+            L10n::new(en, es, eu, ca, gl),
+            t(
+                format!("Win {n} duels against your friends."),
+                format!("Gana {n} duelos contra tus amigos."),
+                format!("Irabazi {n} duelo zure lagunen aurka."),
+                format!("Guanya {n} duels contra els teus amics."),
+                format!("Gaña {n} duelos contra os teus amigos."),
+            ),
+        ));
+    }
     v
 }
 
@@ -478,6 +536,16 @@ const WORLD_FACTS_SQL: &str = "SELECT w.key,
 /// Worlds unlocked by a passed skip exam (`exam_passed`).
 const EXAMS_PASSED_SQL: &str = "SELECT COUNT(*) FROM world_unlocks WHERE user_id = $1";
 
+/// Finished duels the user played in, and duels won (forfeit wins count).
+const DUEL_FACTS_SQL: &str = "SELECT
+       COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM duel_plays p
+                                      WHERE p.duel_id = d.id AND p.user_id = $1
+                                        AND p.finished_at IS NOT NULL)),
+       COUNT(*) FILTER (WHERE (d.result = 'challenger' AND d.challenger_id = $1)
+                           OR (d.result = 'challenged' AND d.challenged_id = $1))
+     FROM duels d
+     WHERE d.status = 'finished' AND (d.challenger_id = $1 OR d.challenged_id = $1)";
+
 /// Idempotent insert: existing (user, badge) rows are left untouched (date kept).
 const AWARD_SQL: &str = "INSERT INTO user_badges (user_id, badge_key)
      SELECT $1, k FROM UNNEST($2::TEXT[]) AS k
@@ -519,6 +587,10 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         .bind(user_id)
         .fetch_one(&mut *conn)
         .await?;
+    let (duels_played, duel_wins): (i64, i64) = sqlx::query_as(DUEL_FACTS_SQL)
+        .bind(user_id)
+        .fetch_one(&mut *conn)
+        .await?;
     let world = |key: &str| worlds.iter().find(|w| w.0 == key);
     let today = Utc::now().date_naive();
     Ok(Facts {
@@ -538,6 +610,8 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
             .map(|w| world(w.key).map_or(0, |r| r.2))
             .collect(),
         exams_passed,
+        duels_played,
+        duel_wins,
     })
 }
 
@@ -650,14 +724,15 @@ mod tests {
         ] {
             assert!(keys.contains(&k), "{k}");
         }
-        assert_eq!(c.len(), 15 + 2 * WORLDS.len());
+        assert_eq!(c.len(), 18 + 2 * WORLDS.len());
         let unique: HashSet<&str> = keys.iter().copied().collect();
         assert_eq!(unique.len(), keys.len());
         let icons = [
             "play", "target", "sessions", "flame", "star", "globe", "crown", "level", "shortcut",
+            "duel", "trophy",
         ];
         let cats = [
-            "sessions", "streak", "stars", "worlds", "mastery", "level", "exams",
+            "sessions", "streak", "stars", "worlds", "mastery", "level", "exams", "duels",
         ];
         for d in c {
             assert!(icons.contains(&d.icon), "{}", d.key);
@@ -705,6 +780,61 @@ mod tests {
         let already = HashSet::from(["exam_passed".to_string()]);
         assert!(missing_badges(&g, &already).is_empty());
         assert!(EXAMS_PASSED_SQL.contains("FROM world_unlocks WHERE user_id = $1"));
+    }
+
+    #[test]
+    fn duel_badges() {
+        let first = find("first_duel").unwrap();
+        assert_eq!(
+            (first.icon, first.category, first.target),
+            ("duel", "duels", 1)
+        );
+        assert_eq!(first.title.en, "Challenger");
+        let d5 = find("duel_wins_5").unwrap();
+        assert_eq!((d5.icon, d5.category, d5.target), ("trophy", "duels", 5));
+        assert_eq!(d5.title.en, "Duelist");
+        let d25 = find("duel_wins_25").unwrap();
+        assert_eq!((d25.target, d25.title.en.as_str()), (25, "Champion"));
+        // Catalogue order: duel badges come last, in this order.
+        let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
+        assert_eq!(
+            &keys[keys.len() - 3..],
+            ["first_duel", "duel_wins_5", "duel_wins_25"]
+        );
+        // Practice and exams never give duel badges ...
+        let mut f = facts();
+        f.sessions_played = 300;
+        f.perfect_sessions = 5;
+        f.exams_passed = 3;
+        assert!(!earned_keys(&f).iter().any(|k| k.contains("duel")));
+        // ... and duels never give practice badges.
+        let mut g = facts();
+        g.duels_played = 30;
+        g.duel_wins = 25;
+        assert_eq!(
+            earned_keys(&g),
+            ["first_duel", "duel_wins_5", "duel_wins_25"].map(String::from)
+        );
+        let mut h = facts();
+        h.duels_played = 1;
+        assert_eq!(earned_keys(&h), ["first_duel".to_string()]);
+        h.duel_wins = 4;
+        assert_eq!(
+            d5.progress(&h),
+            Progress {
+                current: 4,
+                target: 5
+            }
+        );
+        h.duel_wins = 5;
+        assert!(d5.is_earned(&h) && !d25.is_earned(&h));
+        let sql = DUEL_FACTS_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(sql.contains("d.status = 'finished'"), "{sql}");
+        assert!(sql.contains("p.finished_at IS NOT NULL"), "{sql}");
+        assert!(sql.contains("d.result = 'challenger' AND d.challenger_id = $1"));
     }
 
     #[test]

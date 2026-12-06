@@ -175,6 +175,7 @@ pub(crate) fn start_error(s: &ExamStatus) -> Option<AppError> {
             Some(a) => AppError::ExamInProgress {
                 exam_id: a.exam_id.to_string(),
                 world_key: a.world_key.clone(),
+                expires_at: a.expires_at.clone(),
             },
             None => AppError::Internal(anyhow::anyhow!("exam in progress without exam")),
         },
@@ -777,6 +778,13 @@ mod tests {
         let s = statuses(&progress(&[], &[2]), std::slice::from_ref(&active));
         let e = start_error(&s[2]).unwrap();
         assert_eq!(e.code(), "exam_in_progress");
+        // Cycle 12 leftover: the conflict carries the running exam's expiry.
+        match &e {
+            AppError::ExamInProgress { expires_at, .. } => {
+                assert_eq!(expires_at, "2026-12-06T10:10:00Z")
+            }
+            other => panic!("{other:?}"),
+        }
         let v = e.into_response();
         assert_eq!(v.status(), StatusCode::CONFLICT);
         let s = statuses(&UserProgress::default(), &[active]);

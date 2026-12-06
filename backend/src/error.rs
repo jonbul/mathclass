@@ -45,15 +45,40 @@ pub enum AppError {
     /// 409: the world is already unlocked (exam passed or every skill open).
     #[error("{0}")]
     ExamNotNeeded(String),
-    /// 409: another exam is running (extra fields `exam_id`, `world_key`).
+    /// 409: another exam is running (extra fields `exam_id`, `world_key`, `expires_at`).
     #[error("an exam is already in progress")]
-    ExamInProgress { exam_id: String, world_key: String },
+    ExamInProgress {
+        exam_id: String,
+        world_key: String,
+        expires_at: String,
+    },
     /// 409: the exam's 30 minutes are over.
     #[error("this exam has expired")]
     ExamExpired,
     /// 429: a failed exam of this world is cooling down (extra field `retry_at`).
     #[error("you can retry this exam at {retry_at}")]
     ExamCooldown { retry_at: String },
+    /// 403: duels are only between friends.
+    #[error("you can only duel your friends")]
+    NotFriends,
+    /// 409: the skill is not unlocked for one of the players (extra field `locked_for`).
+    #[error("this skill is not unlocked for both players")]
+    DuelSkillLocked { locked_for: String },
+    /// 409: the pair already has an open duel (extra field `duel_id`).
+    #[error("you already have an open duel with this friend")]
+    DuelExists { duel_id: String },
+    /// 409: the duel (or the caller's play) is not in a state that allows this.
+    #[error("{0}")]
+    DuelWrongState(String),
+    /// 409: the play's time is over.
+    #[error("your time for this duel is over")]
+    DuelExpired,
+    /// 409: one reaction per player.
+    #[error("you already reacted to this duel")]
+    AlreadyReacted,
+    /// 429: 5 open duels (extra field `limit_for`: `you` | `friend`).
+    #[error("too many open duels; finish one first")]
+    TooManyDuels { limit_for: String },
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -92,6 +117,13 @@ impl AppError {
             Self::ExamInProgress { .. } => "exam_in_progress",
             Self::ExamExpired => "exam_expired",
             Self::ExamCooldown { .. } => "exam_cooldown",
+            Self::NotFriends => "not_friends",
+            Self::DuelSkillLocked { .. } => "duel_skill_locked",
+            Self::DuelExists { .. } => "duel_exists",
+            Self::DuelWrongState(_) => "duel_wrong_state",
+            Self::DuelExpired => "duel_expired",
+            Self::AlreadyReacted => "already_reacted",
+            Self::TooManyDuels { .. } => "too_many_duels",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -102,7 +134,9 @@ impl AppError {
         match self {
             Self::Validation(_) | Self::CannotFriendSelf => StatusCode::BAD_REQUEST,
             Self::InvalidCredentials | Self::Unauthorized => StatusCode::UNAUTHORIZED,
-            Self::PasswordChangeRequired | Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::PasswordChangeRequired | Self::Forbidden(_) | Self::NotFriends => {
+                StatusCode::FORBIDDEN
+            }
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::EmailTaken
             | Self::UsernameTaken
@@ -110,11 +144,17 @@ impl AppError {
             | Self::RequestPending
             | Self::ExamNotNeeded(_)
             | Self::ExamInProgress { .. }
-            | Self::ExamExpired => StatusCode::CONFLICT,
+            | Self::ExamExpired
+            | Self::DuelSkillLocked { .. }
+            | Self::DuelExists { .. }
+            | Self::DuelWrongState(_)
+            | Self::DuelExpired
+            | Self::AlreadyReacted => StatusCode::CONFLICT,
             Self::RateLimited
             | Self::TooManyRequests(_)
             | Self::TooManyPending(_)
-            | Self::ExamCooldown { .. } => StatusCode::TOO_MANY_REQUESTS,
+            | Self::ExamCooldown { .. }
+            | Self::TooManyDuels { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -135,11 +175,19 @@ impl IntoResponse for AppError {
         }
         let mut body = json!({ "error": self.code(), "message": self.to_string() });
         match &self {
-            Self::ExamInProgress { exam_id, world_key } => {
+            Self::ExamInProgress {
+                exam_id,
+                world_key,
+                expires_at,
+            } => {
                 body["exam_id"] = json!(exam_id);
                 body["world_key"] = json!(world_key);
+                body["expires_at"] = json!(expires_at);
             }
             Self::ExamCooldown { retry_at } => body["retry_at"] = json!(retry_at),
+            Self::DuelSkillLocked { locked_for } => body["locked_for"] = json!(locked_for),
+            Self::DuelExists { duel_id } => body["duel_id"] = json!(duel_id),
+            Self::TooManyDuels { limit_for } => body["limit_for"] = json!(limit_for),
             _ => {}
         }
         (self.status(), Json(body)).into_response()
@@ -396,10 +444,13 @@ mod tests {
         let res = AppError::ExamInProgress {
             exam_id: "abc".into(),
             world_key: "geometry".into(),
+            expires_at: "2026-12-06T10:30:00Z".into(),
         }
         .into_response();
         assert_eq!(res.status(), StatusCode::CONFLICT);
         let v = body_json(res).await;
+        // Cycle 12 leftover: the remaining time of the running exam can be shown.
+        assert_eq!(v["expires_at"], "2026-12-06T10:30:00Z");
         assert_eq!(
             (
                 v["error"].as_str(),
@@ -414,6 +465,80 @@ mod tests {
         let res = AppError::ExamNotNeeded("already unlocked".into()).into_response();
         assert_eq!(res.status(), StatusCode::CONFLICT);
         assert_eq!(body_json(res).await["error"], "exam_not_needed");
+    }
+
+    #[tokio::test]
+    async fn duel_errors_match_the_contract() {
+        type Case = (
+            AppError,
+            StatusCode,
+            &'static str,
+            Option<(&'static str, &'static str)>,
+        );
+        let cases: Vec<Case> = vec![
+            (
+                AppError::NotFriends,
+                StatusCode::FORBIDDEN,
+                "not_friends",
+                None,
+            ),
+            (
+                AppError::DuelSkillLocked {
+                    locked_for: "friend".into(),
+                },
+                StatusCode::CONFLICT,
+                "duel_skill_locked",
+                Some(("locked_for", "friend")),
+            ),
+            (
+                AppError::DuelExists {
+                    duel_id: "d1".into(),
+                },
+                StatusCode::CONFLICT,
+                "duel_exists",
+                Some(("duel_id", "d1")),
+            ),
+            (
+                AppError::DuelWrongState("over".into()),
+                StatusCode::CONFLICT,
+                "duel_wrong_state",
+                None,
+            ),
+            (
+                AppError::DuelExpired,
+                StatusCode::CONFLICT,
+                "duel_expired",
+                None,
+            ),
+            (
+                AppError::AlreadyReacted,
+                StatusCode::CONFLICT,
+                "already_reacted",
+                None,
+            ),
+            (
+                AppError::TooManyDuels {
+                    limit_for: "you".into(),
+                },
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_duels",
+                Some(("limit_for", "you")),
+            ),
+        ];
+        for (e, status, code, extra) in cases {
+            let res = e.into_response();
+            assert_eq!(res.status(), status, "{code}");
+            let v = body_json(res).await;
+            assert_eq!(v["error"], code);
+            assert!(v["message"].is_string());
+            match extra {
+                Some((k, val)) => {
+                    assert_eq!(v[k], val, "{code}");
+                    assert_eq!(v.as_object().unwrap().len(), 3, "{code}");
+                }
+                None => assert_eq!(v.as_object().unwrap().len(), 2, "{code}"),
+            }
+        }
     }
 
     #[tokio::test]

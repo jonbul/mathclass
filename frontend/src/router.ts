@@ -56,6 +56,14 @@ export const router = createRouter({
       meta: { auth: true },
     },
     { path: '/friends', name: 'friends', component: () => import('@/views/FriendsView.vue'), meta: { auth: true } },
+    { path: '/duels', name: 'duels', component: () => import('@/views/DuelsView.vue'), meta: { auth: true } },
+    {
+      path: '/duels/:id([0-9a-fA-F-]{1,64})',
+      name: 'duel',
+      component: () => import('@/views/DuelView.vue'),
+      meta: { auth: true },
+      props: (r) => ({ id: String(r.params.id) }),
+    },
     {
       path: '/suggestions',
       name: 'suggestions',

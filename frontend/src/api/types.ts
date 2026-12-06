@@ -29,6 +29,13 @@ export type ErrorCode =
   | 'exam_in_progress' // cycle 11: another exam is running (409, + exam_id, world_key)
   | 'exam_expired' // cycle 11: answer after expires_at (409)
   | 'exam_cooldown' // cycle 11: 24 h after a failed exam (429, + retry_at)
+  | 'not_friends' // cycle 12: duels only between friends (403)
+  | 'duel_skill_locked' // cycle 12: skill not open for both (409, + locked_for)
+  | 'duel_exists' // cycle 12: one open duel per pair (409, + duel_id)
+  | 'duel_wrong_state' // cycle 12: action not allowed in this duel state (409)
+  | 'duel_expired' // cycle 12: answer past the play deadline (409)
+  | 'already_reacted' // cycle 12: one reaction per player (409)
+  | 'too_many_duels' // cycle 12: 5 open duels (429, + limit_for)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -48,6 +55,8 @@ export interface User {
   incoming_friend_requests?: number
   /** Colour theme (cycle 9, default `system`). Older APIs omit it. */
   theme?: ThemePref
+  /** Open duels waiting for the user to act (cycle 12, for the nav badge). Older APIs omit it. */
+  duels_waiting?: number
 }
 
 export interface Health {
@@ -460,3 +469,97 @@ export interface ClaudeStatus {
 }
 
 export type ControlAction = 'stop_after_current' | 'resume'
+
+// ---- Friend duels (cycle 12, docs/API.md "Duels"). No free text between users: only enums. ----
+export type DuelStatus = 'pending' | 'active' | 'finished' | 'declined' | 'cancelled' | 'expired'
+export type DuelAction = 'respond' | 'play' | 'resume' | 'wait' | 'none'
+export type DuelOutcome = 'win' | 'loss' | 'draw'
+export type DuelEndReason = 'played' | 'forfeit' | 'declined' | 'cancelled' | 'unfriended' | 'expired'
+export type DuelReaction = 'well_played' | 'rematch' | 'good_game'
+
+export interface DuelSide {
+  state: 'not_started' | 'playing' | 'finished'
+  correct_count: number | null
+  duration_ms: number | null
+  deadline: string | null
+}
+
+export interface DuelSkill {
+  id: number
+  key: string
+  world_key: string
+  title: L10n
+}
+
+export interface Duel {
+  id: string
+  status: DuelStatus
+  role: 'challenger' | 'challenged'
+  friend: { username: string; level: number }
+  skill: DuelSkill
+  total: number
+  created_at: string
+  accepted_at: string | null
+  expires_at: string | null
+  ended_at: string | null
+  action: DuelAction
+  me: DuelSide
+  friend_side: DuelSide
+  outcome: DuelOutcome | null
+  forfeit: boolean
+  end_reason: DuelEndReason | null
+  reactions: { me: DuelReaction | null; friend: DuelReaction | null }
+  rematch_of: string | null
+}
+
+export interface DuelHeadToHead {
+  username: string
+  wins: number
+  losses: number
+  draws: number
+}
+
+export interface DuelStats {
+  wins: number
+  losses: number
+  draws: number
+  played: number
+  head_to_head: DuelHeadToHead[]
+}
+
+export interface DuelList {
+  duels: Duel[]
+  stats: DuelStats
+  waiting: number
+}
+
+export interface DuelPlay {
+  duel_id: string
+  total: number
+  started_at: string
+  deadline: string
+  questions: Question[]
+}
+
+export interface DuelFinishResult {
+  duel: Duel
+  correct_count: number
+  total: number
+  duration_ms: number
+  expired: boolean
+  new_badges?: Badge[]
+}
+
+export interface DuelReviewQuestion extends ReviewQuestion {
+  /** The friend's ✓/✗ (only once the duel is finished; null otherwise or when they left it blank). */
+  friend_correct?: boolean | null
+}
+
+export interface DuelReview {
+  duel_id: string
+  finished: boolean
+  total: number
+  answered: number
+  correct_count: number
+  questions: DuelReviewQuestion[]
+}

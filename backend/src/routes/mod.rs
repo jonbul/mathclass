@@ -4,6 +4,7 @@ mod auth;
 mod badges;
 mod claude;
 mod curriculum;
+mod duels;
 mod exams;
 mod friends;
 mod health;
@@ -52,6 +53,18 @@ pub fn router(state: AppState) -> Router {
             "/friends/requests/{id}/decline",
             post(friends::decline_request),
         )
+        .route("/duels", get(duels::list).post(duels::create))
+        .route("/duels/skills", get(duels::skills))
+        .route("/duels/{id}", get(duels::get))
+        .route("/duels/{id}/accept", post(duels::accept))
+        .route("/duels/{id}/decline", post(duels::decline))
+        .route("/duels/{id}/cancel", post(duels::cancel))
+        .route("/duels/{id}/start", post(duels::start))
+        .route("/duels/{id}/answer", post(duels::answer))
+        .route("/duels/{id}/finish", post(duels::finish))
+        .route("/duels/{id}/review", get(duels::review))
+        .route("/duels/{id}/reaction", post(duels::react))
+        .route("/duels/{id}/rematch", post(duels::rematch))
         .route("/skills/{skill_id}/sessions", post(sessions::start))
         .route("/skills/{skill_id}/lesson", get(lessons::get_lesson))
         .route("/skills/{skill_id}/lesson/seen", post(lessons::mark_seen))
@@ -270,6 +283,66 @@ mod tests {
         }
         let req = Request::get("/api/users?q=a").body(Body::empty()).unwrap();
         assert_eq!(send(req).await.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn duel_endpoints_require_auth_and_have_no_text_routes() {
+        let id = "00000000-0000-0000-0000-000000000000";
+        let routes = [
+            ("GET", "/api/duels".to_string()),
+            ("POST", "/api/duels".to_string()),
+            ("GET", "/api/duels/skills?friend=bob".to_string()),
+            ("GET", format!("/api/duels/{id}")),
+            ("POST", format!("/api/duels/{id}/accept")),
+            ("POST", format!("/api/duels/{id}/decline")),
+            ("POST", format!("/api/duels/{id}/cancel")),
+            ("POST", format!("/api/duels/{id}/start")),
+            ("POST", format!("/api/duels/{id}/answer")),
+            ("POST", format!("/api/duels/{id}/finish")),
+            ("GET", format!("/api/duels/{id}/review")),
+            ("POST", format!("/api/duels/{id}/reaction")),
+            ("POST", format!("/api/duels/{id}/rematch")),
+        ];
+        for (method, uri) in &routes {
+            let req = Request::builder()
+                .method(*method)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"friend":"bob","skill_id":1}"#))
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        // No message/comment endpoints and no way to edit or delete a duel.
+        for (method, uri) in [
+            ("POST", format!("/api/duels/{id}/message")),
+            ("POST", format!("/api/duels/{id}/comment")),
+            ("GET", format!("/api/duels/{id}/messages")),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(&uri)
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(send(req).await.0, StatusCode::NOT_FOUND, "{method} {uri}");
+        }
+        for (method, uri) in [
+            ("PATCH", format!("/api/duels/{id}")),
+            ("DELETE", format!("/api/duels/{id}")),
+            ("PUT", format!("/api/duels/{id}/reaction")),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(&uri)
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(
+                send(req).await.0,
+                StatusCode::METHOD_NOT_ALLOWED,
+                "{method} {uri}"
+            );
+        }
     }
 
     #[tokio::test]

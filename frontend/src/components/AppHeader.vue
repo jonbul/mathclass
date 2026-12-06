@@ -33,7 +33,12 @@ const items = computed<NavItem[]>(() => [
 ])
 /** Pending friend requests received (badge on the Friends tab). */
 const incoming = computed(() => Math.max(0, auth.user?.incoming_friend_requests ?? 0))
-const activeExtra = (key: string) => key === 'profile' && route.name === 'badges'
+/** Duels waiting for the user: a challenge to answer, a duel to play or resume (cycle 12). */
+const duelsWaiting = computed(() => Math.max(0, auth.user?.duels_waiting ?? 0))
+/** The Friends tab badge counts both. */
+const friendsBadge = computed(() => incoming.value + duelsWaiting.value)
+const activeExtra = (key: string) =>
+  (key === 'profile' && route.name === 'badges') || (key === 'friends' && (route.name === 'duels' || route.name === 'duel'))
 
 // Keep the incoming-requests badge fresh: re-read the session when the tab becomes visible again
 // (at most once a minute).
@@ -101,9 +106,10 @@ async function logout() {
             </g>
           </svg>
           <span class="nav-text">{{ t(`nav.${it.key}`) }}</span>
-          <span v-if="it.key === 'friends' && incoming > 0" class="nav-count" data-testid="friend-requests-badge">
-            <span aria-hidden="true">{{ incoming > 99 ? '99+' : incoming }}</span>
-            <span class="sr-only">{{ t('nav.friendRequests', { n: incoming }, incoming) }}</span>
+          <span v-if="it.key === 'friends' && friendsBadge > 0" class="nav-count" data-testid="friend-requests-badge">
+            <span aria-hidden="true">{{ friendsBadge > 99 ? '99+' : friendsBadge }}</span>
+            <span v-if="incoming > 0" class="sr-only">{{ t('nav.friendRequests', { n: incoming }, incoming) }}</span>
+            <span v-if="duelsWaiting > 0" class="sr-only" data-testid="duels-badge-sr">{{ t('nav.duelsWaiting', { n: duelsWaiting }, duelsWaiting) }}</span>
           </span>
         </RouterLink>
       </nav>

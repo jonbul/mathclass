@@ -42,6 +42,8 @@ pub struct UserOut {
     pub created_at: String,
     /// Pending friend requests received (since cycle 8).
     pub incoming_friend_requests: i64,
+    /// Open duels waiting for the user to act (since cycle 12).
+    pub duels_waiting: i64,
 }
 
 impl User {
@@ -53,7 +55,7 @@ impl User {
         )
     }
 
-    pub fn to_out(&self, incoming_friend_requests: i64) -> UserOut {
+    pub fn to_out(&self, incoming_friend_requests: i64, duels_waiting: i64) -> UserOut {
         UserOut {
             id: self.id,
             username: self.username.clone(),
@@ -70,6 +72,7 @@ impl User {
                 .created_at
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             incoming_friend_requests,
+            duels_waiting,
         }
     }
 }
@@ -80,19 +83,23 @@ pub struct UserEnvelope {
 }
 
 impl UserEnvelope {
-    pub fn new(u: &User, incoming_friend_requests: i64) -> Self {
+    pub fn new(u: &User, incoming_friend_requests: i64, duels_waiting: i64) -> Self {
         Self {
-            user: u.to_out(incoming_friend_requests),
+            user: u.to_out(incoming_friend_requests, duels_waiting),
         }
     }
 
-    /// Envelope with the user's current incoming friend request count.
+    /// Envelope with the user's current incoming friend request and waiting duel counts.
     pub async fn load(pool: &sqlx::PgPool, u: &User) -> Result<Self, sqlx::Error> {
         let n: i64 = sqlx::query_scalar(crate::friends::INCOMING_COUNT_SQL)
             .bind(u.id)
             .fetch_one(pool)
             .await?;
-        Ok(Self::new(u, n))
+        let d: i64 = sqlx::query_scalar(crate::duel::WAITING_SQL)
+            .bind(u.id)
+            .fetch_one(pool)
+            .await?;
+        Ok(Self::new(u, n, d))
     }
 }
 
@@ -117,12 +124,14 @@ mod tests {
             theme: "dark".into(),
             created_at: Utc::now(),
         };
-        let v = serde_json::to_value(UserEnvelope::new(&u, 3)).unwrap();
+        let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2)).unwrap();
         assert_eq!(v["user"]["incoming_friend_requests"], 3);
+        assert_eq!(v["user"]["duels_waiting"], 2);
         assert_eq!(v["user"]["level"], 2);
         assert_eq!(v["user"]["theme"], "dark");
         assert!(v["user"].get("password_hash").is_none());
-        let v = serde_json::to_value(UserEnvelope::new(&u, 0)).unwrap();
+        let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0)).unwrap();
         assert_eq!(v["user"]["incoming_friend_requests"], 0);
+        assert_eq!(v["user"]["duels_waiting"], 0);
     }
 }

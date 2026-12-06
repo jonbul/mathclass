@@ -143,6 +143,13 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** Keep the nav's duels-waiting badge in sync after loading/acting on duels (cycle 12). */
+  function setDuelsWaiting(n: number) {
+    if (user.value && user.value.duels_waiting !== n) {
+      user.value = { ...user.value, duels_waiting: Math.max(0, n) }
+    }
+  }
+
   function markPasswordChangeRequired() {
     if (user.value) user.value = { ...user.value, must_change_password: true }
   }
@@ -164,6 +171,7 @@ export const useAuthStore = defineStore('auth', () => {
     setUser,
     patchProgress,
     setIncomingFriendRequests,
+    setDuelsWaiting,
     markPasswordChangeRequired,
   }
 })
