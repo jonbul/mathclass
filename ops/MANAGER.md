@@ -18,7 +18,9 @@ Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). 
    30-min heartbeat that only re-checks control.json (resume → continue at step 1). Otherwise go on.
 1. **Plan** (`state planning --cycle N`): first review user suggestions that are `pending` in the
    release DB (once the suggestions feature exists): accept (add/merge into plans.json) or reject with a
-   clear, polite reason in the user's language. Then pick the top `planned` item from plans.json (or add new
+   clear, polite reason in the user's language. ALSO pick up suggestions the owner already
+   reviewed on /claude: every `accepted` suggestion must have a plan whose id starts with
+   `sugg-<id>-` (create it if missing). Then pick the top `planned` item from plans.json (or add new
    improvement ideas: content, UX, performance, accessibility, bugs found in production).
    `plan-set <id> in_progress`, `task ...`, `git checkout -b cycle-N-<slug>` from main.
    Write the spec into `docs/cycles/cycle-N.md` (API changes go into `docs/API.md` first).
