@@ -7,9 +7,11 @@ import BadgeIcon from './BadgeIcon.vue'
 
 /**
  * Celebrates badges awarded by a session: a modal <dialog> (focus moves to it, Esc / button close
- * it, focus returns to the opener). Animations are disabled under prefers-reduced-motion.
+ * it, focus returns to the opener — or to `fallbackFocus` when the opener left the page, e.g. the
+ * "Next" button replaced by the results screen). It always opens scrolled to the top, with the
+ * actions sticky at the bottom. Animations are disabled under prefers-reduced-motion.
  */
-const props = defineProps<{ badges: Badge[]; open: boolean }>()
+const props = defineProps<{ badges: Badge[]; open: boolean; fallbackFocus?: HTMLElement | null }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const { l } = useL10n()
@@ -27,11 +29,15 @@ watch(
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
       if (typeof d.showModal === 'function') d.showModal()
       else d.setAttribute('open', '')
-      closeBtn.value?.focus()
+      // Focusing the button at the bottom would scroll a long list down: keep the top in view.
+      closeBtn.value?.focus({ preventScroll: true })
+      d.scrollTop = 0
     } else if (!show && d.open) {
       if (typeof d.close === 'function') d.close()
       else d.removeAttribute('open')
-      opener?.focus?.()
+      const target = opener && opener.isConnected && opener !== document.body ? opener : props.fallbackFocus
+      target?.focus?.({ preventScroll: true })
+      opener = null
     }
   },
   { immediate: true },
@@ -91,9 +97,10 @@ function onBackdrop(e: MouseEvent) {
 }
 .nb-body {
   position: relative;
-  padding: 1.5rem 1.25rem 1.25rem;
+  padding: 1.5rem 1.25rem 0;
   text-align: center;
-  overflow: hidden;
+  /* clip (not hidden): no scroll container, so the sticky actions stick to the dialog. */
+  overflow: clip;
 }
 .burst {
   position: absolute;
@@ -173,11 +180,17 @@ h2 {
   color: var(--c-ink-soft);
 }
 .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
-  margin-top: 1rem;
+  margin: 1rem -1.25rem 0;
+  padding: 0.75rem 1.25rem 1.25rem;
+  background: #fff;
+  box-shadow: 0 -8px 12px -10px rgba(29, 22, 64, 0.35);
 }
 @media (prefers-reduced-motion: reduce) {
   .nb-dialog[open],

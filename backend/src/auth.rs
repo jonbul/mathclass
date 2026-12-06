@@ -204,11 +204,16 @@ impl FromRequestParts<AppState> for AdminUser {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let CurrentUser(user) = CurrentUser::from_request_parts(parts, state).await?;
-        if !user.is_admin {
-            return Err(AppError::forbidden("admin only"));
-        }
-        Ok(AdminUser(user))
+        require_admin(user)
     }
+}
+
+/// Admin-only gate (403 `forbidden` for everybody else).
+pub fn require_admin(user: User) -> Result<AdminUser, AppError> {
+    if !user.is_admin {
+        return Err(AppError::forbidden("admin only"));
+    }
+    Ok(AdminUser(user))
 }
 
 /// Best-effort client IP: last X-Forwarded-For hop (appended by our nginx), then
@@ -299,6 +304,28 @@ impl RateLimiter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admin_gate() {
+        let user = |is_admin| User {
+            id: 1,
+            email: "a@b.c".into(),
+            username: "ana".into(),
+            password_hash: String::new(),
+            is_admin,
+            must_change_password: false,
+            locale: "en".into(),
+            xp: 0,
+            streak_days: 0,
+            last_active_date: None,
+            show_on_leaderboard: true,
+            created_at: chrono::Utc::now(),
+        };
+        let err = require_admin(user(false)).err().unwrap();
+        assert_eq!(err.status(), axum::http::StatusCode::FORBIDDEN);
+        assert_eq!(err.code(), "forbidden");
+        assert!(require_admin(user(true)).is_ok());
+    }
 
     #[test]
     fn password_roundtrip() {

@@ -25,7 +25,8 @@ import {
   sanitizeWithCaret,
 } from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
-import { decimalSeparator } from '@/utils/format'
+import { decimalSeparator, durationParts, formatDuration } from '@/utils/format'
+import { nextSkillAfter, showUnlockHint } from '@/utils/worlds'
 import { xpPerCorrect } from '@/utils/level'
 import { isCoarsePointer } from '@/utils/device'
 import { needsLeaveConfirm } from '@/utils/leave'
@@ -79,6 +80,11 @@ const badgesOpen = ref(false)
 const newBadges = computed(() => result.value?.new_badges ?? [])
 /** Stars the skill had when this session started (3 → replay gives reduced XP, see docs/API.md). */
 const starsBefore = ref(0)
+/** Best time on this skill when the session started (ms; null = none yet). */
+const bestBefore = ref<number | null>(null)
+/** The skill after this one, as known when the session started (for the 2-star hint). */
+const nextAtStart = ref<Skill | null | undefined>(undefined)
+const resTitleEl = ref<HTMLElement | null>(null)
 
 const inputEl = ref<HTMLInputElement | null>(null)
 const nextBtn = ref<HTMLButtonElement | null>(null)
@@ -121,7 +127,10 @@ async function start() {
   resetQuestion()
   try {
     const [, s] = await Promise.all([curriculum.load().catch(() => null), api.startSession(props.skillId)])
-    starsBefore.value = curriculum.findSkill(props.skillId)?.skill.stars ?? 0
+    const found = curriculum.findSkill(props.skillId)?.skill
+    starsBefore.value = found?.stars ?? 0
+    bestBefore.value = found?.best_time_ms ?? null
+    nextAtStart.value = curriculum.data ? nextSkillAfter(curriculum.data.worlds, props.skillId) : undefined
     s.questions.sort((a, b) => a.index - b.index)
     session.value = s
     phase.value = 'question'
@@ -350,6 +359,15 @@ const resultTitle = computed(() => {
   return s >= 3 ? t('results.perfect') : s === 2 ? t('results.great') : s === 1 ? t('results.good') : t('results.tryAgain')
 })
 
+const unlockHint = computed(() => !!result.value && showUnlockHint(result.value.stars, nextAtStart.value))
+const duration = computed(() => (typeof result.value?.duration_ms === 'number' ? result.value.duration_ms : null))
+const newRecord = computed(() => !!result.value?.new_record && duration.value !== null)
+/** Best time after this session: the new record, or the previous best. */
+const bestAfter = computed(() => (newRecord.value ? duration.value : bestBefore.value))
+function spokenTime(ms: number) {
+  return t('time.spoken', durationParts(ms))
+}
+
 const isLocked = computed(() => loadError.value instanceof ApiError && loadError.value.code === 'forbidden')
 
 onMounted(() => {
@@ -404,6 +422,10 @@ onBeforeUnmount(() => {
       <p class="skill-name">
         {{ skillInfo ? l(skillInfo.skill.title) : '' }}
         <span class="muted">· {{ t('practice.progress', { n: idx + 1, total }) }}</span>
+        <span v-if="bestBefore !== null" class="muted best-time">
+          · <span aria-hidden="true">⏱ {{ t('practice.bestTime', { time: formatDuration(bestBefore) }) }}</span
+          ><span class="sr-only">{{ t('practice.bestTime', { time: spokenTime(bestBefore) }) }}</span>
+        </span>
       </p>
 
       <div class="shake-wrap" :class="{ shake: shaking }">
@@ -535,11 +557,12 @@ onBeforeUnmount(() => {
 
     <!-- Results -->
     <section v-else-if="phase === 'results' && result" class="results card" aria-labelledby="res-title">
-      <ConfettiBurst v-if="result.level_up || result.stars >= 3" />
+      <ConfettiBurst v-if="result.level_up || result.stars >= 3 || newRecord" />
       <p class="res-kicker">{{ t('results.title') }}</p>
-      <h1 id="res-title" class="res-title">{{ resultTitle }}</h1>
+      <h1 id="res-title" ref="resTitleEl" class="res-title" tabindex="-1">{{ resultTitle }}</h1>
       <StarRow :stars="result.stars" :size="64" animate :delay="380" class="res-stars" />
       <p v-if="result.stars === 0" class="muted">{{ t('results.needOneStar') }}</p>
+      <p v-if="unlockHint" class="unlock-hint">🔒 {{ t('results.needTwoStars') }}</p>
       <p class="res-score">{{ t('results.score', { correct: result.correct_count, total: result.total }) }}</p>
 
       <div class="res-grid">
@@ -551,6 +574,16 @@ onBeforeUnmount(() => {
         <div class="res-tile lvl" :class="{ up: result.level_up }">
           <span v-if="result.level_up" class="res-badge">{{ t('results.levelUp') }}</span>
           <span class="res-big">{{ t('results.level', { n: result.level }) }}</span>
+        </div>
+        <div v-if="duration !== null" class="res-tile time" :class="{ record: newRecord }">
+          <span v-if="newRecord" class="res-badge">{{ t('results.newRecord') }}</span>
+          <span class="res-big" aria-hidden="true">⏱ {{ formatDuration(duration) }}</span>
+          <span class="sr-only">{{ t('results.time', { time: spokenTime(duration) }) }}</span>
+          <span v-if="newRecord" class="res-small">{{ t('results.newRecordHint') }}</span>
+          <span v-else-if="bestAfter !== null" class="res-small">
+            <span aria-hidden="true">{{ t('results.bestTime', { time: formatDuration(bestAfter) }) }}</span>
+            <span class="sr-only">{{ t('results.bestTime', { time: spokenTime(bestAfter) }) }}</span>
+          </span>
         </div>
         <div class="res-tile streak">
           <span class="res-big" aria-hidden="true">🔥 {{ result.streak_days }}</span>
@@ -578,7 +611,13 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
-      <NewBadgesDialog v-if="newBadges.length" :badges="newBadges" :open="badgesOpen" @close="badgesOpen = false" />
+      <NewBadgesDialog
+        v-if="newBadges.length"
+        :badges="newBadges"
+        :open="badgesOpen"
+        :fallback-focus="resTitleEl"
+        @close="badgesOpen = false"
+      />
 
       <div class="row">
         <button type="button" class="btn btn-lg btn-ghost" @click="start">{{ t('results.again') }}</button>
@@ -945,6 +984,25 @@ onBeforeUnmount(() => {
 .res-title {
   font-size: clamp(2rem, 8vw, 2.8rem);
 }
+.res-title:focus {
+  outline: none;
+}
+.res-title:focus-visible {
+  box-shadow: var(--focus);
+  border-radius: 12px;
+}
+.best-time {
+  white-space: nowrap;
+}
+.unlock-hint {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  font-weight: 800;
+}
 .res-stars {
   margin: 0.5rem 0 0.75rem;
 }
@@ -977,6 +1035,15 @@ onBeforeUnmount(() => {
 }
 .res-tile.lvl.up {
   background: linear-gradient(135deg, var(--c-primary), var(--c-pink));
+  color: #fff;
+  animation: pop 0.6s 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.res-tile.time {
+  background: #dcf6f3;
+  color: #0a5c55;
+}
+.res-tile.time.record {
+  background: linear-gradient(135deg, #0a7d73, #0b6b35);
   color: #fff;
   animation: pop 0.6s 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }

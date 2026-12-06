@@ -1,4 +1,5 @@
 import type {
+  AdminSuggestion,
   AnswerResult,
   BadgesResponse,
   ClaudeStatus,
@@ -13,6 +14,9 @@ import type {
   Locale,
   PracticeSession,
   Stats,
+  Suggestion,
+  SuggestionFilter,
+  SuggestionReview,
   User,
 } from './types'
 
@@ -124,6 +128,18 @@ export async function request<T>(
   return data as T
 }
 
+/** Lists may come bare (`[...]`) or wrapped (`{"suggestions": [...]}`). */
+function list<T>(r: unknown, key: string): T[] {
+  if (Array.isArray(r)) return r as T[]
+  const v = (r as Record<string, unknown> | null)?.[key]
+  return Array.isArray(v) ? (v as T[]) : []
+}
+/** Single objects may come bare or wrapped (`{"suggestion": {...}}`). */
+function one<T>(r: unknown, key: string): T {
+  const v = (r as Record<string, unknown> | null)?.[key]
+  return (v && typeof v === 'object' ? v : r) as T
+}
+
 const get = <T>(p: string, o?: { signal?: AbortSignal }) => request<T>('GET', p, undefined, o)
 const post = <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {})
 const patch = <T>(p: string, b: unknown) => request<T>('PATCH', p, b)
@@ -153,7 +169,16 @@ export const api = {
   leaderboard: (period: LeaderboardPeriod, o?: { signal?: AbortSignal }) =>
     get<Leaderboard>(`/leaderboard?period=${period}`, o),
 
+  // suggestions (own only)
+  createSuggestion: (text: string) =>
+    post<unknown>('/suggestions', { text }).then((r) => one<Suggestion>(r, 'suggestion')),
+  mySuggestions: () => get<unknown>('/suggestions/mine').then((r) => list<Suggestion>(r, 'suggestions')),
+
   // admin
+  adminSuggestions: (status: SuggestionFilter = 'all', o?: { signal?: AbortSignal }) =>
+    get<unknown>(`/admin/suggestions?status=${status}`, o).then((r) => list<AdminSuggestion>(r, 'suggestions')),
+  reviewSuggestion: (id: number, b: SuggestionReview) =>
+    patch<unknown>(`/admin/suggestions/${id}`, b).then((r) => one<AdminSuggestion>(r, 'suggestion')),
   claudeStatus: (o?: { signal?: AbortSignal }) => get<ClaudeStatus>('/claude/status', o),
   claudeControl: (action: ControlAction) =>
     post<{ control: Control }>('/claude/control', { action }).then((r) => r.control),

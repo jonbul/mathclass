@@ -135,33 +135,55 @@ pub struct WorldSkills {
     pub skill_ids: Vec<i32>,
 }
 
+/// Stars a skill needs before the next one unlocks (2 stars = >= 80%).
+pub const UNLOCK_STARS: i16 = 2;
+
 /// Compute the set of unlocked skill ids.
 ///
 /// * first skill of world 1 is always unlocked;
-/// * next skill in a world unlocks when the previous one has >= 1 star;
-/// * first skill of the next world unlocks when every skill of the previous world has >= 1 star.
+/// * next skill in a world unlocks when the previous one is unlocked and has >= 2 stars;
+/// * first skill of the next world unlocks when every skill of the previous world has >= 2 stars
+///   (a world without skills passes the previous world's state on);
+/// * grandfathering: every skill in `practised` (progress row or finished session) stays
+///   unlocked. It doesn't unlock anything after it unless it has >= 2 stars itself.
 ///
 /// `worlds` must be ordered by world order.
-pub fn unlocked_skills(worlds: &[WorldSkills], stars: &HashMap<i32, i16>) -> HashSet<i32> {
-    let has_star = |id: &i32| stars.get(id).copied().unwrap_or(0) >= 1;
+pub fn unlocked_skills(
+    worlds: &[WorldSkills],
+    stars: &HashMap<i32, i16>,
+    practised: &HashSet<i32>,
+) -> HashSet<i32> {
+    let enough = |id: &i32| stars.get(id).copied().unwrap_or(0) >= UNLOCK_STARS;
     let mut unlocked = HashSet::new();
     let mut world_open = true;
     for world in worlds {
-        if !world_open {
-            break;
-        }
-        let mut prev_starred = true;
+        let mut prev_open = world_open;
         for id in &world.skill_ids {
-            if !prev_starred {
-                break;
+            let open = prev_open || practised.contains(id);
+            if open {
+                unlocked.insert(*id);
             }
-            unlocked.insert(*id);
-            prev_starred = has_star(id);
+            prev_open = open && enough(id);
         }
-        // Next world opens only if every skill here has a star (empty worlds don't block).
-        world_open = world.skill_ids.iter().all(has_star);
+        if !world.skill_ids.is_empty() {
+            world_open = world.skill_ids.iter().all(enough);
+        }
     }
     unlocked
+}
+
+/// Best-time bookkeeping after a finished session: returns `(best_time_ms to store, new_record)`.
+/// Only sessions with >= 1 star qualify; a record must be strictly faster than the previous best
+/// (the first qualifying time is a record too).
+pub fn best_time_after(prior: Option<i64>, duration_ms: i64, stars: i16) -> (Option<i64>, bool) {
+    let duration_ms = duration_ms.max(0);
+    if stars < 1 {
+        return (prior, false);
+    }
+    match prior {
+        Some(p) if p <= duration_ms => (Some(p), false),
+        _ => (Some(duration_ms), true),
+    }
 }
 
 #[cfg(test)]
@@ -267,9 +289,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn unlock_rules() {
-        let worlds = vec![
+    fn worlds3() -> Vec<WorldSkills> {
+        vec![
             WorldSkills {
                 skill_ids: vec![1, 2, 3],
             },
@@ -277,34 +298,136 @@ mod tests {
                 skill_ids: vec![4, 5],
             },
             WorldSkills { skill_ids: vec![6] },
-        ];
+        ]
+    }
+
+    #[test]
+    fn unlock_needs_two_stars() {
+        let worlds = worlds3();
+        let none = HashSet::new();
         let mut stars = HashMap::new();
-        let u = unlocked_skills(&worlds, &stars);
-        assert_eq!(u, HashSet::from([1]));
+        assert_eq!(unlocked_skills(&worlds, &stars, &none), HashSet::from([1]));
 
+        // 1 star is no longer enough.
         stars.insert(1, 1);
-        assert_eq!(unlocked_skills(&worlds, &stars), HashSet::from([1, 2]));
-
+        assert_eq!(unlocked_skills(&worlds, &stars, &none), HashSet::from([1]));
+        stars.insert(1, 2);
+        assert_eq!(
+            unlocked_skills(&worlds, &stars, &none),
+            HashSet::from([1, 2])
+        );
         stars.insert(2, 3);
-        stars.insert(3, 0);
-        assert_eq!(unlocked_skills(&worlds, &stars), HashSet::from([1, 2, 3]));
-
-        stars.insert(3, 2);
         assert_eq!(
-            unlocked_skills(&worlds, &stars),
-            HashSet::from([1, 2, 3, 4])
+            unlocked_skills(&worlds, &stars, &none),
+            HashSet::from([1, 2, 3])
         );
-
-        stars.insert(4, 1);
-        stars.insert(5, 1);
-        assert_eq!(
-            unlocked_skills(&worlds, &stars),
-            HashSet::from([1, 2, 3, 4, 5, 6])
-        );
-
-        // A star on a later skill without the earlier one doesn't unlock more of world 1.
+        // A later skill with stars doesn't help when the chain is broken.
         let mut s2 = HashMap::new();
         s2.insert(2, 3);
-        assert_eq!(unlocked_skills(&worlds, &s2), HashSet::from([1]));
+        assert_eq!(unlocked_skills(&worlds, &s2, &none), HashSet::from([1]));
+    }
+
+    #[test]
+    fn unlock_world_boundary_needs_two_stars_everywhere() {
+        let worlds = worlds3();
+        let none = HashSet::new();
+        let mut stars = HashMap::from([(1, 2), (2, 3), (3, 1)]);
+        // Last skill of world 1 has only 1 star: world 2 stays locked.
+        assert_eq!(
+            unlocked_skills(&worlds, &stars, &none),
+            HashSet::from([1, 2, 3])
+        );
+        stars.insert(3, 2);
+        assert_eq!(
+            unlocked_skills(&worlds, &stars, &none),
+            HashSet::from([1, 2, 3, 4])
+        );
+        stars.insert(4, 2);
+        stars.insert(5, 1);
+        assert_eq!(
+            unlocked_skills(&worlds, &stars, &none),
+            HashSet::from([1, 2, 3, 4, 5])
+        );
+        stars.insert(5, 3);
+        assert_eq!(
+            unlocked_skills(&worlds, &stars, &none),
+            HashSet::from([1, 2, 3, 4, 5, 6])
+        );
+        // Every skill of the previous world must have 2 stars, not only the last one.
+        let s = HashMap::from([(1, 1), (2, 2), (3, 2)]);
+        let practised = HashSet::from([1, 2, 3]);
+        assert!(!unlocked_skills(&worlds, &s, &practised).contains(&4));
+        // Empty worlds don't block.
+        let w = vec![
+            WorldSkills { skill_ids: vec![1] },
+            WorldSkills { skill_ids: vec![] },
+            WorldSkills { skill_ids: vec![2] },
+        ];
+        assert_eq!(
+            unlocked_skills(&w, &HashMap::from([(1, 2)]), &none),
+            HashSet::from([1, 2])
+        );
+        assert_eq!(
+            unlocked_skills(&w, &HashMap::from([(1, 1)]), &none),
+            HashSet::from([1])
+        );
+    }
+
+    #[test]
+    fn unlock_grandfathers_practised_skills() {
+        let worlds = worlds3();
+        // Old 1-star rule had unlocked 1..=4; the user played 1, 2, 3 (1 star each) and 4.
+        let stars = HashMap::from([(1, 1), (2, 1), (3, 1), (4, 0)]);
+        let practised = HashSet::from([1, 2, 3, 4]);
+        assert_eq!(
+            unlocked_skills(&worlds, &stars, &practised),
+            HashSet::from([1, 2, 3, 4])
+        );
+        // Grandfathered skills don't unlock what comes after them (5 needs 2 stars on 4).
+        assert!(!unlocked_skills(&worlds, &stars, &practised).contains(&5));
+        // ...but 2 stars on a grandfathered skill does continue the chain.
+        let mut s = stars.clone();
+        s.insert(4, 2);
+        assert!(unlocked_skills(&worlds, &s, &practised).contains(&5));
+        // A finished session without stars (no progress) also counts as practised.
+        let p = HashSet::from([2]);
+        assert_eq!(
+            unlocked_skills(&worlds, &HashMap::new(), &p),
+            HashSet::from([1, 2])
+        );
+        // Practised skill in a later world stays open even though world 1 isn't complete.
+        let p = HashSet::from([6]);
+        assert_eq!(
+            unlocked_skills(&worlds, &HashMap::new(), &p),
+            HashSet::from([1, 6])
+        );
+    }
+
+    #[test]
+    fn best_times() {
+        // First qualifying time is a record.
+        assert_eq!(best_time_after(None, 90_000, 1), (Some(90_000), true));
+        // 0 stars never count.
+        assert_eq!(best_time_after(None, 10_000, 0), (None, false));
+        assert_eq!(
+            best_time_after(Some(50_000), 10_000, 0),
+            (Some(50_000), false)
+        );
+        // Faster with >= 1 star: record.
+        assert_eq!(
+            best_time_after(Some(50_000), 40_000, 2),
+            (Some(40_000), true)
+        );
+        // Tie and slower: no record, best kept.
+        assert_eq!(
+            best_time_after(Some(50_000), 50_000, 3),
+            (Some(50_000), false)
+        );
+        assert_eq!(
+            best_time_after(Some(50_000), 60_000, 3),
+            (Some(50_000), false)
+        );
+        // Negative durations (clock skew) clamp to 0.
+        assert_eq!(best_time_after(None, -5, 1), (Some(0), true));
     }
 }

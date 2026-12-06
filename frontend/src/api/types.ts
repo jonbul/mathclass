@@ -50,6 +50,8 @@ export interface Skill {
   unlocked: boolean
   stars: number
   best_score: number
+  /** Fastest finished session with ≥1 star, in ms (server clock). Null/absent = no time yet. */
+  best_time_ms?: number | null
 }
 
 export interface World {
@@ -106,7 +108,35 @@ export interface FinishResult {
   unlocked_skill_ids: number[]
   /** Badges awarded by this session (empty / absent when none). */
   new_badges?: Badge[]
+  /** Session duration (finished_at − started_at, server clock). */
+  duration_ms?: number
+  /** This session set the user's best time for the skill (also true for the first qualifying time). */
+  new_record?: boolean
 }
+
+// ---- Suggestions (one-way user → team; never shown to other users) ----
+export type SuggestionStatus = 'pending' | 'accepted' | 'rejected'
+export const SUGGESTION_STATUSES: SuggestionStatus[] = ['pending', 'accepted', 'rejected']
+export const SUGGESTION_MIN = 10
+export const SUGGESTION_MAX = 1000
+export const SUGGESTION_MAX_PENDING = 5
+
+export interface Suggestion {
+  id: number
+  text: string
+  status: SuggestionStatus | string
+  reason: string | null
+  created_at: string
+  reviewed_at: string | null
+}
+
+export interface AdminSuggestion extends Suggestion {
+  username: string
+  locale: Locale | string
+}
+
+export type SuggestionFilter = SuggestionStatus | 'all'
+export type SuggestionReview = { status: 'accepted' | 'rejected'; reason?: string }
 
 // ---- Badges ----
 export interface BadgeProgress {

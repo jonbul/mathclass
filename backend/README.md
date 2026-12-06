@@ -6,26 +6,35 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
 - `src/main.rs` – startup: env config, DB connect (with retry), migrations, curriculum seed, admin seed, server.
 - `src/config.rs` – env vars: `DATABASE_URL`, `BIND_ADDR`, `APP_VERSION`, `COOKIE_SECURE`,
   `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`, `CLAUDE_STATE_DIR`, `RUST_LOG`.
-- `src/error.rs` – `AppError` → `{"error","message"}` JSON; `ApiJson` extractor (bad JSON → `validation_error`).
+- `src/error.rs` – `AppError` → `{"error","message"}` JSON; `ApiJson` extractor (bad JSON → `validation_error`
+  with a short stable message naming the field, via `serde_path_to_error`).
 - `src/auth.rs` – argon2 passwords, session tokens (sha256-hashed in DB, 30 days), cookie, extractors
   (`AnyUser`, `CurrentUser` = blocks `must_change_password`, `AdminUser`), client IP, rate limiter.
-- `src/routes/` – one file per area (auth, me, curriculum, sessions, badges, leaderboard, claude, health).
+- `src/routes/` – one file per area (auth, me, curriculum, sessions, badges, leaderboard, suggestions,
+  claude, health).
 - `src/curriculum.rs` – worlds/skills content (en/es/eu/ca/gl) + idempotent upsert-by-key seeding.
 - `src/generators.rs` – question generator per skill key (difficulty ramps within a session),
   shared helpers; worlds 4–6 live in `src/generators/world{4,5,6}.rs`.
 - `src/answer.rs` – answer parsing (ints, decimals `.`/`,`, fractions, negatives, ratios `a:b`),
   comparison and `check_answer` (per-question `input` type + `lowest_terms` flag).
-- `src/game.rs` – stars, XP, level, streak, unlock rules (pure, unit-tested).
+- `src/game.rs` – stars, XP, level, streak, 2-star unlock rule with grandfathering of practised skills,
+  best-time/new-record rule (pure, unit-tested).
+- `src/suggestions.rs` – suggestion validation (text 10–1000 chars, max 5 pending, reject needs a
+  reason), status filter, SQL and API shapes (pure parts unit-tested).
 - `src/badges.rs` – badge catalogue (5 languages), pure award/progress rules, DB award (in the finish
   transaction) and the idempotent startup backfill (XP history + deserved badges).
 - `src/leaderboard.rs` – Europe/Madrid ISO-week bounds (EU DST rule, no tz database), competition
   ranking, privacy (`show_on_leaderboard`) and admin exclusion (pure, unit-tested).
-- `src/progress.rs` – DB loaders for curriculum structure and user progress.
+- `src/progress.rs` – DB loaders for curriculum structure and user progress (every loaded skill is
+  "practised" = progress row or finished session → stays unlocked); idempotent best-time backfill
+  run at startup.
 - `src/claude_state.rs` – lenient reader for the Manager's JSON files, atomic `control.json` writer.
 - `migrations/` – additive SQL migrations (embedded with `sqlx::migrate!`); `0002` adds
   `session_questions.input` / `lowest_terms` (old rows: NULL/false → previous behaviour); `0003` adds
   `users.show_on_leaderboard`, `user_badges` and `xp_events` (one row per finished session, unique
-  `session_id`, backfilled at startup from `practice_sessions`).
+  `session_id`, backfilled at startup from `practice_sessions`); `0004` adds
+  `skill_progress.best_time_ms` (backfilled at startup, only ever lowered → idempotent) and
+  `suggestions`.
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys) and add a generator to the

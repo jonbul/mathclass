@@ -16,6 +16,7 @@ mod models;
 mod progress;
 mod routes;
 mod state;
+mod suggestions;
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tower_http::trace::TraceLayer;
@@ -43,6 +44,12 @@ async fn main() -> anyhow::Result<()> {
     match badges::backfill(&pool).await {
         Ok((events, awarded)) => tracing::info!(events, awarded, "badge/xp backfill done"),
         Err(e) => tracing::warn!(error = %e, "badge/xp backfill failed"),
+    }
+
+    // Idempotent: best time per skill from finished sessions with >= 1 star.
+    match progress::backfill_best_times(&pool).await {
+        Ok(n) => tracing::info!(updated = n, "best time backfill done"),
+        Err(e) => tracing::warn!(error = %e, "best time backfill failed"),
     }
 
     // Periodic cleanup of expired login sessions.
