@@ -1206,6 +1206,8 @@ fn sweep_random_wrong_answers() {
                         assert!(!t.contains("{"), "unfilled placeholder: {t}");
                     }
                     assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
                     seen.insert(d.code);
                 }
             }
@@ -1430,4 +1432,269 @@ fn wrong_base_matches_rounded_whole_number() {
     };
     assert_eq!(c("67"), Some("wrong_base"));
     assert_eq!(c("66"), Some("wrong_base"));
+}
+
+// ------------------------------------------------------------------ QA cycle 7, round 2
+
+/// A number token as written in a message ("−5", "13,", "3/4."), if it is one.
+fn num_tok(t: &str) -> Option<Ratio> {
+    let t = t
+        .trim_matches(|c: char| matches!(c, ',' | '.' | ':' | ';' | '(' | ')' | '!' | '?'))
+        .replace('\u{2212}', "-");
+    if t.is_empty()
+        || !t
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '-' || c == '/')
+    {
+        return None;
+    }
+    parse_number(&t)
+}
+
+/// Every comparison a message makes about concrete numbers must be true:
+/// "X … more/bigger/greater than Y" → X > Y, "X … smaller/less/fewer than Y" → X < Y (X = the
+/// last number before the phrase in the same clause), and "A + B makes 10" → A + B = 10.
+/// Also the translations make the same kind of claim as the English text.
+fn comparisons_hold(m: &L10n) {
+    let words: Vec<&str> = m.en.split_whitespace().collect();
+    for (i, w) in words.iter().enumerate() {
+        if *w != "than" || i == 0 {
+            continue;
+        }
+        let Some(y) = words.get(i + 1).and_then(|t| num_tok(t)) else {
+            continue;
+        };
+        let bigger = match words[i - 1] {
+            "more" | "bigger" | "greater" | "larger" => true,
+            "smaller" | "less" | "fewer" => false,
+            _ => continue,
+        };
+        // Last number before the phrase, within the clause.
+        let x = words[..i - 1]
+            .iter()
+            .rev()
+            .take_while(|t| !t.ends_with('.') && !t.ends_with(':'))
+            .find_map(|t| num_tok(t))
+            .or_else(|| {
+                // "13, more than 10": the number closes the previous token.
+                words[..i - 1].iter().rev().find_map(|t| num_tok(t))
+            });
+        let Some(x) = x else { continue };
+        let ok = if bigger {
+            x.num * y.den > y.num * x.den
+        } else {
+            x.num * y.den < y.num * x.den
+        };
+        assert!(ok, "false comparison in {:?}", m.en);
+    }
+    if let Some(i) = m.en.find(" makes 10") {
+        let before: Vec<&str> = m.en[..i].split_whitespace().collect();
+        let k = before.len();
+        assert!(k >= 3 && before[k - 2] == "+", "{:?}", m.en);
+        let (a, b) = (
+            num_tok(before[k - 3]).unwrap(),
+            num_tok(before[k - 1]).unwrap(),
+        );
+        assert_eq!(eval::add(a, b), Some(eval::int(10)), "{:?}", m.en);
+    }
+    // Same claim in every language.
+    let more = m.en.contains("more than 10:");
+    for (t, w) in [
+        (&m.es, "más de 10:"),
+        (&m.eu, "10 baino gehiago:"),
+        (&m.ca, "més de 10:"),
+        (&m.gl, "máis de 10:"),
+    ] {
+        assert_eq!(t.contains(w), more, "{:?} vs {:?}", m.en, t);
+    }
+}
+
+/// No equation repeats itself ("50/100 = 50/100").
+fn no_repeated_equation(m: &L10n) {
+    for t in m.all() {
+        for clause in t.split([',', ';', ':', '(', ')']) {
+            let sides: Vec<&str> = clause
+                .split('=')
+                .map(|s| s.trim().trim_end_matches('.'))
+                .collect();
+            for w in sides.windows(2) {
+                if let (Some(a), Some(b)) = (
+                    w[0].split_whitespace().last(),
+                    w[1].split_whitespace().next(),
+                ) {
+                    // Only whole sides that are plain numbers/fractions.
+                    if w[0].split_whitespace().count() == 1
+                        && w[1].split_whitespace().count() == 1
+                        && num_tok(a).is_some()
+                    {
+                        assert_ne!(a, b, "repeated equation in {t:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn forgot_carry_says_makes_10_for_exactly_ten() {
+    for (expr, ans, given) in [
+        ("9 + 1 = ?", "10", "0"),
+        ("5 + 5 = ?", "10", "0"),
+        ("13 + 7 = ?", "20", "10"),
+        ("1 + 9 = ?", "10", "0"),
+    ] {
+        let key = if ans == "20" {
+            "add_within_100"
+        } else {
+            "add_within_20"
+        };
+        let d = case(key, expr, "", ans, Input::Integer, false, given)
+            .unwrap_or_else(|| panic!("{expr} {given}"));
+        assert_eq!(d.code, "forgot_carry", "{expr}");
+        assert!(d.message.en.contains("makes 10"), "{}", d.message.en);
+        assert!(!d.message.en.contains("more than"), "{}", d.message.en);
+        assert!(d.message.es.contains("son 10"), "{}", d.message.es);
+        assert!(d.message.eu.contains("10 dira"), "{}", d.message.eu);
+        assert!(d.message.ca.contains("fan 10"), "{}", d.message.ca);
+        assert!(d.message.gl.contains("son 10"), "{}", d.message.gl);
+        comparisons_hold(&d.message);
+    }
+    // Just above the boundary: 11 is more than 10.
+    for (key, expr, ans, given, os) in [
+        ("add_within_20", "9 + 2 = ?", "11", "1", "11"),
+        ("add_within_100", "18 + 5 = ?", "23", "13", "13"),
+    ] {
+        let d = case(key, expr, "", ans, Input::Integer, false, given).unwrap();
+        assert_eq!(d.code, "forgot_carry");
+        assert!(
+            d.message.en.contains(&format!("= {os}, more than 10")),
+            "{}",
+            d.message.en
+        );
+        assert!(
+            d.message.es.contains(&format!("= {os}, más de 10")),
+            "{}",
+            d.message.es
+        );
+        comparisons_hold(&d.message);
+    }
+}
+
+#[test]
+fn comparison_checker_catches_false_claims() {
+    let bad = |en: &str| {
+        let m = L10n::same(en);
+        std::panic::catch_unwind(|| comparisons_hold(&m)).is_err()
+    };
+    assert!(bad("9 + 1 = 10, more than 10: you forgot the ten."));
+    assert!(bad("4 × 3 = 12, which is more than 12."));
+    assert!(bad("the remainder 4 is smaller than 4."));
+    assert!(bad("9 + 2 makes 10."));
+    assert!(!bad("4 × 4 = 16, which is more than 15."));
+    assert!(!bad("the remainder 3 is smaller than 4."));
+}
+
+#[test]
+fn comparisons_hold_at_the_boundaries() {
+    // Quotient one too big: d × (q + 1) is more than a, even when a is one below it.
+    for (expr, ans, given) in [
+        ("23 ÷ 4", "5", "6"),
+        ("23 ÷ 4", "5", "4"),
+        ("8 ÷ 4", "2", "3"),
+    ] {
+        let d = case(
+            "division_remainder",
+            expr,
+            "What is the quotient?",
+            ans,
+            Input::Integer,
+            false,
+            given,
+        )
+        .unwrap_or_else(|| panic!("{expr} {given}"));
+        comparisons_hold(&d.message);
+    }
+    // Remainder equal to the divisor (the boundary) is "too big".
+    let d = case(
+        "division_remainder",
+        "23 ÷ 4",
+        "What is the remainder?",
+        "3",
+        Input::Integer,
+        false,
+        "4",
+    )
+    .unwrap();
+    assert_eq!(d.code, "remainder_too_big");
+    comparisons_hold(&d.message);
+    // More digits → bigger, at 99 / 100 and 9 / 10.
+    for (expr, ans, given, big) in [("99 ? 100", "<", ">", "100"), ("10 ? 9", ">", "<", "10")] {
+        let d = case(
+            "compare_numbers",
+            expr,
+            "",
+            ans,
+            Input::Choice,
+            false,
+            given,
+        )
+        .unwrap();
+        assert!(
+            d.message.en.contains(&format!("{big} has more digits")),
+            "{}",
+            d.message.en
+        );
+    }
+}
+
+#[test]
+fn wrong_base_does_not_repeat_out_of_100() {
+    let d = case(
+        "percent_change",
+        "100 € → 150 €",
+        "",
+        "50",
+        Input::Integer,
+        false,
+        "33",
+    )
+    .unwrap();
+    assert_eq!(d.code, "wrong_base");
+    for t in d.message.all() {
+        assert!(!t.contains("50/100 = 50/100"), "{t}");
+        assert!(t.contains("50/100"), "{t}");
+    }
+    no_repeated_equation(&d.message);
+    // Not out of 100: the conversion is still shown.
+    let d = case(
+        "percent_change",
+        "60 € → 75 €",
+        "",
+        "25",
+        Input::Integer,
+        false,
+        "20",
+    )
+    .unwrap();
+    assert!(d.message.en.contains("15/60 = 25/100"), "{}", d.message.en);
+}
+
+#[test]
+fn compare_fractions_does_not_convert_a_fraction_to_itself() {
+    let d = case(
+        "compare_fractions",
+        "8/15 ? 4/5",
+        "",
+        "<",
+        Input::Choice,
+        false,
+        ">",
+    )
+    .unwrap();
+    assert_eq!(d.code, "compared_numerators_only");
+    for t in d.message.all() {
+        assert!(!t.contains("8/15 = 8/15"), "{t}");
+        assert!(t.contains("4/5 = 12/15"), "{t}");
+    }
+    no_repeated_equation(&d.message);
 }

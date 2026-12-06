@@ -432,13 +432,21 @@ pub(super) fn candidates(key: &str, p: &Problem, given: &Given, out: &mut Vec<Ca
                         "{oa} + {ob} = {os}: escriu {u} i te n’emportes 1 desena. Després, {ta} + {tb} + 1 = {t} desenes; per tant, {a} + {b} = {s}.",
                         "{oa} + {ob} = {os}: escribe {u} e levas 1 decena. Despois, {ta} + {tb} + 1 = {t} decenas; polo tanto, {a} + {b} = {s}.",
                     )
+                } else if os == 10 {
+                    l5!(
+                        "{oa} + {ob} makes 10: you forgot the ten. {chain}.",
+                        "{oa} + {ob} son 10: se te ha olvidado la decena. {chain}.",
+                        "{oa} + {ob} 10 dira: hamarrekoa ahaztu zaizu. {chain}.",
+                        "{oa} + {ob} fan 10: t’has deixat la desena. {chain}.",
+                        "{oa} + {ob} son 10: esqueciches a decena. {chain}.",
+                    )
                 } else {
                     l5!(
-                        "{oa} + {ob} is more than 10: you forgot the ten. {chain}.",
-                        "{oa} + {ob} es más que 10: se te ha olvidado la decena. {chain}.",
-                        "{oa} + {ob} 10 baino gehiago da: hamarrekoa ahaztu zaizu. {chain}.",
-                        "{oa} + {ob} és més de 10: t’has deixat la desena. {chain}.",
-                        "{oa} + {ob} é máis de 10: esqueciches a decena. {chain}.",
+                        "{oa} + {ob} = {os}, more than 10: you forgot the ten. {chain}.",
+                        "{oa} + {ob} = {os}, más de 10: se te ha olvidado la decena. {chain}.",
+                        "{oa} + {ob} = {os}, 10 baino gehiago: hamarrekoa ahaztu zaizu. {chain}.",
+                        "{oa} + {ob} = {os}, més de 10: t’has deixat la desena. {chain}.",
+                        "{oa} + {ob} = {os}, máis de 10: esqueciches a decena. {chain}.",
                     )
                 };
                 out.push(Cand::int("forgot_carry", s - 10, msg));

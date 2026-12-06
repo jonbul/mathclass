@@ -183,7 +183,16 @@ pub(super) fn candidates(p: &Problem, given: &Given, out: &mut Vec<Cand>) {
             }
             if b != d && a != c {
                 let l = lcm(b, d);
-                let conv = format!("{a}/{b} = {}/{l}, {c}/{d} = {}/{l}", a * l / b, c * l / d);
+                // A fraction already over the common denominator is not "converted" (no
+                // "8/15 = 8/15").
+                let to_l = |x: i64, y: i64| {
+                    if y == l {
+                        format!("{x}/{y}")
+                    } else {
+                        format!("{x}/{y} = {}/{l}", x * l / y)
+                    }
+                };
+                let conv = format!("{}, {}", to_l(a, b), to_l(c, d));
                 out.push(Cand::text(
                     "compared_numerators_only",
                     sign_of(eval::int(a), eval::int(c)),

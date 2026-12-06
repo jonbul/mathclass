@@ -225,7 +225,12 @@ pub(super) fn candidates(p: &Problem, given: &Given, out: &mut Vec<Cand>) {
             let pv = rs(q(c * 100, a));
             let ps = pct((c * 100) / a);
             let (pen, pes, peu, pca, pgl) = (ps.en, ps.es, ps.eu, ps.ca, ps.gl);
-            let ratio = format!("{c}/{a} = {pv}/100");
+            // Already out of 100: no "50/100 = 50/100".
+            let ratio = if a == 100 {
+                format!("{c}/100")
+            } else {
+                format!("{c}/{a} = {pv}/100")
+            };
             out.push(Cand::int(
                 "only_the_change",
                 c,
