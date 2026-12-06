@@ -61,3 +61,16 @@ button:active {
   transform: translateY(2px);
   box-shadow: 0 2px 0 #c48f00;
 }
+
+/* Dark system theme (the offline page cannot see the in-app choice; it follows the device). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+  body {
+    background: linear-gradient(160deg, #2a1f78 0%, #3a2794 60%, #7a2459 140%);
+  }
+  .logo {
+    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  }
+}

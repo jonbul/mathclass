@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
 import type { Locale, User } from '@/api/types'
+import { applyTheme, isThemePref, themePref, type ThemePref } from '@/utils/theme'
 import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -13,9 +14,15 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => !!user.value?.is_admin)
   const mustChangePassword = computed(() => !!user.value?.must_change_password)
 
-  function setUser(u: User | null, adoptLocale = false) {
+  /**
+   * `adopt` (session restore, login): take the account's language and colour theme. The theme
+   * always comes from the account when it has one (account wins on login); the language follows
+   * the cycle-5 rule below (a language picked by hand before logging in is kept).
+   */
+  function setUser(u: User | null, adoptLocale = false, adoptTheme = adoptLocale) {
     user.value = u
     if (u && adoptLocale && isLocale(u.locale) && u.locale !== currentLocale()) applyLocale(u.locale)
+    if (u && adoptTheme && isThemePref(u.theme) && u.theme !== themePref.value) applyTheme(u.theme)
   }
 
   /** Load the current session once (route guards await this). */
@@ -44,12 +51,12 @@ export const useAuthStore = defineStore('auth', () => {
    * After logging in: a language picked by hand on this device before login is kept and saved to the
    * account (best effort); otherwise the account's language is adopted.
    */
-  async function syncLocaleAfterLogin(u: User) {
+  async function syncLocaleAfterLogin(u: User, adoptTheme = true) {
     if (!hasExplicitLocale()) {
-      setUser(u, true)
+      setUser(u, true, adoptTheme)
       return
     }
-    setUser(u)
+    setUser(u, false, adoptTheme)
     // The API refuses PATCH /me until the password is changed; keep the flag and retry after that.
     if (u.must_change_password) return
     const l = currentLocale()
@@ -70,11 +77,20 @@ export const useAuthStore = defineStore('auth', () => {
   async function register(email: string, username: string, password: string) {
     setUser(await api.register({ email, username, password, locale: currentLocale() }))
     clearExplicitLocale()
+    // A new account starts at `system`: keep the theme already chosen on this device.
+    const t = themePref.value
+    if (user.value && t !== 'system' && user.value.theme !== t) {
+      try {
+        setUser(await api.updateMe({ theme: t }))
+      } catch {
+        /* best effort */
+      }
+    }
   }
 
   async function changePassword(current_password: string, new_password: string) {
     const u = await api.changePassword({ current_password, new_password })
-    if (hasExplicitLocale()) await syncLocaleAfterLogin(u)
+    if (hasExplicitLocale()) await syncLocaleAfterLogin(u, false)
     else setUser(u)
   }
 
@@ -96,6 +112,21 @@ export const useAuthStore = defineStore('auth', () => {
         setUser(await api.updateMe({ locale: l }))
       } catch {
         /* keep UI locale even if the server call fails */
+      }
+    }
+  }
+
+  /** Switch colour theme; persist on the account when logged in (best effort). */
+  async function setTheme(t: ThemePref) {
+    applyTheme(t)
+    const u = user.value
+    if (u && !u.must_change_password && u.theme !== t) {
+      try {
+        const fresh = await api.updateMe({ theme: t })
+        // Only take the answer if nothing changed meanwhile (fast double switch).
+        if (themePref.value === t) setUser(fresh)
+      } catch {
+        /* keep the theme on this device even if the server call fails */
       }
     }
   }
@@ -129,6 +160,7 @@ export const useAuthStore = defineStore('auth', () => {
     changePassword,
     logout,
     setLocale,
+    setTheme,
     setUser,
     patchProgress,
     setIncomingFriendRequests,

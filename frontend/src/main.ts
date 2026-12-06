@@ -5,7 +5,10 @@ import { router } from './router'
 import { i18n, currentLocale } from './i18n'
 import { onApiError } from './api/client'
 import { useAuthStore } from './stores/auth'
+import { initTheme } from './utils/theme'
 import './styles/main.css'
+
+initTheme()
 
 const app = createApp(App)
 const pinia = createPinia()

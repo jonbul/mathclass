@@ -31,14 +31,14 @@ const st = computed(() => suggestionStatus({ status: props.status }))
 }
 .chip-pending {
   background: var(--c-yellow-soft);
-  color: #6b4b00;
+  color: var(--c-yellow-ink);
 }
 .chip-accepted {
   background: var(--c-green-soft);
-  color: #0b5a2d;
+  color: var(--c-green-ink);
 }
 .chip-rejected {
   background: var(--c-red-soft);
-  color: #8a0f27;
+  color: var(--c-red-ink);
 }
 </style>

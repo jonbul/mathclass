@@ -24,6 +24,13 @@ const gl: MessageSchema = {
   lang: {
     label: 'Idioma',
   },
+  theme: {
+    label: "Aparencia",
+    system: "Coma o dispositivo",
+    light: "Claro",
+    dark: "Escuro",
+    hint: "«Coma o dispositivo» segue a configuración do teu móbil ou ordenador.",
+  },
   footer: {
     version: 'Versión {version}',
     tagline: 'Matemáticas para todo o mundo, en éuscaro, castelán, catalán, galego e inglés',
@@ -205,6 +212,7 @@ const gl: MessageSchema = {
     seeBadges: 'Ver todas',
     badgesEarned: '{n} de {total} insignias conseguidas',
     privacyTitle: 'Clasificacións',
+    appearanceTitle: "Aparencia",
     showOnLeaderboard: 'Amosarme nas clasificacións',
     showOnLeaderboardHint: 'Os demais só ven o teu nome de usuario, o teu nivel e a túa XP. Se o desactivas, ti seguirás vendo o teu posto.',
     saved: 'Gardado',
@@ -379,6 +387,7 @@ const gl: MessageSchema = {
     invalidUsername: "Usa de 3 a 24 letras, números ou _.",
     notFound: "Non hai ningún xogador con ese nome de usuario.",
     tooMany: "Demasiadas solicitudes de amizade. Agarda un anaco e téntao de novo.",
+    requestGone: "Esta solicitude xa non está dispoñible.",
     incomingTitle: "Solicitudes de amizade",
     wantsToBeFriends: "quere ser a túa amizade",
     accept: "Aceptar",
@@ -425,6 +434,7 @@ const gl: MessageSchema = {
     cannot_friend_self: "Non podes engadirte a ti mesmo como amizade.",
     already_friends: "Xa sodes amigos.",
     request_pending: "Xa lle enviaches unha solicitude a este xogador.",
+    too_many_pending: "Xa tes 20 solicitudes enviadas agardando resposta. Cancela unha para enviar outra.",
     network: 'Non se pode conectar co servidor. Revisa a túa conexión.',
     skillLocked: 'Esta habilidade aínda está bloqueada.',
   },

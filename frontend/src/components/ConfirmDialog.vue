@@ -59,14 +59,16 @@ function onBackdrop(e: MouseEvent) {
   border-radius: var(--radius);
   max-width: min(440px, calc(100vw - 2rem));
   width: 100%;
-  box-shadow: 0 20px 60px rgba(29, 22, 64, 0.35);
+  box-shadow: 0 20px 60px rgba(var(--shadow-rgb), 0.35);
   color: var(--c-ink);
+  background: var(--c-card);
 }
 .dialog[open] {
   animation: bounce-in 0.2s ease both;
 }
 .dialog::backdrop {
-  background: rgba(29, 22, 64, 0.45);
+  /* literal: ::backdrop does not inherit custom properties in older engines */
+  background: rgba(20, 14, 52, 0.55);
 }
 .body {
   padding: 1.5rem;

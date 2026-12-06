@@ -24,6 +24,13 @@ const es: MessageSchema = {
   lang: {
     label: 'Idioma',
   },
+  theme: {
+    label: "Apariencia",
+    system: "Como el dispositivo",
+    light: "Claro",
+    dark: "Oscuro",
+    hint: "«Como el dispositivo» sigue el ajuste de tu móvil u ordenador.",
+  },
   footer: {
     version: 'Versión {version}',
     tagline: 'Matemáticas para todo el mundo, en euskera, castellano, catalán, gallego e inglés',
@@ -205,6 +212,7 @@ const es: MessageSchema = {
     seeBadges: 'Ver todas',
     badgesEarned: '{n} de {total} insignias conseguidas',
     privacyTitle: 'Clasificaciones',
+    appearanceTitle: "Apariencia",
     showOnLeaderboard: 'Mostrarme en las clasificaciones',
     showOnLeaderboardHint: 'Los demás solo ven tu nombre de usuario, tu nivel y tu XP. Si lo desactivas, tú seguirás viendo tu puesto.',
     saved: 'Guardado',
@@ -379,6 +387,7 @@ const es: MessageSchema = {
     invalidUsername: "Usa de 3 a 24 letras, números o _.",
     notFound: "No hay ningún jugador con ese nombre de usuario.",
     tooMany: "Demasiadas solicitudes de amistad. Espera un rato y vuelve a intentarlo.",
+    requestGone: "Esta solicitud ya no está disponible.",
     incomingTitle: "Solicitudes de amistad",
     wantsToBeFriends: "quiere ser tu amigo",
     accept: "Aceptar",
@@ -425,6 +434,7 @@ const es: MessageSchema = {
     cannot_friend_self: "No puedes añadirte a ti mismo como amigo.",
     already_friends: "Ya sois amigos.",
     request_pending: "Ya has enviado una solicitud a este jugador.",
+    too_many_pending: "Ya tienes 20 solicitudes enviadas esperando respuesta. Cancela una para enviar otra.",
     network: 'No se puede conectar con el servidor. Revisa tu conexión.',
     skillLocked: 'Esta habilidad todavía está bloqueada.',
   },

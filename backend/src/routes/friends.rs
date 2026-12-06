@@ -89,7 +89,7 @@ pub async fn create_request(
         .friend_request_limiter
         .check(&format!("friend-request|{}", user.id))
     {
-        return Err(AppError::TooManyRequests(fr::TOO_MANY_CALLS.into()));
+        return Err(fr::too_many_calls());
     }
     let username = fr::normalize_username(&req.username)?;
     let (target_id, target_name): (i64, String) = sqlx::query_as(fr::FIND_USER_SQL)

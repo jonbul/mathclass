@@ -1,0 +1,557 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { MAP, type MapScene } from '@/utils/worlds'
+import { sceneLayout, slicePath, type Decor } from '@/utils/scenery'
+
+/**
+ * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
+ * a pad under every node, rivers + bridges (river) or the sea level (mountain). Original inline
+ * SVG, colours from CSS custom properties (light and dark), no inline styles, no filters.
+ * Purely decorative: the whole drawing is aria-hidden.
+ */
+const props = defineProps<{ scene: MapScene; count: number }>()
+
+const L = computed(() => sceneLayout(props.scene, props.count))
+const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
+
+/** Motifs with text keep their orientation. */
+const NO_FLIP = new Set(['tag', 'stall', 'house', 'scale'])
+/** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
+const SCALE: Record<string, number> = { trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2 }
+const tf = (d: Decor) => {
+  const k = SCALE[d.kind] ?? 1.3
+  const fx = d.flip && !NO_FLIP.has(d.kind) ? -k : k
+  return `translate(${d.x} ${d.y}) scale(${fx} ${k})`
+}
+
+/** Counting stones laid out like dice pips (1–5). */
+const STONES: [number, number][][] = [
+  [[0, 0]],
+  [[-8, 0], [8, 0]],
+  [[-9, 4], [9, 4], [0, -7]],
+  [[-8, -5], [8, -5], [-8, 7], [8, 7]],
+  [[-10, -6], [10, -6], [-10, 8], [10, 8], [0, 1]],
+]
+/** Orchard tree arrays (columns × rows): multiplication facts growing in the field. */
+const GRIDS: [number, number][] = [[3, 2], [2, 2], [4, 2], [3, 3], [2, 3]]
+function trees(v: number): { x: number; y: number }[] {
+  const [c, r] = GRIDS[v % GRIDS.length]
+  const out: { x: number; y: number }[] = []
+  for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) out.push({ x: (i - (c - 1) / 2) * 17, y: (j - (r - 1) / 2) * 17 })
+  return out
+}
+const PIZZA = Array.from({ length: 8 }, (_, k) => slicePath(k, 8, 13))
+const TART = Array.from({ length: 4 }, (_, k) => slicePath(k, 4, 11))
+/** Depth marks every 75px around the sea level (mountain). */
+const ruler = computed(() => {
+  const sea = L.value.seaY
+  if (sea == null) return []
+  const marks: { y: number; label: string }[] = []
+  for (let k = -3; k <= 3; k++) {
+    const y = sea + k * 75
+    if (y < 24 || y > L.value.height - 12) continue
+    marks.push({ y, label: k === 0 ? '0' : k < 0 ? `+${-k}` : `−${k}` })
+  }
+  return marks
+})
+const waveLine = computed(() => {
+  const s = L.value.seaY
+  if (s == null) return ''
+  let d = `M 0 ${s}`
+  for (let x = 0; x < MAP.SCENE_W; x += 40) d += ` q 10 -6 20 0 t 20 0`
+  return d
+})
+</script>
+
+<template>
+  <svg
+    class="scenery"
+    :class="`sc-${scene}`"
+    :width="L.width"
+    :height="L.height"
+    :viewBox="`0 0 ${L.width} ${L.height}`"
+    aria-hidden="true"
+    focusable="false"
+    data-testid="scenery"
+  >
+    <!-- Integers & powers: the sea below sea level, the depth ruler and the power tower -->
+    <g v-if="L.seaY != null" class="sea">
+      <rect x="0" :y="L.seaY" :width="L.width" :height="L.height - L.seaY" class="c-sea" />
+      <path :d="waveLine" class="ln k-foam" stroke-width="3" />
+      <g class="ruler" :transform="`translate(${SHIFT - 10} 0)`">
+        <line x1="0" x2="0" :y1="ruler[0]?.y ?? 0" :y2="ruler[ruler.length - 1]?.y ?? 0" class="ln k-k" stroke-width="2" />
+        <g v-for="m in ruler" :key="m.y" :transform="`translate(0 ${m.y})`">
+          <line x1="-5" x2="5" y1="0" y2="0" class="ln k-k" stroke-width="2" />
+          <text x="9" y="4" class="txt" :class="{ zero: m.label === '0' }">{{ m.label }}</text>
+        </g>
+      </g>
+      <g class="tower" :transform="`translate(${MAP.SCENE_W - SHIFT - 22} ${L.seaY})`">
+        <rect x="-22" y="-20" width="44" height="20" rx="3" class="c-e" />
+        <rect x="-16" y="-38" width="32" height="18" rx="3" class="c-b" />
+        <rect x="-11" y="-53" width="22" height="15" rx="3" class="c-e" />
+        <rect x="-7" y="-65" width="14" height="12" rx="3" class="c-b" />
+        <path d="M0 -65 V-80" class="ln k-k" stroke-width="2" />
+        <path d="M0 -80 l10 3 -10 3z" class="c-c" />
+        <text x="0" y="-6" class="txt t-mid">2³</text>
+        <text x="0" y="-25" class="txt t-mid">2²</text>
+        <text x="0" y="-42" class="txt t-sm">2¹</text>
+      </g>
+    </g>
+
+    <!-- River: rivers between the steps and a bridge where the path crosses -->
+    <g v-for="(r, i) in L.rivers" :key="`r${i}`" class="river">
+      <path :d="r.d" class="c-water" />
+      <path :d="`M 30 ${r.y - 2} h 60 M 150 ${r.y + 3} h 40 M 470 ${r.y - 1} h 70`" class="ln k-foam o6" stroke-width="2" />
+      <g :transform="`translate(${i % 2 ? 160 : 440} ${r.y})`">
+        <g class="bob">
+          <path d="M-15 -1 h30 l-6 8 h-18z" class="c-f" />
+          <path d="M0 -1 V-24" class="ln k-k" stroke-width="1.8" />
+          <path d="M1 -23 L15 -5 H1z" class="c-w" />
+          <text x="7" y="-8" class="txt t-mid t-boat">{{ i % 2 ? '−' : '+' }}</text>
+        </g>
+      </g>
+      <g :transform="`translate(${i % 2 ? 450 : 150} ${r.y})`">
+        <ellipse rx="8" ry="4" class="c-a" />
+        <ellipse cx="13" cy="2" rx="6" ry="3" class="c-a" />
+        <circle cx="12" cy="1" r="2" class="c-c" />
+      </g>
+      <g class="bridge" :transform="`translate(${r.bridge.x} ${r.bridge.y}) rotate(${r.bridge.angle})`">
+        <rect x="-30" y="-15" width="60" height="30" rx="4" class="c-e" />
+        <path d="M-21 -15 v30 M-12 -15 v30 M-3 -15 v30 M6 -15 v30 M15 -15 v30 M24 -15 v30" class="ln k-f" stroke-width="1.5" />
+        <rect x="-32" y="-18" width="64" height="5" rx="2.5" class="c-f" />
+        <rect x="-32" y="13" width="64" height="5" rx="2.5" class="c-f" />
+      </g>
+    </g>
+
+    <!-- Node pads -->
+    <g class="pads">
+      <ellipse v-for="(p, i) in L.pads" :key="`p${i}`" :cx="p.x" :cy="p.y" rx="44" ry="13" class="pad" />
+    </g>
+
+    <!-- Motifs -->
+    <g v-for="(d, i) in L.decor" :key="`d${i}`" :transform="tf(d)" :class="`m-${d.kind}`">
+      <!-- meadow -->
+      <template v-if="d.kind === 'stones'">
+        <ellipse cx="0" cy="13" rx="22" ry="4.5" class="c-shadow" />
+        <g v-for="(s, j) in STONES[d.v]" :key="j">
+          <ellipse :cx="s[0]" :cy="s[1] + 1.6" rx="7" ry="5.4" class="c-f" />
+          <ellipse :cx="s[0]" :cy="s[1]" rx="7" ry="5.2" class="c-e" />
+          <ellipse :cx="s[0] - 2.2" :cy="s[1] - 2" rx="2.2" ry="1.2" class="c-w o6" />
+        </g>
+      </template>
+      <g v-else-if="d.kind === 'flower'" class="sway">
+        <path d="M0 18 V2" class="ln k-a" stroke-width="2.5" />
+        <path d="M0 13 q-9 -1 -10 -8 q8 0 10 6z" class="c-a" />
+        <circle cx="0" cy="-6.5" r="4.4" class="c-c" />
+        <circle cx="6.2" cy="-2" r="4.4" class="c-c" />
+        <circle cx="3.8" cy="5.3" r="4.4" class="c-c" />
+        <circle cx="-3.8" cy="5.3" r="4.4" class="c-c" />
+        <circle cx="-6.2" cy="-2" r="4.4" class="c-c" />
+        <circle r="3.2" class="c-d" />
+      </g>
+      <path v-else-if="d.kind === 'tuft'" d="M-15 10 Q-13 -4 -8 10 Q-5 -13 0 10 Q3 -9 7 10 Q11 -3 14 10Z" class="c-a" />
+      <template v-else-if="d.kind === 'bush'">
+        <circle cx="-10" cy="3" r="10" class="c-b" />
+        <circle cx="6" cy="-2" r="12" class="c-a" />
+        <circle cx="15" cy="6" r="8" class="c-b" />
+        <circle cx="-4" cy="-2" r="2.2" class="c-c" />
+        <circle cx="9" cy="-7" r="2.2" class="c-c" />
+        <circle cx="13" cy="4" r="2.2" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'mushroom'">
+        <path d="M-4 1 h8 l1.5 13 h-11z" class="c-w" />
+        <path d="M-15 3 a15 13 0 0 1 30 0z" class="c-c" />
+        <circle cx="-6" cy="-4" r="2.4" class="c-w" />
+        <circle cx="5" cy="-6" r="2" class="c-w" />
+        <circle cx="9" cy="0" r="1.6" class="c-w" />
+      </template>
+      <!-- river banks -->
+      <g v-else-if="d.kind === 'reeds'" class="sway">
+        <path d="M-7 15 Q-8 0 -10 -12 M0 15 V-16 M7 15 Q8 3 11 -8" class="ln k-a" stroke-width="2.5" />
+        <rect x="-12" y="-21" width="4.5" height="12" rx="2.2" class="c-f" />
+        <rect x="-2.2" y="-26" width="4.5" height="13" rx="2.2" class="c-f" />
+        <path d="M2 15 q10 -8 14 -18 q-2 12 -10 18z" class="c-a" />
+      </g>
+      <template v-else-if="d.kind === 'rock'">
+        <path d="M-17 10 Q-15 -6 -3 -8 Q11 -10 17 10Z" class="c-e" />
+        <path d="M-9 -2 q5 -4 11 -3" class="ln k-w o6" stroke-width="2" />
+      </template>
+      <g v-else-if="d.kind === 'duck'" class="bob">
+        <ellipse cx="0" cy="12" rx="16" ry="3" class="ln k-foam" stroke-width="1.5" />
+        <path d="M-12 4 q0 8 12 8 q12 0 13 -9 q-8 3 -14 -1 q-6 -3 -11 2z" class="c-d" />
+        <circle cx="6" cy="-4" r="5.5" class="c-d" />
+        <path d="M11 -4 l6 1.5 -6 2z" class="c-c" />
+        <circle cx="7.5" cy="-5.5" r="1.1" class="c-k" />
+      </g>
+      <!-- orchard -->
+      <template v-else-if="d.kind === 'trees'">
+        <ellipse cx="0" cy="0" :rx="GRIDS[d.v % GRIDS.length][0] * 10 + 8" :ry="GRIDS[d.v % GRIDS.length][1] * 10 + 6" class="c-b o6" />
+        <g v-for="(p, j) in trees(d.v)" :key="j" :transform="`translate(${p.x} ${p.y})`">
+          <rect x="-1.5" y="1" width="3" height="7" class="c-f" />
+          <circle cy="-1" r="6.8" class="c-a" />
+          <circle cx="-2.4" cy="-2.2" r="1.6" class="c-c" />
+          <circle cx="2.6" cy="0.6" r="1.6" class="c-c" />
+        </g>
+      </template>
+      <g v-else-if="d.kind === 'field'" transform="rotate(-8)">
+        <rect x="-32" y="-20" width="64" height="40" rx="7" class="c-b" />
+        <path d="M-26 -12 h52 M-26 -4 h52 M-26 4 h52 M-26 12 h52" class="ln k-a" stroke-width="3.5" stroke-dasharray="1 6" />
+      </g>
+      <template v-else-if="d.kind === 'fence'">
+        <path d="M-28 -2 h56 M-28 7 h56" class="ln k-e" stroke-width="3" />
+        <rect v-for="x in [-26, -13, 0, 13, 26]" :key="x" :x="x - 2" y="-9" width="4" height="22" rx="1.5" class="c-e" />
+      </template>
+      <template v-else-if="d.kind === 'basket'">
+        <circle cx="-7" cy="-6" r="5" class="c-c" />
+        <circle cx="3" cy="-8" r="5" class="c-c" />
+        <circle cx="10" cy="-4" r="4.5" class="c-d" />
+        <path d="M-15 -3 h30 l-4 15 h-22z" class="c-e" />
+        <path d="M-13 3 h26 M-12 8 h24" class="ln k-f" stroke-width="1.5" />
+      </template>
+      <!-- bakery town -->
+      <template v-else-if="d.kind === 'house'">
+        <rect x="-18" y="-12" width="36" height="30" rx="2" class="c-b" />
+        <path d="M-22 -11 L0 -30 L22 -11z" class="c-c" />
+        <rect x="-5" y="4" width="10" height="14" rx="5" class="c-f" />
+        <circle cx="0" cy="-17" r="4" class="c-d lit" />
+        <path d="M-20 -4 h40 v5 q-5 4 -10 0 q-5 4 -10 0 q-5 4 -10 0 q-5 4 -10 0z" class="c-w" />
+        <path d="M-15 -4 h5 v5 h-5z M-5 -4 h5 v5 h-5z M5 -4 h5 v5 h-5z" class="c-c" />
+        <rect x="-15" y="5" width="7" height="6" rx="1" class="c-d lit" />
+        <rect x="8" y="5" width="7" height="6" rx="1" class="c-d lit" />
+      </template>
+      <template v-else-if="d.kind === 'pizza'">
+        <circle r="16" class="c-e" />
+        <template v-for="(p, j) in PIZZA" :key="j">
+          <path v-if="j >= (d.v % 3) + 1" :d="p" class="c-d slice" />
+        </template>
+        <circle cx="5" cy="3" r="2.2" class="c-c" />
+        <circle cx="-4" cy="6" r="2.2" class="c-c" />
+        <circle cx="-6" cy="-3" r="2.2" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'cake'">
+        <ellipse cx="0" cy="14" rx="22" ry="4" class="c-w" />
+        <rect x="-16" y="0" width="32" height="13" rx="3" class="c-b" />
+        <rect x="-16" y="4" width="32" height="3" class="c-c" />
+        <rect x="-12" y="-11" width="24" height="11" rx="3" class="c-b" />
+        <path d="M-12 -9 h24 v2 q-3 4 -6 0 q-3 4 -6 0 q-3 4 -6 0 q-3 4 -6 0z" class="c-w" />
+        <rect x="-1.5" y="-20" width="3" height="9" rx="1" class="c-c" />
+        <path d="M0 -26 q3 3 0 5 q-3 -2 0 -5z" class="c-d" />
+      </template>
+      <template v-else-if="d.kind === 'tart'">
+        <circle r="14" class="c-e" />
+        <path :d="TART[0]" class="c-c" />
+        <path :d="TART[1]" class="c-d" />
+        <path :d="TART[2]" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'bunting'">
+        <path d="M-32 -10 Q0 6 32 -10" class="ln k-f" stroke-width="1.5" />
+        <path d="M-26 -7 l8 2 -5 9z" class="c-c" />
+        <path d="M-13 -3 l8 1 -4 9z" class="c-d" />
+        <path d="M0 -2 l8 0 -4 9z" class="c-a" />
+        <path d="M13 -3 l8 -1 -4 9z" class="c-c" />
+      </template>
+      <!-- market -->
+      <template v-else-if="d.kind === 'stall'">
+        <path d="M-20 -14 V16 M20 -14 V16" class="ln k-f" stroke-width="2.5" />
+        <rect x="-22" y="2" width="44" height="13" rx="2" class="c-e" />
+        <circle cx="-12" cy="0" r="4" class="c-c" />
+        <circle cx="-4" cy="0" r="4" class="c-d" />
+        <circle cx="4" cy="0" r="4" class="c-a" />
+        <circle cx="12" cy="0" r="4" class="c-c" />
+        <path d="M-25 -16 L-20 -27 H20 L25 -16z" class="c-w" />
+        <path d="M-20 -27 h8 l-3 11 h-10z M-4 -27 h8 l1 11 h-10z M12 -27 h8 l5 11 h-10z" class="c-c" />
+        <path d="M-25 -16 q5 5 10 0 q5 5 10 0 q5 5 10 0 q5 5 10 0 q5 5 10 0" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'scale'">
+        <path d="M-10 16 h20 l-4 -5 h-12z" class="c-f" />
+        <rect x="-1.5" y="-14" width="3" height="26" class="c-f" />
+        <g :transform="`rotate(${d.v % 2 ? -9 : 9} 0 -14)`">
+          <rect x="-22" y="-16" width="44" height="4" rx="2" class="c-e" />
+          <path d="M-19 -13 l-6 14 M-19 -13 l6 14 M19 -13 l-6 14 M19 -13 l6 14" class="ln k-f" stroke-width="1" />
+          <path d="M-27 1 h16 a8 5 0 0 1 -16 0z" class="c-d" />
+          <path d="M11 1 h16 a8 5 0 0 1 -16 0z" class="c-d" />
+          <circle cx="-19" cy="-2" r="3.5" class="c-c" />
+          <circle cx="16" cy="-1" r="2.5" class="c-a" />
+          <circle cx="21.5" cy="-1" r="2.5" class="c-a" />
+        </g>
+      </template>
+      <template v-else-if="d.kind === 'crate'">
+        <circle cx="-8" cy="-11" r="5" class="c-d" />
+        <circle cx="2" cy="-12" r="5" class="c-c" />
+        <circle cx="10" cy="-10" r="4.5" class="c-d" />
+        <rect x="-16" y="-8" width="32" height="20" rx="2" class="c-e" />
+        <path d="M-16 -1 h32 M-16 5 h32" class="ln k-f" stroke-width="1.5" />
+      </template>
+      <template v-else-if="d.kind === 'tag'">
+        <path d="M-16 -10 h24 l9 10 -9 10 h-24z" class="c-w tag" />
+        <circle cx="10" cy="0" r="2" class="c-f" />
+        <text x="-5" y="5" class="txt t-mid">{{ d.v % 2 ? '1:2' : '%' }}</text>
+      </template>
+      <template v-else-if="d.kind === 'lantern'">
+        <path d="M-30 -14 Q0 2 30 -14" class="ln k-f" stroke-width="1.5" />
+        <g v-for="(p, j) in [[-18, -7], [0, -4], [18, -7]]" :key="j" :transform="`translate(${p[0]} ${p[1]})`">
+          <circle r="9" class="glow-halo night-only" />
+          <ellipse cy="5" rx="5" ry="6.5" :class="j === 1 ? 'c-d' : 'c-c'" />
+          <rect x="-3" y="-2.5" width="6" height="2.5" class="c-f" />
+        </g>
+      </template>
+      <!-- mountain (above the sea) -->
+      <template v-else-if="d.kind === 'peak'">
+        <path d="M-34 16 L-8 -26 L4 -8 L12 -20 L34 16z" class="c-a" />
+        <path d="M-8 -26 L-15 -15 L-10 -12 L-5 -16 L0 -12 L2 -11z" class="c-w" />
+        <path d="M12 -20 L7 -12 L11 -10 L15 -13 L18 -11z" class="c-w" />
+        <path d="M-8 -26 L4 -8 L12 -20 L34 16 H6z" class="c-b o5" />
+      </template>
+      <g v-else-if="d.kind === 'cloud'" class="drift">
+        <path d="M-22 8 a9 9 0 0 1 6 -15 a12 12 0 0 1 22 -2 a9 9 0 0 1 16 9 a7 7 0 0 1 -2 8z" class="c-w" />
+      </g>
+      <path v-else-if="d.kind === 'bird'" d="M-12 0 q5 -6 10 0 q5 -6 10 0 M6 -14 q3 -4 6 0 q3 -4 6 0" class="ln k-k" stroke-width="2" />
+      <!-- mountain (below the sea) -->
+      <g v-else-if="d.kind === 'fish'" class="bob">
+        <path d="M-14 0 q12 -12 24 0 q-12 12 -24 0z" :class="d.v % 2 ? 'c-c' : 'c-d'" />
+        <path d="M10 0 l9 -7 v14z" :class="d.v % 2 ? 'c-c' : 'c-d'" />
+        <circle cx="-7" cy="-1.5" r="1.8" class="c-k" />
+        <path d="M-1 -5 q3 5 0 10" class="ln k-w o6" stroke-width="1.5" />
+      </g>
+      <g v-else-if="d.kind === 'weed'" class="sway">
+        <path d="M-6 16 q-6 -10 0 -18 q6 -8 0 -16 M4 16 q6 -8 0 -14 q-5 -6 1 -12" class="ln k-weed" stroke-width="4" />
+      </g>
+      <template v-else-if="d.kind === 'bubbles'">
+        <circle cx="0" cy="8" r="4" class="ln k-foam" stroke-width="1.6" />
+        <circle cx="6" cy="-3" r="2.8" class="ln k-foam" stroke-width="1.4" />
+        <circle cx="1" cy="-12" r="2" class="ln k-foam" stroke-width="1.2" />
+      </template>
+      <path v-else-if="d.kind === 'coral'" d="M0 16 V-2 M0 4 q-10 -2 -10 -14 M0 0 q9 -2 9 -12 M-6 -4 q-6 0 -8 -6 M5 -6 q6 -1 7 -6" class="ln k-c" stroke-width="4" />
+      <g v-else-if="d.kind === 'jelly'" class="bob">
+        <path d="M-10 0 a10 9 0 0 1 20 0 q-5 3 -10 0 q-5 3 -10 0z" class="c-b jelly" />
+        <path d="M-6 2 q-2 6 1 12 M0 2 q2 6 -1 13 M6 2 q-2 6 1 11" class="ln k-b" stroke-width="1.6" />
+      </g>
+      <!-- generic -->
+      <template v-else-if="d.kind === 'hill'">
+        <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
+        <path d="M-6 14 Q12 -10 30 14z" class="c-a o6" />
+        <rect x="-15.5" y="-12" width="3" height="8" class="c-f" />
+        <circle cx="-14" cy="-14" r="6" class="c-a" />
+      </template>
+      <path v-else-if="d.kind === 'spark'" d="M0 -12 Q2 -2 12 0 Q2 2 0 12 Q-2 2 -12 0 Q-2 -2 0 -12z" class="c-d" />
+    </g>
+
+    <!-- Night only: fireflies, stars, glowing plankton -->
+    <g class="night-only">
+      <circle v-for="(s, i) in L.night" :key="`n${i}`" :cx="s.x" :cy="s.y" :r="2 + s.v * 0.6" class="glow" :class="s.v === 0 ? 'twinkle' : `tw${s.v}`" />
+    </g>
+  </svg>
+</template>
+
+<style scoped>
+.scenery {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  overflow: visible;
+  /* Paint off-screen worlds' scenery lazily (its size never depends on its content). */
+  content-visibility: auto;
+}
+.ln {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.o5 {
+  opacity: 0.5;
+}
+.o6 {
+  opacity: 0.6;
+}
+.c-a { fill: var(--sa); }
+.c-b { fill: var(--sb); }
+.c-c { fill: var(--sc); }
+.c-d { fill: var(--sd); }
+.c-e { fill: var(--se); }
+.c-f { fill: var(--sf); }
+.c-w { fill: var(--sw); }
+.c-k { fill: var(--sk); }
+.c-shadow { fill: var(--sk); opacity: 0.12; }
+.c-water { fill: var(--water); }
+.c-sea { fill: var(--water); }
+.k-a { stroke: var(--sa); }
+.k-b { stroke: var(--sb); }
+.k-c { stroke: var(--sc); }
+.k-e { stroke: var(--se); }
+.k-f { stroke: var(--sf); }
+.k-w { stroke: var(--sw); }
+.k-k { stroke: var(--sk); }
+.k-foam { stroke: var(--foam); }
+.k-weed { stroke: var(--weed); }
+.slice { stroke: var(--se); stroke-width: 1.2; }
+.tag { stroke: var(--sf); stroke-width: 1.5; }
+.pad {
+  fill: var(--pad);
+  stroke: var(--pad-line);
+  stroke-width: 3;
+}
+.txt {
+  fill: var(--sk);
+  font: 900 13px var(--font-num);
+}
+.t-mid {
+  text-anchor: middle;
+  font-size: 11px;
+}
+.t-sm {
+  text-anchor: middle;
+  font-size: 9px;
+}
+.t-boat {
+  fill: var(--sf);
+}
+.txt.zero {
+  font-size: 15px;
+}
+.night-only {
+  display: none;
+}
+.glow {
+  fill: var(--glow);
+}
+.glow-halo {
+  fill: var(--glow);
+  opacity: 0.35;
+}
+
+/* ---- Palettes: light ---- */
+.scenery {
+  --sk: #2a2350;
+  --sw: #ffffff;
+  --foam: rgba(255, 255, 255, 0.85);
+  --glow: #fff6a8;
+  --water: #9fd8f5;
+  --weed: #3fa45b;
+}
+.sc-meadow {
+  --sa: #5fbf5a; --sb: #9ad97a; --sc: #ff7aa8; --sd: #ffd23f; --se: #c9c3d8; --sf: #9a93b2;
+  --pad: #b6e59a; --pad-line: #93d277;
+}
+.sc-river {
+  --sa: #4fb36d; --sb: #8fd6a0; --sc: #ff8a3d; --sd: #ffd23f; --se: #c79a62; --sf: #8d6436;
+  --water: #7cc8f0; --pad: #f1dfae; --pad-line: #e0c88a;
+}
+.sc-orchard {
+  --sa: #3fa45b; --sb: #e7dc8e; --sc: #ff5a4f; --sd: #ffb02e; --se: #b98652; --sf: #8a5a2b;
+  --pad: #d9b98a; --pad-line: #c69f6a;
+}
+.sc-bakery {
+  --sa: #51b8a8; --sb: #ffe7c2; --sc: #ff6b6b; --sd: #ffc94a; --se: #d9a066; --sf: #9a6232;
+  --pad: #ffffff; --pad-line: #f2c9a0;
+}
+.sc-market {
+  --sa: #3fa45b; --sb: #ffd9a8; --sc: #ff5470; --sd: #ffc226; --se: #c48c58; --sf: #7d5530;
+  --pad: #ffd1dc; --pad-line: #ff9fb6;
+}
+.sc-mountain {
+  --sa: #8b93b8; --sb: #b9c0dd; --sc: #ff7a59; --sd: #ffc94a; --se: #f2b880; --sf: #7a5a3a;
+  --water: #5fb2e8; --foam: rgba(255, 255, 255, 0.9); --sk: #1f2a55;
+  --pad: #d6dbee; --pad-line: #aab3d6;
+}
+.sc-generic {
+  --sa: var(--w-main); --sb: var(--w-soft); --sc: var(--c-pink); --sd: var(--c-yellow); --se: #c9c3d8; --sf: #9a93b2;
+  --pad: var(--w-soft); --pad-line: var(--w-main);
+}
+/* Below the sea level the pads are coral reefs and the ruler text stays readable. */
+
+/* ---- Palettes: dark (night versions of each place) ---- */
+:root[data-theme='dark'] .scenery {
+  --sk: #e9e6ff;
+  --sw: #dcd8f5;
+  --foam: rgba(220, 230, 255, 0.55);
+  --glow: #fff38a;
+  --water: #1c3d66;
+  --weed: #2f8a55;
+}
+:root[data-theme='dark'] .sc-meadow {
+  --sa: #2f7a4a; --sb: #3e8f57; --sc: #c45a88; --sd: #d9b23a; --se: #5d587e; --sf: #423d63;
+  --pad: #24543a; --pad-line: #2f6b49; --glow: #d8ff7a;
+}
+:root[data-theme='dark'] .sc-river {
+  --sa: #2c7a4a; --sb: #2f6b4a; --sc: #d9772f; --sd: #d9b23a; --se: #7a5c3c; --sf: #5a4028;
+  --water: #1b4f80; --pad: #4a4130; --pad-line: #5e5238;
+}
+:root[data-theme='dark'] .sc-orchard {
+  --sa: #2a7341; --sb: #4d4a2e; --sc: #e0574d; --sd: #d9962a; --se: #7a5636; --sf: #5a3d22;
+  --pad: #4a3b28; --pad-line: #5e4a32; --glow: #d8ff7a;
+}
+:root[data-theme='dark'] .sc-bakery {
+  --sa: #2f7f74; --sb: #5a4636; --sc: #c9545a; --sd: #ffcf5a; --se: #8a6440; --sf: #5e4026;
+  --pad: #3a3352; --pad-line: #6a5a7a;
+}
+:root[data-theme='dark'] .sc-market {
+  --sa: #2a7341; --sb: #5a4630; --sc: #d9465f; --sd: #ffc94a; --se: #7a5636; --sf: #4e3620;
+  --pad: #4a2440; --pad-line: #7a3a62;
+}
+:root[data-theme='dark'] .sc-mountain {
+  --sa: #4a4f7a; --sb: #5d6390; --sc: #e06a4a; --sd: #e0b040; --se: #9a7250; --sf: #5a4028;
+  --water: #13335c; --sk: #e9e6ff;
+  --pad: #3a3f66; --pad-line: #565c8a;
+}
+:root[data-theme='dark'] .sc-generic {
+  --se: #5d587e; --sf: #423d63;
+}
+/* Lit windows and glowing things at night. */
+:root[data-theme='dark'] .lit {
+  fill: #ffd95a;
+}
+:root[data-theme='dark'] .m-cloud {
+  opacity: 0.4;
+}
+:root[data-theme='dark'] .jelly {
+  fill: #c9a8ff;
+}
+:root[data-theme='dark'] .night-only {
+  display: inline;
+}
+
+/* Gentle ambient motion, only when the user allows it (transform/opacity only: cheap to animate). */
+@media (prefers-reduced-motion: no-preference) {
+  .sway,
+  .bob,
+  .drift,
+  .twinkle {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .sway {
+    animation: sway 4.5s ease-in-out infinite alternate;
+  }
+  .bob {
+    animation: bob 3.2s ease-in-out infinite alternate;
+  }
+  .drift {
+    animation: drift 9s ease-in-out infinite alternate;
+  }
+  .twinkle {
+    animation: twinkle 2.8s ease-in-out infinite alternate;
+  }
+  .m-flower:nth-of-type(2n) .sway,
+  .m-reeds:nth-of-type(2n) .sway {
+    animation-delay: -2s;
+  }
+}
+@keyframes sway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+@keyframes bob {
+  from { transform: translateY(-1.5px); }
+  to { transform: translateY(1.5px); }
+}
+@keyframes drift {
+  from { transform: translateX(-6px); }
+  to { transform: translateX(6px); }
+}
+@keyframes twinkle {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+</style>

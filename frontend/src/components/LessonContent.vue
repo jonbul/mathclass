@@ -150,7 +150,7 @@ function showAll() {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 0.85rem;
-  color: var(--c-primary);
+  color: var(--c-primary-dark);
 }
 .lc-title {
   margin: 0.15rem 0 0.5rem;
@@ -173,7 +173,7 @@ function showAll() {
   color: var(--c-ink-soft);
 }
 .lc-section {
-  background: #fff;
+  background: var(--c-card);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 1.1rem 1rem 1.2rem;
@@ -214,7 +214,7 @@ function showAll() {
   font-family: var(--font-num);
   background: var(--c-primary);
   color: #fff;
-  box-shadow: 0 3px 0 var(--c-primary-dark);
+  box-shadow: 0 3px 0 var(--c-primary-shadow);
 }
 .lc-step-text {
   padding-top: 0.2rem;
@@ -223,8 +223,8 @@ function showAll() {
 }
 
 .lc-example {
-  background: linear-gradient(180deg, var(--c-yellow-soft), #fff 70%);
-  border: 3px solid #ffe08a;
+  background: linear-gradient(180deg, var(--c-yellow-soft), var(--c-card) 70%);
+  border: 3px solid var(--c-yellow-line);
 }
 .lc-ex-prompt {
   margin: 0 0 0.4rem;
@@ -238,9 +238,9 @@ function showAll() {
   font-family: var(--font-num);
   font-weight: 900;
   font-size: clamp(1.8rem, 9vw, 2.6rem);
-  background: #fff;
+  background: var(--c-card);
   border-radius: var(--radius-sm);
-  border: 2px dashed #ffd24d;
+  border: 2px dashed var(--c-yellow-line);
   padding: 0.6rem 0.5rem;
   overflow-wrap: anywhere;
 }
@@ -252,8 +252,8 @@ function showAll() {
 }
 .lc-ex-num {
   background: #ffb800;
-  color: var(--c-ink);
-  box-shadow: 0 3px 0 #c48f00;
+  color: var(--c-on-yellow);
+  box-shadow: 0 3px 0 var(--c-yellow-shadow);
 }
 .lc-ex-body {
   min-width: 0;
@@ -272,7 +272,7 @@ function showAll() {
   font-family: var(--font-num);
   font-weight: 900;
   font-size: 1.35rem;
-  background: #fff;
+  background: var(--c-card);
   border-radius: 10px;
   padding: 0.2rem 0.6rem;
   border: 2px solid var(--c-line);
@@ -284,7 +284,7 @@ function showAll() {
   flex-wrap: wrap;
   gap: 0.6rem;
   background: var(--c-green-soft);
-  color: #0b5a2d;
+  color: var(--c-green-ink);
   border-radius: var(--radius-sm);
   padding: 0.6rem 0.8rem;
   font-weight: 800;
@@ -297,7 +297,7 @@ function showAll() {
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
-  background: var(--c-green);
+  background: var(--c-green-strong);
   color: #fff;
 }
 .lc-answer-val {
@@ -322,7 +322,7 @@ function showAll() {
   width: 0.7rem;
   height: 0.7rem;
   border-radius: 50%;
-  background: #f1e3b0;
+  background: var(--c-yellow-line);
   transition: background 0.2s ease, transform 0.2s ease;
 }
 .lc-dot.on {

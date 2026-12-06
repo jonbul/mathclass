@@ -21,7 +21,7 @@ defineProps<{ value: number; max: number; label: string; color?: string }>()
   border-radius: 999px;
   background: var(--c-primary-soft);
   overflow: hidden;
-  border: 2px solid #ddd5ff;
+  border: 2px solid var(--c-line-strong);
 }
 .fill {
   height: 100%;

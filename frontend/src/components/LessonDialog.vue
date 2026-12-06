@@ -113,7 +113,7 @@ function onBackdrop(e: MouseEvent) {
   max-height: calc(100dvh - 2rem);
   background: var(--c-bg);
   color: var(--c-ink);
-  box-shadow: 0 20px 60px rgba(29, 22, 64, 0.35);
+  box-shadow: 0 20px 60px rgba(var(--shadow-rgb), 0.35);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -121,7 +121,8 @@ function onBackdrop(e: MouseEvent) {
   animation: bounce-in 0.25s ease both;
 }
 .lesson-dialog::backdrop {
-  background: rgba(29, 22, 64, 0.55);
+  /* literal: ::backdrop does not inherit custom properties in older engines */
+  background: rgba(20, 14, 52, 0.55);
 }
 .ld-body {
   padding: 0 1rem;
@@ -144,7 +145,7 @@ function onBackdrop(e: MouseEvent) {
   height: 44px;
   border-radius: 50%;
   border: 2px solid var(--c-line);
-  background: #fff;
+  background: var(--c-card);
   color: var(--c-ink);
   display: grid;
   place-items: center;
@@ -167,7 +168,7 @@ function onBackdrop(e: MouseEvent) {
   margin: 1rem -1rem 0;
   padding: 0.75rem 1rem calc(0.9rem + env(safe-area-inset-bottom));
   background: var(--c-bg);
-  box-shadow: 0 -8px 12px -10px rgba(29, 22, 64, 0.35);
+  box-shadow: 0 -8px 12px -10px rgba(var(--shadow-rgb), 0.35);
 }
 .ld-back {
   width: min(100%, 360px);

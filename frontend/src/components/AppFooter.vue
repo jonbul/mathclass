@@ -38,7 +38,7 @@ onMounted(async () => {
   color: var(--c-ink-soft);
   font-size: 0.9rem;
   border-top: 2px solid var(--c-line);
-  background: rgba(255, 255, 255, 0.7);
+  background: color-mix(in srgb, var(--c-card) 70%, transparent);
 }
 /* Leave room for the fixed bottom tab bar (AppHeader) on small screens. */
 @media (max-width: 759px) {

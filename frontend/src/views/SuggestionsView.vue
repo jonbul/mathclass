@@ -191,7 +191,7 @@ async function submit() {
   color: var(--c-muted);
 }
 .counter.over {
-  color: var(--c-red);
+  color: var(--c-danger);
 }
 .actions {
   display: flex;
@@ -208,7 +208,7 @@ async function submit() {
   padding: 0.75rem 1rem;
   border-radius: 14px;
   background: var(--c-green-soft);
-  color: #0b6b35;
+  color: var(--c-success);
   font-weight: 800;
 }
 .notice {
@@ -244,7 +244,7 @@ h2 {
 .reply {
   border-radius: 12px;
   padding: 0.6rem 0.8rem;
-  background: #f4f2fb;
+  background: var(--c-surface-2);
   border-left: 4px solid var(--c-muted);
 }
 .reply-accepted {

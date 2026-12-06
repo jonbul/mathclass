@@ -125,7 +125,15 @@ const num = computed(() => badgeNumber(props.badgeKey))
   font: 900 9.5px var(--font-num);
 }
 .arrow {
-  stroke: var(--c-ink, #1d1640);
+  stroke: #1d1640;
+}
+/* Dark theme: a softer face so the medallion does not glare on the night background. */
+:root[data-theme='dark'] .face,
+:root[data-theme='dark'] .face-fill {
+  fill: #efeaff;
+}
+:root[data-theme='dark'] .locked {
+  opacity: 0.55;
 }
 .art-play { --ring: #0fb5a6; --emblem: #0a7f75; }
 .art-target { --ring: #ff4f8b; --emblem: #d81b60; }

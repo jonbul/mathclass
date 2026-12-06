@@ -24,6 +24,13 @@ const eu: MessageSchema = {
   lang: {
     label: 'Hizkuntza',
   },
+  theme: {
+    label: "Itxura",
+    system: "Gailuaren berdina",
+    light: "Argia",
+    dark: "Iluna",
+    hint: "«Gailuaren berdina» aukerak zure mugikorraren edo ordenagailuaren ezarpena jarraitzen du.",
+  },
   footer: {
     version: 'Bertsioa: {version}',
     tagline: 'Matematika guztiontzat, euskaraz, gaztelaniaz, katalanez, galegoz eta ingelesez',
@@ -205,6 +212,7 @@ const eu: MessageSchema = {
     seeBadges: 'Ikusi denak',
     badgesEarned: '{total} dominatik {n} lortuta',
     privacyTitle: 'Sailkapenak',
+    appearanceTitle: "Itxura",
     showOnLeaderboard: 'Erakutsi ni sailkapenetan',
     showOnLeaderboardHint: 'Besteek zure erabiltzaile-izena, maila eta XPa baino ez dituzte ikusten. Desaktibatzen baduzu, zuk zure postua ikusten jarraituko duzu.',
     saved: 'Gordeta',
@@ -379,6 +387,7 @@ const eu: MessageSchema = {
     invalidUsername: "Erabili 3–24 letra, zenbaki edo _.",
     notFound: "Ez dago erabiltzaile-izen hori duen jokalaririk.",
     tooMany: "Lagun-eskaera gehiegi. Itxaron pixka bat eta saiatu berriro.",
+    requestGone: "Eskaera hau ez dago erabilgarri jada.",
     incomingTitle: "Lagun-eskaerak",
     wantsToBeFriends: "zure laguna izan nahi du",
     accept: "Onartu",
@@ -425,6 +434,7 @@ const eu: MessageSchema = {
     cannot_friend_self: "Ezin duzu zure burua lagun gisa gehitu.",
     already_friends: "Dagoeneko lagunak zarete.",
     request_pending: "Dagoeneko bidali diozu eskaera bat jokalari honi.",
+    too_many_pending: "Dagoeneko 20 eskaera dituzu bidalita erantzunaren zain. Ezeztatu bat beste bat bidaltzeko.",
     network: 'Ezin da zerbitzariarekin konektatu. Egiaztatu zure konexioa.',
     skillLocked: 'Trebetasun hau blokeatuta dago oraindik.',
   },

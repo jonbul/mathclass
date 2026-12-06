@@ -34,6 +34,9 @@ pub enum AppError {
     AlreadyFriends,
     #[error("a friend request to this user is already pending")]
     RequestPending,
+    /// 429 `too_many_pending`: a count limit that frees up when the user cancels something.
+    #[error("{0}")]
+    TooManyPending(String),
     #[error("too many attempts, try again later")]
     RateLimited,
     /// 429 `rate_limited` with a specific message (e.g. too many pending suggestions).
@@ -71,6 +74,7 @@ impl AppError {
             Self::CannotFriendSelf => "cannot_friend_self",
             Self::AlreadyFriends => "already_friends",
             Self::RequestPending => "request_pending",
+            Self::TooManyPending(_) => "too_many_pending",
             Self::RateLimited | Self::TooManyRequests(_) => "rate_limited",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
@@ -88,7 +92,9 @@ impl AppError {
             | Self::UsernameTaken
             | Self::AlreadyFriends
             | Self::RequestPending => StatusCode::CONFLICT,
-            Self::RateLimited | Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
+            Self::RateLimited | Self::TooManyRequests(_) | Self::TooManyPending(_) => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,

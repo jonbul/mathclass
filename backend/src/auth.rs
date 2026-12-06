@@ -319,6 +319,7 @@ mod tests {
             streak_days: 0,
             last_active_date: None,
             show_on_leaderboard: true,
+            theme: "system".into(),
             created_at: chrono::Utc::now(),
         };
         let err = require_admin(user(false)).err().unwrap();

@@ -39,8 +39,8 @@ const clamp = (n: number) => Math.max(0, Math.min(3, Math.round(n || 0)))
   vertical-align: middle;
 }
 .star path {
-  fill: #e6e2f3;
-  stroke: #cfc9e6;
+  fill: var(--c-star-empty);
+  stroke: var(--c-star-empty-line);
 }
 .star.on path {
   fill: var(--c-yellow);

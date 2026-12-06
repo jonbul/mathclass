@@ -20,7 +20,7 @@ const { t } = useI18n()
 .big {
   font-size: 5rem;
   font-weight: 900;
-  color: var(--c-primary);
+  color: var(--c-primary-dark);
   margin: 0;
   font-family: var(--font-num);
 }

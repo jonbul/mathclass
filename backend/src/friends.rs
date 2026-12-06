@@ -16,8 +16,14 @@ pub const REQUESTS_PER_HOUR: usize = 30;
 pub const MAX_INCOMING_LISTED: i64 = 200;
 
 pub const TOO_MANY_PENDING: &str =
-    "you already have 20 pending friend requests; wait until they are answered";
+    "you already have 20 pending friend requests; cancel one to send a new one";
 pub const TOO_MANY_CALLS: &str = "too many friend requests, try again later";
+
+/// Error for the hourly call limiter: time-based, so plain 429 `rate_limited` (unlike the
+/// pending limit, which is `too_many_pending`).
+pub fn too_many_calls() -> AppError {
+    AppError::TooManyRequests(TOO_MANY_CALLS.into())
+}
 
 /// `username` of `POST /api/friends/requests`: trimmed, then it must look like a username
 /// (3–24 chars `[A-Za-z0-9_]`), else 400 `validation_error`.
@@ -70,7 +76,7 @@ impl From<RequestError> for AppError {
             RequestError::SelfTarget => AppError::CannotFriendSelf,
             RequestError::AlreadyFriends => AppError::AlreadyFriends,
             RequestError::AlreadyPending => AppError::RequestPending,
-            RequestError::TooManyPending => AppError::TooManyRequests(TOO_MANY_PENDING.into()),
+            RequestError::TooManyPending => AppError::TooManyPending(TOO_MANY_PENDING.into()),
         }
     }
 }
@@ -432,7 +438,7 @@ mod tests {
             (RequestError::SelfTarget, 400, "cannot_friend_self"),
             (RequestError::AlreadyFriends, 409, "already_friends"),
             (RequestError::AlreadyPending, 409, "request_pending"),
-            (RequestError::TooManyPending, 429, "rate_limited"),
+            (RequestError::TooManyPending, 429, "too_many_pending"),
         ];
         for (e, status, code) in cases {
             let a: AppError = e.into();
@@ -441,6 +447,12 @@ mod tests {
         }
         let a: AppError = RequestError::TooManyPending.into();
         assert_eq!(a.to_string(), TOO_MANY_PENDING);
+        assert!(TOO_MANY_PENDING.contains("cancel"));
+        // The hourly limiter stays `rate_limited` (both are 429).
+        let rl = too_many_calls();
+        assert_eq!(rl.status().as_u16(), 429);
+        assert_eq!(rl.code(), "rate_limited");
+        assert_eq!(rl.to_string(), TOO_MANY_CALLS);
     }
 
     #[test]

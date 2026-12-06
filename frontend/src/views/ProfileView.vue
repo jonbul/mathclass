@@ -12,6 +12,7 @@ import ProgressBar from '@/components/ProgressBar.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import AndroidAppLink from '@/components/AndroidAppLink.vue'
+import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import { isNativeApp } from '@/utils/native'
 
 const { t } = useI18n()
@@ -82,12 +83,12 @@ const tiles = computed(() => {
   const s = stats.value
   if (!s) return []
   return [
-    { key: 'streak', icon: '🔥', label: t('profile.streak'), value: t('common.days', s.streak_days), color: '#ffe9dc', ink: '#8a3a00' },
-    { key: 'stars', icon: '★', label: t('profile.starsTotal'), value: String(s.stars_total), color: '#fff4cc', ink: '#6b4b00' },
-    { key: 'skills', icon: '✓', label: t('profile.skillsCompleted'), value: String(s.skills_completed), color: '#dcf8e7', ink: '#0b5a2d' },
-    { key: 'sessions', icon: '▶', label: t('profile.sessions'), value: String(s.sessions_played), color: '#dcf6f3', ink: '#0a6159' },
-    { key: 'accuracy', icon: '◎', label: t('profile.accuracy'), value: formatPercent(s.accuracy, locale.value), color: '#ffe4ee', ink: '#9a1243' },
-    { key: 'xp', icon: '⚡', label: t('profile.xp'), value: String(s.xp), color: '#ece8ff', ink: '#3a22b8' },
+    { key: 'streak', icon: '🔥', label: t('profile.streak'), value: t('common.days', s.streak_days) },
+    { key: 'stars', icon: '★', label: t('profile.starsTotal'), value: String(s.stars_total) },
+    { key: 'skills', icon: '✓', label: t('profile.skillsCompleted'), value: String(s.skills_completed) },
+    { key: 'sessions', icon: '▶', label: t('profile.sessions'), value: String(s.sessions_played) },
+    { key: 'accuracy', icon: '◎', label: t('profile.accuracy'), value: formatPercent(s.accuracy, locale.value) },
+    { key: 'xp', icon: '⚡', label: t('profile.xp'), value: String(s.xp) },
   ]
 })
 </script>
@@ -124,7 +125,7 @@ const tiles = computed(() => {
     <ErrorAlert v-else-if="error" :error="error" retry @retry="load" />
 
     <ul v-if="stats" class="tiles">
-      <li v-for="tile in tiles" :key="tile.key" class="tile" :style="{ background: tile.color, color: tile.ink }">
+      <li v-for="tile in tiles" :key="tile.key" class="tile" :class="`tile-${tile.key}`">
         <span class="tile-icon" aria-hidden="true">{{ tile.icon }}</span>
         <span class="tile-value">{{ tile.value }}</span>
         <span class="tile-label">{{ tile.label }}</span>
@@ -164,6 +165,12 @@ const tiles = computed(() => {
       <p id="pp-hint" class="muted small">{{ t('profile.showOnLeaderboardHint') }}</p>
       <p v-if="privacySaved" class="saved" role="status">{{ t('profile.saved') }}</p>
       <ErrorAlert v-if="privacyError" :error="privacyError" />
+    </section>
+
+    <section class="card appearance" aria-labelledby="pt-title" data-testid="appearance">
+      <h2 id="pt-title">{{ t('profile.appearanceTitle') }}</h2>
+      <ThemeSwitcher variant="radios" />
+      <p class="muted small">{{ t('theme.hint') }}</p>
     </section>
 
     <section class="card suggest-card" aria-labelledby="ps-title">
@@ -215,7 +222,7 @@ const tiles = computed(() => {
   font-weight: 900;
   color: #fff;
   background: linear-gradient(135deg, var(--c-primary), var(--c-pink));
-  box-shadow: 0 4px 0 var(--c-primary-dark);
+  box-shadow: 0 4px 0 var(--c-primary-shadow);
 }
 .who h1 {
   margin: 0;
@@ -235,10 +242,10 @@ const tiles = computed(() => {
   flex-direction: column;
   align-items: center;
   background: var(--c-yellow);
-  color: var(--c-ink);
+  color: var(--c-on-yellow);
   border-radius: 18px;
   padding: 0.4rem 0.9rem;
-  box-shadow: 0 4px 0 #c48f00;
+  box-shadow: 0 4px 0 var(--c-yellow-shadow);
 }
 .level-num {
   font-size: 1.9rem;
@@ -275,6 +282,12 @@ const tiles = computed(() => {
 .tile:nth-child(4) { animation-delay: 0.15s; }
 .tile:nth-child(5) { animation-delay: 0.2s; }
 .tile:nth-child(6) { animation-delay: 0.25s; }
+.tile-streak { background: var(--c-orange-soft); color: var(--c-orange-ink); }
+.tile-stars { background: var(--c-yellow-soft); color: var(--c-yellow-ink); }
+.tile-skills { background: var(--c-green-soft); color: var(--c-green-ink); }
+.tile-sessions { background: var(--c-teal-soft); color: var(--c-teal-ink); }
+.tile-accuracy { background: var(--c-pink-soft); color: var(--c-pink-ink); }
+.tile-xp { background: var(--c-primary-soft); color: var(--c-primary-dark); }
 .tile-icon {
   font-size: 1.4rem;
 }
@@ -298,7 +311,8 @@ const tiles = computed(() => {
   flex-wrap: wrap;
 }
 .badges-head h2,
-.privacy h2 {
+.privacy h2,
+.appearance h2 {
   margin: 0;
 }
 .see-all {
@@ -347,7 +361,7 @@ const tiles = computed(() => {
   height: 24px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 2px 4px rgba(29, 22, 64, 0.25);
+  box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.25);
   transition: transform 0.2s ease;
 }
 .switch:checked {
@@ -363,7 +377,7 @@ const tiles = computed(() => {
   box-shadow: var(--focus);
 }
 .saved {
-  color: var(--c-green);
+  color: var(--c-success);
   font-weight: 800;
   margin: 0.35rem 0 0;
 }

@@ -90,7 +90,7 @@ const auth = useAuthStore()
 .b3 { left: 42%; top: 10%; width: 72px; height: 72px; font-size: 2.2rem; background: var(--c-teal); animation-delay: 0.8s; }
 .b4 { left: 62%; top: 52%; width: 54px; height: 54px; font-size: 1.8rem; background: var(--c-orange); animation-delay: 1.2s; }
 .b5 { left: 76%; top: 14%; width: 84px; height: 84px; font-size: 2.2rem; background: var(--c-green); animation-delay: 1.6s; }
-.b6 { left: 12%; top: 70%; width: 48px; height: 48px; font-size: 1.6rem; background: var(--c-yellow); color: var(--c-ink); animation-delay: 2s; }
+.b6 { left: 12%; top: 70%; width: 48px; height: 48px; font-size: 1.6rem; background: var(--c-yellow); color: var(--c-on-yellow); animation-delay: 2s; }
 .features {
   display: grid;
   gap: 1rem;
@@ -104,16 +104,16 @@ const auth = useAuthStore()
   margin: 0;
 }
 .fi-map {
-  background: #e0f7f4;
-  color: #0b7f74;
+  background: var(--c-teal-soft);
+  color: var(--c-teal-ink);
 }
 .fi-star {
   background: var(--c-yellow-soft);
-  color: #8a6100;
+  color: var(--c-yellow-ink);
 }
 .fi-fire {
-  background: #ffe4ee;
-  color: #b3164f;
+  background: var(--c-pink-soft);
+  color: var(--c-pink-ink);
 }
 .feat-icon {
   display: grid;

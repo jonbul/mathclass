@@ -90,7 +90,7 @@ async function submit() {
   padding: 1rem;
   border-radius: 14px;
   background: var(--c-green-soft);
-  color: #0b6b35;
+  color: var(--c-success);
   font-weight: 800;
   font-size: 1.15rem;
   text-align: center;

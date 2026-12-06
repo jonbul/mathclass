@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 0.35rem;
   border: 2px solid var(--c-line);
-  background: #fff;
+  background: var(--c-card);
   border-radius: 999px;
   padding: 0.25rem;
   max-width: 100%;
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
 }
 .scope-btn.active {
   background: var(--c-ink);
-  color: #fff;
+  color: var(--c-card);
 }
 .scope-btn:focus-visible,
 .tab:focus-visible {
@@ -323,7 +323,7 @@ onBeforeUnmount(() => {
 .tab.active {
   background: var(--c-primary);
   color: #fff;
-  box-shadow: 0 3px 0 var(--c-primary-dark);
+  box-shadow: 0 3px 0 var(--c-primary-shadow);
 }
 .panel {
   padding: 1rem;
@@ -364,7 +364,7 @@ thead th {
 td,
 tbody th {
   padding: 0.5rem;
-  background: #f8f7fc;
+  background: var(--c-surface-2);
   text-align: left;
   font-weight: 700;
 }
@@ -411,7 +411,7 @@ thead .c-xp {
 }
 .lvl {
   background: var(--c-yellow-soft);
-  color: #6b4b00;
+  color: var(--c-yellow-ink);
 }
 .you {
   background: var(--c-primary);
@@ -425,9 +425,14 @@ thead .c-xp {
   border-radius: 999px;
   font-family: var(--font-num);
   font-weight: 900;
-  background: #fff;
+  background: var(--c-card);
   border: 2px solid var(--c-line);
   padding: 0 0.3rem;
+}
+.top1 .rank,
+.top2 .rank,
+.top3 .rank {
+  color: #1d1640;
 }
 .top1 .rank {
   background: #ffc61a;

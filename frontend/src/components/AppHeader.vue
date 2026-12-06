@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useBadgesStore } from '@/stores/badges'
 import LangSwitcher from './LangSwitcher.vue'
+import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -111,6 +112,7 @@ async function logout() {
         <span v-if="auth.user && !auth.mustChangePassword" class="lvl" :title="`${auth.user.xp} XP`">
           <span aria-hidden="true">★</span> {{ t('nav.levelShort', { n: auth.user.level }) }}
         </span>
+        <ThemeSwitcher />
         <LangSwitcher />
         <button v-if="auth.isLoggedIn" type="button" class="hdr-btn" @click="logout">
           {{ t('nav.logout') }}
@@ -125,9 +127,9 @@ async function logout() {
 
 <style scoped>
 .header {
-  background: linear-gradient(120deg, var(--c-primary) 0%, #7a4cf5 55%, var(--c-pink) 130%);
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(29, 22, 64, 0.15);
+  background: linear-gradient(120deg, var(--c-header-a) 0%, var(--c-header-b) 55%, var(--c-header-c) 130%);
+  color: var(--c-on-header);
+  box-shadow: 0 3px 0 rgba(var(--shadow-rgb), 0.15);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -146,7 +148,7 @@ async function logout() {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: #fff;
+  color: var(--c-on-header);
   text-decoration: none;
   font-weight: 900;
   font-size: 1.25rem;
@@ -175,9 +177,9 @@ async function logout() {
   z-index: 30;
   display: flex;
   justify-content: space-around;
-  background: #fff;
+  background: var(--c-nav-bg);
   border-top: 2px solid var(--c-line);
-  box-shadow: 0 -4px 16px rgba(29, 22, 64, 0.08);
+  box-shadow: 0 -4px 16px rgba(var(--shadow-rgb), 0.08);
   padding: 0.2rem 0.25rem calc(0.2rem + env(safe-area-inset-bottom));
 }
 .nav-link {
@@ -219,7 +221,7 @@ async function logout() {
   height: 1.15rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: var(--c-pink);
+  background: #d81b60;
   color: #fff;
   font-size: 0.68rem;
   font-weight: 900;
@@ -237,7 +239,7 @@ async function logout() {
 .lvl {
   font-weight: 900;
   background: var(--c-yellow);
-  color: var(--c-ink);
+  color: var(--c-on-yellow);
   border-radius: 999px;
   padding: 0.25rem 0.7rem;
   font-size: 0.9rem;
@@ -246,7 +248,7 @@ async function logout() {
 .hdr-btn {
   border: 2px solid rgba(255, 255, 255, 0.6);
   background: transparent;
-  color: #fff;
+  color: var(--c-on-header);
   font: inherit;
   font-weight: 800;
   font-size: 0.92rem;
@@ -287,7 +289,7 @@ async function logout() {
     flex-direction: row;
     gap: 0.35rem;
     min-height: 44px;
-    color: #fff;
+    color: var(--c-on-header);
     font-size: 1rem;
     padding: 0.45rem 0.8rem;
     border-radius: 999px;
@@ -304,7 +306,7 @@ async function logout() {
   }
   .nav-link.router-link-active {
     background: #fff;
-    color: var(--c-primary-dark);
+    color: #4027c9;
   }
   .nav-count {
     position: static;
