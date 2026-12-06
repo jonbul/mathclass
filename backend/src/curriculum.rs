@@ -250,8 +250,8 @@ pub const WORLDS: &[WorldDef] = &[
                     "Times tables: 2, 5 and 10",
                     "Tablas del 2, 5 y 10",
                     "Biderketa-taulak: 2, 5 eta 10",
-                    "Taules del 2, el 5 i el 10",
-                    "Táboas do 2, o 5 e o 10",
+                    "Taules del 2, del 5 i del 10",
+                    "Táboas do 2, do 5 e do 10",
                 ],
                 description: [
                     "Learn the easiest times tables.",
@@ -274,7 +274,7 @@ pub const WORLDS: &[WorldDef] = &[
                     "Practise the times tables from 1 to 10.",
                     "Practica las tablas del 1 al 10.",
                     "Landu biderketa-taulak 1etik 10era.",
-                    "Practica les taules de l'1 al 10.",
+                    "Practica les taules de l’1 al 10.",
                     "Practica as táboas do 1 ao 10.",
                 ],
             },
@@ -308,7 +308,7 @@ pub const WORLDS: &[WorldDef] = &[
                     "Multiply bigger numbers by a one-digit number.",
                     "Multiplica números grandes por un número de una cifra.",
                     "Biderkatu zenbaki handiagoak zifra bateko zenbaki batez.",
-                    "Multiplica nombres més grans per un nombre d'una xifra.",
+                    "Multiplica nombres més grans per un nombre d’una xifra.",
                     "Multiplica números máis grandes por un número dunha cifra.",
                 ],
             },
@@ -327,6 +327,352 @@ pub const WORLDS: &[WorldDef] = &[
                     "Zatitu eta aurkitu zatidura eta hondarra.",
                     "Divideix i troba el quocient i el residu.",
                     "Divide e atopa o cociente e o resto.",
+                ],
+            },
+        ],
+    },
+    WorldDef {
+        key: "fractions_decimals",
+        title: [
+            "Fractions & decimals",
+            "Fracciones y decimales",
+            "Zatikiak eta hamartarrak",
+            "Fraccions i decimals",
+            "Fraccións e decimais",
+        ],
+        description: [
+            "Understand, compare and calculate with fractions and decimals.",
+            "Entiende, compara y calcula con fracciones y decimales.",
+            "Ulertu eta alderatu zatikiak eta zenbaki hamartarrak, eta egin kalkuluak haiekin.",
+            "Entén, compara i calcula amb fraccions i decimals.",
+            "Entende, compara e calcula con fraccións e decimais.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "fraction_of_shape",
+                title: [
+                    "What fraction is it?",
+                    "¿Qué fracción es?",
+                    "Zer zatiki da?",
+                    "Quina fracció és?",
+                    "Que fracción é?",
+                ],
+                description: [
+                    "Name the fraction of a shape that is shaded.",
+                    "Di qué fracción de una figura está coloreada.",
+                    "Esan irudi baten zer zatiki dagoen koloreztatuta.",
+                    "Digues quina fracció d’una figura està pintada.",
+                    "Di que fracción dunha figura está coloreada.",
+                ],
+            },
+            SkillDef {
+                key: "equivalent_fractions",
+                title: [
+                    "Equivalent fractions",
+                    "Fracciones equivalentes",
+                    "Zatiki baliokideak",
+                    "Fraccions equivalents",
+                    "Fraccións equivalentes",
+                ],
+                description: [
+                    "Find the missing numerator or denominator.",
+                    "Encuentra el numerador o el denominador que falta.",
+                    "Aurkitu falta den zenbakitzailea edo izendatzailea.",
+                    "Troba el numerador o el denominador que falta.",
+                    "Atopa o numerador ou o denominador que falta.",
+                ],
+            },
+            SkillDef {
+                key: "simplify_fractions",
+                title: [
+                    "Simplify fractions",
+                    "Simplificar fracciones",
+                    "Zatikiak sinplifikatu",
+                    "Simplificar fraccions",
+                    "Simplificar fraccións",
+                ],
+                description: [
+                    "Simplify fractions to lowest terms.",
+                    "Simplifica fracciones hasta llegar a la fracción irreducible.",
+                    "Sinplifikatu zatikiak, zatiki laburtezina lortu arte.",
+                    "Simplifica fraccions fins a arribar a la fracció irreductible.",
+                    "Simplifica fraccións ata chegar á fracción irredutible.",
+                ],
+            },
+            SkillDef {
+                key: "compare_fractions",
+                title: [
+                    "Compare fractions",
+                    "Comparar fracciones",
+                    "Zatikiak alderatu",
+                    "Comparar fraccions",
+                    "Comparar fraccións",
+                ],
+                description: [
+                    "Use <, > and = with fractions.",
+                    "Usa <, > e = con fracciones.",
+                    "Erabili <, > eta = zatikiekin.",
+                    "Fes servir <, > i = amb fraccions.",
+                    "Usa <, > e = con fraccións.",
+                ],
+            },
+            SkillDef {
+                key: "add_sub_fractions",
+                title: [
+                    "Add and subtract fractions",
+                    "Sumar y restar fracciones",
+                    "Zatikiak batu eta kendu",
+                    "Sumar i restar fraccions",
+                    "Sumar e restar fraccións",
+                ],
+                description: [
+                    "With the same denominator and with different denominators.",
+                    "Con el mismo denominador y con denominadores distintos.",
+                    "Izendatzaile berarekin eta izendatzaile desberdinekin.",
+                    "Amb el mateix denominador i amb denominadors diferents.",
+                    "Co mesmo denominador e con denominadores distintos.",
+                ],
+            },
+            SkillDef {
+                key: "decimals_fractions",
+                title: [
+                    "Decimals and fractions",
+                    "Decimales y fracciones",
+                    "Hamartarrak eta zatikiak",
+                    "Decimals i fraccions",
+                    "Decimais e fraccións",
+                ],
+                description: [
+                    "Convert decimals to fractions and fractions to decimals.",
+                    "Convierte decimales en fracciones y fracciones en decimales.",
+                    "Bihurtu zenbaki hamartarrak zatiki eta zatikiak zenbaki hamartar.",
+                    "Converteix decimals en fraccions i fraccions en decimals.",
+                    "Converte decimais en fraccións e fraccións en decimais.",
+                ],
+            },
+        ],
+    },
+    WorldDef {
+        key: "percent_ratio",
+        title: [
+            "Percentages & ratios",
+            "Porcentajes y razones",
+            "Ehunekoak eta arrazoiak",
+            "Percentatges i raons",
+            "Porcentaxes e razóns",
+        ],
+        description: [
+            "Percentages, discounts, ratios and the rule of three.",
+            "Porcentajes, descuentos, razones y regla de tres.",
+            "Ehunekoak, deskontuak, arrazoiak eta hiruko erregela.",
+            "Percentatges, descomptes, raons i regla de tres.",
+            "Porcentaxes, descontos, razóns e regra de tres.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "percent_to_fraction_decimal",
+                title: [
+                    "Percentages, fractions and decimals",
+                    "Porcentajes, fracciones y decimales",
+                    "Ehunekoak, zatikiak eta hamartarrak",
+                    "Percentatges, fraccions i decimals",
+                    "Porcentaxes, fraccións e decimais",
+                ],
+                description: [
+                    "Write a percentage as a fraction or a decimal, and the other way round.",
+                    "Escribe un porcentaje como fracción o como decimal, y al revés.",
+                    "Idatzi ehuneko bat zatiki edo zenbaki hamartar gisa, eta alderantziz.",
+                    "Escriu un percentatge com a fracció o com a decimal, i a l’inrevés.",
+                    "Escribe unha porcentaxe como fracción ou como decimal, e á inversa.",
+                ],
+            },
+            SkillDef {
+                key: "percent_of_number",
+                title: [
+                    "Percentage of a number",
+                    "Porcentaje de un número",
+                    "Zenbaki baten ehunekoa",
+                    "Percentatge d’un nombre",
+                    "Porcentaxe dun número",
+                ],
+                description: [
+                    "Work out 10%, 25%, 50% and more of a quantity.",
+                    "Calcula el 10 %, el 25 %, el 50 % y más de una cantidad.",
+                    "Kalkulatu kantitate baten % 10, % 25, % 50 eta gehiago.",
+                    "Calcula el 10 %, el 25 %, el 50 % i més d’una quantitat.",
+                    "Calcula o 10 %, o 25 %, o 50 % e máis dunha cantidade.",
+                ],
+            },
+            SkillDef {
+                key: "percent_change",
+                title: [
+                    "Percentage increase and decrease",
+                    "Aumentos y descuentos porcentuales",
+                    "Ehuneko igoerak eta jaitsierak",
+                    "Augments i descomptes percentuals",
+                    "Aumentos e descontos porcentuais",
+                ],
+                description: [
+                    "Find the final price after a percentage increase or discount.",
+                    "Calcula el precio final tras un aumento o un descuento.",
+                    "Kalkulatu azken prezioa, ehuneko igoera edo deskontu baten ondoren.",
+                    "Calcula el preu final després d’un augment o d’un descompte.",
+                    "Calcula o prezo final despois dun aumento ou dun desconto.",
+                ],
+            },
+            SkillDef {
+                key: "ratios",
+                title: [
+                    "Ratios",
+                    "Razones",
+                    "Arrazoiak",
+                    "Raons",
+                    "Razóns",
+                ],
+                description: [
+                    "Simplify ratios and find equivalent ratios.",
+                    "Simplifica razones y encuentra razones equivalentes.",
+                    "Sinplifikatu arrazoiak eta aurkitu arrazoi baliokideak.",
+                    "Simplifica raons i troba raons equivalents.",
+                    "Simplifica razóns e atopa razóns equivalentes.",
+                ],
+            },
+            SkillDef {
+                key: "proportions",
+                title: [
+                    "Proportions",
+                    "Proporciones",
+                    "Proportzioak",
+                    "Proporcions",
+                    "Proporcións",
+                ],
+                description: [
+                    "Solve problems with the rule of three.",
+                    "Resuelve problemas con la regla de tres.",
+                    "Ebatzi problemak hiruko erregelarekin.",
+                    "Resol problemes amb la regla de tres.",
+                    "Resolve problemas coa regra de tres.",
+                ],
+            },
+        ],
+    },
+    WorldDef {
+        key: "integers_powers",
+        title: [
+            "Integers & powers",
+            "Números enteros y potencias",
+            "Zenbaki osoak eta berreketak",
+            "Nombres enters i potències",
+            "Números enteiros e potencias",
+        ],
+        description: [
+            "Negative numbers, order of operations, powers and square roots.",
+            "Números negativos, jerarquía de las operaciones, potencias y raíces cuadradas.",
+            "Zenbaki negatiboak, eragiketen hierarkia, berreketak eta erro karratuak.",
+            "Nombres negatius, jerarquia de les operacions, potències i arrels quadrades.",
+            "Números negativos, xerarquía das operacións, potencias e raíces cadradas.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "compare_integers",
+                title: [
+                    "Compare integers",
+                    "Comparar números enteros",
+                    "Zenbaki osoak alderatu",
+                    "Comparar nombres enters",
+                    "Comparar números enteiros",
+                ],
+                description: [
+                    "Compare and order positive and negative numbers.",
+                    "Compara y ordena números positivos y negativos.",
+                    "Alderatu eta ordenatu zenbaki positiboak eta negatiboak.",
+                    "Compara i ordena nombres positius i negatius.",
+                    "Compara e ordena números positivos e negativos.",
+                ],
+            },
+            SkillDef {
+                key: "add_sub_integers",
+                title: [
+                    "Add and subtract integers",
+                    "Sumar y restar enteros",
+                    "Zenbaki osoak batu eta kendu",
+                    "Sumar i restar enters",
+                    "Sumar e restar enteiros",
+                ],
+                description: [
+                    "Add and subtract with negative numbers.",
+                    "Suma y resta con números negativos.",
+                    "Batu eta kendu zenbaki negatiboekin.",
+                    "Suma i resta amb nombres negatius.",
+                    "Suma e resta con números negativos.",
+                ],
+            },
+            SkillDef {
+                key: "mul_div_integers",
+                title: [
+                    "Multiply and divide integers",
+                    "Multiplicar y dividir enteros",
+                    "Zenbaki osoak biderkatu eta zatitu",
+                    "Multiplicar i dividir enters",
+                    "Multiplicar e dividir enteiros",
+                ],
+                description: [
+                    "Use the rule of signs.",
+                    "Aplica la regla de los signos.",
+                    "Aplikatu zeinuen araua.",
+                    "Aplica la regla dels signes.",
+                    "Aplica a regra dos signos.",
+                ],
+            },
+            SkillDef {
+                key: "order_of_operations",
+                title: [
+                    "Order of operations",
+                    "Jerarquía de las operaciones",
+                    "Eragiketen hierarkia",
+                    "Jerarquia de les operacions",
+                    "Xerarquía das operacións",
+                ],
+                description: [
+                    "Brackets first, then powers, then × and ÷, then + and −.",
+                    "Primero los paréntesis, luego las potencias, después × y ÷, y al final + y −.",
+                    "Lehenik parentesiak, gero berreketak, ondoren × eta ÷, eta azkenik + eta −.",
+                    "Primer els parèntesis, després les potències, llavors × i ÷ i, al final, + i −.",
+                    "Primeiro as parénteses, despois as potencias, logo × e ÷ e, ao final, + e −.",
+                ],
+            },
+            SkillDef {
+                key: "powers",
+                title: [
+                    "Powers",
+                    "Potencias",
+                    "Berreketak",
+                    "Potències",
+                    "Potencias",
+                ],
+                description: [
+                    "Powers, including exponents 0 and 1 and powers of 10.",
+                    "Potencias, también con exponente 0 y 1, y potencias de 10.",
+                    "Berreketak, 0 eta 1 berretzaileak eta 10en berreketak barne.",
+                    "Potències, també amb exponent 0 i 1, i potències de 10.",
+                    "Potencias, tamén con expoñente 0 e 1, e potencias de 10.",
+                ],
+            },
+            SkillDef {
+                key: "square_roots",
+                title: [
+                    "Square roots",
+                    "Raíces cuadradas",
+                    "Erro karratuak",
+                    "Arrels quadrades",
+                    "Raíces cadradas",
+                ],
+                description: [
+                    "Square roots of perfect squares, and estimates for the rest.",
+                    "Raíces cuadradas de cuadrados perfectos y estimaciones para el resto.",
+                    "Karratu perfektuen erro karratuak, eta besteen hurbilketak.",
+                    "Arrels quadrades de quadrats perfectes i estimacions per a la resta.",
+                    "Raíces cadradas de cadrados perfectos e estimacións para o resto.",
                 ],
             },
         ],
@@ -381,7 +727,7 @@ mod tests {
         let mut keys = HashSet::new();
         for w in WORLDS {
             assert!(keys.insert(w.key), "duplicate world key {}", w.key);
-            assert!((4..=5).contains(&w.skills.len()));
+            assert!((4..=6).contains(&w.skills.len()));
             for t in w.title.iter().chain(w.description.iter()) {
                 assert!(!t.is_empty());
             }
@@ -417,7 +763,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 3 + 2 * 15);
+        assert_eq!(n, 2 * 6 + 2 * 32);
     }
 
     #[test]
@@ -438,5 +784,110 @@ mod tests {
         assert!(dr.description[4].contains("cociente") && dr.description[4].contains("resto"));
         assert_eq!(WORLDS[2].title[3], "Multiplicació i divisió");
         assert_eq!(WORLDS[2].title[4], "Multiplicación e división");
+    }
+
+    #[test]
+    fn cycle3_text_fixes_and_catalan_apostrophe() {
+        let t = &WORLDS[2].skills[0].title;
+        assert_eq!(t[3], "Taules del 2, del 5 i del 10");
+        assert_eq!(t[4], "Táboas do 2, do 5 e do 10");
+        for w in WORLDS {
+            let texts = [w.title[3], w.description[3]]
+                .into_iter()
+                .chain(w.skills.iter().flat_map(|s| [s.title[3], s.description[3]]));
+            for t in texts {
+                assert!(!t.contains('\''), "ca text uses ASCII apostrophe: {t}");
+            }
+        }
+    }
+
+    #[test]
+    fn worlds_4_to_6_appended_without_touching_old_keys() {
+        let keys: Vec<&str> = WORLDS.iter().map(|w| w.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "numbers",
+                "addition_subtraction",
+                "multiplication_division",
+                "fractions_decimals",
+                "percent_ratio",
+                "integers_powers"
+            ]
+        );
+        let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
+        assert_eq!(
+            skill_keys(0),
+            [
+                "count_to_20",
+                "before_after",
+                "compare_numbers",
+                "place_value",
+                "skip_counting"
+            ]
+        );
+        assert_eq!(skill_keys(3).len(), 6);
+        assert_eq!(skill_keys(4).len(), 5);
+        assert_eq!(skill_keys(5).len(), 6);
+        assert_eq!(WORLDS[5].skills[5].title[2], "Erro karratuak");
+        assert_eq!(
+            WORLDS[5].skills[4].title,
+            [
+                "Powers",
+                "Potencias",
+                "Berreketak",
+                "Potències",
+                "Potencias"
+            ]
+        );
+    }
+
+    /// Unlock chain over the real curriculum (ids assigned in order): world 3 → 4 → 5 → 6.
+    #[test]
+    fn unlock_chain_reaches_worlds_4_to_6() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+            })
+            .collect();
+        let first_of = |wi: usize| worlds[wi].skill_ids[0];
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(3) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 1);
+            }
+        }
+        // Everything up to world 3 starred except its last skill: world 4 stays locked.
+        let last3 = *worlds[2].skill_ids.last().unwrap();
+        stars.insert(last3, 0);
+        assert!(!unlocked_skills(&worlds, &stars).contains(&first_of(3)));
+        stars.insert(last3, 2);
+        let u = unlocked_skills(&worlds, &stars);
+        assert!(u.contains(&first_of(3)));
+        assert!(!u.contains(&worlds[3].skill_ids[1]));
+        assert!(!u.contains(&first_of(4)));
+        for wi in 3..5 {
+            for id in &worlds[wi].skill_ids {
+                stars.insert(*id, 1);
+            }
+            let u = unlocked_skills(&worlds, &stars);
+            assert!(
+                u.contains(&first_of(wi + 1)),
+                "world {} should open",
+                wi + 2
+            );
+        }
+        assert!(!unlocked_skills(&worlds, &stars).contains(&worlds[5].skill_ids[1]));
     }
 }

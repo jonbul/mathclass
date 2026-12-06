@@ -101,3 +101,56 @@ describe('detectLocale', () => {
     applyLocale('en')
   })
 })
+
+describe('cycle-3 QA text fixes (ca / gl / es / eu)', () => {
+  it('username taken', () => {
+    expect(ca.errors.username_taken).toBe('Aquest nom d’usuari ja està en ús.')
+    expect(gl.errors.username_taken).toBe('Ese nome de usuario xa está en uso.')
+  })
+  it('no plans', () => {
+    expect(ca.claude.noPlans).toBe('Encara no hi ha plans')
+    expect(gl.claude.noPlans).toBe('Aínda non hai plans')
+  })
+  it('ca username hint says "xifres", not "números"', () => {
+    expect(ca.auth.usernameHint).toContain('xifres')
+    expect(ca.auth.usernameHint).not.toContain('números')
+    expect(ca.auth.usernameInvalid).toContain('xifres')
+  })
+  it('the Tester agent label is translated', () => {
+    expect(ca.claude.agent.tester).toBe('Verificador')
+    expect(gl.claude.agent.tester).toBe('Probador')
+    expect(es.claude.agent.tester).toBe('Verificador')
+    expect(eu.claude.agent.tester).toBe('Probatzailea')
+    expect(en.claude.agent.tester).toBe('Tester')
+  })
+})
+
+describe('cycle-4 strings (keypad hints, math labels)', () => {
+  const NEW = ['hintInteger', 'hintNegative', 'hintDecimal', 'hintFraction', 'hintRatio'] as const
+  it('exist in all five languages and differ per language', () => {
+    for (const k of NEW) {
+      const values = Object.values(ALL).map((loc) => loc.practice[k])
+      expect(new Set(values).size, k).toBe(5)
+    }
+  })
+  it('decimal hint has the placeholders; fraction/ratio hints show the symbol', () => {
+    for (const loc of Object.values(ALL)) {
+      expect(loc.practice.hintDecimal).toContain('{example}')
+      expect(loc.practice.hintFraction).toContain('3/4')
+      expect(loc.practice.hintRatio).toContain('3:4')
+      expect(loc.practice.hintNegative).toContain('−')
+      expect(loc.math.over).toMatch(/\{a\}.*\{b\}/)
+      expect(loc.math.power).toMatch(/\{base\}.*\{exp\}/)
+      expect(loc.math.sqrt).toContain('{x}')
+    }
+  })
+  it('compile and interpolate in every locale', () => {
+    for (const l of LOCALES) {
+      applyLocale(l)
+      expect(i18n.global.t('practice.hintRatio')).toContain('3:4')
+      expect(i18n.global.t('practice.hintDecimal', { example: '3,5' })).toContain('3,5')
+      expect(i18n.global.t('math.over', { a: '3', b: '4' })).toMatch(/^3 .+ 4$/)
+    }
+    applyLocale('en')
+  })
+})

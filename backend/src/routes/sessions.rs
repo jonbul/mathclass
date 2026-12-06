@@ -1,5 +1,5 @@
 use crate::{
-    answer::{answers_match, parse_number},
+    answer::{check_answer, Input},
     auth::CurrentUser,
     error::{ApiJson, AppError, AppResult},
     game,
@@ -29,6 +29,7 @@ pub struct QuestionOut {
     id: Uuid,
     index: i32,
     kind: &'static str,
+    input: &'static str,
     prompt: L10n,
     expression: String,
     choices: Option<Vec<String>>,
@@ -87,8 +88,9 @@ pub async fn start(
         let qid = Uuid::new_v4();
         sqlx::query(
             "INSERT INTO session_questions
-               (id, session_id, idx, kind, prompt, expression, choices, answer, explanation)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+               (id, session_id, idx, kind, prompt, expression, choices, answer, explanation,
+                input, lowest_terms)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
         )
         .bind(qid)
         .bind(session_id)
@@ -99,12 +101,15 @@ pub async fn start(
         .bind(q.choices.as_ref().map(SqlJson))
         .bind(&q.answer)
         .bind(q.explanation.as_ref().map(SqlJson))
+        .bind(q.input.as_str())
+        .bind(q.lowest_terms)
         .execute(&mut *tx)
         .await?;
         out.push(QuestionOut {
             id: qid,
             index: i as i32,
             kind: q.kind.as_str(),
+            input: q.input.as_str(),
             prompt: q.prompt,
             expression: q.expression,
             choices: q.choices,
@@ -145,6 +150,20 @@ struct QuestionRow {
     answer: String,
     explanation: Option<SqlJson<L10n>>,
     user_answer: Option<String>,
+    input: Option<String>,
+    lowest_terms: bool,
+}
+
+/// Answer format of a stored question; rows from before the `input` column fall back to the
+/// old behaviour (choice, or any number).
+fn question_input(kind: &str, input: Option<&str>) -> Input {
+    input
+        .and_then(Input::parse)
+        .unwrap_or(if kind == Kind::Choice.as_str() {
+            Input::Choice
+        } else {
+            Input::Integer
+        })
 }
 
 pub async fn answer(
@@ -182,7 +201,7 @@ pub async fn answer(
     let question_id = Uuid::parse_str(req.question_id.trim())
         .map_err(|_| AppError::not_found("question not found"))?;
     let q: QuestionRow = sqlx::query_as(
-        "SELECT kind, choices, answer, explanation, user_answer
+        "SELECT kind, choices, answer, explanation, user_answer, input, lowest_terms
          FROM session_questions WHERE id = $1 AND session_id = $2",
     )
     .bind(question_id)
@@ -196,19 +215,14 @@ pub async fn answer(
             "this question has already been answered",
         ));
     }
-    if q.kind == Kind::Choice.as_str() {
-        let valid = q
-            .choices
-            .as_ref()
-            .is_some_and(|c| c.0.iter().any(|c| answers_match(c, &given)));
-        if !valid {
-            return Err(AppError::validation("answer must be one of the choices"));
-        }
-    } else if parse_number(&given).is_none() {
-        return Err(AppError::validation("answer must be a number"));
-    }
-
-    let correct = answers_match(&q.answer, &given);
+    let correct = check_answer(
+        question_input(&q.kind, q.input.as_deref()),
+        q.lowest_terms,
+        &q.answer,
+        &given,
+        q.choices.as_ref().map(|c| c.0.as_slice()),
+    )
+    .map_err(AppError::validation)?;
     // Guard against concurrent double answers.
     let updated = sqlx::query(
         "UPDATE session_questions SET user_answer = $1, correct = $2, answered_at = now()
@@ -368,4 +382,19 @@ pub async fn finish(
         streak_days: streak,
         unlocked_skill_ids: newly_unlocked,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stored_input_with_legacy_fallback() {
+        assert_eq!(question_input("numeric", Some("ratio")), Input::Ratio);
+        assert_eq!(question_input("numeric", Some("fraction")), Input::Fraction);
+        assert_eq!(question_input("choice", Some("choice")), Input::Choice);
+        assert_eq!(question_input("numeric", None), Input::Integer);
+        assert_eq!(question_input("choice", None), Input::Choice);
+        assert_eq!(question_input("numeric", Some("bogus")), Input::Integer);
+    }
 }

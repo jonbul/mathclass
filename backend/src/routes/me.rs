@@ -33,9 +33,8 @@ pub async fn update_me(
     Ok(Json(UserEnvelope::from(&user)))
 }
 
-/// Locale from `PATCH /api/me`: trimmed and one of `LOCALES` (blank is rejected).
+/// Locale from `PATCH /api/me`: exactly one of `LOCALES` (no trimming).
 fn patch_locale(locale: &str) -> AppResult<&str> {
-    let locale = locale.trim();
     if is_valid_locale(locale) {
         Ok(locale)
     } else {
@@ -108,8 +107,7 @@ mod tests {
         for l in ["en", "es", "eu", "ca", "gl"] {
             assert_eq!(patch_locale(l).unwrap(), l);
         }
-        assert_eq!(patch_locale(" gl\n").unwrap(), "gl");
-        for l in ["", "fr", "ca-ES", "GL"] {
+        for l in ["", " ", " gl\n", "ca ", " es", "fr", "ca-ES", "GL"] {
             assert!(patch_locale(l).is_err(), "{l:?}");
         }
     }

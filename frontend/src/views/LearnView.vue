@@ -7,6 +7,7 @@ import { useL10n } from '@/composables/useL10n'
 import type { Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import { worldTheme } from '@/utils/worlds'
 
 const { t } = useI18n()
 const { l } = useL10n()
@@ -26,14 +27,7 @@ const nextSkillId = computed(() => {
   return null
 })
 
-const THEMES = [
-  { main: '#5b3df5', soft: '#ece8ff', dark: '#3a22b8' },
-  { main: '#0fb5a6', soft: '#dcf6f3', dark: '#0a7d73' },
-  { main: '#ff8a1f', soft: '#fff0e0', dark: '#b65a00' },
-  { main: '#ff4f8b', soft: '#ffe4ee', dark: '#b3164f' },
-  { main: '#12a150', soft: '#dcf8e7', dark: '#0b6b35' },
-]
-const theme = (i: number) => THEMES[i % THEMES.length]
+const themes = computed(() => worlds.value.map((w, i) => worldTheme(w.key, i)))
 
 // Winding path geometry (px, within a fixed 300px column).
 const COL_W = 300
@@ -95,12 +89,13 @@ function skillAria(s: Skill): string {
         v-for="(w, wi) in worlds"
         :key="w.id"
         class="world"
-        :class="{ locked: !w.unlocked }"
-        :style="{ '--w-main': theme(wi).main, '--w-soft': theme(wi).soft, '--w-dark': theme(wi).dark }"
+        :class="[`theme-${themes[wi].name}`, { locked: !w.unlocked }]"
         :aria-labelledby="`world-${w.id}`"
       >
-        <header class="world-head">
-          <div class="world-badge" aria-hidden="true">{{ wi + 1 }}</div>
+        <header class="world-head" :data-icon="themes[wi].icon">
+          <div class="world-badge" :class="{ 'badge-long': themes[wi].icon.length > 2 }" aria-hidden="true">
+            {{ themes[wi].icon }}
+          </div>
           <div class="world-text">
             <p class="world-kicker">
               {{ t('learn.world', { n: wi + 1 }) }}
@@ -216,6 +211,38 @@ function skillAria(s: Skill): string {
   display: grid;
   gap: 1.5rem;
 }
+/* World colour themes (classes, not inline styles: CSP style-src 'self'). */
+.world,
+.theme-violet {
+  --w-main: #5b3df5;
+  --w-soft: #ece8ff;
+  --w-dark: #3a22b8;
+}
+.theme-teal {
+  --w-main: #0fb5a6;
+  --w-soft: #dcf6f3;
+  --w-dark: #0a7d73;
+}
+.theme-orange {
+  --w-main: #ff8a1f;
+  --w-soft: #fff0e0;
+  --w-dark: #b65a00;
+}
+.theme-pink {
+  --w-main: #ff4f8b;
+  --w-soft: #ffe4ee;
+  --w-dark: #b3164f;
+}
+.theme-green {
+  --w-main: #12a150;
+  --w-soft: #dcf8e7;
+  --w-dark: #0b6b35;
+}
+.theme-blue {
+  --w-main: #1f7ae0;
+  --w-soft: #e0eeff;
+  --w-dark: #1456a3;
+}
 .world {
   background: #fff;
   border-radius: 24px;
@@ -224,11 +251,32 @@ function skillAria(s: Skill): string {
   overflow: hidden;
 }
 .world-head {
+  position: relative;
+  overflow: hidden;
   display: flex;
   gap: 1rem;
   padding: 1.25rem;
   background: linear-gradient(135deg, var(--w-soft), #fff 85%);
   border-bottom: 3px dashed var(--w-soft);
+}
+.world-head::after {
+  /* big faint world symbol as a watermark */
+  content: attr(data-icon);
+  position: absolute;
+  right: -0.1em;
+  bottom: -0.25em;
+  font-family: var(--font-num);
+  font-size: 6.5rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--w-main);
+  opacity: 0.09;
+  pointer-events: none;
+}
+.world-text {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
 }
 .world-badge {
   flex: none;
@@ -242,6 +290,10 @@ function skillAria(s: Skill): string {
   color: #fff;
   background: var(--w-main);
   box-shadow: 0 4px 0 var(--w-dark);
+}
+.world-badge.badge-long {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
 }
 .world-kicker {
   margin: 0;

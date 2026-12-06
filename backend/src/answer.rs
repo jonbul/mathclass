@@ -3,6 +3,8 @@
 //! Accepted numeric forms: integers (`12`, `-3`, `+4`), decimals with `.` or `,`
 //! (`1.5`, `-0,25`), and fractions `a/b` (`3/4`, `-6/8`, `6/-8`), compared by value.
 //! Non-numeric answers (e.g. `<`, `>`, `=`) are compared as trimmed, case-insensitive text.
+//! Ratio answers are `a:b` (positive whole numbers), compared in lowest terms.
+//! `check_answer` applies the per-question rules (input type, lowest-terms flag, choices).
 
 /// An exact rational number in lowest terms with a positive denominator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +119,124 @@ pub fn answers_match(expected: &str, given: &str) -> bool {
     }
 }
 
+/// What kind of answer a question expects (sent to the UI as `input`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Input {
+    Integer,
+    Decimal,
+    Fraction,
+    Ratio,
+    Choice,
+}
+
+impl Input {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Input::Integer => "integer",
+            Input::Decimal => "decimal",
+            Input::Fraction => "fraction",
+            Input::Ratio => "ratio",
+            Input::Choice => "choice",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "integer" => Input::Integer,
+            "decimal" => Input::Decimal,
+            "fraction" => Input::Fraction,
+            "ratio" => Input::Ratio,
+            "choice" => Input::Choice,
+            _ => return None,
+        })
+    }
+}
+
+/// A whole number written only with ASCII digits (no sign, no separator).
+fn parse_whole(s: &str) -> Option<i128> {
+    let s = s.trim();
+    if s.is_empty() || s.len() > MAX_DIGITS || !s.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    s.parse().ok()
+}
+
+/// Parse a ratio `a:b` of positive whole numbers (spaces around the parts are allowed).
+pub fn parse_ratio(input: &str) -> Option<(i128, i128)> {
+    let (a, b) = input.trim().split_once(':')?;
+    let (a, b) = (parse_whole(a)?, parse_whole(b)?);
+    (a > 0 && b > 0).then_some((a, b))
+}
+
+/// Whether a numeric answer is written in lowest terms: a whole number (`3`, `-2`) or a
+/// fraction of whole numbers with no common factor (`2/3`, `-5/4`, `2/1`). Decimals and
+/// reducible fractions (`4/6`) are not.
+pub fn is_lowest_terms(given: &str) -> bool {
+    let s = given.trim().replace('\u{2212}', "-");
+    let unsigned = |p: &str| {
+        let p = p.trim();
+        let p = p
+            .strip_prefix('-')
+            .or_else(|| p.strip_prefix('+'))
+            .unwrap_or(p);
+        parse_whole(p)
+    };
+    match s.split_once('/') {
+        Some((a, b)) => match (unsigned(a), unsigned(b)) {
+            (Some(a), Some(b)) => b != 0 && gcd(a, b) == 1,
+            _ => false,
+        },
+        None => unsigned(&s).is_some(),
+    }
+}
+
+/// Validate `given` for a question and say whether it is correct.
+///
+/// `Err(message)` means the answer is malformed for this question (the API returns 400 and the
+/// question is not consumed):
+/// * choice: must be one of `choices`;
+/// * ratio: must be `a:b` with positive whole numbers;
+/// * decimal: a number without `/`;
+/// * integer / fraction: any number (fractions and decimals are compared by value).
+///
+/// With `lowest_terms`, a correct value must also be fully reduced (`4/6` is wrong for 2/3,
+/// `6:4` is wrong for 3:2).
+pub fn check_answer(
+    input: Input,
+    lowest_terms: bool,
+    expected: &str,
+    given: &str,
+    choices: Option<&[String]>,
+) -> Result<bool, &'static str> {
+    match input {
+        Input::Choice => {
+            let valid = choices.is_some_and(|c| c.iter().any(|c| answers_match(c, given)));
+            if !valid {
+                return Err("answer must be one of the choices");
+            }
+            Ok(answers_match(expected, given))
+        }
+        Input::Ratio => {
+            let (a, b) = parse_ratio(given).ok_or("answer must be a ratio like 3:2")?;
+            let Some((c, d)) = parse_ratio(expected) else {
+                return Ok(false);
+            };
+            let same = a
+                .checked_mul(d)
+                .is_some_and(|x| Some(x) == b.checked_mul(c));
+            Ok(same && (!lowest_terms || gcd(a, b) == 1))
+        }
+        Input::Integer | Input::Decimal | Input::Fraction => {
+            let value = parse_number(given).ok_or("answer must be a number")?;
+            if input == Input::Decimal && given.contains('/') {
+                return Err("answer must be a decimal number");
+            }
+            let same = parse_number(expected) == Some(value);
+            Ok(same && (!lowest_terms || is_lowest_terms(given)))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,5 +306,131 @@ mod tests {
         assert!(!answers_match("<", ">"));
         assert!(!answers_match("<", ""));
         assert!(answers_match("Yes", "yes"));
+    }
+
+    #[test]
+    fn input_names_roundtrip() {
+        for i in [
+            Input::Integer,
+            Input::Decimal,
+            Input::Fraction,
+            Input::Ratio,
+            Input::Choice,
+        ] {
+            assert_eq!(Input::parse(i.as_str()), Some(i));
+        }
+        assert_eq!(Input::parse("numeric"), None);
+    }
+
+    #[test]
+    fn ratios_parse() {
+        assert_eq!(parse_ratio("3:2"), Some((3, 2)));
+        assert_eq!(parse_ratio(" 12 : 8 "), Some((12, 8)));
+        for s in [
+            "3", "3/2", "3:", ":2", "0:2", "2:0", "-3:2", "1.5:2", "3:2:1", "a:b", "",
+        ] {
+            assert_eq!(parse_ratio(s), None, "{s:?}");
+        }
+    }
+
+    #[test]
+    fn lowest_terms_forms() {
+        for s in ["2/3", "-2/3", "−5/4", "3", "-7", "2/1", " 1 / 2 "] {
+            assert!(is_lowest_terms(s), "{s:?}");
+        }
+        for s in ["4/6", "0.5", "1,5", "6/3", "2/0", "abc", "1/2/3", ""] {
+            assert!(!is_lowest_terms(s), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn check_lowest_terms_fraction() {
+        let ok = |g| check_answer(Input::Fraction, true, "2/3", g, None);
+        assert_eq!(ok("2/3"), Ok(true));
+        assert_eq!(ok("4/6"), Ok(false), "equivalent but not reduced");
+        assert_eq!(ok("8/12"), Ok(false));
+        assert_eq!(ok("0.6666"), Ok(false));
+        assert_eq!(ok("3/2"), Ok(false));
+        assert!(ok("abc").is_err());
+        // Without the flag any equivalent value is accepted.
+        let any = |g| check_answer(Input::Fraction, false, "5/6", g, None);
+        assert_eq!(any("10/12"), Ok(true));
+        assert_eq!(any("5/6"), Ok(true));
+        assert_eq!(
+            check_answer(Input::Fraction, false, "1/2", "0.5", None),
+            Ok(true)
+        );
+        // Lowest-terms decimal → fraction: the decimal itself is not accepted.
+        assert_eq!(
+            check_answer(Input::Fraction, true, "3/4", "0.75", None),
+            Ok(false)
+        );
+        assert_eq!(
+            check_answer(Input::Fraction, true, "3/4", "3/4", None),
+            Ok(true)
+        );
+    }
+
+    #[test]
+    fn check_ratio() {
+        let simp = |g| check_answer(Input::Ratio, true, "3:2", g, None);
+        assert_eq!(simp("3:2"), Ok(true));
+        assert_eq!(simp(" 3 : 2 "), Ok(true));
+        assert_eq!(simp("6:4"), Ok(false), "not in lowest terms");
+        assert_eq!(simp("2:3"), Ok(false));
+        assert!(simp("3/2").is_err());
+        assert!(simp("1.5").is_err());
+        assert!(simp("0:1").is_err());
+        let equiv = |g| check_answer(Input::Ratio, false, "3:2", g, None);
+        assert_eq!(equiv("6:4"), Ok(true));
+        assert_eq!(equiv("4:6"), Ok(false));
+    }
+
+    #[test]
+    fn check_decimal_integer_and_choice() {
+        assert_eq!(
+            check_answer(Input::Decimal, false, "0.75", "0,75", None),
+            Ok(true)
+        );
+        assert_eq!(
+            check_answer(Input::Decimal, false, "0.75", ".75", None),
+            Ok(true)
+        );
+        assert_eq!(
+            check_answer(Input::Decimal, false, "0.75", "0.7", None),
+            Ok(false)
+        );
+        assert!(check_answer(Input::Decimal, false, "0.75", "3/4", None).is_err());
+        assert_eq!(
+            check_answer(Input::Integer, false, "-5", "−5", None),
+            Ok(true)
+        );
+        assert_eq!(
+            check_answer(Input::Integer, false, "-5", "5", None),
+            Ok(false)
+        );
+        assert!(check_answer(Input::Integer, false, "5", "five", None).is_err());
+        let ch = vec!["<".to_string(), "=".to_string(), ">".to_string()];
+        assert_eq!(
+            check_answer(Input::Choice, false, "<", "<", Some(&ch)),
+            Ok(true)
+        );
+        assert_eq!(
+            check_answer(Input::Choice, false, "<", ">", Some(&ch)),
+            Ok(false)
+        );
+        assert!(check_answer(Input::Choice, false, "<", "x", Some(&ch)).is_err());
+        assert!(check_answer(Input::Choice, false, "<", "<", None).is_err());
+        let roots = vec!["4 < √20 < 5".to_string(), "3 < √20 < 4".to_string()];
+        assert_eq!(
+            check_answer(
+                Input::Choice,
+                false,
+                "4 < √20 < 5",
+                "4 < √20 < 5",
+                Some(&roots)
+            ),
+            Ok(true)
+        );
     }
 }

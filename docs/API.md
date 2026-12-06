@@ -19,12 +19,15 @@ Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", 
 
 ## Auth
 - `POST /api/auth/register` `{email, username, password, locale?}` → 201 `{user}` + cookie.
-  username: 3–24 chars `[A-Za-z0-9_]`; password ≥ 8 chars; email lowercased; locale `en|es|eu|ca|gl` (default `en`).
+  username: 3–24 chars `[A-Za-z0-9_]`; password ≥ 8 chars; email lowercased; locale exactly
+  `en|es|eu|ca|gl` (default `en` only when the field is omitted; `""`, whitespace-padded or other
+  values → 400 `validation_error`; no trimming).
 - `POST /api/auth/login` `{login, password}` (login = email or username) → `{user}` + cookie.
 - `POST /api/auth/logout` → 204, cookie cleared.
 - `GET /api/auth/me` → `{user}` or 401.
 - `POST /api/auth/change-password` `{current_password, new_password}` → `{user}` (clears `must_change_password`; new ≠ current).
-- `PATCH /api/me` `{locale?}` → `{user}`. locale `en|es|eu|ca|gl`; anything else → 400 `validation_error`.
+- `PATCH /api/me` `{locale?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no trimming); anything else
+  (including `""` and padded values) → 400 `validation_error`.
 
 `User`:
 ```json
@@ -55,13 +58,31 @@ world has ≥1 star.
 ```json
 {"session_id": "uuid", "skill_id": 1, "total": 10,
  "questions": [{"id": "uuid", "index": 0, "kind": "numeric" | "choice",
+   "input": "integer" | "decimal" | "fraction" | "ratio" | "choice",
    "prompt": L10n, "expression": "7 + 5 = ?", "choices": ["10","12","13"] | null}]}
 ```
   The server generates the questions (random, difficulty by skill) and keeps the answers.
+  `input` (optional for clients; always sent since cycle 4) tells the UI which keys to offer:
+  `integer` (digits, and `-` in world 6 where answers can be negative), `decimal` (digits + `.`/`,`),
+  `fraction` (digits + `/`), `ratio` (digits + `:`), `choice` (= `kind: "choice"`).
+  Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
+  numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
+  decimals with `.` (e.g. `0.75`). Choices may contain the same notation (`3/8`, `−5`,
+  `4 < √20 < 5`).
 - `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
   `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "answered": 3, "correct_count": 2}`
   Answer is a string: integers, decimals (`.` or `,`), fractions `a/b` (compared by value),
-  negatives. Each question can be answered once (second time → 400 `validation_error`).
+  negatives (`-5` or `−5`), ratios `a:b` (positive whole numbers, compared in lowest terms, so
+  `6:4` equals `3:2`). Per `input`:
+  - `ratio`: must be `a:b`, else 400 `validation_error` (question not consumed);
+  - `decimal`: any number without `/`, else 400;
+  - `integer` / `fraction`: any number (by value), else 400;
+  - `choice`: must be one of the choices, else 400.
+  Some questions are flagged `lowest_terms` (server-side only, not sent): then a correct value
+  must also be fully reduced — `4/6` is **wrong** for "simplify 8/12" (`2/3` is right), `6:4` is
+  wrong for "simplify 12:8", and a decimal is wrong where a fraction in lowest terms is asked.
+  Whole numbers count as reduced. `correct_answer` uses ASCII (`-5`, `2/3`, `0.75`, `3:2`).
+  Each question can be answered once (second time → 400 `validation_error`).
 - `POST /api/sessions/{session_id}/finish` →
 ```json
 {"correct_count": 8, "total": 10, "stars": 2, "xp_gained": 80, "total_xp": 200,

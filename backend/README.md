@@ -11,12 +11,15 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   (`AnyUser`, `CurrentUser` = blocks `must_change_password`, `AdminUser`), client IP, rate limiter.
 - `src/routes/` – one file per area (auth, me, curriculum, sessions, claude, health).
 - `src/curriculum.rs` – worlds/skills content (en/es/eu/ca/gl) + idempotent upsert-by-key seeding.
-- `src/generators.rs` – question generator per skill key (difficulty ramps within a session).
-- `src/answer.rs` – answer parsing (ints, decimals `.`/`,`, fractions, negatives) and comparison.
+- `src/generators.rs` – question generator per skill key (difficulty ramps within a session),
+  shared helpers; worlds 4–6 live in `src/generators/world{4,5,6}.rs`.
+- `src/answer.rs` – answer parsing (ints, decimals `.`/`,`, fractions, negatives, ratios `a:b`),
+  comparison and `check_answer` (per-question `input` type + `lowest_terms` flag).
 - `src/game.rs` – stars, XP, level, streak, unlock rules (pure, unit-tested).
 - `src/progress.rs` – DB loaders for curriculum structure and user progress.
 - `src/claude_state.rs` – lenient reader for the Manager's JSON files, atomic `control.json` writer.
-- `migrations/` – additive SQL migrations (embedded with `sqlx::migrate!`).
+- `migrations/` – additive SQL migrations (embedded with `sqlx::migrate!`); `0002` adds
+  `session_questions.input` / `lowest_terms` (old rows: NULL/false → previous behaviour).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys) and add a generator to the
@@ -27,7 +30,7 @@ Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys) and add a 
 docker run --rm -v "$PWD":/src -v mathclass-cargo-registry:/usr/local/cargo/registry \
   -v mathclass-cargo-target:/src/target -w /src rust:1-bookworm cargo test
 ```
-Clippy: same command with `sh -c "rustup component add clippy && cargo clippy --all-targets"`.
+Clippy: same command with `sh -c "rustup component add clippy && cargo clippy --all-targets -- -D warnings"`.
 
 ## Notes
 - `best_score` is the best session score as a percentage (0–100).
