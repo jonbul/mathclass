@@ -3,10 +3,13 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import AndroidAppLink from './AndroidAppLink.vue'
+import { isNativeApp } from '@/utils/native'
 
 const { t } = useI18n()
 const version = ref<string | null>(null)
 const auth = useAuthStore()
+const inApp = isNativeApp()
 
 onMounted(async () => {
   try {
@@ -23,6 +26,7 @@ onMounted(async () => {
     <p v-if="auth.isLoggedIn && !auth.mustChangePassword">
       <RouterLink to="/suggestions" class="suggest">{{ t('footer.suggestions') }}</RouterLink>
     </p>
+    <p v-if="!inApp"><AndroidAppLink variant="footer" /></p>
     <p class="ver">{{ version ? t('footer.version', { version }) : ' ' }}</p>
   </footer>
 </template>

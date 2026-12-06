@@ -37,7 +37,7 @@ pub async fn update_me(
             .fetch_one(&st.pool)
             .await?;
     }
-    Ok(Json(UserEnvelope::from(&user)))
+    Ok(Json(UserEnvelope::load(&st.pool, &user).await?))
 }
 
 /// Locale from `PATCH /api/me`: exactly one of `LOCALES` (no trimming).

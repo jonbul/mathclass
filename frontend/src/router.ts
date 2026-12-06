@@ -48,6 +48,7 @@ export const router = createRouter({
       component: () => import('@/views/LeaderboardView.vue'),
       meta: { auth: true },
     },
+    { path: '/friends', name: 'friends', component: () => import('@/views/FriendsView.vue'), meta: { auth: true } },
     {
       path: '/suggestions',
       name: 'suggestions',

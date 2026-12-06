@@ -10,4 +10,6 @@ pub struct AppState {
     pub login_limiter: Arc<RateLimiter>,
     /// Registrations per IP.
     pub register_limiter: Arc<RateLimiter>,
+    /// Friend request creation per user (`friends::REQUESTS_PER_HOUR`).
+    pub friend_request_limiter: Arc<RateLimiter>,
 }

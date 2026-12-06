@@ -45,6 +45,7 @@ function makeRouter() {
       { path: '/learn', name: 'learn', component: LearnView },
       { path: '/badges', component: Dummy },
       { path: '/leaderboard', component: Dummy },
+      { path: '/friends', component: Dummy },
       { path: '/profile', component: ProfileView },
       { path: '/suggestions', component: SuggestionsView },
       { path: '/claude', component: ClaudeView },
@@ -373,12 +374,13 @@ describe('NewBadgesDialog (cycle-5 leftovers)', () => {
   })
 })
 
-describe('Badges tab bubble', () => {
-  it('is hidden while the count is 0', async () => {
+describe('Friends tab bubble (replaced the Badges tab in cycle 8)', () => {
+  it('is hidden while there are no incoming friend requests', async () => {
     const badges = [{ key: 'x', icon: 'star', category: 'stars', title: L('X'), description: L('d'), earned_at: null, progress: { current: 0, target: 1 } }]
-    const { wrapper } = await mountAt('/learn', [{ path: '/badges', body: { badges } }], {}, AppHeader)
-    expect(wrapper.find('[data-nav="badges"]').exists()).toBe(true)
-    expect(wrapper.find('[data-nav="badges"] .nav-count').exists()).toBe(false)
+    const { wrapper } = await mountAt('/learn', [{ path: '/badges', body: { badges } }], { incoming_friend_requests: 0 }, AppHeader)
+    expect(wrapper.find('[data-nav="badges"]').exists()).toBe(false)
+    expect(wrapper.find('[data-nav="friends"]').exists()).toBe(true)
+    expect(wrapper.find('[data-nav="friends"] .nav-count').exists()).toBe(false)
     wrapper.unmount()
   })
 })

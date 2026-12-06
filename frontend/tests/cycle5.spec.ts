@@ -19,7 +19,7 @@ const Dummy = defineComponent({ template: '<div class="dummy" />' })
 function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
-    routes: ['/', '/learn', '/leaderboard', '/badges', '/profile', '/claude', '/change-password', '/login'].map((p) => ({
+    routes: ['/', '/learn', '/leaderboard', '/friends', '/badges', '/profile', '/claude', '/change-password', '/login'].map((p) => ({
       path: p,
       component: p === '/profile' ? ProfileView : Dummy,
     })).concat([{ path: '/practice/:id', name: 'practice', component: Dummy } as never, { path: '/lesson/:skillId', name: 'lesson', component: Dummy } as never]),
@@ -59,18 +59,16 @@ afterEach(() => {
 })
 
 describe('navigation (bottom tab bar on phones)', () => {
-  it('lists Learn, Leaderboard, Badges and Profile with the earned-badges count', async () => {
+  it('lists Learn, Leaderboard, Friends and Profile (Badges moved into Profile since cycle 8)', async () => {
     const { wrapper } = await mountWith(AppHeader, '/learn', [{ path: '/badges', body: badgesBody }])
     const links = wrapper.findAll('nav .nav-link')
-    expect(links.map((l) => l.attributes('href'))).toEqual(['/learn', '/leaderboard', '/badges', '/profile'])
+    expect(links.map((l) => l.attributes('href'))).toEqual(['/learn', '/leaderboard', '/friends', '/profile'])
     // each item has an icon and a short label so 4–5 items fit in 390px
     for (const l of links) {
       expect(l.find('svg.nav-icon').exists()).toBe(true)
       expect(l.find('.nav-text').text().length).toBeLessThanOrEqual(12)
     }
-    const count = wrapper.find('[data-nav="badges"] .nav-count')
-    expect(count.find('[aria-hidden="true"]').text()).toBe('1')
-    expect(count.find('.sr-only').text()).toBe('1 badge earned')
+    expect(wrapper.find('[data-nav="badges"]').exists()).toBe(false)
     expect(document.body.innerHTML).not.toContain('style=')
     wrapper.unmount()
   })

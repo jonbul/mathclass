@@ -1,0 +1,139 @@
+name: android
+# Builds the Capacitor Android shell (frontend/android) into a signed release APK and publishes it:
+#   - a GitHub Release `apk-<run>` with `mathclass.apk`;
+#   - the moving release `latest-apk` (same asset name) for a stable download URL:
+#     https://github.com/jonbul/mathclass/releases/download/latest-apk/mathclass.apk
+# Signing secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+# ANDROID_KEY_PASSWORD. Without them the APK is signed with a throwaway debug key and the release
+# notes say so. Secrets only ever travel through env vars and a temp file; nothing is echoed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MC_VERSION_CODE: ${{ github.run_number }}
+      MC_VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Capacitor 9 CLI requires Node >= 24
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Sync Capacitor Android project
+        working-directory: frontend
+        run: npx cap sync android
+
+      - name: Prepare signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set +x
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            ks="$RUNNER_TEMP/release.keystore"
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
+            chmod 600 "$ks"
+            echo "MC_KEYSTORE_FILE=$ks" >> "$GITHUB_ENV"
+            echo "kind=release" >> "$GITHUB_OUTPUT"
+            echo "Signing with the release keystore."
+          else
+            # Fallback: standard Android debug key (generated fresh on this runner).
+            mkdir -p "$HOME/.android"
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android \
+                -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+            fi
+            echo "kind=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::Android signing secrets are missing: the APK is signed with a debug key."
+          fi
+
+      - name: Build release APK
+        working-directory: frontend/android
+        env:
+          # Only read by app/build.gradle when MC_KEYSTORE_FILE exists (release signing).
+          MC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MC_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Collect APK
+        run: |
+          apk=$(find frontend/android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          test -n "$apk"
+          cp "$apk" mathclass.apk
+          ls -l mathclass.apk
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Release notes
+        env:
+          SIGNING: ${{ steps.signing.outputs.kind }}
+        run: |
+          {
+            echo "MathClass for Android, version 1.0.${{ github.run_number }} (versionCode ${{ github.run_number }})."
+            echo
+            echo "Built from commit ${GITHUB_SHA}. The app loads the live site, so web updates need no new APK."
+            echo
+            if [ "$SIGNING" = "release" ]; then
+              echo "Signed with the MathClass release key."
+            else
+              echo "**Warning: DEBUG-SIGNED BUILD.** The release signing secrets were not configured, so this APK"
+              echo "is signed with a temporary debug key. It installs fine, but it cannot update an APK signed with"
+              echo "a different key (uninstall the old app first). Not for distribution in app stores."
+            fi
+          } > notes.md
+
+      - name: Publish release apk-${{ github.run_number }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: apk-${{ github.run_number }}
+        run: |
+          gh release create "$TAG" mathclass.apk --target "$GITHUB_SHA" \
+            --title "MathClass Android 1.0.${{ github.run_number }}" --notes-file notes.md --latest=false
+
+      - name: Update moving release latest-apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Move the tag to this commit, then replace the asset (the download URL stays the same).
+          git tag -f latest-apk "$GITHUB_SHA"
+          git push -f origin refs/tags/latest-apk
+          if gh release view latest-apk > /dev/null 2>&1; then
+            gh release upload latest-apk mathclass.apk --clobber
+            gh release edit latest-apk --title "MathClass Android (latest)" --notes-file notes.md --latest
+          else
+            gh release create latest-apk mathclass.apk --title "MathClass Android (latest)" \
+              --notes-file notes.md --latest
+          fi

@@ -60,10 +60,14 @@ pub fn validate_password(p: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-fn with_cookie(status: StatusCode, cookie: axum::http::HeaderValue, user: &User) -> Response {
+fn with_cookie(
+    status: StatusCode,
+    cookie: axum::http::HeaderValue,
+    envelope: UserEnvelope,
+) -> Response {
     let mut headers = HeaderMap::new();
     headers.insert(header::SET_COOKIE, cookie);
-    (status, headers, Json(UserEnvelope::from(user))).into_response()
+    (status, headers, Json(envelope)).into_response()
 }
 
 #[derive(Deserialize)]
@@ -131,7 +135,8 @@ pub async fn register(
     Ok(with_cookie(
         StatusCode::CREATED,
         a::session_cookie(&token, st.config.cookie_secure),
-        &user,
+        // A brand-new account can't have received friend requests yet.
+        UserEnvelope::new(&user, 0),
     ))
 }
 
@@ -174,7 +179,7 @@ pub async fn login(
     Ok(with_cookie(
         StatusCode::OK,
         a::session_cookie(&token, st.config.cookie_secure),
-        &user,
+        UserEnvelope::load(&st.pool, &user).await?,
     ))
 }
 
@@ -190,8 +195,11 @@ pub async fn logout(State(st): State<AppState>, headers: HeaderMap) -> AppResult
     Ok((StatusCode::NO_CONTENT, h).into_response())
 }
 
-pub async fn me(AnyUser { user, .. }: AnyUser) -> Json<UserEnvelope> {
-    Json(UserEnvelope::from(&user))
+pub async fn me(
+    State(st): State<AppState>,
+    AnyUser { user, .. }: AnyUser,
+) -> AppResult<Json<UserEnvelope>> {
+    Ok(Json(UserEnvelope::load(&st.pool, &user).await?))
 }
 
 #[derive(Deserialize)]
@@ -237,7 +245,7 @@ pub async fn change_password(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(Json(UserEnvelope::from(&updated)))
+    Ok(Json(UserEnvelope::load(&st.pool, &updated).await?))
 }
 
 /// Locale for a new account: exactly one of `LOCALES` (no trimming; `""` or padded values are

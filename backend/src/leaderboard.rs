@@ -32,6 +32,31 @@ impl Period {
     }
 }
 
+/// Who is on the board: everybody (`global`) or the caller and their friends (`friends`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    Global,
+    Friends,
+}
+
+impl Scope {
+    /// `scope` query parameter: `global` (default when omitted) or `friends`, exactly.
+    pub fn parse(s: Option<&str>) -> Result<Self, &'static str> {
+        match s {
+            None | Some("global") => Ok(Self::Global),
+            Some("friends") => Ok(Self::Friends),
+            Some(_) => Err("scope must be global or friends"),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Global => "global",
+            Self::Friends => "friends",
+        }
+    }
+}
+
 /// Last Sunday of `month` at 01:00 UTC (EU summer-time switch instant).
 fn eu_switch(year: i32, month: u32) -> DateTime<Utc> {
     let first_next = if month == 12 {
@@ -103,14 +128,28 @@ pub struct Me {
     pub xp: i64,
 }
 
-/// Top `limit` entries (competition ranking, ties ordered by username) and the caller's own
-/// rank computed as if listed. Admins, hidden users and users with 0 XP are never listed; the
-/// caller still gets `me` when hidden, but not when admin or at 0 XP.
+/// Global board: top `limit` entries (competition ranking, ties ordered by username) and the
+/// caller's own rank computed as if listed. Admins, hidden users and users with 0 XP are never
+/// listed; the caller still gets `me` when hidden, but not when admin or at 0 XP.
+#[cfg(test)]
 pub fn build(cands: &[Candidate], me_id: i64, limit: usize) -> (Vec<Entry>, Option<Me>) {
-    let mut listed: Vec<&Candidate> = cands
-        .iter()
-        .filter(|c| !c.is_admin && c.show_on_leaderboard && c.period_xp > 0)
-        .collect();
+    build_scoped(cands, me_id, limit, Scope::Global)
+}
+
+/// Like [`build`]; with `Scope::Friends` the candidates are the caller's circle (themselves +
+/// friends) and everybody in it is listed: hidden users, admins and 0 XP included, and `me` is
+/// always present when the caller is among the candidates.
+pub fn build_scoped(
+    cands: &[Candidate],
+    me_id: i64,
+    limit: usize,
+    scope: Scope,
+) -> (Vec<Entry>, Option<Me>) {
+    let listable = |c: &Candidate| match scope {
+        Scope::Global => !c.is_admin && c.show_on_leaderboard && c.period_xp > 0,
+        Scope::Friends => true,
+    };
+    let mut listed: Vec<&Candidate> = cands.iter().filter(|c| listable(c)).collect();
     listed.sort_by(|a, b| {
         b.period_xp
             .cmp(&a.period_xp)
@@ -132,7 +171,9 @@ pub fn build(cands: &[Candidate], me_id: i64, limit: usize) -> (Vec<Entry>, Opti
     }
     let me = cands
         .iter()
-        .find(|c| c.user_id == me_id && !c.is_admin && c.period_xp > 0)
+        .find(|c| {
+            c.user_id == me_id && (scope == Scope::Friends || (!c.is_admin && c.period_xp > 0))
+        })
         .map(|m| Me {
             rank: 1 + listed
                 .iter()
@@ -158,6 +199,36 @@ pub const ALL_SQL: &str = "SELECT id AS user_id, username, xp AS total_xp, xp AS
             is_admin, show_on_leaderboard
      FROM users
      WHERE xp > 0 AND NOT is_admin AND (show_on_leaderboard OR id = $1)";
+
+/// The caller ($1) and their friends, as a CTE body (`circle(id)`).
+const CIRCLE_CTE: &str = "WITH circle AS (
+         SELECT $1::BIGINT AS id
+         UNION
+         SELECT CASE WHEN f.user_a = $1 THEN f.user_b ELSE f.user_a END
+         FROM friendships f WHERE f.user_a = $1 OR f.user_b = $1)";
+
+/// Friends scope, week: everybody in the circle with their XP in [$2, $3) (0 when none).
+pub fn friends_week_sql() -> String {
+    format!(
+        "{CIRCLE_CTE}
+     SELECT u.id AS user_id, u.username, u.xp AS total_xp,
+            COALESCE((SELECT SUM(e.amount) FROM xp_events e
+                      WHERE e.user_id = u.id AND e.created_at >= $2 AND e.created_at < $3),
+                     0)::BIGINT AS period_xp,
+            u.is_admin, u.show_on_leaderboard
+     FROM circle c JOIN users u ON u.id = c.id"
+    )
+}
+
+/// Friends scope, all time: everybody in the circle with their total XP.
+pub fn friends_all_sql() -> String {
+    format!(
+        "{CIRCLE_CTE}
+     SELECT u.id AS user_id, u.username, u.xp AS total_xp, u.xp AS period_xp,
+            u.is_admin, u.show_on_leaderboard
+     FROM circle c JOIN users u ON u.id = c.id"
+    )
+}
 
 #[cfg(test)]
 mod tests {
@@ -368,6 +439,101 @@ mod tests {
         let (e, me) = build(&tied, 2, 2);
         assert_eq!(e.iter().map(|x| x.rank).collect::<Vec<_>>(), [1, 1]);
         assert_eq!(me, Some(Me { rank: 1, xp: 5 }));
+    }
+
+    #[test]
+    fn scopes() {
+        assert_eq!(Scope::parse(None), Ok(Scope::Global));
+        assert_eq!(Scope::parse(Some("global")), Ok(Scope::Global));
+        assert_eq!(Scope::parse(Some("friends")), Ok(Scope::Friends));
+        for bad in ["", "Friends", "friend", " friends", "all"] {
+            assert!(Scope::parse(Some(bad)).is_err(), "{bad:?}");
+        }
+        assert_eq!(Scope::Friends.as_str(), "friends");
+        assert_eq!(Scope::Global.as_str(), "global");
+    }
+
+    #[test]
+    fn friends_scope_includes_self() {
+        // Me (id 1) and two friends.
+        let cands = vec![cand(1, "me", 120), cand(2, "bob", 300), cand(3, "cid", 50)];
+        let (e, me) = build_scoped(&cands, 1, TOP_N, Scope::Friends);
+        let got: Vec<(i64, &str)> = e.iter().map(|x| (x.rank, x.username.as_str())).collect();
+        assert_eq!(got, [(1, "bob"), (2, "me"), (3, "cid")]);
+        assert_eq!(me, Some(Me { rank: 2, xp: 120 }));
+        // No friends: just me.
+        let (e, me) = build_scoped(&[cand(1, "me", 0)], 1, TOP_N, Scope::Friends);
+        assert_eq!(e.len(), 1);
+        assert_eq!((e[0].rank, e[0].xp), (1, 0));
+        assert_eq!(me, Some(Me { rank: 1, xp: 0 }));
+    }
+
+    #[test]
+    fn privacy_flag_does_not_hide_from_friends() {
+        let mut hidden_friend = cand(2, "bob", 300);
+        hidden_friend.show_on_leaderboard = false;
+        let mut hidden_me = cand(1, "me", 100);
+        hidden_me.show_on_leaderboard = false;
+        let cands = vec![hidden_me, hidden_friend, cand(3, "cid", 200)];
+        // My view: both hidden users are listed.
+        let (e, me) = build_scoped(&cands, 1, TOP_N, Scope::Friends);
+        assert_eq!(
+            e.iter().map(|x| x.username.as_str()).collect::<Vec<_>>(),
+            ["bob", "cid", "me"]
+        );
+        assert_eq!(me, Some(Me { rank: 3, xp: 100 }));
+        // A friend's view (cid): I am visible to my friends.
+        let (e, _) = build_scoped(&cands, 3, TOP_N, Scope::Friends);
+        assert!(e.iter().any(|x| x.username == "me"));
+        // The global board still hides us.
+        let (e, _) = build(&cands, 3, TOP_N);
+        assert_eq!(
+            e.iter().map(|x| x.username.as_str()).collect::<Vec<_>>(),
+            ["cid"]
+        );
+    }
+
+    #[test]
+    fn friends_scope_lists_admins_and_zero_xp() {
+        let mut admin = cand(9, "admin", 5000);
+        admin.is_admin = true;
+        let cands = vec![admin.clone(), cand(1, "ana", 10), cand(2, "zed", 0)];
+        let (e, me) = build_scoped(&cands, 1, TOP_N, Scope::Friends);
+        let got: Vec<(i64, &str, i64)> = e
+            .iter()
+            .map(|x| (x.rank, x.username.as_str(), x.xp))
+            .collect();
+        assert_eq!(got, [(1, "admin", 5000), (2, "ana", 10), (3, "zed", 0)]);
+        assert_eq!(me, Some(Me { rank: 2, xp: 10 }));
+        // An admin caller gets `me` in the friends scope (never in the global one).
+        let (_, me) = build_scoped(&cands, 9, TOP_N, Scope::Friends);
+        assert_eq!(me, Some(Me { rank: 1, xp: 5000 }));
+        assert_eq!(build(&cands, 9, TOP_N).1, None);
+        // And a 0-XP caller too.
+        let (_, me) = build_scoped(&cands, 2, TOP_N, Scope::Friends);
+        assert_eq!(me, Some(Me { rank: 3, xp: 0 }));
+    }
+
+    #[test]
+    fn friends_scope_ties_and_limit() {
+        let cands: Vec<Candidate> = (0..60)
+            .map(|i| cand(i, &format!("u{i:02}"), if i < 2 { 100 } else { 10 }))
+            .collect();
+        let (e, me) = build_scoped(&cands, 59, TOP_N, Scope::Friends);
+        assert_eq!(e.len(), TOP_N);
+        assert_eq!((e[0].rank, e[1].rank, e[2].rank), (1, 1, 3));
+        assert_eq!(me, Some(Me { rank: 3, xp: 10 }));
+    }
+
+    #[test]
+    fn friends_sql_is_the_circle_without_privacy_or_admin_filters() {
+        for sql in [friends_week_sql(), friends_all_sql()] {
+            assert!(sql.contains("SELECT $1::BIGINT AS id"), "{sql}");
+            assert!(sql.contains("f.user_a = $1 OR f.user_b = $1"), "{sql}");
+            assert!(!sql.contains("show_on_leaderboard OR"), "{sql}");
+            assert!(!sql.contains("NOT u.is_admin"), "{sql}");
+        }
+        assert!(friends_week_sql().contains("e.created_at >= $2 AND e.created_at < $3"));
     }
 
     #[test]

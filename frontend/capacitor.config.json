@@ -1,0 +1,16 @@
+{
+  "appId": "net.ddns.jonbul.mathclass",
+  "appName": "MathClass",
+  "webDir": "capacitor-www",
+  "backgroundColor": "#5b3df5",
+  "appendUserAgent": "MathClassApp",
+  "server": {
+    "url": "https://jonbul.ddns.net:10000",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#5b3df5"
+  }
+}

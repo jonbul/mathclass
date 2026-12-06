@@ -5,7 +5,8 @@ Base path: `/api`. JSON in/out. Errors always: `{"error": "<code>", "message": "
 Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorized` (401),
 `password_change_required` (403), `forbidden` (403), `not_found` (404),
 `method_not_allowed` (405), `email_taken` / `username_taken` (409), `payload_too_large` (413),
-`rate_limited` (429), `internal` (500). Framework-generated errors (wrong method, body too large,
+`rate_limited` (429), `internal` (500). Friends (since cycle 8): `cannot_friend_self` (400),
+`already_friends` (409), `request_pending` (409). Framework-generated errors (wrong method, body too large,
 …) use the same JSON shape.
 
 Invalid JSON bodies (since cycle 6) → 400 `validation_error` with a short, stable `message`
@@ -43,8 +44,12 @@ Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", 
 ```json
 {"id": 1, "username": "ana", "email": "a@b.c", "is_admin": false,
  "must_change_password": false, "locale": "eu", "xp": 120, "level": 2,
- "streak_days": 3, "show_on_leaderboard": true, "created_at": "RFC3339"}
+ "streak_days": 3, "show_on_leaderboard": true, "created_at": "RFC3339",
+ "incoming_friend_requests": 2}
 ```
+`incoming_friend_requests` (since cycle 8): number of pending friend requests the user has
+received (for a nav badge); present in every `{user}` response (register, login, auth/me,
+change-password, PATCH /me).
 `show_on_leaderboard` (since cycle 5, default `true`): when false the user is hidden from other
 people's leaderboards (see Leaderboards).
 While `must_change_password` is true, every endpoint except `auth/me`, `auth/logout`,
@@ -279,10 +284,10 @@ Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `glob
 clients must tolerate unknown keys/icons/categories.
 
 ## Leaderboards
-`GET /api/leaderboard?period=week|all` (auth; `period` defaults to `week` when omitted; any other
-value → 400 `validation_error`) →
+`GET /api/leaderboard?period=week|all&scope=global|friends` (auth; `period` defaults to `week`
+and `scope` to `global` when omitted; any other value of either → 400 `validation_error`) →
 ```json
-{"period": "week",
+{"period": "week", "scope": "global",
  "week_start": "2026-11-30T00:00:00+01:00", "week_end": "2026-12-07T00:00:00+01:00",
  "entries": [{"rank": 1, "username": "ana", "level": 4, "xp": 340}],
  "me": {"rank": 12, "xp": 90} | null}
@@ -301,6 +306,72 @@ value → 400 `validation_error`) →
 - XP history: every finish records an XP event (amount = `xp_gained`, time = finish time); existing
   finished sessions were backfilled from `practice_sessions` (idempotent).
 - Only username, level and numbers of other users are exposed (no ids, no emails).
+- `scope` (since cycle 8) echoes the scope. `scope=friends`: the same shape, but the candidates are
+  the caller **and** their friends only, and **everyone** in that circle is listed — friends and the
+  caller even with `show_on_leaderboard: false` (the flag only hides you from strangers), admins
+  (they can be friends like anyone) and users with 0 XP in the period (shown with `xp: 0`). Same
+  ordering, competition ranking and top-50 cut. `me` is never `null` in the friends scope (rank
+  within the circle, also for an admin or at 0 XP). A user without friends gets just themselves.
+
+## Friends (since cycle 8)
+Mutual friendships, created by request + accept. **No chat or free text between users**: friends
+only see each other's username, level, XP, weekly XP, streak, stars and badges count. There is no
+user search or listing endpoint — you must know the exact username. Admins can be friends like
+anyone. All endpoints require auth (`CurrentUser`: 401 / 403 `password_change_required` as usual).
+
+`IncomingRequest = {"id": 12, "username": "bob", "level": 3, "created_at": "RFC3339"}`
+`OutgoingRequest = {"id": 13, "username": "cid", "created_at": "RFC3339"}`
+`Friend`:
+```json
+{"username": "bob", "level": 3, "xp": 450, "weekly_xp": 80, "streak_days": 2,
+ "stars_total": 17, "badges_count": 5, "last_active_date": "2026-12-05" | null,
+ "since": "RFC3339"}
+```
+- `level` from total `xp` (same formula as `User`); `weekly_xp` = XP earned in the current
+  leaderboard week (Monday 00:00 Europe/Madrid, same bounds as the week leaderboard);
+  `streak_days` = the current streak (0 once it is broken, like `User.streak_days`);
+  `stars_total` = sum of best stars per skill; `badges_count` = earned badges;
+  `last_active_date` = UTC date (`YYYY-MM-DD`) of the last finished session with ≥1 answer, `null`
+  if none; `since` = when the friendship started.
+- Usernames are shown with their stored capitalization.
+
+Endpoints:
+- `POST /api/friends/requests` `{"username": "Bob"}` →
+  - **201** `{"status": "pending", "request": OutgoingRequest}` — a new request was created; or
+  - **200** `{"status": "accepted", "friend": Friend}` — the target had already sent *you* a
+    request: it is accepted instead (their request disappears, you are now friends).
+
+  `username` is trimmed; it must then look like a username (3–24 chars `[A-Za-z0-9_]`) else 400
+  `validation_error`. Lookup is case-insensitive. Errors, checked in this order:
+  1. more than **30 calls per hour** per user (every call that has a valid JSON body counts,
+     including failed ones) → 429 `rate_limited`;
+  2. no such user → 404 `not_found`;
+  3. yourself → 400 `cannot_friend_self`;
+  4. already friends → 409 `already_friends`;
+  5. you already sent this user a request that is still pending → 409 `request_pending`
+     (a pending request *from* them is accepted instead, see the 200 above);
+  6. you already have **20 pending outgoing** requests → 429 `rate_limited`
+     (`message`: "you already have 20 pending friend requests; wait until they are answered").
+- `GET /api/friends/requests` → `{"incoming": [IncomingRequest], "outgoing": [OutgoingRequest]}`,
+  both newest first (by `created_at`, then `id`); `incoming` at most 200 (the count in
+  `User.incoming_friend_requests` is exact).
+- `POST /api/friends/requests/{id}/accept` (no body; recipient only) → 200 `{"friend": Friend}`.
+- `POST /api/friends/requests/{id}/decline` (no body; recipient only) → 204. The request is deleted;
+  the sender is not told (it just disappears from their outgoing list) and may ask again later.
+- `DELETE /api/friends/requests/{id}` (sender only: cancel) → 204.
+
+  For these three: unknown or non-numeric id, or a request the caller is not part of → 404
+  `not_found`; the wrong side (the sender accepting/declining, the recipient cancelling) → 403
+  `forbidden`. A request that was already answered/cancelled no longer exists → 404.
+- `GET /api/friends` → `[Friend]` (bare array), sorted by `weekly_xp` desc, then username
+  (case-insensitive).
+- `DELETE /api/friends/{username}` → 204: removes the friendship for both sides (case-insensitive
+  username). Not friends or unknown user → 404 `not_found`. Either side may remove; the other side
+  is not notified. You can send a new request afterwards.
+
+Concurrency: requests are unique per pair of users (in either direction) and the two user rows are
+locked while a request is created, so crossed requests sent at the same time always end in exactly
+one friendship.
 
 ## Suggestions
 Private feedback from a user to the admins (not chat: never visible to other users).
