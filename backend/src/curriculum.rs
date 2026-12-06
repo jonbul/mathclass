@@ -677,6 +677,231 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "algebra_1",
+        title: [
+            "Algebra I",
+            "Álgebra I",
+            "Aljebra I",
+            "Àlgebra I",
+            "Álxebra I",
+        ],
+        description: [
+            "Letters for numbers: expressions, like terms and equations.",
+            "Letras en lugar de números: expresiones, términos semejantes y ecuaciones.",
+            "Letrak zenbakien ordez: adierazpenak, antzeko gaiak eta ekuazioak.",
+            "Lletres en lloc de nombres: expressions, termes semblants i equacions.",
+            "Letras en lugar de números: expresións, termos semellantes e ecuacións.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "evaluate_expressions",
+                title: [
+                    "Evaluate expressions",
+                    "Valor de una expresión",
+                    "Adierazpenen balioa",
+                    "Valor d’una expressió",
+                    "Valor dunha expresión",
+                ],
+                description: [
+                    "Replace x with a number and work out the value.",
+                    "Sustituye x por un número y calcula el valor.",
+                    "Ordeztu x zenbaki batez eta kalkulatu balioa.",
+                    "Substitueix x per un nombre i calcula el valor.",
+                    "Substitúe x por un número e calcula o valor.",
+                ],
+            },
+            SkillDef {
+                key: "simplify_like_terms",
+                title: [
+                    "Like terms",
+                    "Términos semejantes",
+                    "Antzeko gaiak",
+                    "Termes semblants",
+                    "Termos semellantes",
+                ],
+                description: [
+                    "Collect the x terms and the numbers: 3x + 2x − 4 = 5x − 4.",
+                    "Agrupa los términos con x y los números: 3x + 2x − 4 = 5x − 4.",
+                    "Bildu x duten gaiak eta zenbakiak: 3x + 2x − 4 = 5x − 4.",
+                    "Agrupa els termes amb x i els nombres: 3x + 2x − 4 = 5x − 4.",
+                    "Agrupa os termos con x e os números: 3x + 2x − 4 = 5x − 4.",
+                ],
+            },
+            SkillDef {
+                key: "one_step_equations",
+                title: [
+                    "One-step equations",
+                    "Ecuaciones de un paso",
+                    "Urrats bateko ekuazioak",
+                    "Equacions d’un pas",
+                    "Ecuacións dun paso",
+                ],
+                description: [
+                    "Solve x + 7 = 12, 3x = 21 or x/4 = 5 with one inverse operation.",
+                    "Resuelve x + 7 = 12, 3x = 21 o x/4 = 5 con una operación inversa.",
+                    "Ebatzi x + 7 = 12, 3x = 21 edo x/4 = 5 alderantzizko eragiketa batekin.",
+                    "Resol x + 7 = 12, 3x = 21 o x/4 = 5 amb una operació inversa.",
+                    "Resolve x + 7 = 12, 3x = 21 ou x/4 = 5 cunha operación inversa.",
+                ],
+            },
+            SkillDef {
+                key: "two_step_equations",
+                title: [
+                    "Two-step equations",
+                    "Ecuaciones de dos pasos",
+                    "Bi urratseko ekuazioak",
+                    "Equacions de dos passos",
+                    "Ecuacións de dous pasos",
+                ],
+                description: [
+                    "Solve equations like 2x + 3 = 11 in two steps.",
+                    "Resuelve ecuaciones como 2x + 3 = 11 en dos pasos.",
+                    "Ebatzi 2x + 3 = 11 bezalako ekuazioak bi urratsetan.",
+                    "Resol equacions com 2x + 3 = 11 en dos passos.",
+                    "Resolve ecuacións como 2x + 3 = 11 en dous pasos.",
+                ],
+            },
+            SkillDef {
+                key: "equations_negatives_fractions",
+                title: [
+                    "Negative and fraction solutions",
+                    "Soluciones negativas y fraccionarias",
+                    "Soluzio negatiboak eta zatikiak",
+                    "Solucions negatives i fraccionàries",
+                    "Solucións negativas e fraccionarias",
+                ],
+                description: [
+                    "Equations whose solution is negative or a fraction, also with x on both sides.",
+                    "Ecuaciones con solución negativa o fraccionaria, también con x a los dos lados.",
+                    "Soluzio negatiboa edo zatikia duten ekuazioak, baita x bi aldeetan dagoenean ere.",
+                    "Equacions amb solució negativa o fraccionària, també amb x als dos costats.",
+                    "Ecuacións con solución negativa ou fraccionaria, tamén con x nos dous lados.",
+                ],
+            },
+        ],
+    },
+    WorldDef {
+        key: "geometry",
+        title: [
+            "Geometry",
+            "Geometría",
+            "Geometria",
+            "Geometria",
+            "Xeometría",
+        ],
+        description: [
+            "Perimeter, area, circles, angles, Pythagoras and volume.",
+            "Perímetro, área, círculos, ángulos, Pitágoras y volumen.",
+            "Perimetroa, azalera, zirkuluak, angeluak, Pitagoras eta bolumena.",
+            "Perímetre, àrea, cercles, angles, Pitàgores i volum.",
+            "Perímetro, área, círculos, ángulos, Pitágoras e volume.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "perimeter",
+                title: [
+                    "Perimeter",
+                    "Perímetro",
+                    "Perimetroa",
+                    "Perímetre",
+                    "Perímetro",
+                ],
+                description: [
+                    "The length around rectangles, squares, triangles and L-shapes.",
+                    "La longitud del contorno de rectángulos, cuadrados, triángulos y figuras en L.",
+                    "Laukizuzenen, karratuen, triangeluen eta L itxurako irudien inguruko luzera.",
+                    "La longitud del contorn de rectangles, quadrats, triangles i figures en L.",
+                    "A lonxitude do contorno de rectángulos, cadrados, triángulos e figuras en L.",
+                ],
+            },
+            SkillDef {
+                key: "area_rect_triangle",
+                title: [
+                    "Area of rectangles and triangles",
+                    "Área de rectángulos y triángulos",
+                    "Laukizuzenen eta triangeluen azalera",
+                    "Àrea de rectangles i triangles",
+                    "Área de rectángulos e triángulos",
+                ],
+                description: [
+                    "Length × width, and base × height ÷ 2.",
+                    "Largo × ancho, y base × altura ÷ 2.",
+                    "Luzera × zabalera, eta oinarria × altuera ÷ 2.",
+                    "Llargada × amplada, i base × altura ÷ 2.",
+                    "Longo × ancho, e base × altura ÷ 2.",
+                ],
+            },
+            SkillDef {
+                key: "area_circle_circumference",
+                title: [
+                    "Circles",
+                    "Círculos",
+                    "Zirkuluak",
+                    "Cercles",
+                    "Círculos",
+                ],
+                description: [
+                    "Circumference and area of a circle with π ≈ 3.14.",
+                    "Longitud de la circunferencia y área del círculo con π ≈ 3,14.",
+                    "Zirkunferentziaren luzera eta zirkuluaren azalera, π ≈ 3,14 erabiliz.",
+                    "Longitud de la circumferència i àrea del cercle amb π ≈ 3,14.",
+                    "Lonxitude da circunferencia e área do círculo con π ≈ 3,14.",
+                ],
+            },
+            SkillDef {
+                key: "angles",
+                title: [
+                    "Angles",
+                    "Ángulos",
+                    "Angeluak",
+                    "Angles",
+                    "Ángulos",
+                ],
+                description: [
+                    "Angles on a line, around a point, in a triangle and vertically opposite.",
+                    "Ángulos sobre una recta, alrededor de un punto, en un triángulo y opuestos por el vértice.",
+                    "Zuzen baten gaineko angeluak, puntu baten ingurukoak, triangelu batekoak eta erpinez aurkakoak.",
+                    "Angles sobre una recta, al voltant d’un punt, en un triangle i oposats pel vèrtex.",
+                    "Ángulos sobre unha recta, arredor dun punto, nun triángulo e opostos polo vértice.",
+                ],
+            },
+            SkillDef {
+                key: "pythagoras",
+                title: [
+                    "Pythagoras’ theorem",
+                    "Teorema de Pitágoras",
+                    "Pitagorasen teorema",
+                    "Teorema de Pitàgores",
+                    "Teorema de Pitágoras",
+                ],
+                description: [
+                    "Find a side of a right triangle: a² + b² = c².",
+                    "Halla un lado de un triángulo rectángulo: a² + b² = c².",
+                    "Aurkitu triangelu angeluzuzen baten alde bat: a² + b² = c².",
+                    "Troba un costat d’un triangle rectangle: a² + b² = c².",
+                    "Acha un lado dun triángulo rectángulo: a² + b² = c².",
+                ],
+            },
+            SkillDef {
+                key: "volume_cuboid",
+                title: [
+                    "Volume of cuboids",
+                    "Volumen de ortoedros",
+                    "Ortoedroen bolumena",
+                    "Volum d’ortoedres",
+                    "Volume de ortoedros",
+                ],
+                description: [
+                    "Length × width × height, also for cubes.",
+                    "Largo × ancho × alto, también para cubos.",
+                    "Luzera × zabalera × altuera, baita kuboentzat ere.",
+                    "Llargada × amplada × alçada, també per a cubs.",
+                    "Longo × ancho × alto, tamén para cubos.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -763,7 +988,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 6 + 2 * 32);
+        assert_eq!(n, 2 * 8 + 2 * 43);
     }
 
     #[test]
@@ -812,7 +1037,9 @@ mod tests {
                 "multiplication_division",
                 "fractions_decimals",
                 "percent_ratio",
-                "integers_powers"
+                "integers_powers",
+                "algebra_1",
+                "geometry"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -840,6 +1067,84 @@ mod tests {
                 "Potencias"
             ]
         );
+    }
+
+    #[test]
+    fn worlds_7_and_8_have_the_planned_skills() {
+        let keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
+        assert_eq!(WORLDS[6].key, "algebra_1");
+        assert_eq!(
+            keys(6),
+            [
+                "evaluate_expressions",
+                "simplify_like_terms",
+                "one_step_equations",
+                "two_step_equations",
+                "equations_negatives_fractions"
+            ]
+        );
+        assert_eq!(WORLDS[7].key, "geometry");
+        assert_eq!(
+            keys(7),
+            [
+                "perimeter",
+                "area_rect_triangle",
+                "area_circle_circumference",
+                "angles",
+                "pythagoras",
+                "volume_cuboid"
+            ]
+        );
+        assert_eq!(WORLDS[6].title[3], "Àlgebra I");
+        assert_eq!(WORLDS[7].title[4], "Xeometría");
+    }
+
+    /// Worlds 6 → 7 → 8 open with the 2-star rule (every skill of the previous world ≥2 stars).
+    #[test]
+    fn unlock_chain_reaches_worlds_7_and_8() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(6) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
+        let first7 = worlds[6].skill_ids[0];
+        let first8 = worlds[7].skill_ids[0];
+        let last6 = *worlds[5].skill_ids.last().unwrap();
+        stars.insert(last6, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&first7));
+        stars.insert(last6, 2);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(&first7) && !u.contains(&worlds[6].skill_ids[1]));
+        assert!(!u.contains(&first8));
+        // All of world 7 but its last skill at 2 stars: world 8 still locked.
+        let n7 = worlds[6].skill_ids.len();
+        for (k, id) in worlds[6].skill_ids.iter().enumerate() {
+            stars.insert(*id, if k + 1 == n7 { 1 } else { 2 });
+        }
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(worlds[6].skill_ids.last().unwrap()));
+        assert!(!u.contains(&first8));
+        stars.insert(*worlds[6].skill_ids.last().unwrap(), 2);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(&first8) && !u.contains(&worlds[7].skill_ids[1]));
     }
 
     /// Unlock chain over the real curriculum (ids assigned in order): world 3 → 4 → 5 → 6.

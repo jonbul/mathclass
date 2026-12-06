@@ -201,12 +201,39 @@ pub fn is_lowest_terms(given: &str) -> bool {
 ///
 /// With `lowest_terms`, a correct value must also be fully reduced (`4/6` is wrong for 2/3,
 /// `6:4` is wrong for 3:2).
+#[cfg(test)]
 pub fn check_answer(
     input: Input,
     lowest_terms: bool,
     expected: &str,
     given: &str,
     choices: Option<&[String]>,
+) -> Result<bool, &'static str> {
+    check_answer_tol(input, lowest_terms, expected, given, choices, None)
+}
+
+/// Whether `a` and `b` differ by at most `tol` (exact rational arithmetic).
+pub fn within(a: Ratio, b: Ratio, tol: Ratio) -> bool {
+    // |a − b| ≤ tol  ⇔  |a.num·b.den − b.num·a.den| · tol.den ≤ tol.num · a.den · b.den
+    let diff = a.num * b.den - b.num * a.den;
+    let lhs = diff.abs().checked_mul(tol.den);
+    let rhs = tol
+        .num
+        .checked_mul(a.den)
+        .and_then(|x| x.checked_mul(b.den));
+    matches!((lhs, rhs), (Some(l), Some(r)) if l <= r)
+}
+
+/// [`check_answer`] with an optional numeric `tolerance` (a decimal string such as `"0.05"`):
+/// a number within `tolerance` of `expected` is correct (see docs/API.md, "Rounding and
+/// tolerance"). Choice and ratio questions ignore it.
+pub fn check_answer_tol(
+    input: Input,
+    lowest_terms: bool,
+    expected: &str,
+    given: &str,
+    choices: Option<&[String]>,
+    tolerance: Option<&str>,
 ) -> Result<bool, &'static str> {
     match input {
         Input::Choice => {
@@ -231,7 +258,10 @@ pub fn check_answer(
             if input == Input::Decimal && given.contains('/') {
                 return Err("answer must be a decimal number");
             }
-            let same = parse_number(expected) == Some(value);
+            let same = match (parse_number(expected), tolerance.and_then(parse_number)) {
+                (Some(e), Some(t)) => within(value, e, t),
+                (e, _) => e == Some(value),
+            };
             Ok(same && (!lowest_terms || is_lowest_terms(given)))
         }
     }
@@ -384,6 +414,34 @@ mod tests {
         let equiv = |g| check_answer(Input::Ratio, false, "3:2", g, None);
         assert_eq!(equiv("6:4"), Ok(true));
         assert_eq!(equiv("4:6"), Ok(false));
+    }
+
+    #[test]
+    fn tolerance_accepts_only_close_answers() {
+        let t = |g| check_answer_tol(Input::Decimal, false, "50.2", g, None, Some("0.1"));
+        for ok in ["50.2", "50,24", "50.3", "50.1", "50.30"] {
+            assert_eq!(t(ok), Ok(true), "{ok}");
+        }
+        for bad in ["50", "50.31", "50.09", "201", "-50.2"] {
+            assert_eq!(t(bad), Ok(false), "{bad}");
+        }
+        assert!(t("abc").is_err());
+        assert!(t("1/2").is_err());
+        let p = |g| check_answer_tol(Input::Decimal, false, "7.2", g, None, Some("0.05"));
+        assert_eq!(p("7.21"), Ok(true));
+        assert_eq!(p("7.25"), Ok(true));
+        assert_eq!(p("7.26"), Ok(false));
+        assert_eq!(p("7.3"), Ok(false));
+        // No tolerance: exact.
+        assert_eq!(
+            check_answer_tol(Input::Decimal, false, "7.2", "7.21", None, None),
+            Ok(false)
+        );
+        assert!(within(
+            Ratio::new(-1, 2).unwrap(),
+            Ratio::new(-1, 2).unwrap(),
+            Ratio::new(0, 1).unwrap()
+        ));
     }
 
     #[test]

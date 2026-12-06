@@ -82,6 +82,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Don't skip a star and don't count one twice: go from left to right.",
@@ -176,6 +177,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "When the ones digit is 9, the next number starts a new ten: 29 → 30, 59 → 60.",
@@ -270,6 +272,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Choice,
             lowest_terms: false,
             choices: Some(SIGNS),
+            figure: None,
         },
         tips: &[[
             "Think of the sign as a hungry mouth: it always opens towards the bigger number.",
@@ -364,6 +367,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "A 0 also keeps a place: 305 has 0 tens, so 305 = 300 + 5.",
@@ -468,6 +472,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "If the numbers get smaller, the jump goes backwards: 30, 25, 20… (−5 each time).",

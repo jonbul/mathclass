@@ -82,6 +82,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Fraction,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Shaded + not shaded = the whole bar: 3/5 + 2/5 = 5/5 = 1.",
@@ -185,6 +186,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Picture a cake: 2 of 3 big slices are as much cake as 8 of 12 small slices.",
@@ -279,6 +281,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Fraction,
             lowest_terms: true,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "In one step: the greatest common divisor of 12 and 18 is 6, and 12 ÷ 6 = 2, 18 ÷ 6 = 3.",
@@ -392,6 +395,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Choice,
             lowest_terms: false,
             choices: Some(SIGNS),
+            figure: None,
         },
         tips: &[[
             "Quick check by cross-multiplying: 2 × 4 = 8 and 3 × 3 = 9; 8 < 9, so 2/3 < 3/4.",
@@ -506,6 +510,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Fraction,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Multiplying the two denominators always gives a common denominator (2 × 3 = 6).",
@@ -609,6 +614,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Decimal,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Learn the most common ones: 1/2 = 0.5, 1/4 = 0.25, 3/4 = 0.75, 1/5 = 0.2, 1/10 = 0.1.",

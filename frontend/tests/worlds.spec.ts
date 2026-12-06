@@ -33,7 +33,7 @@ describe('worldTheme', () => {
   })
   it('falls back to the position for unknown worlds (and wraps around)', () => {
     expect(worldTheme('future_world', 1)).toEqual(WORLD_THEMES[1])
-    expect(worldTheme('future_world', 7)).toEqual(WORLD_THEMES[1])
+    expect(worldTheme('future_world', WORLD_THEMES.length + 1)).toEqual(WORLD_THEMES[1])
   })
 })
 

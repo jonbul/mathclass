@@ -1,9 +1,10 @@
 use crate::{
-    answer::{check_answer, Input},
+    answer::{check_answer_tol, Input},
     auth::CurrentUser,
     badges::{self, BadgeOut, Facts},
     diagnosis::{self, Diagnosis, QuestionView},
     error::{ApiJson, AppError, AppResult},
+    figure::Figure,
     game,
     generators::{self, Kind, QUESTIONS_PER_SESSION},
     l10n::L10n,
@@ -35,6 +36,7 @@ pub struct QuestionOut {
     prompt: L10n,
     expression: String,
     choices: Option<Vec<String>>,
+    figure: Option<Figure>,
 }
 
 #[derive(Serialize)]
@@ -91,8 +93,8 @@ pub async fn start(
         sqlx::query(
             "INSERT INTO session_questions
                (id, session_id, idx, kind, prompt, expression, choices, answer, explanation,
-                input, lowest_terms)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+                input, lowest_terms, figure, tolerance)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
         )
         .bind(qid)
         .bind(session_id)
@@ -105,6 +107,8 @@ pub async fn start(
         .bind(q.explanation.as_ref().map(SqlJson))
         .bind(q.input.as_str())
         .bind(q.lowest_terms)
+        .bind(q.figure.as_ref().map(SqlJson))
+        .bind(q.tolerance.as_deref())
         .execute(&mut *tx)
         .await?;
         out.push(QuestionOut {
@@ -115,6 +119,7 @@ pub async fn start(
             prompt: q.prompt,
             expression: q.expression,
             choices: q.choices,
+            figure: q.figure,
         });
     }
     tx.commit().await?;
@@ -158,6 +163,13 @@ struct QuestionRow {
     user_answer: Option<String>,
     input: Option<String>,
     lowest_terms: bool,
+    figure: Option<SqlJson<Value>>,
+    tolerance: Option<String>,
+}
+
+/// A stored figure; rows from before cycle 10 (NULL) or anything unreadable → none.
+fn stored_figure(v: Option<SqlJson<Value>>) -> Option<Figure> {
+    v.and_then(|j| serde_json::from_value(j.0).ok())
 }
 
 /// Answer format of a stored question; rows from before the `input` column fall back to the
@@ -208,7 +220,7 @@ pub async fn answer(
         .map_err(|_| AppError::not_found("question not found"))?;
     let q: QuestionRow = sqlx::query_as(
         "SELECT sk.key AS skill_key, q.prompt, q.expression, q.kind, q.choices, q.answer,
-                q.explanation, q.user_answer, q.input, q.lowest_terms
+                q.explanation, q.user_answer, q.input, q.lowest_terms, q.figure, q.tolerance
          FROM session_questions q
          JOIN practice_sessions ps ON ps.id = q.session_id
          JOIN skills sk ON sk.id = ps.skill_id
@@ -225,12 +237,14 @@ pub async fn answer(
             "this question has already been answered",
         ));
     }
-    let correct = check_answer(
+    let figure = stored_figure(q.figure);
+    let correct = check_answer_tol(
         question_input(&q.kind, q.input.as_deref()),
         q.lowest_terms,
         &q.answer,
         &given,
         q.choices.as_ref().map(|c| c.0.as_slice()),
+        q.tolerance.as_deref(),
     )
     .map_err(AppError::validation)?;
     let diagnosis = if correct {
@@ -238,13 +252,17 @@ pub async fn answer(
     } else {
         diagnose_stored(
             &q.skill_key,
-            &q.prompt.0,
-            &q.expression,
-            &q.kind,
-            q.input.as_deref(),
-            q.lowest_terms,
-            &q.answer,
-            q.choices.as_ref().map(|c| c.0.as_slice()),
+            &StoredQ {
+                prompt: &q.prompt.0,
+                expression: &q.expression,
+                kind: &q.kind,
+                input: q.input.as_deref(),
+                lowest_terms: q.lowest_terms,
+                answer: &q.answer,
+                choices: q.choices.as_ref().map(|c| c.0.as_slice()),
+                figure: figure.as_ref(),
+                tolerance: q.tolerance.as_deref(),
+            },
             &given,
         )
     };
@@ -284,28 +302,32 @@ pub async fn answer(
     }))
 }
 
-/// Diagnosis of a wrong answer to a stored question (same heuristics for answer and review).
-#[allow(clippy::too_many_arguments)]
-fn diagnose_stored(
-    skill_key: &str,
-    prompt: &L10n,
-    expression: &str,
-    kind: &str,
-    input: Option<&str>,
+/// The stored fields of a question that the diagnosis needs.
+struct StoredQ<'a> {
+    prompt: &'a L10n,
+    expression: &'a str,
+    kind: &'a str,
+    input: Option<&'a str>,
     lowest_terms: bool,
-    answer: &str,
-    choices: Option<&[String]>,
-    given: &str,
-) -> Option<Diagnosis> {
+    answer: &'a str,
+    choices: Option<&'a [String]>,
+    figure: Option<&'a Figure>,
+    tolerance: Option<&'a str>,
+}
+
+/// Diagnosis of a wrong answer to a stored question (same heuristics for answer and review).
+fn diagnose_stored(skill_key: &str, q: &StoredQ, given: &str) -> Option<Diagnosis> {
     diagnosis::diagnose(
         &QuestionView {
             skill_key,
-            expression,
-            prompt_en: &prompt.en,
-            answer,
-            input: question_input(kind, input),
-            lowest_terms,
-            choices,
+            expression: q.expression,
+            prompt_en: &q.prompt.en,
+            answer: q.answer,
+            input: question_input(q.kind, q.input),
+            lowest_terms: q.lowest_terms,
+            choices: q.choices,
+            figure: q.figure,
+            tolerance: q.tolerance,
         },
         given,
     )
@@ -321,7 +343,7 @@ pub(crate) const REVIEW_SESSION_SQL: &str =
 
 const REVIEW_QUESTIONS_SQL: &str =
     "SELECT id, idx, kind, input, prompt, expression, choices, answer, explanation, user_answer,
-            correct, lowest_terms
+            correct, lowest_terms, figure, tolerance
      FROM session_questions WHERE session_id = $1 ORDER BY idx";
 
 #[derive(sqlx::FromRow)]
@@ -338,6 +360,8 @@ struct ReviewRow {
     user_answer: Option<String>,
     correct: Option<bool>,
     lowest_terms: bool,
+    figure: Option<SqlJson<Value>>,
+    tolerance: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -349,6 +373,7 @@ pub struct ReviewQuestionOut {
     prompt: L10n,
     expression: String,
     choices: Option<Vec<String>>,
+    figure: Option<Figure>,
     your_answer: Option<String>,
     correct_answer: Option<String>,
     correct: Option<bool>,
@@ -377,16 +402,21 @@ fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> ReviewQuest
     } else {
         None
     };
+    let figure = stored_figure(r.figure);
     let diagnosis = match (&r.user_answer, correct) {
         (Some(given), Some(false)) => diagnose_stored(
             skill_key,
-            &r.prompt.0,
-            &r.expression,
-            &r.kind,
-            r.input.as_deref(),
-            r.lowest_terms,
-            &r.answer,
-            r.choices.as_ref().map(|c| c.0.as_slice()),
+            &StoredQ {
+                prompt: &r.prompt.0,
+                expression: &r.expression,
+                kind: &r.kind,
+                input: r.input.as_deref(),
+                lowest_terms: r.lowest_terms,
+                answer: &r.answer,
+                choices: r.choices.as_ref().map(|c| c.0.as_slice()),
+                figure: figure.as_ref(),
+                tolerance: r.tolerance.as_deref(),
+            },
             given,
         ),
         _ => None,
@@ -400,6 +430,7 @@ fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> ReviewQuest
         prompt: r.prompt.0,
         expression: r.expression,
         choices: r.choices.map(|c| c.0),
+        figure,
         your_answer: r.user_answer,
         correct_answer: show.then_some(r.answer),
         correct,
@@ -713,6 +744,8 @@ mod tests {
             user_answer: user_answer.map(str::to_string),
             correct,
             lowest_terms: false,
+            figure: None,
+            tolerance: None,
         }
     }
 
@@ -741,7 +774,51 @@ mod tests {
         assert!(v["diagnosis"]["message"]["eu"].is_string());
         assert!(v["explanation"].is_object());
         assert_eq!(v["input"], "integer");
-        assert_eq!(v.as_object().unwrap().len(), 12);
+        assert_eq!(v.as_object().unwrap().len(), 13);
+        assert!(v["figure"].is_null());
+    }
+
+    /// A world 8 question: figure stored as JSON comes back in the review, the tolerance is
+    /// used for the diagnosis (a wrong answer outside it gets one), and an unreadable stored
+    /// figure is dropped instead of failing.
+    #[test]
+    fn review_returns_the_figure_and_respects_tolerance() {
+        let fig =
+            serde_json::json!({"type":"circle","r":4,"highlight":"area","labels":{"r":"4 cm"}});
+        let mut r = row(Some("100.5"), Some(false));
+        r.kind = "numeric".into();
+        r.input = Some("decimal".into());
+        r.prompt = SqlJson(L10n::same(
+            "Find the area of the circle. Use π ≈ 3.14 and round to 1 decimal place. (in cm²)",
+        ));
+        r.expression = "A = ?".into();
+        r.answer = "50.2".into();
+        r.figure = Some(SqlJson(fig.clone()));
+        r.tolerance = Some("0.1".into());
+        let v =
+            serde_json::to_value(review_question("area_circle_circumference", true, r)).unwrap();
+        assert_eq!(v["figure"], fig);
+        // 100.5 is no typical mistake for r = 4: nothing to say.
+        assert!(v["diagnosis"].is_null());
+        let mut r = row(Some("201"), Some(false));
+        r.input = Some("decimal".into());
+        r.prompt = SqlJson(L10n::same(
+            "Find the area of the circle. Use π ≈ 3.14 and round to 1 decimal place. (in cm²)",
+        ));
+        r.expression = "A = ?".into();
+        r.answer = "50.2".into();
+        r.figure = Some(SqlJson(
+            serde_json::json!({"type":"circle","r":4,"labels":{"d":"8 cm"}}),
+        ));
+        r.tolerance = Some("0.1".into());
+        let v =
+            serde_json::to_value(review_question("area_circle_circumference", true, r)).unwrap();
+        assert_eq!(v["diagnosis"]["code"], "diameter_for_radius", "{v}");
+        let mut r = row(Some("75"), Some(false));
+        r.figure = Some(SqlJson(serde_json::json!({"type":"blob"})));
+        let v = serde_json::to_value(review_question("add_within_100", true, r)).unwrap();
+        assert!(v["figure"].is_null());
+        assert_eq!(v["diagnosis"]["code"], "forgot_carry");
     }
 
     #[test]
@@ -783,31 +860,26 @@ mod tests {
     #[test]
     fn answer_diagnosis_uses_stored_question() {
         let p = L10n::same("Solve");
-        let d = diagnose_stored(
-            "add_within_100",
-            &p,
-            "47 + 38 = ?",
-            "numeric",
-            None,
-            false,
-            "85",
-            None,
-            "75",
-        )
-        .unwrap();
+        let q = |given: &'static str| {
+            diagnose_stored(
+                "add_within_100",
+                &StoredQ {
+                    prompt: &p,
+                    expression: "47 + 38 = ?",
+                    kind: "numeric",
+                    input: None,
+                    lowest_terms: false,
+                    answer: "85",
+                    choices: None,
+                    figure: None,
+                    tolerance: None,
+                },
+                given,
+            )
+        };
+        let d = q("75").unwrap();
         assert_eq!(d.code, "forgot_carry");
-        assert!(diagnose_stored(
-            "add_within_100",
-            &p,
-            "47 + 38 = ?",
-            "numeric",
-            None,
-            false,
-            "85",
-            None,
-            "85"
-        )
-        .is_none());
+        assert!(q("85").is_none());
         let v = serde_json::to_value(AnswerOut {
             correct: false,
             correct_answer: "85".into(),

@@ -193,7 +193,7 @@ describe('lesson helpers', () => {
     const l = normalizeLesson({ title: L('T') } as Partial<Lesson>, 3)
     expect(l.skill_id).toBe(3)
     expect(l.steps).toEqual([])
-    expect(l.example).toEqual({ prompt: null, expression: '', steps: [], answer: '' })
+    expect(l.example).toEqual({ prompt: null, expression: '', figure: null, steps: [], answer: '' })
     expect(l.tips).toEqual([])
     expect(l.common_mistakes).toEqual([])
   })

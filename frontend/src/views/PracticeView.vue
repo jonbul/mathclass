@@ -36,6 +36,7 @@ import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import MathText from '@/components/MathText.vue'
+import FigureView from '@/components/FigureView.vue'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import { useBadgesStore } from '@/stores/badges'
@@ -118,7 +119,9 @@ const correctSoFar = computed(() => outcomes.value.filter(Boolean).length)
 const choices = computed(() => question.value?.choices ?? [])
 const isChoice = computed(() => question.value?.kind === 'choice' && choices.value.length > 0)
 const inputType = computed(() => question.value?.input ?? null)
-const negatives = computed(() => negativesPossible(skillInfo.value?.world.key, question.value?.expression ?? ''))
+const negatives = computed(() =>
+  negativesPossible(skillInfo.value?.world.key, question.value?.expression ?? '', skillInfo.value?.skill.key),
+)
 const keypadInfo = computed(() =>
   keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: negatives.value }),
 )
@@ -203,6 +206,7 @@ async function submit(answer: string) {
         index: q.index,
         prompt: q.prompt,
         expression: q.expression,
+        figure: q.figure ?? null,
         your_answer: value,
         correct_answer: r.correct_answer,
         correct: r.correct,
@@ -513,6 +517,7 @@ onBeforeUnmount(() => {
         :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
       >
         <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
+        <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
         <p class="expression"><MathText :text="question.expression" :locale="locale" /></p>
 
         <!-- Multiple choice -->
@@ -718,6 +723,7 @@ onBeforeUnmount(() => {
         <ol v-else class="review-list">
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
+            <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
             <p class="ri-expr"><MathText :text="m.expression" :locale="locale" /></p>
             <dl class="ri-answers">
               <div class="ri-yours">

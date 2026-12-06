@@ -1,3 +1,4 @@
+import type { Figure } from '@/utils/figure'
 // Types mirroring docs/API.md (v1)
 import type { ThemePref } from '@/utils/theme'
 
@@ -90,6 +91,8 @@ export interface Question {
   expression: string
   choices: string[] | null
   input?: InputType | null
+  /** Drawing for the question (cycle 10, world 8); null/absent = none. See utils/figure.ts. */
+  figure?: Figure | null
 }
 
 export interface PracticeSession {
@@ -126,7 +129,14 @@ export interface Lesson {
   title: L10n
   intro: L10n
   steps: L10n[]
-  example: { prompt?: L10n | null; expression: string; steps: LessonExampleStep[]; answer: string }
+  example: {
+    prompt?: L10n | null
+    expression: string
+    /** The example's drawing (cycle 10); null/absent = none. */
+    figure?: Figure | null
+    steps: LessonExampleStep[]
+    answer: string
+  }
   tips: L10n[]
   common_mistakes: L10n[]
 }
@@ -137,6 +147,8 @@ export interface ReviewQuestion {
   index?: number
   prompt?: L10n | null
   expression: string
+  /** Drawing of the question (cycle 10). */
+  figure?: Figure | null
   your_answer: string | null
   /** null for unanswered questions of an unfinished session. */
   correct_answer: string | null

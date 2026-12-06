@@ -67,9 +67,22 @@ export function keyLabel(k: string): string {
   return k === '-' ? '−' : k
 }
 
-/** Could the answer be negative? World 6 (integers) or a signed number in the question. */
-export function negativesPossible(worldKey: string | undefined, expression: string): boolean {
-  return worldKey === 'integers_powers' || /(^|[^\d\s)])\s*[−-]\d|\([−-]\d/.test(expression)
+const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'one_step_equations', 'two_step_equations', 'equations_negatives_fractions']
+/**
+ * World 7 skills whose typed answers can be negative (docs/API.md, cycle 10). The other algebra
+ * skills (one- and two-step equations) have positive whole solutions.
+ */
+export const SIGNED_ALGEBRA_SKILLS: readonly string[] = ['evaluate_expressions', 'simplify_like_terms', 'equations_negatives_fractions']
+
+/**
+ * Could the answer be negative? World 6 (integers), the signed world-7 skills (an unknown skill of
+ * world 7 too, to be safe), or a signed number in the question. Geometry (world 8) answers are
+ * lengths, areas and angles: never negative, so no minus key unless the question shows one.
+ */
+export function negativesPossible(worldKey: string | undefined, expression: string, skillKey?: string): boolean {
+  if (worldKey === 'integers_powers') return true
+  if (worldKey === 'algebra_1' && (skillKey == null || SIGNED_ALGEBRA_SKILLS.includes(skillKey) || !KNOWN_ALGEBRA_SKILLS.includes(skillKey))) return true
+  return /(^|[^\d\s)])\s*[−-]\d|\([−-]\d/.test(expression)
 }
 
 /** i18n key of the hint under the answer box. */

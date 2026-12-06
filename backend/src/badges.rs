@@ -334,7 +334,10 @@ fn build_catalogue() -> Vec<BadgeDef> {
                 format!("Get at least 2 stars on every skill of “{en}”."),
                 format!("Consigue al menos 2 estrellas en todas las habilidades de «{es}»."),
                 format!("Lortu gutxienez 2 izar «{eu}» munduko trebetasun guztietan."),
-                format!("Aconsegueix almenys 2 estrelles en totes les habilitats de «{ca}»."),
+                format!(
+                    "Aconsegueix almenys 2 estrelles en totes les habilitats {}.",
+                    de_ca(ca)
+                ),
                 format!("Consegue polo menos 2 estrelas en todas as habilidades de «{gl}»."),
             ),
         ));
@@ -359,7 +362,10 @@ fn build_catalogue() -> Vec<BadgeDef> {
                 format!("Get 3 stars on every skill of “{en}”."),
                 format!("Consigue 3 estrellas en todas las habilidades de «{es}»."),
                 format!("Lortu 3 izar «{eu}» munduko trebetasun guztietan."),
-                format!("Aconsegueix 3 estrelles en totes les habilitats de «{ca}»."),
+                format!(
+                    "Aconsegueix 3 estrelles en totes les habilitats {}.",
+                    de_ca(ca)
+                ),
                 format!("Consegue 3 estrelas en todas as habilidades de «{gl}»."),
             ),
         ));
@@ -395,6 +401,19 @@ static CATALOGUE: LazyLock<Vec<BadgeDef>> = LazyLock::new(build_catalogue);
 /// All badges in display order.
 pub fn catalogue() -> &'static [BadgeDef] {
     &CATALOGUE
+}
+
+/// Catalan "de «X»", elided before a vowel or h: "d’«Àlgebra I»".
+fn de_ca(name: &str) -> String {
+    let first = name
+        .chars()
+        .next()
+        .map(|c| c.to_lowercase().next().unwrap_or(c));
+    if first.is_some_and(|c| "aeiouhàáèéíïòóúü".contains(c)) {
+        format!("d’«{name}»")
+    } else {
+        format!("de «{name}»")
+    }
 }
 
 #[cfg(test)]
@@ -628,6 +647,8 @@ mod tests {
         assert!(b.description.es.contains("«Números»"));
         assert!(b.description.eu.contains("«Zenbakiak» munduko"));
         assert!(b.description.ca.contains("«Nombres»"));
+        assert_eq!(de_ca("Àlgebra I"), "d’«Àlgebra I»");
+        assert_eq!(de_ca("Geometria"), "de «Geometria»");
         assert!(b.description.gl.contains("«Números»"));
         assert_eq!(b.title.eu, "1. mundua osatuta");
         let m = find("mastery_world_6").unwrap();

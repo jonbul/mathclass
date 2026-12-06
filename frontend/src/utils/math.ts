@@ -25,8 +25,8 @@ const PATTERN = new RegExp(
   [
     // 1: square root argument
     String.raw`√\s?(${NUM}|\?|${GROUP})`,
-    // 2: power base, 3: exponent (caret form)
-    String.raw`(${NUM}|\?|${GROUP}|(?<![\p{L}\d])\p{L})\^(\(?[−-]?\d+\)?|\?)`,
+    // 2: power base, 3: exponent (caret form); a letter base may follow a coefficient (2x^2)
+    String.raw`(${NUM}|\?|${GROUP}|(?<!\p{L})\p{L})\^(\(?[−-]?\d+\)?|\?)`,
     // 4: power base, 5: exponent (Unicode superscripts)
     String.raw`(${NUM}|\?|${GROUP})([${SUPERS}]+)`,
     // 6: numerator, 7: denominator — whole numbers only, not part of a decimal or a longer run

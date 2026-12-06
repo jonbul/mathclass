@@ -82,6 +82,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Fraction,
             lowest_terms: true,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Useful ones to remember: 50% = 1/2, 25% = 1/4, 75% = 3/4, 10% = 1/10, 20% = 1/5.",
@@ -195,6 +196,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Shortcuts: 50% is half, 25% is a quarter, 10% is a tenth, 5% is half of 10%.",
@@ -298,6 +300,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Percentage change: from 80 € to 60 € the price changes by 20 €, and 20/80 = 25/100, so it went down by 25%.",
@@ -401,6 +404,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Ratio,
             lowest_terms: true,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "If a box has 12 red pencils and 8 blue ones, for every 3 red pencils there are 2 blue ones.",
@@ -504,6 +508,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Check that it makes sense: more notebooks must cost more, fewer must cost less.",

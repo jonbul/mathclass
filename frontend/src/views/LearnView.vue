@@ -323,6 +323,20 @@ function skillAria(s: Skill): string {
   --w-soft: #e0eeff;
   --w-dark: #1456a3;
 }
+.theme-plum {
+  --w-main: #a23cc8;
+  --w-node: #8e2bb3;
+  --w-shadow: #5c1477;
+  --w-soft: #f6e6fc;
+  --w-dark: #6e1d8c;
+}
+.theme-ochre {
+  --w-main: #e0a106;
+  --w-node: #a86400;
+  --w-shadow: #6b4000;
+  --w-soft: #fff3d6;
+  --w-dark: #7d4a00;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -365,6 +379,20 @@ function skillAria(s: Skill): string {
   --w-shadow: #0f4485;
   --w-soft: #13294a;
   --w-dark: #9cc8ff;
+}
+:root[data-theme='dark'] .theme-plum {
+  --w-main: #c77ae6;
+  --w-node: #8e2bb3;
+  --w-shadow: #4a0f61;
+  --w-soft: #33173f;
+  --w-dark: #e3b5f5;
+}
+:root[data-theme='dark'] .theme-ochre {
+  --w-main: #f2b632;
+  --w-node: #a05e00;
+  --w-shadow: #5a3500;
+  --w-soft: #3a2c0e;
+  --w-dark: #ffd27a;
 }
 
 /*
@@ -420,6 +448,20 @@ function skillAria(s: Skill): string {
   --path-dot: #8d7a66;
   --path-dash: 6 7;
 }
+.scene-workshop {
+  --g1: #fbf1e1;
+  --g2: #f3e2c6;
+  --path-bg: #e2c79d;
+  --path-dot: #a77a4a;
+  --path-dash: 10 6;
+}
+.scene-builder {
+  --g1: #eef6fd;
+  --g2: #dcecfb;
+  --path-bg: #c4dcf2;
+  --path-dot: #3d7fbf;
+  --path-dash: 14 6;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -459,6 +501,18 @@ function skillAria(s: Skill): string {
   --path-bg: #33395f;
   --path-dot: #8a7a6a;
 }
+:root[data-theme='dark'] .scene-workshop {
+  --g1: #1f1a2e;
+  --g2: #2a2030;
+  --path-bg: #4a3a2a;
+  --path-dot: #8a6a44;
+}
+:root[data-theme='dark'] .scene-builder {
+  --g1: #0f2240;
+  --g2: #12284a;
+  --path-bg: #1e3a62;
+  --path-dot: #6aa8e8;
+}
 
 .world {
   background: var(--c-card);
@@ -469,7 +523,9 @@ function skillAria(s: Skill): string {
 }
 .world-head {
   position: relative;
-  overflow: hidden;
+  /* Clip only sideways (the watermark); the badge rises into the banner above unclipped (cycle 10). */
+  overflow-x: clip;
+  overflow-y: visible;
   display: flex;
   gap: 1rem;
   padding: 1rem 1.25rem 1.25rem;
@@ -596,6 +652,23 @@ function skillAria(s: Skill): string {
 .scene-mountain {
   --g-tex: linear-gradient(transparent, transparent);
   --g-tex-size: auto;
+}
+/* workshop floor boards; builder's blueprint grid (two gradients in one variable) */
+.scene-workshop {
+  --g-tex: repeating-linear-gradient(180deg, rgba(120, 80, 40, 0.08) 0 2px, transparent 2px 36px);
+  --g-tex-size: auto;
+}
+.scene-builder {
+  --g-tex: linear-gradient(rgba(40, 110, 190, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(40, 110, 190, 0.12) 1px, transparent 1px);
+  --g-tex-size: 24px 24px, 24px 24px;
+}
+:root[data-theme='dark'] .scene-workshop {
+  --g-tex: repeating-linear-gradient(180deg, rgba(220, 180, 120, 0.06) 0 2px, transparent 2px 36px);
+}
+:root[data-theme='dark'] .scene-builder {
+  --g-tex: linear-gradient(rgba(120, 180, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 180, 255, 0.1) 1px, transparent 1px);
 }
 :root[data-theme='dark'] .scene-meadow,
 :root[data-theme='dark'] .scene-river {

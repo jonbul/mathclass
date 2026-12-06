@@ -86,6 +86,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[
             [
@@ -193,6 +194,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Subtraction is the opposite of addition: if 8 + 5 = 13, then 13 − 5 = 8 and 13 − 8 = 5.",
@@ -291,6 +293,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Estimate to check: 47 + 38 is about 50 + 40 = 90, so 85 makes sense.",
@@ -415,6 +418,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Check with an addition: the answer + the number you subtracted = the first number.",
@@ -525,6 +529,7 @@ pub(super) const LESSONS: &[LessonDef] = &[
             input: Input::Integer,
             lowest_terms: false,
             choices: None,
+            figure: None,
         },
         tips: &[[
             "Think of a number line: how many steps are there from 7 to 15?",

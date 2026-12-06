@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { Lesson } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import MathText from './MathText.vue'
+import FigureView from './FigureView.vue'
 
 /**
  * The body of a lesson: intro, numbered method, a worked example revealed one step at a time,
@@ -73,6 +74,7 @@ function showAll() {
       <p v-if="lesson.example.prompt && l(lesson.example.prompt)" class="lc-ex-prompt">
         <MathText :text="l(lesson.example.prompt)" />
       </p>
+      <FigureView v-if="lesson.example.figure" :figure="lesson.example.figure" :locale="locale" />
       <p class="lc-ex-expr"><MathText :text="lesson.example.expression" :locale="locale" /></p>
 
       <ol class="lc-ex-steps" aria-live="polite">
