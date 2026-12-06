@@ -53,13 +53,6 @@ pub(super) fn fraction_of_shape<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
     let k: i64 = rng.gen_range(1..d);
     let unshaded = t == 2 && rng.gen_bool(0.5);
     let bar = format!("{}{}", "■".repeat(k as usize), "□".repeat((d - k) as usize));
-    let given = tr(
-        format!("Shaded: {k} of {d} equal parts."),
-        format!("Coloreado: {k} de {d} partes iguales."),
-        format!("Koloreztatuta: {d} zati berdinetatik {k}."),
-        format!("Pintat: {k} {} parts iguals.", ca_de(d)),
-        format!("Coloreado: {k} de {d} partes iguais."),
-    );
     let (question, ans_n, expl) = if unshaded {
         let m = d - k;
         (
@@ -116,7 +109,7 @@ pub(super) fn fraction_of_shape<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
     fraction_q(
         rng,
         wants_choice(i),
-        join(&given, " ", &question),
+        question,
         bar,
         (ans_n, d),
         frac(ans_n, d),
@@ -479,7 +472,7 @@ pub(super) fn add_sub_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
                 "Same denominator: add the numerators and keep the denominator",
                 "Mismo denominador: se suman los numeradores y se mantiene el denominador",
                 "Izendatzaile bera: zenbakitzaileak batu eta izendatzailea mantendu",
-                "Mateix denominador: se sumen els numeradors i es manté el denominador",
+                "Mateix denominador: es sumen els numeradors i es manté el denominador",
                 "Mesmo denominador: súmanse os numeradores e mantense o denominador",
             )
         };
@@ -508,6 +501,43 @@ pub(super) fn add_sub_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
 }
 
 // ------------------------------------------------------------------ decimals_fractions
+
+/// Explanation for writing `num/d` (d not a power of ten) as a decimal: simplify first when the
+/// fraction is not in lowest terms (6/8 = 3/4 = 75/100 = 0.75), then use an equivalent fraction
+/// with a power-of-ten denominator.
+pub(super) fn fraction_to_decimal_expl(num: i64, d: i64, dec: &str) -> L10n {
+    let g = gcd(num, d);
+    let (rn, rd) = (num / g, d / g);
+    let p10 = [10i64, 100, 1000]
+        .into_iter()
+        .find(|p| p % rd == 0)
+        .unwrap_or(1000);
+    let mut chain = format!("{num}/{d}");
+    if g > 1 {
+        chain.push_str(&format!(" = {rn}/{rd}"));
+    }
+    if rd != p10 {
+        chain.push_str(&format!(" = {}/{p10}", rn * (p10 / rd)));
+    }
+    chain.push_str(&format!(" = {dec}"));
+    if g > 1 {
+        tr(
+            format!("Simplify first and then use denominator {p10}: {chain}"),
+            format!("Primero simplifica y luego usa el denominador {p10}: {chain}"),
+            format!("Lehenik sinplifikatu, eta gero erabili {p10} izendatzailea: {chain}"),
+            format!("Primer simplifica i després fes servir el denominador {p10}: {chain}"),
+            format!("Primeiro simplifica e despois usa o denominador {p10}: {chain}"),
+        )
+    } else {
+        tr(
+            format!("Find an equivalent fraction with denominator {p10}: {chain}"),
+            format!("Busca una fracción equivalente con denominador {p10}: {chain}"),
+            format!("Bilatu {p10} izendatzailea duen zatiki baliokide bat: {chain}"),
+            format!("Busca una fracció equivalent amb denominador {p10}: {chain}"),
+            format!("Busca unha fracción equivalente con denominador {p10}: {chain}"),
+        )
+    }
+}
 
 pub(super) fn decimals_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
     let t = tier(i, n);
@@ -597,18 +627,7 @@ pub(super) fn decimals_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usiz
             format!("Divide o numerador entre o denominador: {chain}"),
         )
     } else {
-        let p10 = [10i64, 100, 1000]
-            .into_iter()
-            .find(|p| p % d == 0)
-            .unwrap_or(1000);
-        let chain = format!("{num}/{d} = {}/{p10} = {dec}", num * (p10 / d));
-        tr(
-            format!("Find an equivalent fraction with denominator {p10}: {chain}"),
-            format!("Busca una fracción equivalente con denominador {p10}: {chain}"),
-            format!("Bilatu {p10} izendatzailea duen zatiki baliokide bat: {chain}"),
-            format!("Busca una fracció equivalent amb denominador {p10}: {chain}"),
-            format!("Busca unha fracción equivalente con denominador {p10}: {chain}"),
-        )
+        fraction_to_decimal_expl(num, d, &dec)
     };
     let expression = format!("{num}/{d} = ?");
     if wants_choice(i) {

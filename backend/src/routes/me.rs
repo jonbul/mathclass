@@ -12,7 +12,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Deserialize)]
 pub struct UpdateMeReq {
     locale: Option<String>,
+    /// Must be a JSON boolean (strings/numbers are rejected by serde → 400 validation_error).
+    show_on_leaderboard: Option<bool>,
 }
+
+/// `UPDATE` for `PATCH /api/me`: only the given fields change (COALESCE keeps the others).
+const UPDATE_ME_SQL: &str = "UPDATE users
+     SET locale = COALESCE($1, locale),
+         show_on_leaderboard = COALESCE($2, show_on_leaderboard)
+     WHERE id = $3";
 
 pub async fn update_me(
     State(st): State<AppState>,
@@ -20,15 +28,14 @@ pub async fn update_me(
     ApiJson(req): ApiJson<UpdateMeReq>,
 ) -> AppResult<Json<UserEnvelope>> {
     let mut user = user;
-    if let Some(locale) = req.locale {
-        let locale = patch_locale(&locale)?;
-        user = sqlx::query_as::<_, User>(&format!(
-            "UPDATE users SET locale = $1 WHERE id = $2 RETURNING {USER_COLUMNS}"
-        ))
-        .bind(locale)
-        .bind(user.id)
-        .fetch_one(&st.pool)
-        .await?;
+    let locale = req.locale.as_deref().map(patch_locale).transpose()?;
+    if locale.is_some() || req.show_on_leaderboard.is_some() {
+        user = sqlx::query_as::<_, User>(&format!("{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"))
+            .bind(locale)
+            .bind(req.show_on_leaderboard)
+            .bind(user.id)
+            .fetch_one(&st.pool)
+            .await?;
     }
     Ok(Json(UserEnvelope::from(&user)))
 }
@@ -100,7 +107,48 @@ pub async fn stats(
 
 #[cfg(test)]
 mod tests {
-    use super::{patch_locale, SESSIONS_PLAYED_SQL};
+    use super::{patch_locale, UpdateMeReq, SESSIONS_PLAYED_SQL, UPDATE_ME_SQL};
+
+    fn parse(s: &str) -> Result<UpdateMeReq, serde_json::Error> {
+        serde_json::from_str(s)
+    }
+
+    #[test]
+    fn patch_show_on_leaderboard_must_be_boolean() {
+        let r = parse(r#"{"show_on_leaderboard": false}"#).unwrap();
+        assert_eq!(r.show_on_leaderboard, Some(false));
+        assert!(r.locale.is_none());
+        let r = parse(r#"{"show_on_leaderboard": true, "locale": "gl"}"#).unwrap();
+        assert_eq!(
+            (r.show_on_leaderboard, r.locale.as_deref()),
+            (Some(true), Some("gl"))
+        );
+        assert_eq!(
+            parse(r#"{"show_on_leaderboard": null}"#)
+                .unwrap()
+                .show_on_leaderboard,
+            None
+        );
+        assert_eq!(parse("{}").unwrap().show_on_leaderboard, None);
+        for bad in [
+            r#"{"show_on_leaderboard": "true"}"#,
+            r#"{"show_on_leaderboard": 1}"#,
+            r#"{"show_on_leaderboard": "false"}"#,
+            r#"{"show_on_leaderboard": []}"#,
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn update_me_keeps_unsent_fields() {
+        let sql = UPDATE_ME_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(sql.contains("locale = COALESCE($1, locale)"));
+        assert!(sql.contains("show_on_leaderboard = COALESCE($2, show_on_leaderboard)"));
+    }
 
     #[test]
     fn patch_locales() {

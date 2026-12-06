@@ -94,3 +94,38 @@ export function inputMode(input: InputType | null | undefined, negatives: boolea
   if (input === 'integer') return 'numeric'
   return 'decimal'
 }
+
+export interface AnswerEdit {
+  value: string
+  /** Caret position after the edit. */
+  caret: number
+}
+
+/**
+ * Apply a keypad key at the caret: insert `key` replacing the selection [start, end), or delete
+ * the selection / the character before the caret for `back`. The result is sanitised without
+ * moving the caret to the end.
+ */
+export function editAnswer(value: string, start: number | null, end: number | null, key: string): AnswerEdit {
+  const len = value.length
+  let s = Math.max(0, Math.min(start ?? len, len))
+  let e = Math.max(s, Math.min(end ?? s, len))
+  let raw: string
+  let caret: number
+  if (key === 'back') {
+    if (s === e && s > 0) s -= 1
+    raw = value.slice(0, s) + value.slice(e)
+    caret = s
+  } else {
+    raw = value.slice(0, s) + key + value.slice(e)
+    caret = s + key.length
+  }
+  return sanitizeWithCaret(raw, caret)
+}
+
+/** Sanitise a typed value keeping the caret after the same characters it followed. */
+export function sanitizeWithCaret(raw: string, caret: number | null): AnswerEdit {
+  const value = sanitizeAnswer(raw)
+  const c = caret == null ? value.length : sanitizeAnswer(raw.slice(0, Math.max(0, caret))).length
+  return { value, caret: Math.min(c, value.length) }
+}

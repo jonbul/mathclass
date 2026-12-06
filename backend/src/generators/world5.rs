@@ -199,7 +199,7 @@ fn as_percentage() -> L10n {
 // ------------------------------------------------------------------ percent_of_number
 
 /// How to work out p% of `whole` (= `r`), choosing the friendliest method.
-fn percent_of_expl(p: i64, whole: i64, r: i64) -> L10n {
+pub(super) fn percent_of_expl(p: i64, whole: i64, r: i64) -> L10n {
     let ps = pct(p);
     let simple = |div: i64, en: &str, es: &str, eu: &str, ca: &str, gl: &str| {
         let chain = format!("{whole} ÷ {div} = {r}");
@@ -266,7 +266,7 @@ fn percent_of_expl(p: i64, whole: i64, r: i64) -> L10n {
                     ps.es
                 ),
                 format!(
-                    "{whole} zenbakiaren % 10 {whole} ÷ 10 = {ten} da; beraz, {} {steps} da",
+                    "{whole} zenbakiaren % 10 hau da: {whole} ÷ 10 = {ten}; beraz, {} hau da: {steps}",
                     ps.eu
                 ),
                 format!(
@@ -489,7 +489,7 @@ pub(super) fn percent_change<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -
             rng,
             wants_choice(i),
             prompt,
-            format!("{a} → {b}"),
+            format!("{a} € → {b} €"),
             p,
             10,
             Some(expl),
@@ -605,9 +605,9 @@ pub(super) fn percent_change<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -
         )
     };
     let expr = if up {
-        format!("{price} + {p}% = ?")
+        format!("{price} € + {p}% = ?")
     } else {
-        format!("{price} {MINUS} {p}% = ?")
+        format!("{price} € {MINUS} {p}% = ?")
     };
     numeric(
         rng,

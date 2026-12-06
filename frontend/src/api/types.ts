@@ -32,6 +32,8 @@ export interface User {
   level: number
   streak_days: number
   created_at: string
+  /** Listed on other players' leaderboards (default true). Older APIs may omit it. */
+  show_on_leaderboard?: boolean
 }
 
 export interface Health {
@@ -102,6 +104,50 @@ export interface FinishResult {
   level_up: boolean
   streak_days: number
   unlocked_skill_ids: number[]
+  /** Badges awarded by this session (empty / absent when none). */
+  new_badges?: Badge[]
+}
+
+// ---- Badges ----
+export interface BadgeProgress {
+  current: number
+  target: number
+}
+
+export interface Badge {
+  key: string
+  /** Icon key; the SPA draws its own SVG for it. */
+  icon: string
+  title: L10n
+  description: L10n
+  category: string
+  earned_at: string | null
+  progress: BadgeProgress | null
+}
+
+export interface BadgesResponse {
+  badges: Badge[]
+}
+
+// ---- Leaderboards ----
+export type LeaderboardPeriod = 'week' | 'all'
+export const LEADERBOARD_PERIODS: LeaderboardPeriod[] = ['week', 'all']
+
+export interface LeaderboardEntry {
+  rank: number
+  username: string
+  level: number
+  xp: number
+}
+
+export interface Leaderboard {
+  period: LeaderboardPeriod
+  /** Monday 00:00 Europe/Madrid (week only). */
+  week_start?: string
+  /** Next Monday 00:00 Europe/Madrid = when the weekly board resets (week only). */
+  week_end?: string
+  entries: LeaderboardEntry[]
+  me: { rank: number; xp: number } | null
 }
 
 export interface Stats {

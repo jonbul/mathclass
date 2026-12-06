@@ -29,3 +29,30 @@ export function worldTheme(key: string, index: number): WorldTheme {
   const i = BY_KEY[key] ?? index
   return WORLD_THEMES[((i % WORLD_THEMES.length) + WORLD_THEMES.length) % WORLD_THEMES.length]
 }
+
+type SkillLike = { id: number; unlocked: boolean; stars: number }
+
+/**
+ * Skill the map scrolls to on load: the first unlocked skill with 0 stars (curriculum order,
+ * across worlds); when every unlocked skill has stars, the last unlocked one. Null without skills.
+ */
+export function scrollTargetSkillId(worlds: { skills: SkillLike[] }[]): number | null {
+  let lastUnlocked: number | null = null
+  for (const w of worlds)
+    for (const s of w.skills) {
+      if (!s.unlocked) continue
+      if (s.stars === 0) return s.id
+      lastUnlocked = s.id
+    }
+  return lastUnlocked
+}
+
+/**
+ * Move keyboard focus to the target node? Only when focus already left the page start (e.g. the
+ * user navigated from the nav): on a fresh load focus is on <body>, and the first Tab must still
+ * reach the skip link.
+ */
+export function shouldMoveFocus(active: Element | null, body: Element | null): boolean {
+  if (!active || active === body) return false
+  return !active.classList.contains('skip-link')
+}

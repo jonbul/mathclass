@@ -1,6 +1,7 @@
 use crate::{
     answer::{check_answer, Input},
     auth::CurrentUser,
+    badges::{self, BadgeOut, Facts},
     error::{ApiJson, AppError, AppResult},
     game,
     generators::{self, Kind, QUESTIONS_PER_SESSION},
@@ -271,7 +272,13 @@ pub struct FinishOut {
     level_up: bool,
     streak_days: i32,
     unlocked_skill_ids: Vec<i32>,
+    new_badges: Vec<BadgeOut>,
 }
+
+/// XP history row for a finished session (unique per session: never double counted).
+const XP_EVENT_SQL: &str = "INSERT INTO xp_events (user_id, amount, created_at, session_id)
+     VALUES ($1, $2, now(), $3)
+     ON CONFLICT (session_id) DO NOTHING";
 
 pub async fn finish(
     State(st): State<AppState>,
@@ -367,6 +374,19 @@ pub async fn finish(
     .bind(session_id)
     .execute(&mut *tx)
     .await?;
+
+    sqlx::query(XP_EVENT_SQL)
+        .bind(user.id)
+        .bind(xp_gained)
+        .bind(session_id)
+        .execute(&mut *tx)
+        .await?;
+    // Badges are awarded in the same transaction (the user row is locked above).
+    let new_badges: Vec<BadgeOut> = badges::award(&mut tx, user.id)
+        .await?
+        .into_iter()
+        .map(|(def, at)| BadgeOut::new(def, Some(at), &Facts::default()))
+        .collect();
     tx.commit().await?;
 
     let level_before = game::level_for_xp(xp_before);
@@ -381,12 +401,33 @@ pub async fn finish(
         level_up: level > level_before,
         streak_days: streak,
         unlocked_skill_ids: newly_unlocked,
+        new_badges,
     }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn xp_event_is_written_once_per_session() {
+        let sql = XP_EVENT_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(sql.starts_with("INSERT INTO xp_events"));
+        assert!(sql.contains("ON CONFLICT (session_id) DO NOTHING"));
+    }
+
+    #[test]
+    fn new_badges_have_date_and_no_progress() {
+        let def = badges::find("first_session").unwrap();
+        let at = Utc::now();
+        let b = serde_json::to_value(BadgeOut::new(def, Some(at), &Facts::default())).unwrap();
+        assert!(b["earned_at"].is_string());
+        assert!(b["progress"].is_null());
+        assert_eq!(b["key"], "first_session");
+    }
 
     #[test]
     fn stored_input_with_legacy_fallback() {

@@ -1,18 +1,50 @@
 <script setup lang="ts">
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
+import { useBadgesStore } from '@/stores/badges'
 import LangSwitcher from './LangSwitcher.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
+const badges = useBadgesStore()
 const router = useRouter()
+const route = useRoute()
+/** During a practice session the keypad needs the room: no bottom tab bar on phones. */
+const inPractice = computed(() => route.name === 'practice')
+
+const showNav = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
+
+type NavItem = { to: string; key: string; icon: 'map' | 'podium' | 'medal' | 'person' | 'spark' }
+const items = computed<NavItem[]>(() => [
+  { to: '/learn', key: 'learn', icon: 'map' },
+  { to: '/leaderboard', key: 'leaderboard', icon: 'podium' },
+  { to: '/badges', key: 'badges', icon: 'medal' },
+  { to: '/profile', key: 'profile', icon: 'person' },
+  ...(auth.isAdmin ? [{ to: '/claude', key: 'claude', icon: 'spark' } as NavItem] : []),
+])
+
+// The earned-badges count in the nav: loaded once per login, refreshed by sessions and /badges.
+watch(
+  () => (showNav.value ? auth.user?.id : null),
+  (id, old) => {
+    if (id == null) {
+      if (old != null) badges.reset()
+      return
+    }
+    if (old != null && old !== id) badges.reset()
+    badges.load().catch(() => undefined)
+  },
+  { immediate: true },
+)
 
 async function logout() {
   await auth.logout()
   curriculum.invalidate()
+  badges.reset()
   router.push({ name: 'home' })
 }
 </script>
@@ -30,10 +62,23 @@ async function logout() {
         <span class="brand-name">{{ t('app.name') }}</span>
       </RouterLink>
 
-      <nav v-if="auth.isLoggedIn && !auth.mustChangePassword" class="nav" :aria-label="t('nav.main')">
-        <RouterLink to="/learn" class="nav-link">{{ t('nav.learn') }}</RouterLink>
-        <RouterLink to="/profile" class="nav-link">{{ t('nav.profile') }}</RouterLink>
-        <RouterLink v-if="auth.isAdmin" to="/claude" class="nav-link">{{ t('nav.claude') }}</RouterLink>
+      <nav v-if="showNav" class="nav" :class="{ 'in-practice': inPractice }" :aria-label="t('nav.main')">
+        <RouterLink v-for="it in items" :key="it.key" :to="it.to" class="nav-link" :data-nav="it.key">
+          <svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path v-if="it.icon === 'map'" d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20" />
+              <path v-else-if="it.icon === 'podium'" d="M9 20V9h6v11M3 20v-7h6M15 20v-5h6v5M2 20h20M12 3.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" />
+              <path v-else-if="it.icon === 'medal'" d="M8 3h8l-2.5 6h-3zM12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 12.5v5M10.5 14l1.5-1.5" />
+              <path v-else-if="it.icon === 'person'" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
+              <path v-else d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />
+            </g>
+          </svg>
+          <span class="nav-text">{{ t(`nav.${it.key}`) }}</span>
+          <span v-if="it.key === 'badges' && badges.loaded" class="nav-count">
+            <span aria-hidden="true">{{ badges.earnedCount }}</span>
+            <span class="sr-only">{{ t('nav.badgesEarned', { n: badges.earnedCount }, badges.earnedCount) }}</span>
+          </span>
+        </RouterLink>
       </nav>
 
       <div class="right">
@@ -81,8 +126,10 @@ async function logout() {
   font-size: 1.25rem;
   min-height: 44px;
 }
+.nav-link:focus-visible {
+  box-shadow: var(--focus);
+}
 .brand:focus-visible,
-.nav-link:focus-visible,
 .hdr-btn:focus-visible {
   box-shadow: 0 0 0 3px var(--c-yellow);
 }
@@ -93,29 +140,67 @@ async function logout() {
 .brand:hover .logo {
   transform: rotate(-10deg) scale(1.08);
 }
+/* Phones/tablets: a bottom tab bar (icons + short labels); desktop: pills in the header. */
 .nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
   display: flex;
-  gap: 0.25rem;
-  order: 3;
-  width: 100%;
-  justify-content: center;
+  justify-content: space-around;
+  background: #fff;
+  border-top: 2px solid var(--c-line);
+  box-shadow: 0 -4px 16px rgba(29, 22, 64, 0.08);
+  padding: 0.2rem 0.25rem calc(0.2rem + env(safe-area-inset-bottom));
 }
 .nav-link {
-  color: #fff;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  color: var(--c-muted);
   text-decoration: none;
   font-weight: 800;
-  padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
+  font-size: 0.72rem;
+  line-height: 1.1;
+  border-radius: 14px;
+  padding: 0.2rem 0.15rem;
 }
-.nav-link:hover {
-  background: rgba(255, 255, 255, 0.15);
+.nav-text {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-icon {
+  flex: none;
 }
 .nav-link.router-link-active {
-  background: #fff;
   color: var(--c-primary-dark);
+  background: var(--c-primary-soft);
+}
+.nav-count {
+  position: absolute;
+  top: 0.15rem;
+  left: calc(50% + 6px);
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--c-pink);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 900;
+  font-family: var(--font-num);
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
 }
 .right {
   margin-left: auto;
@@ -156,11 +241,52 @@ async function logout() {
     display: none;
   }
 }
+@media (max-width: 759px) {
+  .nav.in-practice {
+    display: none;
+  }
+}
 @media (min-width: 760px) {
   .nav {
-    order: 0;
-    width: auto;
+    position: static;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    gap: 0.25rem;
     justify-content: flex-start;
+  }
+  .nav-link {
+    flex: none;
+    flex-direction: row;
+    gap: 0.35rem;
+    min-height: 44px;
+    color: #fff;
+    font-size: 1rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 999px;
+  }
+  .nav-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .nav-link:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+  .nav-link:focus-visible {
+    box-shadow: 0 0 0 3px var(--c-yellow);
+  }
+  .nav-link.router-link-active {
+    background: #fff;
+    color: var(--c-primary-dark);
+  }
+  .nav-count {
+    position: static;
+  }
+}
+@media (min-width: 760px) and (max-width: 1000px) {
+  .nav-link .nav-icon {
+    display: none;
   }
 }
 </style>

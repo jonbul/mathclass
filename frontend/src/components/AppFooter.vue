@@ -31,6 +31,12 @@ onMounted(async () => {
   border-top: 2px solid var(--c-line);
   background: rgba(255, 255, 255, 0.7);
 }
+/* Leave room for the fixed bottom tab bar (AppHeader) on small screens. */
+@media (max-width: 759px) {
+  .footer.with-tabbar {
+    padding-bottom: calc(1.25rem + 64px + env(safe-area-inset-bottom));
+  }
+}
 .footer p {
   margin: 0.15rem 0;
 }

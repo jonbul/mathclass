@@ -2,6 +2,7 @@
 
 mod answer;
 mod auth;
+mod badges;
 mod claude_state;
 mod config;
 mod curriculum;
@@ -10,6 +11,7 @@ mod error;
 mod game;
 mod generators;
 mod l10n;
+mod leaderboard;
 mod models;
 mod progress;
 mod routes;
@@ -36,6 +38,11 @@ async fn main() -> anyhow::Result<()> {
     curriculum::seed(&pool).await?;
     if let Some(admin) = &config.admin {
         db::seed_admin(&pool, admin).await?;
+    }
+    // Idempotent: XP history from finished sessions + badges existing users already deserve.
+    match badges::backfill(&pool).await {
+        Ok((events, awarded)) => tracing::info!(events, awarded, "badge/xp backfill done"),
+        Err(e) => tracing::warn!(error = %e, "badge/xp backfill failed"),
     }
 
     // Periodic cleanup of expired login sessions.

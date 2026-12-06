@@ -26,15 +26,19 @@ Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", 
 - `POST /api/auth/logout` → 204, cookie cleared.
 - `GET /api/auth/me` → `{user}` or 401.
 - `POST /api/auth/change-password` `{current_password, new_password}` → `{user}` (clears `must_change_password`; new ≠ current).
-- `PATCH /api/me` `{locale?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no trimming); anything else
-  (including `""` and padded values) → 400 `validation_error`.
+- `PATCH /api/me` `{locale?, show_on_leaderboard?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no
+  trimming); anything else (including `""` and padded values) → 400 `validation_error`.
+  `show_on_leaderboard` must be a JSON boolean (`"true"`, `1`, … → 400 `validation_error`); `null` or
+  omitted fields are left unchanged. Both fields may be sent together.
 
 `User`:
 ```json
 {"id": 1, "username": "ana", "email": "a@b.c", "is_admin": false,
  "must_change_password": false, "locale": "eu", "xp": 120, "level": 2,
- "streak_days": 3, "created_at": "RFC3339"}
+ "streak_days": 3, "show_on_leaderboard": true, "created_at": "RFC3339"}
 ```
+`show_on_leaderboard` (since cycle 5, default `true`): when false the user is hidden from other
+people's leaderboards (see Leaderboards).
 While `must_change_password` is true, every endpoint except `auth/me`, `auth/logout`,
 `auth/change-password`, `health` returns 403 `password_change_required`.
 
@@ -67,7 +71,8 @@ world has ≥1 star.
   `fraction` (digits + `/`), `ratio` (digits + `:`), `choice` (= `kind: "choice"`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
-  decimals with `.` (e.g. `0.75`). Choices may contain the same notation (`3/8`, `−5`,
+  decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
+  `80 € → 60 €`). Choices may contain the same notation (`3/8`, `−5`,
   `4 < √20 < 5`).
 - `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
   `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "answered": 3, "correct_count": 2}`
@@ -86,8 +91,11 @@ world has ≥1 star.
 - `POST /api/sessions/{session_id}/finish` →
 ```json
 {"correct_count": 8, "total": 10, "stars": 2, "xp_gained": 80, "total_xp": 200,
- "level": 2, "level_up": false, "streak_days": 3, "unlocked_skill_ids": [5]}
+ "level": 2, "level_up": false, "streak_days": 3, "unlocked_skill_ids": [5],
+ "new_badges": [Badge]}
 ```
+  `new_badges` (since cycle 5): badges awarded by this finish (same transaction), in catalogue
+  order, each with `earned_at` set and `progress: null`; usually `[]`.
   Stars: ≥60% → 1, ≥80% → 2, 100% → 3. XP: 10 per correct + 20 bonus for 3 stars; replaying a
   skill that already had 3 stars before the session gives 2 XP per correct and no bonus.
   Skill keeps the best stars/score. Finishing twice → 400.
@@ -97,6 +105,64 @@ world has ≥1 star.
 ## Stats
 `GET /api/me/stats` → `{"xp", "level", "streak_days", "stars_total", "skills_completed",
 "sessions_played", "accuracy"}` (accuracy 0..1 over all answered questions).
+
+## Badges
+`GET /api/badges` (auth) → `{"badges": [Badge]}` — the whole catalogue, in a fixed display order,
+earned and locked alike.
+
+`Badge`:
+```json
+{"key": "streak_7", "icon": "flame", "category": "streak",
+ "title": L10n, "description": L10n,
+ "earned_at": "RFC3339" | null,
+ "progress": {"current": 4, "target": 7} | null}
+```
+- `earned_at` is null while locked. `progress` is null when earned; for a locked badge it is always
+  an object with `0 ≤ current < target` (current is clamped below target).
+- Badges are never revoked. Backfill: at startup the server awards every badge an existing user
+  already deserves (idempotent; `earned_at` = time of the backfill).
+
+Catalogue (key → icon, category, rule; `progress.current` is shown in brackets):
+
+| key | icon | category | earned when |
+|-----|------|----------|-------------|
+| `first_session` | `play` | `sessions` | 1 finished session (with ≥1 answer) [sessions played] |
+| `perfect_session` | `target` | `sessions` | a session with every question right, 10/10 [best correct answers in one session, target 10] |
+| `sessions_10`, `sessions_50`, `sessions_200` | `sessions` | `sessions` | N sessions played [sessions played] |
+| `streak_3`, `streak_7`, `streak_30` | `flame` | `streak` | a streak of N days (best ever) [current streak] |
+| `stars_10`, `stars_50`, `stars_100` | `star` | `stars` | N stars in total (sum of best stars per skill) [stars total] |
+| `world_complete_1` … `world_complete_6` | `globe` | `worlds` | ≥1 star on every skill of world N (curriculum order) [skills with ≥1 star in that world] |
+| `mastery_world_1` … `mastery_world_6` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
+| `level_5`, `level_10`, `level_20` | `level` | `level` | reach level N [current level] |
+
+Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`
+(the frontend draws them; the same icon may appear with different numbers/colours). Categories:
+`sessions`, `streak`, `stars`, `worlds`, `mastery`, `level`. New badges may be appended later;
+clients must tolerate unknown keys/icons/categories.
+
+## Leaderboards
+`GET /api/leaderboard?period=week|all` (auth; `period` defaults to `week` when omitted; any other
+value → 400 `validation_error`) →
+```json
+{"period": "week",
+ "week_start": "2026-11-30T00:00:00+01:00", "week_end": "2026-12-07T00:00:00+01:00",
+ "entries": [{"rank": 1, "username": "ana", "level": 4, "xp": 340}],
+ "me": {"rank": 12, "xp": 90} | null}
+```
+- `week`: XP earned from `week_start` (Monday 00:00 Europe/Madrid, ISO week, DST-aware; offset
+  `+01:00` or `+02:00`) up to `week_end` (next Monday 00:00 Madrid = when the week resets; use it
+  for the countdown). `week_start`/`week_end` are omitted for `period: "all"`.
+- `all`: all-time XP (= the user's total `xp`).
+- `entries`: top 50, ordered by `xp` desc, then username (case-insensitive). `level` is the user's
+  overall level (from total XP), `xp` is the XP in the period. Ties share the rank and the next
+  rank skips (competition ranking: 1, 2, 2, 4). Users with 0 XP in the period, admin accounts and
+  users with `show_on_leaderboard: false` never appear in `entries` (not even in their own list).
+- `me`: the caller's rank and period XP, computed as if listed (rank = 1 + number of listed users
+  with more XP), so it is also present when the caller is hidden or outside the top 50. `null`
+  when the caller has 0 XP in the period or is an admin.
+- XP history: every finish records an XP event (amount = `xp_gained`, time = finish time); existing
+  finished sessions were backfilled from `practice_sessions` (idempotent).
+- Only username, level and numbers of other users are exposed (no ids, no emails).
 
 ## Claude status (admin only — `is_admin`, else 403)
 - `GET /api/claude/status` →

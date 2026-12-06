@@ -1,5 +1,6 @@
 import type {
   AnswerResult,
+  BadgesResponse,
   ClaudeStatus,
   Control,
   ControlAction,
@@ -7,6 +8,8 @@ import type {
   ErrorCode,
   FinishResult,
   Health,
+  Leaderboard,
+  LeaderboardPeriod,
   Locale,
   PracticeSession,
   Stats,
@@ -137,7 +140,7 @@ export const api = {
   me: () => get<{ user: User }>('/auth/me').then((r) => r.user),
   changePassword: (b: { current_password: string; new_password: string }) =>
     post<{ user: User }>('/auth/change-password', b).then((r) => r.user),
-  updateMe: (b: { locale?: Locale }) => patch<{ user: User }>('/me', b).then((r) => r.user),
+  updateMe: (b: { locale?: Locale; show_on_leaderboard?: boolean }) => patch<{ user: User }>('/me', b).then((r) => r.user),
 
   // learning
   curriculum: () => get<Curriculum>('/curriculum'),
@@ -146,6 +149,9 @@ export const api = {
     post<AnswerResult>(`/sessions/${encodeURIComponent(sessionId)}/answer`, b),
   finish: (sessionId: string) => post<FinishResult>(`/sessions/${encodeURIComponent(sessionId)}/finish`),
   stats: () => get<Stats>('/me/stats'),
+  badges: () => get<BadgesResponse>('/badges').then((r) => r.badges ?? []),
+  leaderboard: (period: LeaderboardPeriod, o?: { signal?: AbortSignal }) =>
+    get<Leaderboard>(`/leaderboard?period=${period}`, o),
 
   // admin
   claudeStatus: (o?: { signal?: AbortSignal }) => get<ClaudeStatus>('/claude/status', o),

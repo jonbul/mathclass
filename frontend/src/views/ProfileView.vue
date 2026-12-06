@@ -4,14 +4,16 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
 import type { Stats } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { useBadgesStore } from '@/stores/badges'
 import { useL10n } from '@/composables/useL10n'
 import { formatDate, formatPercent } from '@/utils/format'
 import { levelProgress } from '@/utils/level'
 import ProgressBar from '@/components/ProgressBar.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import BadgeIcon from '@/components/BadgeIcon.vue'
 
 const { t } = useI18n()
-const { locale } = useL10n()
+const { locale, l } = useL10n()
 const auth = useAuthStore()
 const stats = ref<Stats | null>(null)
 const loading = ref(true)
@@ -29,7 +31,44 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+const badges = useBadgesStore()
+const recentBadges = computed(() =>
+  badges.badges
+    .filter((b) => !!b.earned_at)
+    .sort((a, b) => String(b.earned_at).localeCompare(String(a.earned_at)))
+    .slice(0, 4),
+)
+
+onMounted(() => {
+  load()
+  badges.load(true).catch(() => undefined)
+})
+
+// ---- privacy: show me on leaderboards ----
+const showOnBoard = computed(() => auth.user?.show_on_leaderboard !== false)
+const privacySaving = ref(false)
+const privacyError = ref<unknown>(null)
+const privacySaved = ref(false)
+async function toggleLeaderboard(e: Event) {
+  const want = (e.target as HTMLInputElement).checked
+  const prev = auth.user
+  if (!prev) return
+  privacySaving.value = true
+  privacyError.value = null
+  privacySaved.value = false
+  auth.setUser({ ...prev, show_on_leaderboard: want })
+  try {
+    const u = await api.updateMe({ show_on_leaderboard: want })
+    auth.setUser({ ...u, show_on_leaderboard: u.show_on_leaderboard ?? want })
+    privacySaved.value = true
+  } catch (err) {
+    auth.setUser(prev)
+    ;(e.target as HTMLInputElement).checked = prev.show_on_leaderboard !== false
+    privacyError.value = err
+  } finally {
+    privacySaving.value = false
+  }
+}
 
 const xp = computed(() => stats.value?.xp ?? auth.user?.xp ?? 0)
 const prog = computed(() => levelProgress(xp.value))
@@ -87,6 +126,41 @@ const tiles = computed(() => {
         <span class="tile-label">{{ tile.label }}</span>
       </li>
     </ul>
+
+    <section class="card badges-card" aria-labelledby="pb-title">
+      <div class="badges-head">
+        <h2 id="pb-title">{{ t('profile.badges') }}</h2>
+        <RouterLink to="/badges" class="see-all">{{ t('profile.seeBadges') }}</RouterLink>
+      </div>
+      <p v-if="badges.loaded" class="muted badges-count">
+        {{ t('profile.badgesEarned', { n: badges.earnedCount, total: badges.total }) }}
+      </p>
+      <ul v-if="recentBadges.length" class="recent">
+        <li v-for="b in recentBadges" :key="b.key">
+          <BadgeIcon :icon="b.icon" :badge-key="b.key" :category="b.category" :size="48" />
+          <span class="sr-only">{{ l(b.title) }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="card privacy" aria-labelledby="pp-title">
+      <h2 id="pp-title">{{ t('profile.privacyTitle') }}</h2>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          :checked="showOnBoard"
+          :disabled="privacySaving"
+          aria-describedby="pp-hint"
+          @change="toggleLeaderboard"
+        />
+        <span class="switch-label">{{ t('profile.showOnLeaderboard') }}</span>
+      </label>
+      <p id="pp-hint" class="muted small">{{ t('profile.showOnLeaderboardHint') }}</p>
+      <p v-if="privacySaved" class="saved" role="status">{{ t('profile.saved') }}</p>
+      <ErrorAlert v-if="privacyError" :error="privacyError" />
+    </section>
 
     <p class="actions">
       <RouterLink to="/change-password" class="btn btn-ghost">{{ t('profile.changePassword') }}</RouterLink>
@@ -191,6 +265,89 @@ const tiles = computed(() => {
 }
 .actions {
   text-align: center;
+}
+.badges-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.badges-head h2,
+.privacy h2 {
+  margin: 0;
+}
+.see-all {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.badges-count {
+  font-weight: 700;
+}
+.recent {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 800;
+}
+.switch {
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--c-locked);
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(29, 22, 64, 0.25);
+  transition: transform 0.2s ease;
+}
+.switch:checked {
+  background: var(--c-green);
+}
+.switch:checked::after {
+  transform: translateX(22px);
+}
+.switch:disabled {
+  opacity: 0.6;
+}
+.switch:focus-visible {
+  box-shadow: var(--focus);
+}
+.saved {
+  color: var(--c-green);
+  font-weight: 800;
+  margin: 0.35rem 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::after {
+    transition: none;
+  }
 }
 @media (min-width: 640px) {
   .tiles {

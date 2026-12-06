@@ -70,7 +70,13 @@ pub(super) fn compare_integers<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize)
         };
         let res = format!("{} {sign} {}", int(a), int(b));
         let expl = if a == b {
-            L10n::same(res)
+            tr(
+                format!("Same number: {res}"),
+                format!("Es el mismo número: {res}"),
+                format!("Zenbaki bera da: {res}"),
+                format!("És el mateix nombre: {res}"),
+                format!("É o mesmo número: {res}"),
+            )
         } else {
             let (x, y) = (a.min(b), a.max(b));
             let (xs, ys) = (int(x), int(y));
@@ -152,7 +158,7 @@ fn addition_rule(x: i64, y: i64) -> L10n {
             format!("Same signs: add {abs} and keep the sign → {sum}"),
             format!("Mismo signo: se suman {abs} y se mantiene el signo → {sum}"),
             format!("Zeinu bera: batu egiten dira ({abs}) eta zeinua mantentzen da → {sum}"),
-            format!("Mateix signe: se sumen {abs} i es manté el signe → {sum}"),
+            format!("Mateix signe: es sumen {abs} i es manté el signe → {sum}"),
             format!("Mesmo signo: súmanse {abs} e mantense o signo → {sum}"),
         )
     } else if r == 0 {

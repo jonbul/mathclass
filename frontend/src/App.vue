@@ -1,6 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
+
+const auth = useAuthStore()
+/** Room for the bottom tab bar (shown on small screens when logged in). */
+const tabbar = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
 </script>
 
 <template>
@@ -13,5 +19,5 @@ import AppFooter from '@/components/AppFooter.vue'
       </Transition>
     </RouterView>
   </main>
-  <AppFooter />
+  <AppFooter :class="{ 'with-tabbar': tabbar }" />
 </template>

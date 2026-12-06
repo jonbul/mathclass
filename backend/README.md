@@ -9,17 +9,23 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
 - `src/error.rs` – `AppError` → `{"error","message"}` JSON; `ApiJson` extractor (bad JSON → `validation_error`).
 - `src/auth.rs` – argon2 passwords, session tokens (sha256-hashed in DB, 30 days), cookie, extractors
   (`AnyUser`, `CurrentUser` = blocks `must_change_password`, `AdminUser`), client IP, rate limiter.
-- `src/routes/` – one file per area (auth, me, curriculum, sessions, claude, health).
+- `src/routes/` – one file per area (auth, me, curriculum, sessions, badges, leaderboard, claude, health).
 - `src/curriculum.rs` – worlds/skills content (en/es/eu/ca/gl) + idempotent upsert-by-key seeding.
 - `src/generators.rs` – question generator per skill key (difficulty ramps within a session),
   shared helpers; worlds 4–6 live in `src/generators/world{4,5,6}.rs`.
 - `src/answer.rs` – answer parsing (ints, decimals `.`/`,`, fractions, negatives, ratios `a:b`),
   comparison and `check_answer` (per-question `input` type + `lowest_terms` flag).
 - `src/game.rs` – stars, XP, level, streak, unlock rules (pure, unit-tested).
+- `src/badges.rs` – badge catalogue (5 languages), pure award/progress rules, DB award (in the finish
+  transaction) and the idempotent startup backfill (XP history + deserved badges).
+- `src/leaderboard.rs` – Europe/Madrid ISO-week bounds (EU DST rule, no tz database), competition
+  ranking, privacy (`show_on_leaderboard`) and admin exclusion (pure, unit-tested).
 - `src/progress.rs` – DB loaders for curriculum structure and user progress.
 - `src/claude_state.rs` – lenient reader for the Manager's JSON files, atomic `control.json` writer.
 - `migrations/` – additive SQL migrations (embedded with `sqlx::migrate!`); `0002` adds
-  `session_questions.input` / `lowest_terms` (old rows: NULL/false → previous behaviour).
+  `session_questions.input` / `lowest_terms` (old rows: NULL/false → previous behaviour); `0003` adds
+  `users.show_on_leaderboard`, `user_badges` and `xp_events` (one row per finished session, unique
+  `session_id`, backfilled at startup from `practice_sessions`).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys) and add a generator to the
