@@ -43,26 +43,50 @@ pub struct Curriculum {
 }
 
 impl Curriculum {
-    pub fn structure(&self) -> Vec<WorldSkills> {
+    /// Unlock structure; `exam_worlds` = world ids unlocked by a passed exam.
+    pub fn structure(&self, exam_worlds: &HashSet<i32>) -> Vec<WorldSkills> {
         self.worlds
             .iter()
             .map(|w| WorldSkills {
-                skill_ids: self
-                    .skills
-                    .iter()
-                    .filter(|s| s.world_id == w.id)
-                    .map(|s| s.id)
-                    .collect(),
+                skill_ids: self.world_skill_ids(w.id),
+                exam_unlocked: exam_worlds.contains(&w.id),
             })
             .collect()
     }
 
-    pub fn unlocked(&self, progress: &HashMap<i32, SkillProgress>) -> HashSet<i32> {
-        let stars: HashMap<i32, i16> = progress.iter().map(|(k, v)| (*k, v.stars)).collect();
-        let practised: HashSet<i32> = progress.keys().copied().collect();
-        unlocked_skills(&self.structure(), &stars, &practised)
+    /// Skill ids of one world, in order.
+    pub fn world_skill_ids(&self, world_id: i32) -> Vec<i32> {
+        self.skills
+            .iter()
+            .filter(|s| s.world_id == world_id)
+            .map(|s| s.id)
+            .collect()
+    }
+
+    pub fn unlocked(&self, progress: &UserProgress) -> HashSet<i32> {
+        let stars: HashMap<i32, i16> = progress.skills.iter().map(|(k, v)| (*k, v.stars)).collect();
+        let practised: HashSet<i32> = progress.skills.keys().copied().collect();
+        unlocked_skills(&self.structure(&progress.exam_worlds), &stars, &practised)
     }
 }
+
+/// Everything the unlock rule needs about one user.
+#[derive(Debug, Clone, Default)]
+pub struct UserProgress {
+    /// Practised skills (see [`SkillProgress`]).
+    pub skills: HashMap<i32, SkillProgress>,
+    /// Worlds unlocked by a passed skip exam.
+    pub exam_worlds: HashSet<i32>,
+}
+
+impl UserProgress {
+    pub fn get(&self, skill_id: &i32) -> Option<&SkillProgress> {
+        self.skills.get(skill_id)
+    }
+}
+
+/// Worlds the user unlocked by exam.
+pub const WORLD_UNLOCKS_SQL: &str = "SELECT world_id FROM world_unlocks WHERE user_id = $1";
 
 pub async fn load_curriculum<'e>(
     ex: impl PgExecutor<'e> + Copy,
@@ -111,7 +135,25 @@ pub async fn backfill_best_times(pool: &sqlx::PgPool) -> Result<u64, sqlx::Error
         .rows_affected())
 }
 
-pub async fn load_progress<'e>(
+/// Per-skill progress plus the worlds unlocked by exam.
+pub async fn load_progress(
+    conn: &mut sqlx::PgConnection,
+    user_id: i64,
+) -> Result<UserProgress, sqlx::Error> {
+    let skills = load_skill_progress(&mut *conn, user_id).await?;
+    let exam_worlds: HashSet<i32> = sqlx::query_scalar::<_, i32>(WORLD_UNLOCKS_SQL)
+        .bind(user_id)
+        .fetch_all(&mut *conn)
+        .await?
+        .into_iter()
+        .collect();
+    Ok(UserProgress {
+        skills,
+        exam_worlds,
+    })
+}
+
+pub async fn load_skill_progress<'e>(
     ex: impl PgExecutor<'e>,
     user_id: i64,
 ) -> Result<HashMap<i32, SkillProgress>, sqlx::Error> {
@@ -190,19 +232,30 @@ mod tests {
             stars,
             ..Default::default()
         };
-        assert_eq!(cur.unlocked(&HashMap::new()), HashSet::from([10]));
+        let up = |skills: HashMap<i32, SkillProgress>| UserProgress {
+            skills,
+            exam_worlds: HashSet::new(),
+        };
+        assert_eq!(cur.unlocked(&up(HashMap::new())), HashSet::from([10]));
         // 1 star: next stays locked unless already practised.
         assert_eq!(
-            cur.unlocked(&HashMap::from([(10, p(1))])),
+            cur.unlocked(&up(HashMap::from([(10, p(1))]))),
             HashSet::from([10])
         );
         assert_eq!(
-            cur.unlocked(&HashMap::from([(10, p(1)), (11, p(0))])),
+            cur.unlocked(&up(HashMap::from([(10, p(1)), (11, p(0))]))),
             HashSet::from([10, 11])
         );
         assert_eq!(
-            cur.unlocked(&HashMap::from([(10, p(2)), (11, p(2))])),
+            cur.unlocked(&up(HashMap::from([(10, p(2)), (11, p(2))]))),
             HashSet::from([10, 11, 20])
         );
+        // A world passed by exam: its skills open without stars or practice.
+        let exam = UserProgress {
+            skills: HashMap::new(),
+            exam_worlds: HashSet::from([2]),
+        };
+        assert_eq!(cur.unlocked(&exam), HashSet::from([10, 20]));
+        assert!(WORLD_UNLOCKS_SQL.contains("FROM world_unlocks WHERE user_id = $1"));
     }
 }

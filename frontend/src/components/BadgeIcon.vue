@@ -71,6 +71,13 @@ const num = computed(() => badgeNumber(props.badgeKey))
         <path d="M22 29l10-9 10 9" />
       </g>
     </g>
+    <g v-else-if="art === 'shortcut'" class="emblem">
+      <!-- a jump arrow leaping over a block: skipping ahead -->
+      <rect x="27" y="32" width="10" height="11" rx="2" class="accent" />
+      <path d="M17 42c2-14 10-20 19-19" class="arc" fill="none" stroke-width="4.5" stroke-linecap="round" />
+      <path d="M33 17l8 6-8 6z" />
+      <rect x="17" y="43" width="30" height="3.5" rx="1.75" />
+    </g>
     <g v-else class="emblem">
       <circle cx="32" cy="31" r="12" />
       <polygon
@@ -143,6 +150,10 @@ const num = computed(() => badgeNumber(props.badgeKey))
 .art-globe { --ring: #12a150; --emblem: #0b7a3b; }
 .art-crown { --ring: #7a4cf5; --emblem: #e0a100; --accent: #ff4f8b; }
 .art-level { --ring: #2f7de1; --emblem: #1d5fb8; }
+.art-shortcut { --ring: #0fb5a6; --emblem: #5b3df5; --accent: #ffc61a; }
+.art-shortcut .arc {
+  stroke: var(--emblem);
+}
 .locked {
   filter: grayscale(1);
   opacity: 0.45;

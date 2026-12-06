@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
@@ -20,12 +21,14 @@ import {
 } from '@/utils/worlds'
 import WorldScenery from '@/components/WorldScenery.vue'
 import WorldBanner from '@/components/WorldBanner.vue'
+import ExamCard from '@/components/ExamCard.vue'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
 const { l } = useL10n()
 const auth = useAuthStore()
 const store = useCurriculumStore()
+const route = useRoute()
 
 const hint = ref('')
 let hintTimer: ReturnType<typeof setTimeout> | undefined
@@ -33,8 +36,31 @@ let hintTimer: ReturnType<typeof setTimeout> | undefined
 onMounted(async () => {
   await store.load(true)
   await nextTick()
-  scrollToNext()
+  if (!scrollToWorld()) scrollToNext()
 })
+
+/** After passing a world's exam (`/learn?world=<key>`): bring that world's header into view. */
+function scrollToWorld(): boolean {
+  const key = typeof route.query.world === 'string' ? route.query.world : ''
+  const i = key ? worlds.value.findIndex((w) => w.key === key) : -1
+  if (i < 0) return false
+  const el = document.getElementById(`world-${worlds.value[i].id}`)
+  const section = el?.closest<HTMLElement>('.world')
+  if (!el || !section) return false
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  // just below the sticky header (the world badge rises ~2.4rem above the section)
+  const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0
+  const top = section.getBoundingClientRect().top + window.scrollY - header - 48
+  if (typeof window.scrollTo === 'function') window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+  el.focus({ preventScroll: true })
+  return true
+}
+
+/** 1-based number of the world with this key (null when unknown). */
+function worldNumberOf(key: string | undefined): number | null {
+  const i = key ? worlds.value.findIndex((w) => w.key === key) : -1
+  return i < 0 ? null : i + 1
+}
 
 /** Bring the next pending skill into view (once per visit) so advanced players skip finished worlds. */
 function scrollToNext() {
@@ -131,8 +157,9 @@ function skillAria(s: Skill): string {
             <p class="world-kicker">
               {{ t('learn.world', { n: wi + 1 }) }}
               <span v-if="!w.unlocked" class="pill lock-pill">🔒 {{ t('learn.locked') }}</span>
+              <span v-if="w.unlocked_by_exam" class="pill exam-pill" data-testid="exam-unlocked">🎓 {{ t('exam.unlockedPill') }}</span>
             </p>
-            <h2 :id="`world-${w.id}`">{{ l(w.title) }}</h2>
+            <h2 :id="`world-${w.id}`" tabindex="-1">{{ l(w.title) }}</h2>
             <p class="world-desc">{{ l(w.description) }}</p>
             <p class="world-stars">
               <span aria-hidden="true">★</span>
@@ -141,6 +168,13 @@ function skillAria(s: Skill): string {
             <p v-if="!w.unlocked" class="world-locked-hint">{{ t('learn.lockedWorld') }}</p>
           </div>
         </header>
+        <ExamCard
+          v-if="w.exam"
+          :exam="w.exam"
+          :world-number="wi + 1"
+          :other-world-number="worldNumberOf(w.exam.active_exam?.world_key)"
+          @expired="store.load(true)"
+        />
 
         <div class="map">
           <WorldScenery :scene="scenes[wi]" :count="w.skills.length" />
@@ -592,6 +626,16 @@ function skillAria(s: Skill): string {
 }
 .world-head h2 {
   margin: 0.1rem 0 0.25rem;
+  scroll-margin-top: 96px;
+}
+.world-head h2:focus {
+  outline: none;
+}
+.exam-pill {
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--c-green-soft);
+  color: var(--c-green-ink);
 }
 .world-desc {
   color: var(--c-ink-soft);

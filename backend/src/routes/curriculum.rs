@@ -1,6 +1,7 @@
 use crate::{
     auth::CurrentUser,
     error::AppResult,
+    exam::ExamStatus,
     l10n::L10n,
     progress::{load_curriculum, load_progress},
     state::AppState,
@@ -31,6 +32,8 @@ pub struct WorldOut {
     title: L10n,
     description: L10n,
     unlocked: bool,
+    unlocked_by_exam: bool,
+    exam: ExamStatus,
     skills: Vec<SkillOut>,
 }
 
@@ -44,7 +47,8 @@ pub async fn get_curriculum(
     CurrentUser(user): CurrentUser,
 ) -> AppResult<Json<CurriculumOut>> {
     let cur = load_curriculum(&st.pool).await?;
-    let progress = load_progress(&st.pool, user.id).await?;
+    let exams = super::exams::user_statuses(&st, &cur, user.id).await?;
+    let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     let unlocked = cur.unlocked(&progress);
     let seen: HashSet<i32> = sqlx::query_scalar::<_, i32>(super::lessons::LESSONS_SEEN_SQL)
         .bind(user.id)
@@ -56,7 +60,8 @@ pub async fn get_curriculum(
     let worlds = cur
         .worlds
         .iter()
-        .map(|w| {
+        .zip(exams)
+        .map(|(w, exam)| {
             let skills: Vec<SkillOut> = cur
                 .skills
                 .iter()
@@ -84,6 +89,8 @@ pub async fn get_curriculum(
                 title: w.title.0.clone(),
                 description: w.description.0.clone(),
                 unlocked: skills.first().is_some_and(|s| s.unlocked),
+                unlocked_by_exam: progress.exam_worlds.contains(&w.id),
+                exam,
                 skills,
             }
         })

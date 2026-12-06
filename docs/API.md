@@ -7,8 +7,12 @@ Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorize
 `method_not_allowed` (405), `email_taken` / `username_taken` (409), `payload_too_large` (413),
 `rate_limited` (429), `internal` (500). Friends (since cycle 8): `cannot_friend_self` (400),
 `already_friends` (409), `request_pending` (409), `too_many_pending` (429, since cycle 9: the
-20-pending-outgoing limit; cancel a sent request instead of waiting). Framework-generated errors (wrong method, body too large,
-…) use the same JSON shape.
+20-pending-outgoing limit; cancel a sent request instead of waiting). World exams (since cycle 11):
+`exam_not_needed` (409), `exam_in_progress` (409, extra fields `exam_id`, `world_key`),
+`exam_expired` (409), `exam_cooldown` (429, extra field `retry_at`) — see "World exams".
+Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
+carry extra fields next to `error`/`message` (documented per code); clients must ignore unknown
+fields.
 
 Invalid JSON bodies (since cycle 6) → 400 `validation_error` with a short, stable `message`
 (never parser internals):
@@ -67,7 +71,7 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
 `GET /api/curriculum` (auth) →
 ```json
 {"worlds": [{"id": 1, "key": "numbers", "order": 1, "title": L10n, "description": L10n,
-  "unlocked": true,
+  "unlocked": true, "unlocked_by_exam": false, "exam": ExamStatus,
   "skills": [{"id": 1, "key": "count_to_20", "order": 1, "title": L10n, "description": L10n,
               "unlocked": true, "stars": 0, "best_score": 0, "best_time_ms": 83500,
               "lesson_seen": false}]}]}
@@ -79,11 +83,21 @@ there is none yet. Sessions finished before cycle 6 were backfilled.
 `POST /api/skills/{id}/lesson/seen` for that skill (never goes back to `false`). The SPA opens the
 lesson automatically before the first practice of a skill while it is `false`.
 
-Unlock rules (since cycle 6 — 2 stars = ≥80%):
+`unlocked_by_exam` (since cycle 11): `true` when the user passed this world's skip exam (then every
+skill of the world is unlocked). `exam` (since cycle 11): the world's skip-exam status, the same
+`ExamStatus` object as `GET /api/worlds/{key}/exam` (see "World exams"); world 1 has one too, with
+`has_exam: false`.
+
+Unlock rules (since cycle 6 — 2 stars = ≥80%; exam rule since cycle 11):
 - the first skill of world 1 is always unlocked;
-- the next skill in a world unlocks when the previous one has **≥2 stars**;
+- **every** skill of a world whose skip exam the user passed is unlocked (stars stay as they are,
+  usually 0 — the player can still practise them and earn stars);
+- the next skill in a world unlocks when the previous one has **≥2 stars** (or the world was
+  unlocked by exam, see above);
 - the first skill of the next world unlocks when **every** skill of the previous world has
-  **≥2 stars** (a world without skills never blocks);
+  **≥2 stars** (a world without skills never blocks) **or** the next world's own exam was passed.
+  Passing world N's exam does **not** count as stars on world N: world N+1 still needs ≥2 stars on
+  every skill of N, or its own exam;
 - grandfathering: a skill the user has already practised (it has a progress row or any finished
   session) stays unlocked even if the rule above would lock it. Grandfathering does not unlock
   further skills by itself: the skill after it still needs ≥2 stars on it.
@@ -95,6 +109,106 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `equations_negatives_fractions`), `geometry` (skills `perimeter`, `area_rect_triangle`,
 `area_circle_circumference`, `angles`, `pythagoras`, `volume_cuboid`). World 7 opens when every
 skill of world 6 has ≥2 stars, world 8 when every skill of world 7 has.
+
+## World exams (since cycle 11)
+A skip exam lets a player unlock a whole world without practising the worlds before it. It needs a
+**perfect score**. Exams never give stars, XP, best times, streak days or leaderboard XP, and do not
+count as practice sessions anywhere (stats, `sessions_played`, session badges, friends'
+`last_active_date`).
+
+Rules:
+- Every world with `order ≥ 2` has an exam (world 1 has none: `has_exam: false`).
+- It is **available** while the world is **not fully unlocked** (some skill still locked) **and** the
+  user can already reach the previous world (any skill of world N−1 unlocked — also when N−1 was
+  itself unlocked by exam), there is no cooldown running for it and no exam is in progress.
+- An exam has **12 questions** that mix **all** skills of the world (every skill at least once; with
+  6 skills that is 2 each, with 5 skills two of them get 3), in random order, made by the same
+  generators, answer checker, tolerance and figures as practice, mostly at the harder levels of a
+  session. No lessons, hints or explanations during the exam (`explanation` and `diagnosis` are
+  `null` in answer responses; the review shows them after `finish`).
+- **12/12 passes**: every skill of the world becomes unlocked (recorded server-side, permanent; never
+  revoked), and the one-off badge `exam_passed` is awarded. Anything less fails.
+- After a **failed** (or expired) exam the same world has a **24 h cooldown**, counted from the end of
+  that attempt (`finish` time, or `expires_at` for an expired one). Cooldowns are per world.
+- An exam expires **30 minutes** after it starts (`expires_at`). Answers after that → 409
+  `exam_expired`; it then counts as a failed attempt (with the answers given before `expires_at`).
+  Expired exams are closed automatically the next time the user loads the curriculum, an exam
+  status or starts an exam; `finish` on an expired, unclosed exam also closes it (200, `expired:
+  true`).
+- Only **one exam in progress** per user (any world).
+- Admins can take exams like anyone (they never appear on leaderboards anyway).
+
+`ExamStatus`:
+```json
+{"world_id": 2, "world_key": "addition_subtraction", "has_exam": true,
+ "available": false, "reason": "cooldown",
+ "passed": false, "passed_at": "RFC3339" | null,
+ "retry_at": "RFC3339" | null,
+ "active_exam": {"exam_id": "uuid", "world_key": "addition_subtraction",
+                 "expires_at": "RFC3339"} | null,
+ "total": 12, "time_limit_minutes": 30, "cooldown_hours": 24}
+```
+- `available` = `reason == null`. `reason` is the first that applies, in this order:
+  `"first_world"` (world 1), `"passed"` (this exam was passed), `"already_unlocked"` (every skill is
+  already unlocked by stars), `"previous_world_locked"` (no skill of world N−1 unlocked),
+  `"in_progress"` (an exam for **this** world is running: resume it with `GET
+  /api/exams/{exam_id}/review`), `"other_exam_in_progress"` (an exam for another world is running;
+  `active_exam.world_key` says which), `"cooldown"` (see `retry_at`).
+- `retry_at`: end of the running cooldown for this world (the countdown target), `null` when none
+  (show the countdown when `reason == "cooldown"`).
+- `active_exam`: the user's running exam (any world), `null` when none.
+- `passed_at`: when the exam was passed, `null` if never.
+
+Endpoints (all auth; `CurrentUser` rules as usual):
+- `GET /api/worlds/{world_key}/exam` → `ExamStatus`. Unknown key → 404 `not_found`.
+- `POST /api/worlds/{world_key}/exam/start` (no body) → 200
+```json
+{"exam_id": "uuid", "world_id": 2, "world_key": "addition_subtraction", "total": 12,
+ "started_at": "RFC3339", "expires_at": "RFC3339",
+ "questions": [{"id": "uuid", "index": 0, "skill_id": 7, "kind": "numeric" | "choice",
+   "input": "integer", "prompt": L10n, "expression": "47 + 38 = ?",
+   "choices": ["10","12"] | null, "figure": Figure | null}]}
+```
+  Questions are like practice questions plus `skill_id` (which skill it tests). Errors, checked in
+  this order: unknown world → 404 `not_found`; world 1 or previous world not reachable → 403
+  `forbidden`; exam already passed or world already fully unlocked → 409 `exam_not_needed`; an exam
+  already running (any world) → 409 `exam_in_progress` with extra fields `"exam_id"` and
+  `"world_key"` of the running exam; cooldown → 429 `exam_cooldown` with extra field
+  `"retry_at": "RFC3339"`, e.g.
+  `{"error": "exam_cooldown", "message": "you can retry this exam at …", "retry_at": "2026-12-07T10:15:00Z"}`.
+- `POST /api/exams/{exam_id}/answer` `{question_id, answer}` → same shape and validation as the
+  practice answer:
+  `{"correct": false, "correct_answer": "85", "explanation": null, "diagnosis": null,
+   "answered": 3, "correct_count": 2}` — `explanation` and `diagnosis` are **always `null`** here.
+  Unknown/other user's/malformed exam or question id → 404 `not_found`; finished exam → 400
+  `validation_error`; question already answered → 400 `validation_error`; past `expires_at` → 409
+  `exam_expired`.
+- `POST /api/exams/{exam_id}/finish` (no body) →
+```json
+{"exam_id": "uuid", "world_id": 2, "world_key": "addition_subtraction",
+ "correct_count": 12, "total": 12, "passed": true, "expired": false,
+ "unlocked_skill_ids": [6, 7, 8, 9, 10], "retry_at": null,
+ "new_badges": [Badge], "duration_ms": 312000}
+```
+  Unanswered questions count as wrong. `passed` = 12/12. `unlocked_skill_ids`: skills that became
+  unlocked by this pass (curriculum order; `[]` on a fail). `retry_at`: end of the 24 h cooldown on a
+  fail, `null` on a pass. `expired`: the exam was finished after `expires_at` (answers after it were
+  refused). `duration_ms`: server clock, from start to finish (capped at the expiry time). There are
+  **no** `stars`, `xp_gained`, `level`, `streak_days` or `new_record` fields. `new_badges`: usually
+  `[]`; `[exam_passed]` on the first pass. Unknown/other user's exam → 404 `not_found`; already
+  finished → 400 `validation_error`.
+- `GET /api/exams/{exam_id}/review` (owner only, else 404) →
+```json
+{"exam_id": "uuid", "world_id": 2, "world_key": "addition_subtraction",
+ "finished": true, "passed": false, "expired": false, "total": 12, "answered": 12,
+ "correct_count": 11, "started_at": "RFC3339", "expires_at": "RFC3339",
+ "questions": [ReviewQuestion + {"skill_id": 7}]}
+```
+  `ReviewQuestion` = the practice review question shape. `passed` is `null` while running. While the
+  exam is running: answered questions show `your_answer`, `correct`, `correct_answer`; unanswered
+  ones have `correct_answer: null`; `explanation` and `diagnosis` are `null` for **all** questions
+  (no hints). After `finish` everything is shown, with diagnoses, like a finished practice session.
+  Use it to resume a running exam (questions without `your_answer` are still open).
 
 ## Lessons (since cycle 7)
 Every skill has a hand-written lesson (all five languages).
@@ -171,7 +285,8 @@ Every skill has a hand-written lesson (all five languages).
   `figure` (units in the prompt and labels): `P = ?` (perimeter), `A = ?` (area), `C = ?`
   (circumference), `V = ?` (volume), `x = ?` (the side or angle labelled `x` in the figure). When
   a total is given it comes first: `P = 36 cm, x = ?`, `A = 48 cm², x = ?`, `V = 120 cm³, x = ?`.
-  Choices of "in terms of π" questions look like `16π`, `8π` (compared as text). Units: `cm`,
+  Choices of "in terms of π" questions look like `16π`, `8π` (compared as text); a coefficient of
+  1 is not written (`π`, never `1π`; since cycle 11). Units: `cm`,
   `m`, `cm²`, `m²`, `cm³`, `m³`; angles in degrees `130°`; `π`; `≈` (approximately).
 - `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
   `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "diagnosis": Diagnosis | null,
@@ -415,10 +530,12 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `world_complete_1` … `world_complete_8` | `globe` | `worlds` | ≥2 stars on every skill of world N (curriculum order; since cycle 6, was ≥1) [skills with ≥2 stars in that world] |
 | `mastery_world_1` … `mastery_world_8` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
 | `level_5`, `level_10`, `level_20` | `level` | `level` | reach level N [current level] |
+| `exam_passed` | `shortcut` | `exams` | (since cycle 11) pass any world's skip exam with 12/12 — title "Shortcut!" [exams passed, target 1] |
 
-Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`
-(the frontend draws them; the same icon may appear with different numbers/colours). Categories:
-`sessions`, `streak`, `stars`, `worlds`, `mastery`, `level`. New badges may be appended later;
+Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`,
+`shortcut` (since cycle 11) (the frontend draws them; the same icon may appear with different
+numbers/colours). Categories: `sessions`, `streak`, `stars`, `worlds`, `mastery`, `level`, `exams`
+(since cycle 11). Exams never count for the session, star, world or mastery badges. New badges may be appended later;
 clients must tolerate unknown keys/icons/categories.
 
 ## Leaderboards

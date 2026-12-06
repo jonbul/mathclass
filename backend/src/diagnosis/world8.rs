@@ -554,14 +554,14 @@ fn circle_cands(r: i64, d_shown: bool, area: bool, pi_terms: bool, out: &mut Vec
         format!("= {} ≈ {}", ds(ex), ds(c))
     };
     let formula = match (area, pi_terms) {
-        (true, true) => format!("A = π × {r}^2 = {k}π"),
-        (false, true) => format!("C = 2 × π × {r} = {k}π"),
+        (true, true) => format!("A = π × {r}^2 = {}", super::geometry::pi_term(k)),
+        (false, true) => format!("C = 2 × π × {r} = {}", super::geometry::pi_term(k)),
         (true, false) => format!("A = π × {r}^2 ≈ 3.14 × {k} {tail}"),
         (false, false) => format!("C = 2 × π × {r} ≈ 3.14 × {d} {tail}"),
     };
     let push = |out: &mut Vec<Cand>, code: &'static str, kk: i64, msg: crate::l10n::L10n| {
         if pi_terms {
-            out.push(Cand::text(code, format!("{kk}π"), msg));
+            out.push(Cand::text(code, super::geometry::pi_term(kk), msg));
         } else {
             out.push(circle_cand(code, kk, msg));
         }
@@ -589,7 +589,7 @@ fn circle_cands(r: i64, d_shown: bool, area: bool, pi_terms: bool, out: &mut Vec
             l5!(
                 "π × {r} uses the radius. The circumference is π × diameter, and the diameter is twice the radius ({d}): {formula}.",
                 "π × {r} usa el radio. La longitud es π × diámetro, y el diámetro es el doble del radio ({d}): {formula}.",
-                "π × {r} erradioa da. Luzera π × diametroa da, eta diametroa erradioaren bikoitza da ({d}): {formula}.",
+                "π × {r} egitean erradioa erabili duzu. Luzera π × diametroa da, eta diametroa erradioaren bikoitza da ({d}): {formula}.",
                 "π × {r} fa servir el radi. La longitud és π × diàmetre, i el diàmetre és el doble del radi ({d}): {formula}.",
                 "π × {r} usa o raio. A lonxitude é π × diámetro, e o diámetro é o dobre do raio ({d}): {formula}.",
             ),

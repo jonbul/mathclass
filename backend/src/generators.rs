@@ -1218,6 +1218,17 @@ gen_table! {
     "volume_cuboid" => world8::volume_cuboid,
 }
 
+/// One question at position `i` of an `n`-question session (difficulty rises with `i`).
+/// `None` if the skill has no generator.
+pub fn generate_at<R: rand::RngCore>(
+    skill_key: &str,
+    rng: &mut R,
+    i: usize,
+    n: usize,
+) -> Option<Question> {
+    lookup(skill_key).map(|f| f(rng, i, n))
+}
+
 /// Generate `count` questions for a skill, easiest first. `None` if the skill has no generator.
 pub fn generate<R: rand::RngCore>(
     skill_key: &str,
@@ -1596,6 +1607,66 @@ mod tests {
         "pythagoras",
         "volume_cuboid",
     ];
+
+    /// Cycle 11: a figure called a rectangle never has equal sides (that is a square), and a
+    /// square is always drawn with equal-side marks.
+    #[test]
+    fn rectangles_are_never_squares() {
+        let mut rects = 0;
+        for key in ["perimeter", "area_rect_triangle"] {
+            for q in sessions(key, 400) {
+                if let Some(Figure::Rect {
+                    w, h, equal_sides, ..
+                }) = &q.figure
+                {
+                    let says_rect = q.prompt.en.contains("rectangle");
+                    if says_rect {
+                        rects += 1;
+                        assert!(!equal_sides, "{q:?}");
+                        assert_ne!(w, h, "rectangle with equal sides: {q:?}");
+                    }
+                    if *equal_sides {
+                        assert_eq!(w, h, "{q:?}");
+                    }
+                }
+            }
+        }
+        assert!(rects > 500, "{rects}");
+    }
+
+    /// Cycle 11: "in terms of π" never writes a coefficient of 1 (`π`, not `1π`).
+    #[test]
+    fn pi_terms_never_write_one() {
+        let mut ones = 0;
+        for q in sessions("area_circle_circumference", 600) {
+            let Some(choices) = &q.choices else { continue };
+            for t in choices
+                .iter()
+                .chain([&q.answer])
+                .map(String::as_str)
+                .chain(q.explanation.iter().flat_map(|e| e.all()))
+            {
+                for (i, _) in t.match_indices('π') {
+                    let before = &t[..i];
+                    let digit_before = before.chars().last().is_some_and(|c| c.is_ascii_digit());
+                    if digit_before {
+                        let num: String = before
+                            .chars()
+                            .rev()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect();
+                        assert_ne!(num, "1", "1π in {t:?}");
+                    }
+                }
+            }
+            if q.answer == "π" || choices.iter().any(|c| c == "π") {
+                ones += 1;
+            }
+        }
+        assert!(ones > 0, "r = 1 or a π choice never generated");
+        assert_eq!(crate::diagnosis::geometry::pi_term(1), "π");
+        assert_eq!(crate::diagnosis::geometry::pi_term(16), "16π");
+    }
 
     fn sessions(key: &str, seeds: u64) -> Vec<Question> {
         (0..seeds)
@@ -2709,6 +2780,8 @@ mod tests {
                             // In terms of π.
                             assert_eq!(q.kind, Kind::Choice);
                             *seen.entry("pi terms").or_insert(0) += 1;
+                            assert_ne!(m, "1", "write π, not 1π: {q:?}");
+                            let m = if m.is_empty() { "1" } else { m };
                             assert!(close(fval(m), k), "{q:?}");
                             continue;
                         }

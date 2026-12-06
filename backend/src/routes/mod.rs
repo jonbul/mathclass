@@ -4,6 +4,7 @@ mod auth;
 mod badges;
 mod claude;
 mod curriculum;
+mod exams;
 mod friends;
 mod health;
 mod leaderboard;
@@ -57,6 +58,11 @@ pub fn router(state: AppState) -> Router {
         .route("/sessions/{session_id}/review", get(sessions::review))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))
+        .route("/worlds/{world_key}/exam", get(exams::status))
+        .route("/worlds/{world_key}/exam/start", post(exams::start))
+        .route("/exams/{exam_id}/answer", post(exams::answer))
+        .route("/exams/{exam_id}/finish", post(exams::finish))
+        .route("/exams/{exam_id}/review", get(exams::review))
         .route("/suggestions", post(suggestions::create))
         .route("/suggestions/mine", get(suggestions::mine))
         .route("/admin/suggestions", get(suggestions::admin_list))

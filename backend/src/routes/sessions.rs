@@ -21,7 +21,7 @@ use serde_json::Value;
 use sqlx::types::Json as SqlJson;
 use uuid::Uuid;
 
-fn parse_uuid(s: &str, what: &str) -> AppResult<Uuid> {
+pub(crate) fn parse_uuid(s: &str, what: &str) -> AppResult<Uuid> {
     Uuid::parse_str(s.trim()).map_err(|_| AppError::not_found(format!("{what} not found")))
 }
 
@@ -62,7 +62,7 @@ pub async fn start(
         .iter()
         .find(|s| s.id == skill_id)
         .ok_or_else(|| AppError::not_found("skill not found"))?;
-    let progress = load_progress(&st.pool, user.id).await?;
+    let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     if !cur.unlocked(&progress).contains(&skill_id) {
         return Err(AppError::forbidden("this skill is still locked"));
     }
@@ -136,35 +136,35 @@ pub async fn start(
 
 #[derive(Deserialize)]
 pub struct AnswerReq {
-    question_id: String,
+    pub(crate) question_id: String,
     /// Normally a string; numbers are accepted too.
-    answer: Value,
+    pub(crate) answer: Value,
 }
 
 #[derive(Serialize)]
 pub struct AnswerOut {
-    correct: bool,
-    correct_answer: String,
-    explanation: Option<L10n>,
-    diagnosis: Option<Diagnosis>,
-    answered: i64,
-    correct_count: i64,
+    pub(crate) correct: bool,
+    pub(crate) correct_answer: String,
+    pub(crate) explanation: Option<L10n>,
+    pub(crate) diagnosis: Option<Diagnosis>,
+    pub(crate) answered: i64,
+    pub(crate) correct_count: i64,
 }
 
 #[derive(sqlx::FromRow)]
-struct QuestionRow {
-    skill_key: String,
-    prompt: SqlJson<L10n>,
-    expression: String,
-    kind: String,
-    choices: Option<SqlJson<Vec<String>>>,
-    answer: String,
-    explanation: Option<SqlJson<L10n>>,
-    user_answer: Option<String>,
-    input: Option<String>,
-    lowest_terms: bool,
-    figure: Option<SqlJson<Value>>,
-    tolerance: Option<String>,
+pub(crate) struct QuestionRow {
+    pub(crate) skill_key: String,
+    pub(crate) prompt: SqlJson<L10n>,
+    pub(crate) expression: String,
+    pub(crate) kind: String,
+    pub(crate) choices: Option<SqlJson<Vec<String>>>,
+    pub(crate) answer: String,
+    pub(crate) explanation: Option<SqlJson<L10n>>,
+    pub(crate) user_answer: Option<String>,
+    pub(crate) input: Option<String>,
+    pub(crate) lowest_terms: bool,
+    pub(crate) figure: Option<SqlJson<Value>>,
+    pub(crate) tolerance: Option<String>,
 }
 
 /// A stored figure; rows from before cycle 10 (NULL) or anything unreadable → none.
@@ -184,14 +184,9 @@ fn question_input(kind: &str, input: Option<&str>) -> Input {
         })
 }
 
-pub async fn answer(
-    State(st): State<AppState>,
-    CurrentUser(user): CurrentUser,
-    Path(session_id): Path<String>,
-    ApiJson(req): ApiJson<AnswerReq>,
-) -> AppResult<Json<AnswerOut>> {
-    let session_id = parse_uuid(&session_id, "session")?;
-    let given = match &req.answer {
+/// The submitted answer as text (trimmed; numbers accepted), 1–64 characters.
+pub(crate) fn given_answer(v: &Value) -> AppResult<String> {
+    let given = match v {
         Value::String(s) => s.trim().to_string(),
         Value::Number(n) => n.to_string(),
         _ => return Err(AppError::validation("answer must be a string")),
@@ -202,6 +197,52 @@ pub async fn answer(
     if given.chars().count() > 64 {
         return Err(AppError::validation("answer is too long"));
     }
+    Ok(given)
+}
+
+/// Checks an answer against a stored question: `(correct, diagnosis)`. Malformed answers →
+/// `validation_error` (the question is not consumed).
+pub(crate) fn check_stored(q: &QuestionRow, given: &str) -> AppResult<(bool, Option<Diagnosis>)> {
+    let figure = stored_figure(q.figure.clone());
+    let correct = check_answer_tol(
+        question_input(&q.kind, q.input.as_deref()),
+        q.lowest_terms,
+        &q.answer,
+        given,
+        q.choices.as_ref().map(|c| c.0.as_slice()),
+        q.tolerance.as_deref(),
+    )
+    .map_err(AppError::validation)?;
+    let diagnosis = if correct {
+        None
+    } else {
+        diagnose_stored(
+            &q.skill_key,
+            &StoredQ {
+                prompt: &q.prompt.0,
+                expression: &q.expression,
+                kind: &q.kind,
+                input: q.input.as_deref(),
+                lowest_terms: q.lowest_terms,
+                answer: &q.answer,
+                choices: q.choices.as_ref().map(|c| c.0.as_slice()),
+                figure: figure.as_ref(),
+                tolerance: q.tolerance.as_deref(),
+            },
+            given,
+        )
+    };
+    Ok((correct, diagnosis))
+}
+
+pub async fn answer(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(session_id): Path<String>,
+    ApiJson(req): ApiJson<AnswerReq>,
+) -> AppResult<Json<AnswerOut>> {
+    let session_id = parse_uuid(&session_id, "session")?;
+    let given = given_answer(&req.answer)?;
 
     let finished: Option<Option<chrono::DateTime<Utc>>> = sqlx::query_scalar(
         "SELECT finished_at FROM practice_sessions WHERE id = $1 AND user_id = $2",
@@ -237,35 +278,7 @@ pub async fn answer(
             "this question has already been answered",
         ));
     }
-    let figure = stored_figure(q.figure);
-    let correct = check_answer_tol(
-        question_input(&q.kind, q.input.as_deref()),
-        q.lowest_terms,
-        &q.answer,
-        &given,
-        q.choices.as_ref().map(|c| c.0.as_slice()),
-        q.tolerance.as_deref(),
-    )
-    .map_err(AppError::validation)?;
-    let diagnosis = if correct {
-        None
-    } else {
-        diagnose_stored(
-            &q.skill_key,
-            &StoredQ {
-                prompt: &q.prompt.0,
-                expression: &q.expression,
-                kind: &q.kind,
-                input: q.input.as_deref(),
-                lowest_terms: q.lowest_terms,
-                answer: &q.answer,
-                choices: q.choices.as_ref().map(|c| c.0.as_slice()),
-                figure: figure.as_ref(),
-                tolerance: q.tolerance.as_deref(),
-            },
-            &given,
-        )
-    };
+    let (correct, diagnosis) = check_stored(&q, &given)?;
     // Guard against concurrent double answers.
     let updated = sqlx::query(
         "UPDATE session_questions SET user_answer = $1, correct = $2, answered_at = now()
@@ -347,38 +360,38 @@ const REVIEW_QUESTIONS_SQL: &str =
      FROM session_questions WHERE session_id = $1 ORDER BY idx";
 
 #[derive(sqlx::FromRow)]
-struct ReviewRow {
-    id: Uuid,
-    idx: i32,
-    kind: String,
-    input: Option<String>,
-    prompt: SqlJson<L10n>,
-    expression: String,
-    choices: Option<SqlJson<Vec<String>>>,
-    answer: String,
-    explanation: Option<SqlJson<L10n>>,
-    user_answer: Option<String>,
-    correct: Option<bool>,
-    lowest_terms: bool,
-    figure: Option<SqlJson<Value>>,
-    tolerance: Option<String>,
+pub(crate) struct ReviewRow {
+    pub(crate) id: Uuid,
+    pub(crate) idx: i32,
+    pub(crate) kind: String,
+    pub(crate) input: Option<String>,
+    pub(crate) prompt: SqlJson<L10n>,
+    pub(crate) expression: String,
+    pub(crate) choices: Option<SqlJson<Vec<String>>>,
+    pub(crate) answer: String,
+    pub(crate) explanation: Option<SqlJson<L10n>>,
+    pub(crate) user_answer: Option<String>,
+    pub(crate) correct: Option<bool>,
+    pub(crate) lowest_terms: bool,
+    pub(crate) figure: Option<SqlJson<Value>>,
+    pub(crate) tolerance: Option<String>,
 }
 
 #[derive(Serialize)]
 pub struct ReviewQuestionOut {
-    id: Uuid,
-    index: i32,
-    kind: String,
-    input: &'static str,
-    prompt: L10n,
-    expression: String,
-    choices: Option<Vec<String>>,
-    figure: Option<Figure>,
-    your_answer: Option<String>,
-    correct_answer: Option<String>,
-    correct: Option<bool>,
-    explanation: Option<L10n>,
-    diagnosis: Option<Diagnosis>,
+    pub(crate) id: Uuid,
+    pub(crate) index: i32,
+    pub(crate) kind: String,
+    pub(crate) input: &'static str,
+    pub(crate) prompt: L10n,
+    pub(crate) expression: String,
+    pub(crate) choices: Option<Vec<String>>,
+    pub(crate) figure: Option<Figure>,
+    pub(crate) your_answer: Option<String>,
+    pub(crate) correct_answer: Option<String>,
+    pub(crate) correct: Option<bool>,
+    pub(crate) explanation: Option<L10n>,
+    pub(crate) diagnosis: Option<Diagnosis>,
 }
 
 #[derive(Serialize)]
@@ -394,7 +407,7 @@ pub struct ReviewOut {
 
 /// One reviewed question. While the session is running, unanswered questions keep their
 /// answer and explanation hidden.
-fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> ReviewQuestionOut {
+pub(crate) fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> ReviewQuestionOut {
     let input = question_input(&r.kind, r.input.as_deref());
     let answered = r.user_answer.is_some();
     let correct = if answered {
@@ -558,7 +571,7 @@ pub async fn finish(
     .fetch_one(&mut *tx)
     .await?;
 
-    let progress_before = load_progress(&mut *tx, user.id).await?;
+    let progress_before = load_progress(&mut tx, user.id).await?;
     let prior_stars = progress_before.get(&skill_id).map(|p| p.stars).unwrap_or(0);
     let outcome = game::finish_outcome(answered, correct_count, total, prior_stars);
     let (stars, xp_gained) = (outcome.stars, outcome.xp);
@@ -596,7 +609,7 @@ pub async fn finish(
         .execute(&mut *tx)
         .await?;
 
-        let progress_after = load_progress(&mut *tx, user.id).await?;
+        let progress_after = load_progress(&mut tx, user.id).await?;
         let unlocked_after = cur.unlocked(&progress_after);
         unlocked_skill_ids = newly_unlocked(
             cur.skills.iter().map(|s| s.id),

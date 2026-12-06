@@ -4,7 +4,7 @@ use crate::{
     auth::CurrentUser,
     error::{AppError, AppResult},
     lessons::{self, LessonOut},
-    progress::{load_curriculum, load_progress, Curriculum, SkillProgress, SkillRow},
+    progress::{load_curriculum, load_progress, Curriculum, SkillRow, UserProgress},
     state::AppState,
 };
 use axum::{
@@ -12,7 +12,6 @@ use axum::{
     Json,
 };
 use serde::Serialize;
-use std::collections::HashMap;
 
 /// Marks a lesson as seen; the first time is kept.
 pub(crate) const LESSON_SEEN_SQL: &str = "INSERT INTO lesson_views (user_id, skill_id)
@@ -24,7 +23,7 @@ pub(crate) const LESSONS_SEEN_SQL: &str = "SELECT skill_id FROM lesson_views WHE
 /// Access rule shared by both endpoints: unknown or non-numeric id → 404, locked → 403.
 fn accessible_skill<'a>(
     cur: &'a Curriculum,
-    progress: &HashMap<i32, SkillProgress>,
+    progress: &UserProgress,
     raw_id: &str,
 ) -> AppResult<&'a SkillRow> {
     let skill_id: i32 = raw_id
@@ -54,7 +53,7 @@ pub async fn get_lesson(
     Path(skill_id): Path<String>,
 ) -> AppResult<Json<LessonOut>> {
     let cur = load_curriculum(&st.pool).await?;
-    let progress = load_progress(&st.pool, user.id).await?;
+    let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     let skill = accessible_skill(&cur, &progress, &skill_id)?;
     Ok(Json(lesson_for(skill)?))
 }
@@ -71,7 +70,7 @@ pub async fn mark_seen(
     Path(skill_id): Path<String>,
 ) -> AppResult<Json<SeenOut>> {
     let cur = load_curriculum(&st.pool).await?;
-    let progress = load_progress(&st.pool, user.id).await?;
+    let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     let skill = accessible_skill(&cur, &progress, &skill_id)?;
     sqlx::query(LESSON_SEEN_SQL)
         .bind(user.id)
@@ -87,9 +86,14 @@ pub async fn mark_seen(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{curriculum::WORLDS, l10n::L10n, progress::WorldRow};
+    use crate::{
+        curriculum::WORLDS,
+        l10n::L10n,
+        progress::{SkillProgress, WorldRow},
+    };
     use axum::{http::StatusCode, response::IntoResponse};
     use sqlx::types::Json as SqlJson;
+    use std::collections::HashMap;
 
     /// The real curriculum, with ids 1.. in order.
     fn curriculum() -> Curriculum {
@@ -129,7 +133,7 @@ mod tests {
     #[test]
     fn locked_lesson_is_403_unknown_is_404() {
         let cur = curriculum();
-        let none = HashMap::new();
+        let none = UserProgress::default();
         // A new user: only the first skill is open.
         assert_eq!(status(accessible_skill(&cur, &none, "1")), StatusCode::OK);
         assert_eq!(status(accessible_skill(&cur, &none, " 1 ")), StatusCode::OK);
@@ -149,15 +153,16 @@ mod tests {
             );
         }
         // One star on skill 1 is not enough; two stars open skill 2.
-        let prog = |stars| {
-            HashMap::from([(
+        let prog = |stars| UserProgress {
+            skills: HashMap::from([(
                 1,
                 SkillProgress {
                     stars,
                     best_score: 8,
                     best_time_ms: None,
                 },
-            )])
+            )]),
+            ..Default::default()
         };
         assert_eq!(
             status(accessible_skill(&cur, &prog(1), "2")),
@@ -167,6 +172,22 @@ mod tests {
         assert_eq!(status(accessible_skill(&cur, &p, "2")), StatusCode::OK);
         assert_eq!(
             status(accessible_skill(&cur, &p, "3")),
+            StatusCode::FORBIDDEN
+        );
+        // World 2 passed by exam: its lessons open (skills 6..=10), world 3 stays locked.
+        let ex = UserProgress {
+            exam_worlds: std::collections::HashSet::from([2]),
+            ..Default::default()
+        };
+        for id in ["6", "8", "10"] {
+            assert_eq!(
+                status(accessible_skill(&cur, &ex, id)),
+                StatusCode::OK,
+                "{id}"
+            );
+        }
+        assert_eq!(
+            status(accessible_skill(&cur, &ex, "11")),
             StatusCode::FORBIDDEN
         );
     }

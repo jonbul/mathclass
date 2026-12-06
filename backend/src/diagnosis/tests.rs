@@ -1773,7 +1773,12 @@ fn near(a: f64, b: f64, t: f64) -> bool {
 /// documented rounding (3.14·k to 1 dp, or the true π·k).
 fn is_pi_multiple(given: &str, g: Option<f64>, k: i64) -> bool {
     if let Some(m) = given.strip_suffix('π') {
-        return m.trim().parse::<i64>() == Ok(k);
+        let m = m.trim();
+        return if m.is_empty() {
+            k == 1
+        } else {
+            m.parse::<i64>() == Ok(k)
+        };
     }
     let Some(g) = g else { return false };
     let k = k as f64;
@@ -2569,5 +2574,125 @@ fn world_8_constructed_cases() {
         "forgot_dimension",
     ] {
         assert!(covered.contains(c), "no constructed case for {c}");
+    }
+}
+
+/// Cycle 11: in es/ca/gl the like-terms summary that follows a full stop starts with a capital
+/// ("... entre sí. Términos con x: ...").
+#[test]
+fn like_terms_sentences_start_with_capitals() {
+    let mut checked = 0;
+    for q in sessions("simplify_like_terms", 150) {
+        let tries: Vec<String> = match &q.choices {
+            Some(c) => c.clone(),
+            None => (-40..=40).map(|v| v.to_string()).collect(),
+        };
+        for given in tries {
+            if given == q.answer {
+                continue;
+            }
+            let Some(d) = diagnose(&view("simplify_like_terms", &q), &given) else {
+                continue;
+            };
+            for t in [&d.message.es, &d.message.ca, &d.message.gl] {
+                for (i, _) in t.match_indices(". ") {
+                    let next = t[i + 2..].chars().next().unwrap();
+                    assert!(!next.is_lowercase(), "lowercase after full stop: {t}");
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 100, "{checked}");
+    // The summary keeps its lowercase after a colon (brackets message).
+    let q = sessions("simplify_like_terms", 300)
+        .into_iter()
+        .find(|q| q.expression.contains('(') && q.choices.is_none());
+    if let Some(q) = q {
+        for v in -60..=60 {
+            if let Some(d) = diagnose(&view("simplify_like_terms", &q), &v.to_string()) {
+                if d.code == "ignored_brackets" {
+                    assert!(
+                        d.message.es.contains(": términos con x"),
+                        "{}",
+                        d.message.es
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Cycle 11: the Basque `radius_for_diameter` message says the radius was used (it used to
+/// claim "π × 7 is the radius").
+#[test]
+fn basque_radius_for_diameter_message_is_true() {
+    use crate::figure::Figure;
+    let fig = Figure::Circle {
+        r: 7,
+        highlight: None,
+        labels: crate::figure::labels([("r", "7 cm".to_string())]),
+    };
+    let prompt =
+        "Find the circumference of the circle. Use π ≈ 3.14 and round to 1 decimal place. (in cm)";
+    let tol = "0.1";
+    let d = diagnose(
+        &QuestionView {
+            skill_key: "area_circle_circumference",
+            expression: "C = ?",
+            prompt_en: prompt,
+            answer: "44",
+            input: Input::Decimal,
+            lowest_terms: false,
+            choices: None,
+            figure: Some(&fig),
+            tolerance: Some(tol),
+        },
+        "22",
+    )
+    .expect("diagnosis");
+    assert_eq!(d.code, "radius_for_diameter");
+    assert!(
+        !d.message.eu.contains("π × 7 erradioa da"),
+        "{}",
+        d.message.eu
+    );
+    assert!(
+        d.message
+            .eu
+            .starts_with("π × 7 egitean erradioa erabili duzu."),
+        "{}",
+        d.message.eu
+    );
+}
+
+/// Cycle 11: "in terms of π" diagnoses write `π`, never `1π` (r = 1: wrong answer `π` for
+/// C = 2π is the radius used instead of the diameter).
+#[test]
+fn pi_term_diagnosis_matches_plain_pi() {
+    use crate::figure::Figure;
+    let fig = Figure::Circle {
+        r: 1,
+        highlight: None,
+        labels: crate::figure::labels([("r", "1 cm".to_string())]),
+    };
+    let choices = vec!["2π".to_string(), "π".to_string(), "4π".to_string()];
+    let d = diagnose(
+        &QuestionView {
+            skill_key: "area_circle_circumference",
+            expression: "C = ?",
+            prompt_en: "What is the circumference of the circle in terms of π? (in cm)",
+            answer: "2π",
+            input: Input::Choice,
+            lowest_terms: false,
+            choices: Some(&choices),
+            figure: Some(&fig),
+            tolerance: None,
+        },
+        "π",
+    )
+    .expect("diagnosis for π");
+    for t in d.message.all() {
+        assert!(!t.contains(" 1π"), "{t}");
     }
 }

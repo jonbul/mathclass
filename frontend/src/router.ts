@@ -41,6 +41,13 @@ export const router = createRouter({
       meta: { auth: true },
       props: (r) => ({ skillId: Number(r.params.skillId) }),
     },
+    {
+      path: '/exam/:worldKey([a-z0-9_]+)',
+      name: 'exam',
+      component: () => import('@/views/ExamView.vue'),
+      meta: { auth: true },
+      props: (r) => ({ worldKey: String(r.params.worldKey) }),
+    },
     { path: '/badges', name: 'badges', component: () => import('@/views/BadgesView.vue'), meta: { auth: true } },
     {
       path: '/leaderboard',

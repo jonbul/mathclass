@@ -25,6 +25,10 @@ export type ErrorCode =
   | 'already_friends'
   | 'request_pending'
   | 'too_many_pending' // cycle 9: 20 pending outgoing friend requests (429)
+  | 'exam_not_needed' // cycle 11: exam passed / world already unlocked (409)
+  | 'exam_in_progress' // cycle 11: another exam is running (409, + exam_id, world_key)
+  | 'exam_expired' // cycle 11: answer after expires_at (409)
+  | 'exam_cooldown' // cycle 11: 24 h after a failed exam (429, + retry_at)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -73,7 +77,94 @@ export interface World {
   title: L10n
   description: L10n
   unlocked: boolean
+  /** The user passed this world's skip exam (cycle 11). Absent on older APIs. */
+  unlocked_by_exam?: boolean
+  /** Skip-exam status (cycle 11). Absent on older APIs = no exam card. */
+  exam?: ExamStatus | null
   skills: Skill[]
+}
+
+// ---- World skip exams (cycle 11) ----
+export type ExamReason =
+  | 'first_world'
+  | 'passed'
+  | 'already_unlocked'
+  | 'previous_world_locked'
+  | 'in_progress'
+  | 'other_exam_in_progress'
+  | 'cooldown'
+
+export interface ActiveExam {
+  exam_id: string
+  world_key: string
+  expires_at: string
+}
+
+export interface ExamStatus {
+  world_id: number
+  world_key: string
+  has_exam: boolean
+  available: boolean
+  /** Why it is not available (null when available); unknown future reasons are tolerated. */
+  reason: ExamReason | string | null
+  passed: boolean
+  passed_at: string | null
+  retry_at: string | null
+  active_exam: ActiveExam | null
+  total: number
+  time_limit_minutes: number
+  cooldown_hours: number
+}
+
+export interface ExamQuestion extends Question {
+  skill_id?: number
+}
+
+export interface ExamSession {
+  exam_id: string
+  world_id: number
+  world_key: string
+  total: number
+  started_at: string
+  expires_at: string
+  questions: ExamQuestion[]
+}
+
+export interface ExamFinishResult {
+  exam_id: string
+  world_id: number
+  world_key: string
+  correct_count: number
+  total: number
+  passed: boolean
+  expired: boolean
+  unlocked_skill_ids: number[]
+  retry_at: string | null
+  new_badges?: Badge[]
+  duration_ms?: number
+}
+
+export interface ExamReviewQuestion extends ReviewQuestion {
+  skill_id?: number
+  /** Not documented for the review; used when present to resume choice questions. */
+  kind?: 'numeric' | 'choice'
+  choices?: string[] | null
+  input?: InputType | null
+}
+
+export interface ExamReview {
+  exam_id: string
+  world_id: number
+  world_key: string
+  finished: boolean
+  passed: boolean | null
+  expired: boolean
+  total: number
+  answered: number
+  correct_count: number
+  started_at: string
+  expires_at: string
+  questions: ExamReviewQuestion[]
 }
 
 export interface Curriculum {

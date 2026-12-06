@@ -63,6 +63,15 @@ fn like_summary(ts: &[Term]) -> Option<L10n> {
     })
 }
 
+/// The text with its first letter upper-cased (for a summary that starts a sentence).
+fn sentence(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
+    }
+}
+
 /// `A·x` as written in a worked step: `2x`, `x`, `x/4`, `−3x`.
 fn ax(a: Ratio) -> String {
     if a.den == 1 {
@@ -264,6 +273,8 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
             };
             let Some(sum) = like_summary(&ts) else { return };
             let (se, ses, seu, sca, sgl) = (sum.en, sum.es, sum.eu, sum.ca, sum.gl);
+            // Sentence starts after a full stop: capitalised ("... entre sí. Términos con x: ...").
+            let (ces, cca, cgl) = (sentence(&ses), sentence(&sca), sentence(&sgl));
             let pick = |ts: &[Term], abs: bool| {
                 ts.iter()
                     .filter(|t| t.x == *ask_x)
@@ -292,10 +303,10 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
                         all,
                         l5!(
                             "Only like terms can be added: x terms with x terms and numbers with numbers. {se}.",
-                            "Solo se suman términos semejantes: los términos con x entre sí y los números entre sí. {ses}.",
+                            "Solo se suman términos semejantes: los términos con x entre sí y los números entre sí. {ces}.",
                             "Antzeko gaiak bakarrik batu daitezke: x duten gaiak elkarrekin, eta zenbakiak elkarrekin. {seu}.",
-                            "Només se sumen termes semblants: els termes amb x entre ells i els nombres entre ells. {sca}.",
-                            "Só se suman termos semellantes: os termos con x entre si e os números entre si. {sgl}.",
+                            "Només se sumen termes semblants: els termes amb x entre ells i els nombres entre ells. {cca}.",
+                            "Só se suman termos semellantes: os termos con x entre si e os números entre si. {cgl}.",
                         ),
                     ));
                 }
@@ -306,10 +317,10 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
                     v,
                     l5!(
                         "Watch the signs: a minus belongs to the term after it. {se}.",
-                        "Cuidado con los signos: el menos va con el término que le sigue. {ses}.",
+                        "Cuidado con los signos: el menos va con el término que le sigue. {ces}.",
                         "Kontuz zeinuekin: minus zeinua atzetik datorren gaiarena da. {seu}.",
-                        "Compte amb els signes: el menys va amb el terme que el segueix. {sca}.",
-                        "Coidado cos signos: o menos vai co termo que o segue. {sgl}.",
+                        "Compte amb els signes: el menys va amb el terme que el segueix. {cca}.",
+                        "Coidado cos signos: o menos vai co termo que o segue. {cgl}.",
                     ),
                 ));
             }
@@ -319,10 +330,10 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
                     eval::neg(correct),
                     l5!(
                         "The size is right, but the sign is wrong. {se}.",
-                        "El número está bien, pero el signo no. {ses}.",
+                        "El número está bien, pero el signo no. {ces}.",
                         "Zenbakia ondo dago, baina zeinua ez. {seu}.",
-                        "El nombre és correcte, però el signe no. {sca}.",
-                        "O número está ben, pero o signo non. {sgl}.",
+                        "El nombre és correcte, però el signe no. {cca}.",
+                        "O número está ben, pero o signo non. {cgl}.",
                     ),
                 ));
             }
@@ -345,6 +356,8 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
             };
             let lt = |a: Ratio, b: Ratio| algebra::lin_text(Lin { a, b });
             let (se, ses, seu, sca, sgl) = (sum.en, sum.es, sum.eu, sum.ca, sum.gl);
+            // Sentence starts after a full stop: capitalised ("... entre sí. Términos con x: ...").
+            let (ces, cca, cgl) = (sentence(&ses), sentence(&sca), sentence(&sgl));
             if ts.iter().any(|t| t.x) && ts.iter().any(|t| !t.x) {
                 if let Some(t) = eval::add(l.a, l.b).and_then(|s| lt(s, eval::int(0))) {
                     out.push(Cand::text(
@@ -352,10 +365,10 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
                         t,
                         l5!(
                             "Only like terms can be added: x terms with x terms and numbers with numbers. {se}.",
-                            "Solo se suman términos semejantes: los términos con x entre sí y los números entre sí. {ses}.",
+                            "Solo se suman términos semejantes: los términos con x entre sí y los números entre sí. {ces}.",
                             "Antzeko gaiak bakarrik batu daitezke: x duten gaiak elkarrekin, eta zenbakiak elkarrekin. {seu}.",
-                            "Només se sumen termes semblants: els termes amb x entre ells i els nombres entre ells. {sca}.",
-                            "Só se suman termos semellantes: os termos con x entre si e os números entre si. {sgl}.",
+                            "Només se sumen termes semblants: els termes amb x entre ells i els nombres entre ells. {cca}.",
+                            "Só se suman termos semellantes: os termos con x entre si e os números entre si. {cgl}.",
                         ),
                     ));
                 }
@@ -375,10 +388,10 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
                     t,
                     l5!(
                         "Watch the signs: a minus belongs to the term after it. {se}.",
-                        "Cuidado con los signos: el menos va con el término que le sigue. {ses}.",
+                        "Cuidado con los signos: el menos va con el término que le sigue. {ces}.",
                         "Kontuz zeinuekin: minus zeinua atzetik datorren gaiarena da. {seu}.",
-                        "Compte amb els signes: el menys va amb el terme que el segueix. {sca}.",
-                        "Coidado cos signos: o menos vai co termo que o segue. {sgl}.",
+                        "Compte amb els signes: el menys va amb el terme que el segueix. {cca}.",
+                        "Coidado cos signos: o menos vai co termo que o segue. {cgl}.",
                     ),
                 ));
             }
@@ -391,10 +404,10 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
                     t,
                     l5!(
                         "One sign is wrong. {se}.",
-                        "Hay un signo equivocado. {ses}.",
+                        "Hay un signo equivocado. {ces}.",
                         "Zeinu bat oker dago. {seu}.",
-                        "Hi ha un signe equivocat. {sca}.",
-                        "Hai un signo equivocado. {sgl}.",
+                        "Hi ha un signe equivocat. {cca}.",
+                        "Hai un signo equivocado. {cgl}.",
                     ),
                 ));
             }

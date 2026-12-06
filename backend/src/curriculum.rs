@@ -1116,6 +1116,7 @@ mod tests {
                         next
                     })
                     .collect(),
+                ..Default::default()
             })
             .collect();
         let none = HashSet::new();
@@ -1164,6 +1165,7 @@ mod tests {
                         next
                     })
                     .collect(),
+                ..Default::default()
             })
             .collect();
         let first_of = |wi: usize| worlds[wi].skill_ids[0];

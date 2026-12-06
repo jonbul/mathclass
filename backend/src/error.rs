@@ -42,6 +42,18 @@ pub enum AppError {
     /// 429 `rate_limited` with a specific message (e.g. too many pending suggestions).
     #[error("{0}")]
     TooManyRequests(String),
+    /// 409: the world is already unlocked (exam passed or every skill open).
+    #[error("{0}")]
+    ExamNotNeeded(String),
+    /// 409: another exam is running (extra fields `exam_id`, `world_key`).
+    #[error("an exam is already in progress")]
+    ExamInProgress { exam_id: String, world_key: String },
+    /// 409: the exam's 30 minutes are over.
+    #[error("this exam has expired")]
+    ExamExpired,
+    /// 429: a failed exam of this world is cooling down (extra field `retry_at`).
+    #[error("you can retry this exam at {retry_at}")]
+    ExamCooldown { retry_at: String },
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -76,6 +88,10 @@ impl AppError {
             Self::RequestPending => "request_pending",
             Self::TooManyPending(_) => "too_many_pending",
             Self::RateLimited | Self::TooManyRequests(_) => "rate_limited",
+            Self::ExamNotNeeded(_) => "exam_not_needed",
+            Self::ExamInProgress { .. } => "exam_in_progress",
+            Self::ExamExpired => "exam_expired",
+            Self::ExamCooldown { .. } => "exam_cooldown",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -91,10 +107,14 @@ impl AppError {
             Self::EmailTaken
             | Self::UsernameTaken
             | Self::AlreadyFriends
-            | Self::RequestPending => StatusCode::CONFLICT,
-            Self::RateLimited | Self::TooManyRequests(_) | Self::TooManyPending(_) => {
-                StatusCode::TOO_MANY_REQUESTS
-            }
+            | Self::RequestPending
+            | Self::ExamNotNeeded(_)
+            | Self::ExamInProgress { .. }
+            | Self::ExamExpired => StatusCode::CONFLICT,
+            Self::RateLimited
+            | Self::TooManyRequests(_)
+            | Self::TooManyPending(_)
+            | Self::ExamCooldown { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -113,7 +133,15 @@ impl IntoResponse for AppError {
         if let Self::Internal(e) = &self {
             tracing::error!(error = ?e, "internal error");
         }
-        let body = json!({ "error": self.code(), "message": self.to_string() });
+        let mut body = json!({ "error": self.code(), "message": self.to_string() });
+        match &self {
+            Self::ExamInProgress { exam_id, world_key } => {
+                body["exam_id"] = json!(exam_id);
+                body["world_key"] = json!(world_key);
+            }
+            Self::ExamCooldown { retry_at } => body["retry_at"] = json!(retry_at),
+            _ => {}
+        }
         (self.status(), Json(body)).into_response()
     }
 }
@@ -349,6 +377,43 @@ mod tests {
         assert!(is_json_content_type(&h("application/merge-patch+json")));
         assert!(!is_json_content_type(&h("text/plain")));
         assert!(!is_json_content_type(&axum::http::HeaderMap::new()));
+    }
+
+    #[tokio::test]
+    async fn exam_errors_carry_extra_fields() {
+        let res = AppError::ExamCooldown {
+            retry_at: "2026-12-07T10:00:00Z".into(),
+        }
+        .into_response();
+        assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+        let v = body_json(res).await;
+        assert_eq!(v["error"], "exam_cooldown");
+        assert_eq!(v["retry_at"], "2026-12-07T10:00:00Z");
+        assert!(v["message"]
+            .as_str()
+            .unwrap()
+            .contains("2026-12-07T10:00:00Z"));
+        let res = AppError::ExamInProgress {
+            exam_id: "abc".into(),
+            world_key: "geometry".into(),
+        }
+        .into_response();
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        let v = body_json(res).await;
+        assert_eq!(
+            (
+                v["error"].as_str(),
+                v["exam_id"].as_str(),
+                v["world_key"].as_str()
+            ),
+            (Some("exam_in_progress"), Some("abc"), Some("geometry"))
+        );
+        let v = body_json(AppError::ExamExpired.into_response()).await;
+        assert_eq!(v["error"], "exam_expired");
+        assert_eq!(v.as_object().unwrap().len(), 2);
+        let res = AppError::ExamNotNeeded("already unlocked".into()).into_response();
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        assert_eq!(body_json(res).await["error"], "exam_not_needed");
     }
 
     #[tokio::test]

@@ -5,6 +5,15 @@ use super::eval;
 use crate::answer::Ratio;
 
 /// Round a non-negative value to 1 decimal place (halves up).
+/// `k·π` as written in choices and explanations: `16π`, but `π` (never `1π`) for k = 1.
+pub fn pi_term(k: i64) -> String {
+    match k {
+        1 => "π".to_string(),
+        -1 => "\u{2212}π".to_string(),
+        k => format!("{k}π"),
+    }
+}
+
 pub fn round1(r: Ratio) -> Ratio {
     // floor((20·num + den) / (2·den)) / 10
     let k = (20 * r.num + r.den).div_euclid(2 * r.den);
