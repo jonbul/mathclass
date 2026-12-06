@@ -52,6 +52,8 @@ export interface Skill {
   best_score: number
   /** Fastest finished session with ≥1 star, in ms (server clock). Null/absent = no time yet. */
   best_time_ms?: number | null
+  /** The user has opened this skill's lesson (cycle 7). Absent on older APIs = treat as seen. */
+  lesson_seen?: boolean
 }
 
 export interface World {
@@ -88,12 +90,57 @@ export interface PracticeSession {
   questions: Question[]
 }
 
+/** Why a wrong answer is wrong (cycle 7): a typical-error code + a friendly message. */
+export interface Diagnosis {
+  code: string
+  message: L10n
+}
+
 export interface AnswerResult {
   correct: boolean
   correct_answer: string
   explanation: L10n | null
   answered: number
   correct_count: number
+  /** Wrong answers only; null/absent when no heuristic fits. */
+  diagnosis?: Diagnosis | null
+}
+
+// ---- Lessons (cycle 7) ----
+export interface LessonExampleStep {
+  text: L10n
+  expression: string | null
+}
+
+export interface Lesson {
+  skill_id: number
+  title: L10n
+  intro: L10n
+  steps: L10n[]
+  example: { prompt?: L10n | null; expression: string; steps: LessonExampleStep[]; answer: string }
+  tips: L10n[]
+  common_mistakes: L10n[]
+}
+
+/** One question of `GET /sessions/{id}/review`. */
+export interface ReviewQuestion {
+  id?: string
+  index?: number
+  prompt?: L10n | null
+  expression: string
+  your_answer: string | null
+  /** null for unanswered questions of an unfinished session. */
+  correct_answer: string | null
+  /** null = not answered. */
+  correct: boolean | null
+  explanation: L10n | null
+  diagnosis?: Diagnosis | null
+}
+
+export interface SessionReview {
+  session_id?: string
+  skill_id?: number
+  questions: ReviewQuestion[]
 }
 
 export interface FinishResult {
@@ -134,6 +181,8 @@ export interface AdminSuggestion extends Suggestion {
   username: string
   locale: Locale | string
 }
+
+export type SuggestionCounts = Record<SuggestionStatus, number>
 
 export type SuggestionFilter = SuggestionStatus | 'all'
 export type SuggestionReview = { status: 'accepted' | 'rejected'; reason?: string }

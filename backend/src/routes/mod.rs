@@ -6,6 +6,7 @@ mod claude;
 mod curriculum;
 mod health;
 mod leaderboard;
+mod lessons;
 mod me;
 mod sessions;
 mod suggestions;
@@ -33,6 +34,9 @@ pub fn router(state: AppState) -> Router {
         .route("/badges", get(badges::list))
         .route("/leaderboard", get(leaderboard::get_leaderboard))
         .route("/skills/{skill_id}/sessions", post(sessions::start))
+        .route("/skills/{skill_id}/lesson", get(lessons::get_lesson))
+        .route("/skills/{skill_id}/lesson/seen", post(lessons::mark_seen))
+        .route("/sessions/{session_id}/review", get(sessions::review))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))
         .route("/suggestions", post(suggestions::create))
@@ -142,6 +146,31 @@ mod tests {
         }
         // Wrong method on a suggestion route.
         let req = Request::delete("/api/suggestions/mine")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(send(req).await.0, StatusCode::METHOD_NOT_ALLOWED);
+    }
+
+    #[tokio::test]
+    async fn lesson_and_review_endpoints_require_auth() {
+        for (method, uri) in [
+            ("GET", "/api/skills/1/lesson"),
+            ("POST", "/api/skills/1/lesson/seen"),
+            (
+                "GET",
+                "/api/sessions/00000000-0000-0000-0000-000000000000/review",
+            ),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        let req = Request::post("/api/sessions/x/review")
             .body(Body::empty())
             .unwrap();
         assert_eq!(send(req).await.0, StatusCode::METHOD_NOT_ALLOWED);

@@ -7,7 +7,7 @@ import { useL10n } from '@/composables/useL10n'
 import type { Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
-import { scrollTargetSkillId, shouldMoveFocus, worldTheme } from '@/utils/worlds'
+import { playTargetSkillId, scrollTargetSkillId, shouldMoveFocus, worldTheme } from '@/utils/worlds'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
@@ -52,11 +52,8 @@ function scrollToNext() {
 
 const worlds = computed<World[]>(() => store.data?.worlds ?? [])
 
-/** The skill the learner should play next: first unlocked skill without stars. */
-const nextSkillId = computed(() => {
-  for (const w of worlds.value) for (const s of w.skills) if (s.unlocked && s.stars === 0) return s.id
-  return null
-})
+/** The skill the learner should play next (first without stars, else the one blocking progress). */
+const nextSkillId = computed(() => playTargetSkillId(worlds.value))
 
 const themes = computed(() => worlds.value.map((w, i) => worldTheme(w.key, i)))
 
@@ -176,6 +173,24 @@ function skillAria(s: Skill): string {
               >
                 <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>
                 <span v-if="s.id === nextSkillId" class="next-tag" aria-hidden="true">{{ t('learn.play') }}</span>
+              </RouterLink>
+              <RouterLink
+                v-if="s.unlocked"
+                :to="{ name: 'lesson', params: { skillId: s.id } }"
+                class="lesson-link"
+                :data-lesson-id="s.id"
+                :aria-label="t('lesson.openFor', { skill: l(s.title) })"
+                :title="t('lesson.open')"
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path
+                    d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
               </RouterLink>
               <button
                 v-else
@@ -476,6 +491,30 @@ function skillAria(s: Skill): string {
   white-space: nowrap;
   box-shadow: 0 2px 0 #c48f00;
   font-family: var(--font);
+}
+.lesson-link {
+  position: absolute;
+  top: -4px;
+  left: calc(50% + 26px);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: var(--w-dark);
+  border: 2px solid var(--w-soft);
+  box-shadow: 0 3px 0 var(--w-soft), 0 4px 10px rgba(29, 22, 64, 0.12);
+  text-decoration: none;
+  z-index: 2;
+  transition: transform 0.12s ease;
+}
+.lesson-link:hover {
+  transform: scale(1.08);
+  background: var(--w-soft);
+}
+.lesson-link:focus-visible {
+  box-shadow: var(--focus);
 }
 .node-locked {
   background: #e7e5ef;

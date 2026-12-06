@@ -7,6 +7,7 @@ use crate::{
 };
 use axum::{extract::State, Json};
 use serde::Serialize;
+use std::collections::HashSet;
 
 #[derive(Serialize)]
 pub struct SkillOut {
@@ -19,6 +20,7 @@ pub struct SkillOut {
     stars: i16,
     best_score: i32,
     best_time_ms: Option<i64>,
+    lesson_seen: bool,
 }
 
 #[derive(Serialize)]
@@ -44,6 +46,12 @@ pub async fn get_curriculum(
     let cur = load_curriculum(&st.pool).await?;
     let progress = load_progress(&st.pool, user.id).await?;
     let unlocked = cur.unlocked(&progress);
+    let seen: HashSet<i32> = sqlx::query_scalar::<_, i32>(super::lessons::LESSONS_SEEN_SQL)
+        .bind(user.id)
+        .fetch_all(&st.pool)
+        .await?
+        .into_iter()
+        .collect();
 
     let worlds = cur
         .worlds
@@ -65,6 +73,7 @@ pub async fn get_curriculum(
                         stars: p.stars,
                         best_score: p.best_score,
                         best_time_ms: p.best_time_ms,
+                        lesson_seen: seen.contains(&s.id),
                     }
                 })
                 .collect();

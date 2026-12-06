@@ -27,6 +27,7 @@ async function mountPractice(coarse: boolean) {
     history: createMemoryHistory(),
     routes: [
       { path: '/learn', component: Dummy },
+      { path: '/lesson/:skillId', name: 'lesson', component: { template: '<div />' } },
       { path: '/practice/:skillId(\\d+)', name: 'practice', component: PracticeView, props: (r) => ({ skillId: Number(r.params.skillId) }) },
     ],
   })

@@ -80,6 +80,7 @@ describe('LearnView with six worlds', () => {
       routes: [
         { path: '/learn', name: 'learn', component: LearnView },
         { path: '/practice/:skillId', name: 'practice', component: defineComponent({ template: '<div />' }) },
+        { path: '/lesson/:skillId', name: 'lesson', component: defineComponent({ template: '<div />' }) },
       ],
     })
     router.push('/learn')

@@ -50,6 +50,7 @@ function makeRouter() {
       { path: '/claude', component: ClaudeView },
       { path: '/change-password', component: Dummy },
       { path: '/login', component: Dummy },
+      { path: '/lesson/:skillId(\\d+)', name: 'lesson', component: { template: '<div class="lesson-stub" />' } },
       {
         path: '/practice/:skillId(\\d+)',
         name: 'practice',
@@ -462,17 +463,20 @@ describe('SuggestionsView', () => {
     wrapper.unmount()
   })
 
-  it.each<Locale>(['en', 'es', 'eu', 'ca', 'gl'])('429 rate_limited → "5 pending" notice instead of the form (%s)', async (loc) => {
+  it.each<Locale>(['en', 'es', 'eu', 'ca', 'gl'])('429 rate_limited → "5 pending" notice, typed text kept, list reloaded (%s)', async (loc) => {
     applyLocale(loc)
-    const { wrapper } = await mountAt('/suggestions', [
+    const { wrapper, calls } = await mountAt('/suggestions', [
       { path: '/suggestions/mine', body: [] },
       { method: 'POST', path: '/suggestions', status: 429, body: { error: 'rate_limited', message: 'x' } },
     ])
     await wrapper.find('textarea#sg-text').setValue('A perfectly fine idea')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.find('form').exists()).toBe(false)
     expect(wrapper.find('.notice').text()).toBe(i18n.global.t('suggestions.tooMany', { max: 5 }))
+    // Cycle-7 fix: the text survives and the submit is disabled; the list is fetched again.
+    expect((wrapper.find('textarea#sg-text').element as HTMLTextAreaElement).value).toBe('A perfectly fine idea')
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+    expect(calls.filter((c) => c.method === 'GET' && c.path === '/suggestions/mine')).toHaveLength(2)
     wrapper.unmount()
   })
 

@@ -34,6 +34,13 @@ export const router = createRouter({
       meta: { auth: true },
       props: (r) => ({ skillId: Number(r.params.skillId) }),
     },
+    {
+      path: '/lesson/:skillId(\\d+)',
+      name: 'lesson',
+      component: () => import('@/views/LessonView.vue'),
+      meta: { auth: true },
+      props: (r) => ({ skillId: Number(r.params.skillId) }),
+    },
     { path: '/badges', name: 'badges', component: () => import('@/views/BadgesView.vue'), meta: { auth: true } },
     {
       path: '/leaderboard',

@@ -1,0 +1,460 @@
+//! Mistake diagnosis: for a wrong answer, find the most likely typical error (forgot to carry,
+//! added the denominators, wrong sign, …) and explain it with the question's own numbers.
+//!
+//! How it works: the question is parsed back into a [`problem::Problem`]; per-skill heuristics
+//! produce *candidates* = (code, the value that mistake would give, message). The first
+//! candidate whose value equals the given answer wins. A candidate equal to the correct answer
+//! is never used, and nothing is said about a correct answer, so a diagnosis is only claimed
+//! when the wrong answer is exactly what that mistake produces.
+
+pub mod eval;
+mod fractions;
+mod integers;
+mod numbers;
+mod percent;
+pub mod problem;
+
+use crate::answer::{check_answer, Input, Ratio};
+use crate::l10n::L10n;
+use problem::{gcd, given_value, Ans, Problem};
+use serde::Serialize;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Diagnosis {
+    pub code: &'static str,
+    pub message: L10n,
+}
+
+/// What the heuristics need to know about a stored question.
+pub struct QuestionView<'a> {
+    pub skill_key: &'a str,
+    pub expression: &'a str,
+    /// English prompt (disambiguates e.g. "remainder" vs "quotient").
+    pub prompt_en: &'a str,
+    pub answer: &'a str,
+    pub input: Input,
+    pub lowest_terms: bool,
+    pub choices: Option<&'a [String]>,
+}
+
+/// The value a mistake would produce.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Val {
+    Num(Ratio),
+    Text(String),
+}
+
+pub(crate) struct Cand {
+    pub code: &'static str,
+    pub val: Val,
+    pub msg: L10n,
+}
+
+impl Cand {
+    pub fn int(code: &'static str, v: i64, msg: L10n) -> Self {
+        Self {
+            code,
+            val: Val::Num(eval::int(v)),
+            msg,
+        }
+    }
+    pub fn num(code: &'static str, v: Ratio, msg: L10n) -> Self {
+        Self {
+            code,
+            val: Val::Num(v),
+            msg,
+        }
+    }
+    pub fn text(code: &'static str, v: impl Into<String>, msg: L10n) -> Self {
+        Self {
+            code,
+            val: Val::Text(v.into()),
+            msg,
+        }
+    }
+}
+
+/// The answer as given, ready to compare.
+pub(crate) struct Given {
+    pub value: Option<Ratio>,
+    pub text: String,
+    pub raw: String,
+}
+
+impl Given {
+    fn new(s: &str) -> Self {
+        Self {
+            value: given_value(s),
+            text: s.trim().to_lowercase(),
+            raw: s.trim().to_string(),
+        }
+    }
+
+    fn matches(&self, v: &Val) -> bool {
+        match v {
+            Val::Num(r) => self.value == Some(*r),
+            Val::Text(t) => self.text == t.trim().to_lowercase(),
+        }
+    }
+
+    /// Whole-number value, if the answer is one.
+    pub fn int(&self) -> Option<i64> {
+        self.value
+            .filter(|r| r.den == 1)
+            .and_then(|r| i64::try_from(r.num).ok())
+    }
+}
+
+/// Five-language message from format strings (variables captured by name).
+macro_rules! l5 {
+    ($en:literal, $es:literal, $eu:literal, $ca:literal, $gl:literal $(,)?) => {
+        $crate::l10n::L10n::new(
+            format!($en),
+            format!($es),
+            format!($eu),
+            format!($ca),
+            format!($gl),
+        )
+    };
+}
+pub(crate) use l5;
+
+/// Concatenate two messages language by language.
+pub(crate) fn join(a: &L10n, b: &L10n) -> L10n {
+    L10n::new(
+        format!("{}{}", a.en, b.en),
+        format!("{}{}", a.es, b.es),
+        format!("{}{}", a.eu, b.eu),
+        format!("{}{}", a.ca, b.ca),
+        format!("{}{}", a.gl, b.gl),
+    )
+}
+
+/// Integer for display, real minus sign (−5).
+pub(crate) fn n(v: i64) -> String {
+    if v < 0 {
+        format!("\u{2212}{}", -v)
+    } else {
+        v.to_string()
+    }
+}
+
+/// Second operand: negatives in brackets, "(−5)".
+pub(crate) fn par(v: i64) -> String {
+    if v < 0 {
+        format!("({})", n(v))
+    } else {
+        v.to_string()
+    }
+}
+
+/// Ratio for display: whole number or `a/b`, real minus sign.
+pub(crate) fn rs(r: Ratio) -> String {
+    let s = if r.den == 1 {
+        r.num.abs().to_string()
+    } else {
+        format!("{}/{}", r.num.abs(), r.den)
+    };
+    if r.num < 0 {
+        format!("\u{2212}{s}")
+    } else {
+        s
+    }
+}
+
+/// Ratio for display as a decimal when it terminates (0.75), else as [`rs`].
+pub(crate) fn ds(r: Ratio) -> String {
+    match problem::decimal(r) {
+        Some(d) => d.replace('-', "\u{2212}"),
+        None => rs(r),
+    }
+}
+
+/// Catalan "de" before a number: "d’1", "d’11", otherwise "de 8".
+pub(crate) fn cde(v: i64) -> String {
+    if v == 1 || v == 11 {
+        format!("d’{v}")
+    } else {
+        format!("de {}", n(v))
+    }
+}
+
+/// Localized percentage: 25% (en), 25 % (es, ca, gl), % 25 (eu).
+pub(crate) fn pct(p: i64) -> L10n {
+    L10n::new(
+        format!("{p}%"),
+        format!("{p} %"),
+        format!("% {p}"),
+        format!("{p} %"),
+        format!("{p} %"),
+    )
+}
+
+/// "You added" etc. for the wrong-operation message.
+#[derive(Clone, Copy)]
+pub(crate) enum Op {
+    Add,
+    Sub,
+    Mul,
+}
+
+pub(crate) fn wrong_op(did: Op, wrong: &str, sign: &str, right: &str) -> L10n {
+    let d = match did {
+        Op::Add => [
+            "You added",
+            "Has sumado",
+            "Batu egin duzu",
+            "Has sumat",
+            "Sumaches",
+        ],
+        Op::Sub => [
+            "You subtracted",
+            "Has restado",
+            "Kendu egin duzu",
+            "Has restat",
+            "Restaches",
+        ],
+        Op::Mul => [
+            "You multiplied",
+            "Has multiplicado",
+            "Biderkatu egin duzu",
+            "Has multiplicat",
+            "Multiplicaches",
+        ],
+    };
+    let (en, es, eu, ca, gl) = (d[0], d[1], d[2], d[3], d[4]);
+    l5!(
+        "{en} ({wrong}), but the sign is {sign}: {right}.",
+        "{es} ({wrong}), pero el signo es {sign}: {right}.",
+        "{eu} ({wrong}), baina ikurra {sign} da: {right}.",
+        "{ca} ({wrong}), però el signe és {sign}: {right}.",
+        "{gl} ({wrong}), pero o signo é {sign}: {right}.",
+    )
+}
+
+pub(crate) fn off_by_one(chain: &str) -> L10n {
+    l5!(
+        "Almost! You are 1 away. Count again carefully: {chain}.",
+        "¡Casi! Hay 1 de diferencia. Vuelve a contar con cuidado: {chain}.",
+        "Ia-ia! 1eko aldea dago. Zenbatu berriro, arretaz: {chain}.",
+        "Gairebé! Hi ha 1 de diferència. Torna a comptar amb compte: {chain}.",
+        "Case! Hai 1 de diferenza. Volve contar con coidado: {chain}.",
+    )
+}
+
+pub(crate) fn off_by_ten(g: &str, chain: &str) -> L10n {
+    l5!(
+        "Look at the tens again: {g} is 10 away from the answer. {chain}.",
+        "Revisa las decenas: {g} está a 10 del resultado. {chain}.",
+        "Begiratu berriro hamarrekoei: {g} eta emaitzaren artean 10eko aldea dago. {chain}.",
+        "Revisa les desenes: {g} és a 10 del resultat. {chain}.",
+        "Revisa as decenas: {g} está a 10 do resultado. {chain}.",
+    )
+}
+
+pub(crate) fn transposed(a: &str, g: &str) -> L10n {
+    l5!(
+        "The digits are right but in the wrong order: it is {a}, not {g}. Check which digit goes in each place.",
+        "Las cifras están bien, pero en otro orden: es {a}, no {g}. Revisa qué cifra va en cada lugar.",
+        "Zifrak zuzenak dira, baina beste ordena batean: {a} da, ez {g}. Begiratu zifra bakoitza zein tokitan doan.",
+        "Les xifres són bones, però en un altre ordre: és {a}, no {g}. Revisa quina xifra va a cada lloc.",
+        "As cifras están ben, pero noutra orde: é {a}, non {g}. Revisa que cifra vai en cada lugar.",
+    )
+}
+
+pub(crate) fn decimal_place(chain: &str) -> L10n {
+    l5!(
+        "The digits are right, but the decimal point is in the wrong place. {chain}.",
+        "Las cifras están bien, pero la coma decimal está en otro lugar. {chain}.",
+        "Zifrak zuzenak dira, baina koma hamartarra beste toki batean dago. {chain}.",
+        "Les xifres són bones, però la coma decimal és en un altre lloc. {chain}.",
+        "As cifras están ben, pero a coma decimal está noutro lugar. {chain}.",
+    )
+}
+
+pub(crate) fn inverted(chain: &str) -> L10n {
+    l5!(
+        "Numerator and denominator are swapped: {chain}.",
+        "Has cambiado el numerador y el denominador: {chain}.",
+        "Zenbakitzailea eta izendatzailea trukatu dituzu: {chain}.",
+        "Has canviat el numerador i el denominador: {chain}.",
+        "Cambiaches o numerador e o denominador: {chain}.",
+    )
+}
+
+/// Digits of `v` reversed (only for numbers with at least two digits).
+pub(crate) fn reversed(v: i64) -> Option<i64> {
+    if v < 10 || v % 10 == 0 {
+        return None;
+    }
+    v.to_string().chars().rev().collect::<String>().parse().ok()
+}
+
+/// Generic integer slips: off by one, off by ten, swapped digits.
+pub(crate) fn slips(out: &mut Vec<Cand>, ans: i64, chain: &str) {
+    for d in [1, -1] {
+        out.push(Cand::int("off_by_one", ans + d, off_by_one(chain)));
+    }
+    if ans.abs() >= 10 {
+        for d in [10, -10] {
+            out.push(Cand::int(
+                "off_by_ten",
+                ans + d,
+                off_by_ten(&n(ans + d), chain),
+            ));
+        }
+    }
+    if let Some(r) = reversed(ans) {
+        out.push(Cand::int(
+            "digit_transposition",
+            r,
+            transposed(&n(ans), &n(r)),
+        ));
+    }
+}
+
+/// The "right value, not in lowest terms" message (the separate lowest-terms rule).
+fn not_lowest(given: &Given, answer: &str) -> L10n {
+    let g = given.raw.replace('-', "\u{2212}");
+    let a = answer.replace('-', "\u{2212}");
+    if given.raw.contains(['.', ',']) {
+        return l5!(
+            "{g} has the right value, but the question asks for a fraction in lowest terms: {a}.",
+            "{g} tiene el valor correcto, pero se pide una fracción irreducible: {a}.",
+            "{g} balio zuzena da, baina zatiki laburtezin bat eskatzen da: {a}.",
+            "{g} té el valor correcte, però es demana una fracció irreductible: {a}.",
+            "{g} ten o valor correcto, pero pídese unha fracción irredutible: {a}.",
+        );
+    }
+    let parts: Vec<i64> = given
+        .raw
+        .replace('\u{2212}', "-")
+        .split(['/', ':'])
+        .filter_map(|p| p.trim().trim_start_matches(['-', '+']).parse().ok())
+        .collect();
+    match parts.as_slice() {
+        [x, y] if gcd(*x, *y) > 1 => {
+            let f = gcd(*x, *y);
+            l5!(
+                "{g} has the right value, but it can still be simplified: {x} and {y} can both be divided by {f}. Keep going until no number divides both: {a}.",
+                "{g} tiene el valor correcto, pero todavía se puede simplificar: {x} y {y} se pueden dividir entre {f}. Sigue hasta que ningún número divida a los dos: {a}.",
+                "{g} balio zuzena da, baina oraindik sinplifika daiteke: {x} eta {y} zenbakiek zatitzaile komun bat dute oraindik, {f}. Jarraitu, zatitzaile komunik geratzen ez den arte: {a}.",
+                "{g} té el valor correcte, però encara es pot simplificar: {x} i {y} es poden dividir entre {f}. Continua fins que cap nombre no els divideixi tots dos: {a}.",
+                "{g} ten o valor correcto, pero aínda se pode simplificar: {x} e {y} pódense dividir entre {f}. Continúa ata que ningún número divida os dous: {a}.",
+            )
+        }
+        _ => l5!(
+            "{g} has the right value, but it is not in lowest terms: {a}.",
+            "{g} tiene el valor correcto, pero no es irreducible: {a}.",
+            "{g} balio zuzena da, baina ez da laburtezina: {a}.",
+            "{g} té el valor correcte, però no és irreductible: {a}.",
+            "{g} ten o valor correcto, pero non é irredutible: {a}.",
+        ),
+    }
+}
+
+/// Candidates for a problem, most specific first.
+fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
+    let mut out = Vec::new();
+    numbers::candidates(skill_key, p, given, &mut out);
+    fractions::candidates(p, given, &mut out);
+    percent::candidates(p, given, &mut out);
+    integers::candidates(p, given, &mut out);
+    out
+}
+
+/// Diagnose a wrong answer. `None` when the answer is correct, malformed, or no heuristic fits.
+pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
+    if check_answer(q.input, q.lowest_terms, q.answer, given, q.choices) != Ok(false) {
+        return None;
+    }
+    let problem = problem::parse(q.skill_key, q.expression, q.prompt_en)?;
+    let correct = problem.answer()?;
+    // Only trust the parse if it reproduces the stored answer.
+    let stored_ok = match &correct {
+        Ans::Text(t) => t.trim().eq_ignore_ascii_case(q.answer.trim()),
+        _ => correct.value().is_some() && correct.value() == given_value(q.answer),
+    };
+    if !stored_ok {
+        return None;
+    }
+    let g = Given::new(given);
+    if q.lowest_terms && g.value.is_some() && g.value == correct.value() {
+        return Some(Diagnosis {
+            code: "not_lowest_terms",
+            message: not_lowest(&g, q.answer),
+        });
+    }
+    let correct_val = match &correct {
+        Ans::Text(t) => Val::Text(t.clone()),
+        other => Val::Num(other.value()?),
+    };
+    candidates(q.skill_key, &problem, &g)
+        .into_iter()
+        .find(|c| c.val != correct_val && g.matches(&c.val))
+        .map(|c| Diagnosis {
+            code: c.code,
+            message: c.msg,
+        })
+}
+
+/// Every diagnosis code the heuristics can produce (documented in docs/API.md).
+#[cfg_attr(not(test), allow(dead_code))]
+pub const CODES: &[&str] = &[
+    "off_by_one",
+    "off_by_ten",
+    "wrong_direction",
+    "counted_by_ones",
+    "skipped_step",
+    "sign_reversed",
+    "biggest_smallest_swapped",
+    "ignored_sign",
+    "place_confused",
+    "whole_number_not_digit",
+    "wrong_operation",
+    "forgot_carry",
+    "carry_written",
+    "smaller_from_larger",
+    "forgot_borrow",
+    "digit_transposition",
+    "times_off_by_one",
+    "partial_product",
+    "remainder_quotient_swapped",
+    "remainder_too_big",
+    "fraction_inverted",
+    "shaded_unshaded_swapped",
+    "part_over_part",
+    "added_instead_of_multiplying",
+    "divided_one_term",
+    "not_lowest_terms",
+    "compared_numerators_only",
+    "bigger_denominator_bigger",
+    "added_numerators_and_denominators",
+    "no_common_denominator",
+    "fraction_bar_as_point",
+    "decimal_place",
+    "wrong_power_of_ten",
+    "percent_as_number",
+    "complement",
+    "only_the_change",
+    "wrong_base",
+    "ratio_reversed",
+    "divided_wrong_way",
+    "wrong_sign",
+    "subtracting_negative",
+    "left_to_right",
+    "ignored_brackets",
+    "multiplied_base_exponent",
+    "power_zero_or_one",
+    "exponent_off_by_one",
+    "halved_instead_of_root",
+];
+
+/// Parse helper for answers like "4 < √20 < 5": the lower bound.
+pub(crate) fn between_low(text: &str) -> Option<i64> {
+    let (lo, _) = text.split_once('<')?;
+    lo.trim().parse().ok()
+}
+
+#[cfg(test)]
+mod tests;

@@ -20,6 +20,7 @@ function makeRouter() {
       { path: '/profile', name: 'profile', component: Dummy },
       { path: '/login', name: 'login', component: Dummy },
       { path: '/change-password', name: 'change-password', component: ChangePasswordView },
+      { path: '/lesson/:skillId(\\d+)', name: 'lesson', component: { template: '<div class="lesson-stub" />' } },
       {
         path: '/practice/:skillId(\\d+)',
         name: 'practice',

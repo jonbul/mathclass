@@ -10,8 +10,14 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   with a short stable message naming the field, via `serde_path_to_error`).
 - `src/auth.rs` – argon2 passwords, session tokens (sha256-hashed in DB, 30 days), cookie, extractors
   (`AnyUser`, `CurrentUser` = blocks `must_change_password`, `AdminUser`), client IP, rate limiter.
-- `src/routes/` – one file per area (auth, me, curriculum, sessions, badges, leaderboard, suggestions,
-  claude, health).
+- `src/routes/` – one file per area (auth, me, curriculum, sessions (incl. review), lessons, badges,
+  leaderboard, suggestions, claude, health).
+- `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world6.rs`; tests
+  check every example with the answer checker and every step's arithmetic with the exact evaluator.
+- `src/diagnosis/` – wrong-answer diagnosis: `eval.rs` (exact evaluator of the practice notation),
+  `problem.rs` (parses a stored question back into a problem + solves it), per-world candidate
+  heuristics in `numbers.rs` / `fractions.rs` / `percent.rs` / `integers.rs`; `CODES` lists every
+  code. Computed on the fly (no DB column), so old answers get a diagnosis in the review too.
 - `src/curriculum.rs` – worlds/skills content (en/es/eu/ca/gl) + idempotent upsert-by-key seeding.
 - `src/generators.rs` – question generator per skill key (difficulty ramps within a session),
   shared helpers; worlds 4–6 live in `src/generators/world{4,5,6}.rs`.
@@ -34,10 +40,11 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `users.show_on_leaderboard`, `user_badges` and `xp_events` (one row per finished session, unique
   `session_id`, backfilled at startup from `practice_sessions`); `0004` adds
   `skill_progress.best_time_ms` (backfilled at startup, only ever lowered → idempotent) and
-  `suggestions`.
+  `suggestions`; `0005` adds `lesson_views` (user_id, skill_id, seen_at; PK on both ids).
 
 ## Adding content
-Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys) and add a generator to the
+Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`
+(tests fail until every skill has one) and add a generator to the
 `gen_table!` in `generators.rs`. A unit test fails if a skill has no generator. Never rename keys.
 
 ## Tests (no local Rust needed)

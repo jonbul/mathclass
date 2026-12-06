@@ -33,17 +33,32 @@ export function worldTheme(key: string, index: number): WorldTheme {
 type SkillLike = { id: number; unlocked: boolean; stars: number }
 
 /**
- * Skill the map scrolls to on load: the first unlocked skill with 0 stars (curriculum order,
- * across worlds); when every unlocked skill has stars, the last unlocked one. Null without skills.
+ * The skill the "Play" marker points at: the first unlocked skill with 0 stars (curriculum order,
+ * across worlds). When every unlocked skill has stars, the one blocking progress: the first
+ * unlocked skill with fewer than 2 stars whose next skill is still locked. Null when neither
+ * exists (everything unlocked is done, or nothing is unlocked).
+ */
+export function playTargetSkillId(worlds: { skills: SkillLike[] }[]): number | null {
+  const flat = worlds.flatMap((w) => w.skills)
+  const fresh = flat.find((s) => s.unlocked && s.stars === 0)
+  if (fresh) return fresh.id
+  for (let i = 0; i < flat.length; i++) {
+    const s = flat[i]
+    const next = flat[i + 1]
+    if (s.unlocked && s.stars < UNLOCK_STARS && next && !next.unlocked) return s.id
+  }
+  return null
+}
+
+/**
+ * Skill the map scrolls to on load: the "Play" target (see playTargetSkillId); without one, the
+ * last unlocked skill. Null without unlocked skills.
  */
 export function scrollTargetSkillId(worlds: { skills: SkillLike[] }[]): number | null {
+  const target = playTargetSkillId(worlds)
+  if (target != null) return target
   let lastUnlocked: number | null = null
-  for (const w of worlds)
-    for (const s of w.skills) {
-      if (!s.unlocked) continue
-      if (s.stars === 0) return s.id
-      lastUnlocked = s.id
-    }
+  for (const w of worlds) for (const s of w.skills) if (s.unlocked) lastUnlocked = s.id
   return lastUnlocked
 }
 

@@ -65,8 +65,12 @@ async function submit() {
     touched.value = false
     sent.value = true
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'rate_limited') rateLimited.value = true
-    else sendError.value = e
+    if (e instanceof ApiError && e.code === 'rate_limited') {
+      // Keep what the user typed (they may copy it or send it later) and refresh the list: the
+      // pending suggestions that caused the limit may have been sent from another device.
+      rateLimited.value = true
+      load()
+    } else sendError.value = e
   } finally {
     sending.value = false
   }
@@ -82,7 +86,7 @@ async function submit() {
 
     <section class="card" aria-labelledby="sg-form-label">
       <p v-if="atLimit" class="notice" role="status">{{ t('suggestions.tooMany', { max: SUGGESTION_MAX_PENDING }) }}</p>
-      <form v-else class="form" novalidate @submit.prevent="submit">
+      <form v-if="!atLimit || text.length > 0" class="form" novalidate @submit.prevent="submit">
         <div class="field">
           <label id="sg-form-label" for="sg-text">{{ t('suggestions.label') }}</label>
           <textarea
@@ -112,7 +116,7 @@ async function submit() {
           <p v-if="pending > 0" class="muted small">
             {{ t('suggestions.pendingCount', { n: pending, max: SUGGESTION_MAX_PENDING }) }}
           </p>
-          <button type="submit" class="btn" :disabled="sending">
+          <button type="submit" class="btn" :disabled="sending || atLimit">
             {{ sending ? t('suggestions.sending') : t('suggestions.submit') }}
           </button>
         </div>

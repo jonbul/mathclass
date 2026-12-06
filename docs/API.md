@@ -59,11 +59,15 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
 {"worlds": [{"id": 1, "key": "numbers", "order": 1, "title": L10n, "description": L10n,
   "unlocked": true,
   "skills": [{"id": 1, "key": "count_to_20", "order": 1, "title": L10n, "description": L10n,
-              "unlocked": true, "stars": 0, "best_score": 0, "best_time_ms": 83500}]}]}
+              "unlocked": true, "stars": 0, "best_score": 0, "best_time_ms": 83500,
+              "lesson_seen": false}]}]}
 ```
 `best_time_ms` (since cycle 6): the user's fastest finished session on that skill that earned
 **≥1 star** (score ≥60%), in milliseconds (server clock, `finished_at − started_at`); `null` when
 there is none yet. Sessions finished before cycle 6 were backfilled.
+`lesson_seen` (since cycle 7): per user; `true` once the user has called
+`POST /api/skills/{id}/lesson/seen` for that skill (never goes back to `false`). The SPA opens the
+lesson automatically before the first practice of a skill while it is `false`.
 
 Unlock rules (since cycle 6 — 2 stars = ≥80%):
 - the first skill of world 1 is always unlocked;
@@ -74,6 +78,39 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%):
   session) stays unlocked even if the rule above would lock it. Grandfathering does not unlock
   further skills by itself: the skill after it still needs ≥2 stars on it.
 - a world's `unlocked` = its first skill is unlocked.
+
+## Lessons (since cycle 7)
+Every skill has a hand-written lesson (all five languages).
+
+- `GET /api/skills/{skill_id}/lesson` (auth) → `Lesson`. Allowed for **unlocked** skills only:
+  a locked skill → 403 `forbidden`; unknown or non-numeric id → 404 `not_found`.
+- `POST /api/skills/{skill_id}/lesson/seen` (auth, no body) → `{"skill_id": 5, "lesson_seen": true}`.
+  Idempotent (calling it again keeps the first time). Same access rules as the GET (locked → 403,
+  unknown → 404).
+
+`Lesson`:
+```json
+{"skill_id": 8,
+ "title": L10n,
+ "intro": L10n,
+ "steps": [L10n],
+ "example": {"prompt": L10n,
+             "expression": "47 + 38 = ?",
+             "steps": [{"text": L10n, "expression": "7 + 8 = 15" | null}],
+             "answer": "85"},
+ "tips": [L10n],
+ "common_mistakes": [L10n]}
+```
+- `title` = the skill title (same as in the curriculum). `intro`: one or two short sentences.
+- `steps`: the method, in order (2–5 items; the UI numbers them).
+- `example`: one fully worked example. `prompt` is the question as it would be asked in practice
+  (same wording style as session prompts); `expression` uses exactly the practice notation (see
+  "Expression notation" below: fractions `3/4`, powers `2^3`, `√49`, U+2212 minus `−5`, `25%`,
+  ratios `12:8`, `220 €`, shaded bars `■■□`, stars `★`). `steps` are meant to be revealed one by
+  one; each has a `text` and an optional `expression` (a line of maths in the same notation, or
+  `null`). `answer` is written like `correct_answer` (ASCII: `85`, `2/3`, `0.75`, `3:2`, `-5`, or a
+  choice text such as `<` or `4 < √20 < 5`).
+- `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 
 ## Practice sessions
 - `POST /api/skills/{skill_id}/sessions` (auth, skill must be unlocked else 403 `forbidden`) →
@@ -93,7 +130,8 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%):
   `80 € → 60 €`). Choices may contain the same notation (`3/8`, `−5`,
   `4 < √20 < 5`).
 - `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
-  `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "answered": 3, "correct_count": 2}`
+  `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "diagnosis": Diagnosis | null,
+   "answered": 3, "correct_count": 2}`
   Answer is a string: integers, decimals (`.` or `,`), fractions `a/b` (compared by value),
   negatives (`-5` or `−5`), ratios `a:b` (positive whole numbers, compared in lowest terms, so
   `6:4` equals `3:2`). Per `input`:
@@ -106,6 +144,64 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%):
   wrong for "simplify 12:8", and a decimal is wrong where a fraction in lowest terms is asked.
   Whole numbers count as reduced. `correct_answer` uses ASCII (`-5`, `2/3`, `0.75`, `3:2`).
   Each question can be answered once (second time → 400 `validation_error`).
+
+  `diagnosis` (since cycle 7; the field is always present): for a **wrong** answer, the most
+  likely mistake, found by per-skill heuristics that compare the answer with typical errors;
+  `null` when the answer is correct or no heuristic fits (the normal `explanation` still applies).
+  `Diagnosis = {"code": "forgot_carry", "message": L10n}`. `message` says why the answer is wrong
+  and how to fix it, with the question's own numbers (e.g. for `47 + 38` answered `75`: "7 + 8 =
+  15: write 5 and carry 1 ten. 4 + 3 + 1 = 8 tens, so 47 + 38 = 85, not 75."). It uses the same
+  notation as expressions. Codes (open set — clients must tolerate new ones; show `message`):
+
+  | code | mistake |
+  |------|---------|
+  | `off_by_one` | one more / one less than the answer (counting slip) |
+  | `off_by_ten` | ten more / ten less (tens miscounted) |
+  | `wrong_direction` | the number before instead of after (or the other way round), or a sequence continued the wrong way |
+  | `counted_by_ones` | sequence continued in steps of 1 instead of its real step |
+  | `skipped_step` | sequence: one step too far / too short |
+  | `sign_reversed` | `<` and `>` swapped |
+  | `biggest_smallest_swapped` | picked the smallest number when the biggest was asked (or vice versa) |
+  | `ignored_sign` | the sign of a negative number was ignored (comparing −8 > −3, or −7 + 3 worked as 7 + 3) |
+  | `place_confused` | the wrong place's digit (tens ↔ ones ↔ hundreds) |
+  | `whole_number_not_digit` | the whole number instead of one digit |
+  | `wrong_operation` | used the opposite operation (+ ↔ −, × ↔ ÷, × ↔ +) |
+  | `forgot_carry` | carry not added (47 + 38 → 75; 47 × 3 → 121) |
+  | `carry_written` | ones sum written in full (47 + 38 → 715) |
+  | `smaller_from_larger` | subtracted the smaller digit from the larger (52 − 27 → 35) |
+  | `forgot_borrow` | borrowed for the ones but the tens did not go down |
+  | `digit_transposition` | right digits, swapped order (85 → 58) |
+  | `times_off_by_one` | one group too many / too few (7 × 6 answered 49) |
+  | `partial_product` | only part of the number multiplied / place value lost (43 × 3 → 21) |
+  | `remainder_quotient_swapped` | gave the quotient when the remainder was asked, or vice versa |
+  | `remainder_too_big` | remainder ≥ divisor |
+  | `fraction_inverted` | numerator and denominator swapped |
+  | `shaded_unshaded_swapped` | counted the unshaded parts instead of the shaded ones (or vice versa) |
+  | `part_over_part` | shaded parts over unshaded parts instead of over all parts |
+  | `added_instead_of_multiplying` | equivalent fractions / ratios / proportions done by adding the difference |
+  | `divided_one_term` | only the numerator or only the denominator changed |
+  | `not_lowest_terms` | value right but not fully simplified (the separate lowest-terms rule) |
+  | `compared_numerators_only` | fractions compared by numerators, ignoring different denominators |
+  | `bigger_denominator_bigger` | same numerator: thought a bigger denominator means a bigger fraction |
+  | `added_numerators_and_denominators` | 1/2 + 1/3 → 2/5 |
+  | `no_common_denominator` | numerators added/subtracted over one of the original denominators |
+  | `fraction_bar_as_point` | 3/4 written as 3.4 |
+  | `decimal_place` | right digits, decimal point in the wrong place (× or ÷ 10) |
+  | `wrong_power_of_ten` | 0.25 → 25/10 (wrong denominator 10/100/1000) |
+  | `percent_as_number` | the percentage used as a plain number (25% of 80 → 80 − 25) |
+  | `complement` | the other part (100% − p%) instead of p% |
+  | `only_the_change` | gave the discount/increase instead of the final price |
+  | `wrong_base` | percentage change computed on the new price instead of the original |
+  | `ratio_reversed` | a:b written as b:a |
+  | `divided_wrong_way` | rule of three upside down (total × a ÷ b) |
+  | `wrong_sign` | right size, wrong sign (sign rules) |
+  | `subtracting_negative` | a − (−b) treated as a − b |
+  | `left_to_right` | worked strictly left to right instead of the order of operations |
+  | `ignored_brackets` | brackets not done first |
+  | `multiplied_base_exponent` | 2^3 → 6 |
+  | `power_zero_or_one` | n^0 ≠ 1 or n^1 ≠ n confusion |
+  | `exponent_off_by_one` | multiplied the base one time too many / too few |
+  | `halved_instead_of_root` | √36 → 18 |
 - `POST /api/sessions/{session_id}/finish` →
 ```json
 {"correct_count": 8, "total": 10, "stars": 2, "xp_gained": 80, "total_xp": 200,
@@ -126,6 +222,23 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%):
   Skill keeps the best stars/score. Finishing twice → 400.
   Finishing with 0 answered questions → `stars` 0, `xp_gained` 0; the session is marked finished
   but doesn't count for `sessions_played`, the streak or skill progress.
+
+- `GET /api/sessions/{session_id}/review` (auth, owner only: another user's session, an unknown
+  or a malformed id → 404 `not_found`, exactly like answer/finish) → all questions of the session:
+```json
+{"session_id": "uuid", "skill_id": 8, "finished": true, "total": 10, "answered": 10,
+ "correct_count": 8,
+ "questions": [{"id": "uuid", "index": 0, "kind": "numeric", "input": "integer",
+   "prompt": L10n, "expression": "47 + 38 = ?", "choices": null,
+   "your_answer": "75", "correct_answer": "85", "correct": false,
+   "explanation": L10n | null, "diagnosis": Diagnosis | null}]}
+```
+  Questions in `index` order. `your_answer` is the answer as stored (trimmed), `null` if not
+  answered; `correct` is `null` for unanswered questions. `diagnosis` is the same as the answer
+  response gave (computed by the same heuristics; `null` for right or unanswered questions —
+  questions answered before cycle 7 get one too). While the session is **not finished**,
+  unanswered questions have `correct_answer: null` and `explanation: null` (no peeking); after
+  `finish` everything is shown. Works for any session of the caller (finished or not).
 
 ## Stats
 `GET /api/me/stats` → `{"xp", "level", "streak_days", "stars_total", "skills_completed",

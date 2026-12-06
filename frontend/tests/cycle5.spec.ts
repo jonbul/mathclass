@@ -22,7 +22,7 @@ function makeRouter() {
     routes: ['/', '/learn', '/leaderboard', '/badges', '/profile', '/claude', '/change-password', '/login'].map((p) => ({
       path: p,
       component: p === '/profile' ? ProfileView : Dummy,
-    })).concat([{ path: '/practice/:id', name: 'practice', component: Dummy } as never]),
+    })).concat([{ path: '/practice/:id', name: 'practice', component: Dummy } as never, { path: '/lesson/:skillId', name: 'lesson', component: Dummy } as never]),
   })
 }
 
