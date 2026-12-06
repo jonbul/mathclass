@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- MathClass theme (frontend/src/styles/main.css: --c-primary, --c-primary-dark, --c-yellow) -->
+    <!-- MathClass theme colours, same as frontend/src/styles/main.css (c-primary, c-primary-dark, c-yellow) -->
     <color name="colorPrimary">#5B3DF5</color>
     <color name="colorPrimaryDark">#4027C9</color>
     <color name="colorAccent">#FFC61A</color>
