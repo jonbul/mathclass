@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="eu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>MathClass</title>
+    <link rel="stylesheet" href="offline.css" />
+    <script type="module" src="offline.js"></script>
+  </head>
+  <body>
+    <!-- Capacitor needs an index.html in webDir; the app itself loads server.url (the live site).
+         Should this page ever be shown, it behaves like the offline page. -->
+    <main class="box">
+      <img class="logo" src="icon.svg" alt="" width="96" height="96" />
+      <h1 id="title">MathClass</h1>
+      <p id="text"></p>
+      <button id="retry" type="button">MathClass</button>
+    </main>
+  </body>
+</html>

@@ -9,6 +9,7 @@ mod curriculum;
 mod db;
 mod diagnosis;
 mod error;
+mod friends;
 mod game;
 mod generators;
 mod l10n;
@@ -75,6 +76,10 @@ async fn main() -> anyhow::Result<()> {
         config: Arc::new(config.clone()),
         login_limiter: Arc::new(auth::RateLimiter::new(10, Duration::from_secs(60))),
         register_limiter: Arc::new(auth::RateLimiter::new(10, Duration::from_secs(60))),
+        friend_request_limiter: Arc::new(auth::RateLimiter::new(
+            friends::REQUESTS_PER_HOUR,
+            Duration::from_secs(3600),
+        )),
     };
     let app = routes::router(state).layer(TraceLayer::new_for_http());
 

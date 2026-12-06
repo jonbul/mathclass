@@ -105,6 +105,13 @@ export const useAuthStore = defineStore('auth', () => {
     if (user.value) user.value = { ...user.value, ...p }
   }
 
+  /** Keep the nav's incoming friend-request badge in sync after loading/answering requests. */
+  function setIncomingFriendRequests(n: number) {
+    if (user.value && user.value.incoming_friend_requests !== n) {
+      user.value = { ...user.value, incoming_friend_requests: Math.max(0, n) }
+    }
+  }
+
   function markPasswordChangeRequired() {
     if (user.value) user.value = { ...user.value, must_change_password: true }
   }
@@ -124,6 +131,7 @@ export const useAuthStore = defineStore('auth', () => {
     setLocale,
     setUser,
     patchProgress,
+    setIncomingFriendRequests,
     markPasswordChangeRequired,
   }
 })

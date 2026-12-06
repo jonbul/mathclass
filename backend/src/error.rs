@@ -28,6 +28,12 @@ pub enum AppError {
     EmailTaken,
     #[error("username already taken")]
     UsernameTaken,
+    #[error("you can't add yourself as a friend")]
+    CannotFriendSelf,
+    #[error("you are already friends")]
+    AlreadyFriends,
+    #[error("a friend request to this user is already pending")]
+    RequestPending,
     #[error("too many attempts, try again later")]
     RateLimited,
     /// 429 `rate_limited` with a specific message (e.g. too many pending suggestions).
@@ -62,6 +68,9 @@ impl AppError {
             Self::NotFound(_) => "not_found",
             Self::EmailTaken => "email_taken",
             Self::UsernameTaken => "username_taken",
+            Self::CannotFriendSelf => "cannot_friend_self",
+            Self::AlreadyFriends => "already_friends",
+            Self::RequestPending => "request_pending",
             Self::RateLimited | Self::TooManyRequests(_) => "rate_limited",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
@@ -71,11 +80,14 @@ impl AppError {
 
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::Validation(_) => StatusCode::BAD_REQUEST,
+            Self::Validation(_) | Self::CannotFriendSelf => StatusCode::BAD_REQUEST,
             Self::InvalidCredentials | Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::PasswordChangeRequired | Self::Forbidden(_) => StatusCode::FORBIDDEN,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
-            Self::EmailTaken | Self::UsernameTaken => StatusCode::CONFLICT,
+            Self::EmailTaken
+            | Self::UsernameTaken
+            | Self::AlreadyFriends
+            | Self::RequestPending => StatusCode::CONFLICT,
             Self::RateLimited | Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,

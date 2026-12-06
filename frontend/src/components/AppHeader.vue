@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -18,16 +18,35 @@ const inPractice = computed(() => route.name === 'practice')
 
 const showNav = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
 
-type NavItem = { to: string; key: string; icon: 'map' | 'podium' | 'medal' | 'person' | 'spark' }
+type NavItem = { to: string; key: string; icon: 'map' | 'podium' | 'friends' | 'person' | 'spark' }
+/**
+ * At most 5 entries so the phone tab bar fits at 390px. Badges live inside Profile (its card links
+ * to /badges, and the Profile tab stays highlighted there).
+ */
 const items = computed<NavItem[]>(() => [
   { to: '/learn', key: 'learn', icon: 'map' },
   { to: '/leaderboard', key: 'leaderboard', icon: 'podium' },
-  { to: '/badges', key: 'badges', icon: 'medal' },
+  { to: '/friends', key: 'friends', icon: 'friends' },
   { to: '/profile', key: 'profile', icon: 'person' },
   ...(auth.isAdmin ? [{ to: '/claude', key: 'claude', icon: 'spark' } as NavItem] : []),
 ])
+/** Pending friend requests received (badge on the Friends tab). */
+const incoming = computed(() => Math.max(0, auth.user?.incoming_friend_requests ?? 0))
+const activeExtra = (key: string) => key === 'profile' && route.name === 'badges'
 
-// The earned-badges count in the nav: loaded once per login, refreshed by sessions and /badges.
+// Keep the incoming-requests badge fresh: re-read the session when the tab becomes visible again
+// (at most once a minute).
+let lastRefresh = Date.now()
+function onVisible() {
+  if (document.visibilityState !== 'visible' || !showNav.value) return
+  if (Date.now() - lastRefresh < 60_000) return
+  lastRefresh = Date.now()
+  auth.refresh().catch(() => undefined)
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisible))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
+
+// The badges store (Profile, /badges, results): loaded once per login, reset on logout or user change.
 watch(
   () => (showNav.value ? auth.user?.id : null),
   (id, old) => {
@@ -63,20 +82,27 @@ async function logout() {
       </RouterLink>
 
       <nav v-if="showNav" class="nav" :class="{ 'in-practice': inPractice }" :aria-label="t('nav.main')">
-        <RouterLink v-for="it in items" :key="it.key" :to="it.to" class="nav-link" :data-nav="it.key">
+        <RouterLink
+          v-for="it in items"
+          :key="it.key"
+          :to="it.to"
+          class="nav-link"
+          :class="{ 'router-link-active': activeExtra(it.key) }"
+          :data-nav="it.key"
+        >
           <svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
             <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path v-if="it.icon === 'map'" d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20" />
               <path v-else-if="it.icon === 'podium'" d="M9 20V9h6v11M3 20v-7h6M15 20v-5h6v5M2 20h20M12 3.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" />
-              <path v-else-if="it.icon === 'medal'" d="M8 3h8l-2.5 6h-3zM12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 12.5v5M10.5 14l1.5-1.5" />
+              <path v-else-if="it.icon === 'friends'" d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
               <path v-else-if="it.icon === 'person'" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
               <path v-else d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />
             </g>
           </svg>
           <span class="nav-text">{{ t(`nav.${it.key}`) }}</span>
-          <span v-if="it.key === 'badges' && badges.loaded && badges.earnedCount > 0" class="nav-count">
-            <span aria-hidden="true">{{ badges.earnedCount }}</span>
-            <span class="sr-only">{{ t('nav.badgesEarned', { n: badges.earnedCount }, badges.earnedCount) }}</span>
+          <span v-if="it.key === 'friends' && incoming > 0" class="nav-count" data-testid="friend-requests-badge">
+            <span aria-hidden="true">{{ incoming > 99 ? '99+' : incoming }}</span>
+            <span class="sr-only">{{ t('nav.friendRequests', { n: incoming }, incoming) }}</span>
           </span>
         </RouterLink>
       </nav>

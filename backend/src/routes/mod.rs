@@ -4,6 +4,7 @@ mod auth;
 mod badges;
 mod claude;
 mod curriculum;
+mod friends;
 mod health;
 mod leaderboard;
 mod lessons;
@@ -11,12 +12,14 @@ mod me;
 mod sessions;
 mod suggestions;
 
+pub use auth::validate_username;
+
 use crate::{
     error::{json_errors, method_not_allowed_fallback, not_found_fallback},
     state::AppState,
 };
 use axum::{
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
     Router,
 };
 
@@ -33,6 +36,21 @@ pub fn router(state: AppState) -> Router {
         .route("/curriculum", get(curriculum::get_curriculum))
         .route("/badges", get(badges::list))
         .route("/leaderboard", get(leaderboard::get_leaderboard))
+        .route("/friends", get(friends::list_friends))
+        .route("/friends/{username}", delete(friends::remove_friend))
+        .route(
+            "/friends/requests",
+            post(friends::create_request).get(friends::list_requests),
+        )
+        .route("/friends/requests/{id}", delete(friends::cancel_request))
+        .route(
+            "/friends/requests/{id}/accept",
+            post(friends::accept_request),
+        )
+        .route(
+            "/friends/requests/{id}/decline",
+            post(friends::decline_request),
+        )
         .route("/skills/{skill_id}/sessions", post(sessions::start))
         .route("/skills/{skill_id}/lesson", get(lessons::get_lesson))
         .route("/skills/{skill_id}/lesson/seen", post(lessons::mark_seen))
@@ -85,6 +103,7 @@ mod tests {
             config: Arc::new(config),
             login_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
             register_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
+            friend_request_limiter: Arc::new(RateLimiter::new(30, Duration::from_secs(3600))),
         })
     }
 
@@ -206,6 +225,45 @@ mod tests {
             body["message"],
             "Invalid request body: expected Content-Type: application/json"
         );
+    }
+
+    #[tokio::test]
+    async fn friend_endpoints_require_auth() {
+        for (method, uri) in [
+            ("GET", "/api/friends"),
+            ("DELETE", "/api/friends/bob"),
+            ("GET", "/api/friends/requests"),
+            ("POST", "/api/friends/requests"),
+            ("POST", "/api/friends/requests/1/accept"),
+            ("POST", "/api/friends/requests/1/decline"),
+            ("DELETE", "/api/friends/requests/1"),
+            ("GET", "/api/leaderboard?scope=friends"),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"username":"bob"}"#))
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        // No user search/listing and no free-text endpoints.
+        for (method, uri) in [("PUT", "/api/friends/requests"), ("POST", "/api/friends")] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(
+                send(req).await.0,
+                StatusCode::METHOD_NOT_ALLOWED,
+                "{method} {uri}"
+            );
+        }
+        let req = Request::get("/api/users?q=a").body(Body::empty()).unwrap();
+        assert_eq!(send(req).await.0, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

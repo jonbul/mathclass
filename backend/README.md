@@ -11,7 +11,7 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
 - `src/auth.rs` – argon2 passwords, session tokens (sha256-hashed in DB, 30 days), cookie, extractors
   (`AnyUser`, `CurrentUser` = blocks `must_change_password`, `AdminUser`), client IP, rate limiter.
 - `src/routes/` – one file per area (auth, me, curriculum, sessions (incl. review), lessons, badges,
-  leaderboard, suggestions, claude, health).
+  leaderboard, suggestions, friends, claude, health).
 - `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world6.rs`; tests
   check every example with the answer checker and every step's arithmetic with the exact evaluator.
 - `src/diagnosis/` – wrong-answer diagnosis: `eval.rs` (exact evaluator of the practice notation),
@@ -31,6 +31,10 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   transaction) and the idempotent startup backfill (XP history + deserved badges).
 - `src/leaderboard.rs` – Europe/Madrid ISO-week bounds (EU DST rule, no tz database), competition
   ranking, privacy (`show_on_leaderboard`) and admin exclusion (pure, unit-tested).
+- `src/friends.rs` – friends: pure request rules (self, already friends, duplicate either direction,
+  auto-accept of a crossed request, 20 pending outgoing), accept/decline/cancel permissions, list
+  shapes/ordering and SQL. Writes lock both user rows in id order (crossed requests serialize).
+  Leaderboard `scope=friends` = caller + friends, everybody listed (privacy flag/admin/0 XP ignored).
 - `src/progress.rs` – DB loaders for curriculum structure and user progress (every loaded skill is
   "practised" = progress row or finished session → stays unlocked); idempotent best-time backfill
   run at startup.
@@ -40,7 +44,8 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `users.show_on_leaderboard`, `user_badges` and `xp_events` (one row per finished session, unique
   `session_id`, backfilled at startup from `practice_sessions`); `0004` adds
   `skill_progress.best_time_ms` (backfilled at startup, only ever lowered → idempotent) and
-  `suggestions`; `0005` adds `lesson_views` (user_id, skill_id, seen_at; PK on both ids).
+  `suggestions`; `0005` adds `lesson_views` (user_id, skill_id, seen_at; PK on both ids); `0006` adds
+  `friend_requests` (pending only; unique per unordered pair) and `friendships` (`user_a < user_b`).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`
@@ -61,4 +66,4 @@ Clippy: same command with `sh -c "rustup component add clippy && cargo clippy --
 - Answers that can't be parsed as a number (numeric questions) or aren't one of the choices
   (choice questions) are rejected with 400 `validation_error` and do **not** consume the question.
 - Rate limits (in-memory, per process): login 10/min per IP+login, register 10/min per IP,
-  change-password 10/min per user.
+  change-password 10/min per user, friend request creation 30/hour per user (every call counts).

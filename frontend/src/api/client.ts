@@ -8,10 +8,14 @@ import type {
   Curriculum,
   ErrorCode,
   FinishResult,
+  Friend,
+  FriendRequests,
   Health,
   Leaderboard,
   Lesson,
   LeaderboardPeriod,
+  LeaderboardScope,
+  SendRequestResult,
   Locale,
   PracticeSession,
   SessionReview,
@@ -36,6 +40,9 @@ const KNOWN_CODES: ErrorCode[] = [
   'payload_too_large',
   'rate_limited',
   'internal',
+  'cannot_friend_self',
+  'already_friends',
+  'request_pending',
   'network',
 ]
 
@@ -176,8 +183,22 @@ export const api = {
   lessonSeen: (skillId: number) => post<unknown>(`/skills/${skillId}/lesson/seen`),
   stats: () => get<Stats>('/me/stats'),
   badges: () => get<BadgesResponse>('/badges').then((r) => r.badges ?? []),
-  leaderboard: (period: LeaderboardPeriod, o?: { signal?: AbortSignal }) =>
-    get<Leaderboard>(`/leaderboard?period=${period}`, o),
+  leaderboard: (period: LeaderboardPeriod, o?: { signal?: AbortSignal; scope?: LeaderboardScope }) =>
+    get<Leaderboard>(`/leaderboard?period=${period}${o?.scope === 'friends' ? '&scope=friends' : ''}`, o),
+
+  // friends (only usernames and numbers; no chat or free text between users)
+  friends: () => get<unknown>('/friends').then((r) => list<Friend>(r, 'friends')),
+  friendRequests: () =>
+    get<Partial<FriendRequests> | null>('/friends/requests').then((r) => ({
+      incoming: Array.isArray(r?.incoming) ? r.incoming : [],
+      outgoing: Array.isArray(r?.outgoing) ? r.outgoing : [],
+    })),
+  sendFriendRequest: (username: string) => post<SendRequestResult>('/friends/requests', { username }),
+  acceptFriendRequest: (id: number) =>
+    request<{ friend: Friend }>('POST', `/friends/requests/${id}/accept`).then((r) => r.friend),
+  declineFriendRequest: (id: number) => request<void>('POST', `/friends/requests/${id}/decline`),
+  cancelFriendRequest: (id: number) => request<void>('DELETE', `/friends/requests/${id}`),
+  removeFriend: (username: string) => request<void>('DELETE', `/friends/${encodeURIComponent(username)}`),
 
   // suggestions (own only)
   createSuggestion: (text: string) =>

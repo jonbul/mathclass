@@ -11,8 +11,12 @@ import { levelProgress } from '@/utils/level'
 import ProgressBar from '@/components/ProgressBar.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
+import AndroidAppLink from '@/components/AndroidAppLink.vue'
+import { isNativeApp } from '@/utils/native'
 
 const { t } = useI18n()
+/** The "get the Android app" card makes no sense inside the app itself. */
+const inApp = isNativeApp()
 const { locale, l } = useL10n()
 const auth = useAuthStore()
 const stats = ref<Stats | null>(null)
@@ -166,6 +170,12 @@ const tiles = computed(() => {
       <h2 id="ps-title">{{ t('profile.suggestions') }}</h2>
       <p class="muted">{{ t('profile.suggestionsText') }}</p>
       <RouterLink to="/suggestions" class="btn btn-ghost suggest-link">💡 {{ t('profile.suggestionsLink') }}</RouterLink>
+    </section>
+
+    <section v-if="!inApp" class="card suggest-card android-card" aria-labelledby="pa-title">
+      <h2 id="pa-title">{{ t('profile.androidTitle') }}</h2>
+      <p class="muted">{{ t('profile.androidText') }}</p>
+      <AndroidAppLink variant="button" />
     </section>
 
     <p class="actions">

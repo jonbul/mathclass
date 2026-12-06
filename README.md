@@ -19,3 +19,19 @@ cycles; progress is visible to the admin at `/claude`.
 cp deploy/example.env.example .state/qa.env   # fill in values
 ops/deploy.sh qa        # or: ops/deploy.sh release
 ```
+
+## Android app (Capacitor shell)
+`frontend/android` is a Capacitor WebView shell that loads the live site
+(`server.url` in `frontend/capacitor.config.json`), so web changes need no new APK. Offline it shows
+the bundled page `frontend/capacitor-www/offline.html` (5 languages). The web build and the Docker
+image do not use Capacitor.
+
+- CI: `.github/workflows/android.yml` builds a signed release APK on every push to `main` and
+  publishes it as release `apk-<run>` and as the moving release `latest-apk`:
+  https://github.com/jonbul/mathclass/releases/download/latest-apk/mathclass.apk
+- Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD`. Without them the APK is debug-signed and the release notes say so.
+- Sync after changing the config or `capacitor-www/` (Capacitor 9 needs Node 24):
+  `docker run --rm -u 1000:1000 -v $PWD/frontend:/app -w /app -e HOME=/tmp node:24-alpine npx cap sync android`
+- Icons: original SVGs in `frontend/android-assets/`; regenerate the PNGs with
+  `frontend/scripts/android-icons.mjs` (instructions in the file).

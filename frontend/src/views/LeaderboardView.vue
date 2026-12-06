@@ -3,7 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
-import { LEADERBOARD_PERIODS, type Leaderboard, type LeaderboardPeriod } from '@/api/types'
+import {
+  LEADERBOARD_PERIODS,
+  LEADERBOARD_SCOPES,
+  type Leaderboard,
+  type LeaderboardPeriod,
+  type LeaderboardScope,
+} from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { countdownParts, needsPinnedRow, nextWeekReset } from '@/utils/leaderboard'
 import ErrorAlert from '@/components/ErrorAlert.vue'
@@ -15,20 +21,24 @@ const router = useRouter()
 
 const initial = route.query.period === 'all' ? 'all' : 'week'
 const period = ref<LeaderboardPeriod>(initial)
-const data = ref<Partial<Record<LeaderboardPeriod, Leaderboard>>>({})
+/** Global (everyone) or friends + me (cycle 8). */
+const scope = ref<LeaderboardScope>(route.query.scope === 'friends' ? 'friends' : 'global')
+type BoardKey = `${LeaderboardScope}:${LeaderboardPeriod}`
+const keyOf = (s: LeaderboardScope, p: LeaderboardPeriod): BoardKey => `${s}:${p}`
+const data = ref<Partial<Record<BoardKey, Leaderboard>>>({})
 const loading = ref(false)
 const error = ref<unknown>(null)
 let ctrl: AbortController | null = null
 
-async function load(p: LeaderboardPeriod = period.value) {
+async function load(p: LeaderboardPeriod = period.value, s: LeaderboardScope = scope.value) {
   ctrl?.abort()
   const c = new AbortController()
   ctrl = c
   loading.value = true
   error.value = null
   try {
-    const r = await api.leaderboard(p, { signal: c.signal })
-    data.value = { ...data.value, [p]: r }
+    const r = await api.leaderboard(p, { signal: c.signal, scope: s })
+    data.value = { ...data.value, [keyOf(s, p)]: r }
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return
     error.value = e
@@ -37,15 +47,27 @@ async function load(p: LeaderboardPeriod = period.value) {
   }
 }
 
-watch(period, (p) => {
-  router.replace({ query: { ...route.query, period: p === 'week' ? undefined : p } }).catch(() => undefined)
-  load(p)
+watch([period, scope], ([p, s]) => {
+  router
+    .replace({
+      query: { ...route.query, period: p === 'week' ? undefined : p, scope: s === 'friends' ? s : undefined },
+    })
+    .catch(() => undefined)
+  load(p, s)
 })
 
-const board = computed(() => data.value[period.value] ?? null)
+const board = computed(() => data.value[keyOf(scope.value, period.value)] ?? null)
+/** Friends scope with nobody but me: invite to add friends. */
+const lonely = computed(
+  () =>
+    scope.value === 'friends' &&
+    !!board.value &&
+    board.value.entries.every((e) => e.username === username.value),
+)
 const username = computed(() => auth.user?.username)
 const pinned = computed(() => !!board.value && needsPinnedRow(board.value.entries, board.value.me, username.value))
-const hidden = computed(() => auth.user?.show_on_leaderboard === false)
+/** The privacy flag only hides you from strangers, so the note is for the global scope only. */
+const hidden = computed(() => scope.value === 'global' && auth.user?.show_on_leaderboard === false)
 
 // ---- tabs (WAI-ARIA tabs pattern, automatic activation) ----
 const tabRefs = ref<HTMLButtonElement[]>([])
@@ -67,7 +89,8 @@ const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | undefined
 /** The server's `week_end` when known (authoritative), else computed locally (Monday 00:00 Madrid). */
 const resetAt = computed(() => {
-  const end = data.value.week?.week_end ? new Date(data.value.week.week_end) : null
+  const wk = data.value['global:week'] ?? data.value['friends:week']
+  const end = wk?.week_end ? new Date(wk.week_end) : null
   if (end && !Number.isNaN(end.getTime()) && end.getTime() > now.value.getTime()) return end
   return nextWeekReset(now.value)
 })
@@ -85,7 +108,8 @@ onMounted(() => {
     now.value = new Date()
     // A new week started while the page was open: the weekly board is stale.
     if (now.value.getTime() >= before) {
-      delete data.value.week
+      delete data.value['global:week']
+      delete data.value['friends:week']
       if (period.value === 'week') load('week')
     }
   }, 30_000)
@@ -103,24 +127,41 @@ onBeforeUnmount(() => {
       <p class="muted">{{ t('leaderboard.subtitle') }}</p>
     </header>
 
-    <div class="tabs" role="tablist" :aria-label="t('leaderboard.periodLabel')">
-      <button
-        v-for="(p, i) in LEADERBOARD_PERIODS"
-        :id="`lb-tab-${p}`"
-        :key="p"
-        ref="tabRefs"
-        type="button"
-        role="tab"
-        class="tab"
-        :class="{ active: period === p }"
-        :aria-selected="period === p ? 'true' : 'false'"
-        aria-controls="lb-panel"
-        :tabindex="period === p ? 0 : -1"
-        @click="period = p"
-        @keydown="onTabKey($event, i)"
-      >
-        {{ t(`leaderboard.${p}`) }}
-      </button>
+    <div class="toggles">
+      <div class="scope" role="group" :aria-label="t('leaderboard.scopeLabel')">
+        <button
+          v-for="sc in LEADERBOARD_SCOPES"
+          :key="sc"
+          type="button"
+          class="scope-btn"
+          :class="{ active: scope === sc }"
+          :aria-pressed="scope === sc ? 'true' : 'false'"
+          :data-scope="sc"
+          @click="scope = sc"
+        >
+          {{ t(`leaderboard.${sc}`) }}
+        </button>
+      </div>
+
+      <div class="tabs" role="tablist" :aria-label="t('leaderboard.periodLabel')">
+        <button
+          v-for="(p, i) in LEADERBOARD_PERIODS"
+          :id="`lb-tab-${p}`"
+          :key="p"
+          ref="tabRefs"
+          type="button"
+          role="tab"
+          class="tab"
+          :class="{ active: period === p }"
+          :aria-selected="period === p ? 'true' : 'false'"
+          aria-controls="lb-panel"
+          :tabindex="period === p ? 0 : -1"
+          @click="period = p"
+          @keydown="onTabKey($event, i)"
+        >
+          {{ t(`leaderboard.${p}`) }}
+        </button>
+      </div>
     </div>
 
     <section id="lb-panel" class="card panel" role="tabpanel" :aria-labelledby="`lb-tab-${period}`">
@@ -138,13 +179,21 @@ onBeforeUnmount(() => {
       <ErrorAlert v-else-if="error && !board" :error="error" retry @retry="load()" />
 
       <template v-else-if="board">
-        <p v-if="!board.entries.length" class="empty">
+        <p v-if="lonely" class="empty friends-empty">
+          {{ t('leaderboard.emptyFriends') }}
+          <RouterLink to="/friends" class="add-friends">{{ t('leaderboard.addFriends') }}</RouterLink>
+        </p>
+        <p v-else-if="!board.entries.length" class="empty">
           {{ period === 'week' ? t('leaderboard.emptyWeek') : t('leaderboard.empty') }}
         </p>
 
         <table v-if="board.entries.length || pinned" class="table">
           <caption class="sr-only">
-            {{ t('leaderboard.caption', { period: t(`leaderboard.${period}`) }) }}
+            {{
+              t(scope === 'friends' ? 'leaderboard.captionFriends' : 'leaderboard.caption', {
+                period: t(`leaderboard.${period}`),
+              })
+            }}
           </caption>
           <thead>
             <tr>
@@ -196,6 +245,48 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+}
+.scope {
+  display: flex;
+  gap: 0.35rem;
+  border: 2px solid var(--c-line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.25rem;
+  max-width: 100%;
+}
+.scope-btn {
+  font: inherit;
+  font-weight: 800;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-ink-soft);
+  padding: 0.4rem 1rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.scope-btn.active {
+  background: var(--c-ink);
+  color: #fff;
+}
+.scope-btn:focus-visible,
+.tab:focus-visible {
+  box-shadow: var(--focus);
+}
+.add-friends {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: 0.25rem;
+  font-weight: 800;
+}
 .lb-page {
   max-width: 720px;
   margin: 0 auto;

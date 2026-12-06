@@ -37,6 +37,8 @@ pub struct UserOut {
     pub streak_days: i32,
     pub show_on_leaderboard: bool,
     pub created_at: String,
+    /// Pending friend requests received (since cycle 8).
+    pub incoming_friend_requests: i64,
 }
 
 impl User {
@@ -48,7 +50,7 @@ impl User {
         )
     }
 
-    pub fn to_out(&self) -> UserOut {
+    pub fn to_out(&self, incoming_friend_requests: i64) -> UserOut {
         UserOut {
             id: self.id,
             username: self.username.clone(),
@@ -63,6 +65,7 @@ impl User {
             created_at: self
                 .created_at
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            incoming_friend_requests,
         }
     }
 }
@@ -72,8 +75,48 @@ pub struct UserEnvelope {
     pub user: UserOut,
 }
 
-impl From<&User> for UserEnvelope {
-    fn from(u: &User) -> Self {
-        Self { user: u.to_out() }
+impl UserEnvelope {
+    pub fn new(u: &User, incoming_friend_requests: i64) -> Self {
+        Self {
+            user: u.to_out(incoming_friend_requests),
+        }
+    }
+
+    /// Envelope with the user's current incoming friend request count.
+    pub async fn load(pool: &sqlx::PgPool, u: &User) -> Result<Self, sqlx::Error> {
+        let n: i64 = sqlx::query_scalar(crate::friends::INCOMING_COUNT_SQL)
+            .bind(u.id)
+            .fetch_one(pool)
+            .await?;
+        Ok(Self::new(u, n))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_json_has_incoming_friend_requests() {
+        let u = User {
+            id: 1,
+            email: "a@b.c".into(),
+            username: "ana".into(),
+            password_hash: "x".into(),
+            is_admin: false,
+            must_change_password: false,
+            locale: "eu".into(),
+            xp: 120,
+            streak_days: 0,
+            last_active_date: None,
+            show_on_leaderboard: true,
+            created_at: Utc::now(),
+        };
+        let v = serde_json::to_value(UserEnvelope::new(&u, 3)).unwrap();
+        assert_eq!(v["user"]["incoming_friend_requests"], 3);
+        assert_eq!(v["user"]["level"], 2);
+        assert!(v["user"].get("password_hash").is_none());
+        let v = serde_json::to_value(UserEnvelope::new(&u, 0)).unwrap();
+        assert_eq!(v["user"]["incoming_friend_requests"], 0);
     }
 }

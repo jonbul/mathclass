@@ -19,6 +19,9 @@ export type ErrorCode =
   | 'payload_too_large'
   | 'rate_limited'
   | 'internal'
+  | 'cannot_friend_self'
+  | 'already_friends'
+  | 'request_pending'
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -34,6 +37,8 @@ export interface User {
   created_at: string
   /** Listed on other players' leaderboards (default true). Older APIs may omit it. */
   show_on_leaderboard?: boolean
+  /** Pending friend requests received (cycle 8, for the nav badge). Older APIs omit it. */
+  incoming_friend_requests?: number
 }
 
 export interface Health {
@@ -219,8 +224,13 @@ export interface LeaderboardEntry {
   xp: number
 }
 
+export type LeaderboardScope = 'global' | 'friends'
+export const LEADERBOARD_SCOPES: LeaderboardScope[] = ['global', 'friends']
+
 export interface Leaderboard {
   period: LeaderboardPeriod
+  /** Echo of the requested scope (cycle 8). */
+  scope?: LeaderboardScope
   /** Monday 00:00 Europe/Madrid (week only). */
   week_start?: string
   /** Next Monday 00:00 Europe/Madrid = when the weekly board resets (week only). */
@@ -228,6 +238,44 @@ export interface Leaderboard {
   entries: LeaderboardEntry[]
   me: { rank: number; xp: number } | null
 }
+
+// ---- Friends (cycle 8; no chat or free text between users) ----
+export const USERNAME_RE = /^[A-Za-z0-9_]{3,24}$/
+
+export interface IncomingRequest {
+  id: number
+  username: string
+  level: number
+  created_at: string
+}
+
+export interface OutgoingRequest {
+  id: number
+  username: string
+  created_at: string
+}
+
+export interface FriendRequests {
+  incoming: IncomingRequest[]
+  outgoing: OutgoingRequest[]
+}
+
+export interface Friend {
+  username: string
+  level: number
+  xp: number
+  weekly_xp: number
+  streak_days: number
+  stars_total: number
+  badges_count: number
+  /** UTC date `YYYY-MM-DD` of the last finished session, or null. */
+  last_active_date: string | null
+  since: string
+}
+
+export type SendRequestResult =
+  | { status: 'pending'; request: OutgoingRequest }
+  | { status: 'accepted'; friend: Friend }
 
 export interface Stats {
   xp: number
