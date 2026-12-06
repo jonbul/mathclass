@@ -1,0 +1,323 @@
+//! Hand-written lessons, one per skill (en, es, eu, ca, gl): the method step by step, one fully
+//! worked example in the practice notation, tips and common mistakes.
+//!
+//! Text arrays are `[en, es, eu, ca, gl]`. The example's answer is checked in tests with the
+//! same answer checker as practice questions, against an answer computed independently by the
+//! diagnosis parser; every step expression is checked for notation and (when it is plain
+//! arithmetic) for correctness.
+
+mod world1;
+mod world2;
+mod world3;
+mod world4;
+mod world5;
+mod world6;
+
+use crate::answer::Input;
+use crate::l10n::L10n;
+use serde::Serialize;
+
+pub type T = [&'static str; 5];
+
+pub struct StepDef {
+    pub text: T,
+    pub expression: Option<&'static str>,
+}
+
+/// `input`, `lowest_terms` and `choices` are only read by the tests (answer checking).
+#[cfg_attr(not(test), allow(dead_code))]
+pub struct ExampleDef {
+    pub prompt: T,
+    pub expression: &'static str,
+    pub steps: &'static [StepDef],
+    pub answer: &'static str,
+    /// How the answer is checked (like a practice question; not sent).
+    pub input: Input,
+    pub lowest_terms: bool,
+    pub choices: Option<&'static [&'static str]>,
+}
+
+pub struct LessonDef {
+    pub key: &'static str,
+    pub intro: T,
+    pub steps: &'static [T],
+    pub example: ExampleDef,
+    pub tips: &'static [T],
+    pub mistakes: &'static [T],
+}
+
+/// Choices for "<, > or =" examples.
+pub const SIGNS: &[&str] = &["<", "=", ">"];
+
+fn l(t: &T) -> L10n {
+    L10n::new(t[0], t[1], t[2], t[3], t[4])
+}
+
+/// All lessons, curriculum order.
+pub fn all() -> impl Iterator<Item = &'static LessonDef> {
+    [
+        world1::LESSONS,
+        world2::LESSONS,
+        world3::LESSONS,
+        world4::LESSONS,
+        world5::LESSONS,
+        world6::LESSONS,
+    ]
+    .into_iter()
+    .flatten()
+}
+
+pub fn find(key: &str) -> Option<&'static LessonDef> {
+    all().find(|l| l.key == key)
+}
+
+#[derive(Debug, Serialize)]
+pub struct StepOut {
+    text: L10n,
+    expression: Option<&'static str>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ExampleOut {
+    prompt: L10n,
+    expression: &'static str,
+    steps: Vec<StepOut>,
+    answer: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LessonOut {
+    skill_id: i32,
+    title: L10n,
+    intro: L10n,
+    steps: Vec<L10n>,
+    example: ExampleOut,
+    tips: Vec<L10n>,
+    common_mistakes: Vec<L10n>,
+}
+
+impl LessonDef {
+    pub fn to_out(&self, skill_id: i32, title: L10n) -> LessonOut {
+        LessonOut {
+            skill_id,
+            title,
+            intro: l(&self.intro),
+            steps: self.steps.iter().map(l).collect(),
+            example: ExampleOut {
+                prompt: l(&self.example.prompt),
+                expression: self.example.expression,
+                steps: self
+                    .example
+                    .steps
+                    .iter()
+                    .map(|s| StepOut {
+                        text: l(&s.text),
+                        expression: s.expression,
+                    })
+                    .collect(),
+                answer: self.example.answer,
+            },
+            tips: self.tips.iter().map(l).collect(),
+            common_mistakes: self.mistakes.iter().map(l).collect(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::answer::check_answer;
+    use crate::curriculum::WORLDS;
+    use crate::diagnosis::{eval, problem};
+    use std::collections::HashSet;
+
+    fn all_texts(ls: &LessonDef) -> Vec<&T> {
+        let mut v = vec![&ls.intro, &ls.example.prompt];
+        v.extend(ls.steps.iter());
+        v.extend(ls.example.steps.iter().map(|s| &s.text));
+        v.extend(ls.tips.iter());
+        v.extend(ls.mistakes.iter());
+        v
+    }
+
+    #[test]
+    fn every_skill_has_exactly_one_lesson() {
+        let skills: Vec<&str> = WORLDS
+            .iter()
+            .flat_map(|w| w.skills.iter().map(|s| s.key))
+            .collect();
+        let lessons: Vec<&str> = all().map(|l| l.key).collect();
+        assert_eq!(skills, lessons, "lessons must follow curriculum order");
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 32);
+        for k in skills {
+            assert!(find(k).is_some(), "{k}");
+        }
+        assert!(find("nope").is_none());
+    }
+
+    #[test]
+    fn all_fields_present_in_five_languages() {
+        for ls in all() {
+            assert!((2..=5).contains(&ls.steps.len()), "{}: steps", ls.key);
+            assert!(
+                (2..=6).contains(&ls.example.steps.len()),
+                "{}: example",
+                ls.key
+            );
+            assert!((1..=3).contains(&ls.tips.len()), "{}: tips", ls.key);
+            assert!((1..=3).contains(&ls.mistakes.len()), "{}: mistakes", ls.key);
+            for t in all_texts(ls) {
+                for (i, s) in t.iter().enumerate() {
+                    assert!(!s.trim().is_empty(), "{}: empty lang {i}: {t:?}", ls.key);
+                    assert_eq!(s.trim(), *s, "{}: padded {s:?}", ls.key);
+                }
+                // Real translations: Basque and Catalan never copy the Spanish text (short
+                // formula-only texts aside). Galician may legitimately coincide with Spanish
+                // ("Multiplica cada parte por 3."), but not English.
+                if t[1].chars().filter(|c| c.is_alphabetic()).count() > 12 {
+                    assert_ne!(t[3], t[1], "{}: ca = es {t:?}", ls.key);
+                    assert_ne!(t[2], t[1], "{}: eu = es {t:?}", ls.key);
+                    assert_ne!(t[4], t[0], "{}: gl = en {t:?}", ls.key);
+                }
+                assert!(
+                    !t[3].contains('\''),
+                    "{}: ca ASCII apostrophe: {}",
+                    ls.key,
+                    t[3]
+                );
+                for s in t {
+                    let ascii_minus = s.char_indices().any(|(i, c)| {
+                        c == '-' && s[i + 1..].starts_with(|x: char| x.is_ascii_digit())
+                    });
+                    assert!(!ascii_minus, "{}: ASCII minus in {s:?}", ls.key);
+                    assert!(!s.contains('*'), "{}: {s:?}", ls.key);
+                }
+            }
+        }
+    }
+
+    /// Characters of the documented expression notation.
+    fn notation_ok(s: &str) -> bool {
+        s.chars()
+            .all(|c| c.is_ascii_digit() || " +−×÷=^√%()/.:,?→€■□★<>".contains(c))
+    }
+
+    #[test]
+    fn examples_are_correct_and_use_the_practice_notation() {
+        for ls in all() {
+            let ex = &ls.example;
+            assert!(notation_ok(ex.expression), "{}: {}", ls.key, ex.expression);
+            let p = problem::parse(ls.key, ex.expression, ex.prompt[0])
+                .unwrap_or_else(|| panic!("{}: example does not parse: {}", ls.key, ex.expression));
+            let solved = p.answer().unwrap().to_answer_string();
+            let choices: Option<Vec<String>> = ex
+                .choices
+                .map(|c| c.iter().map(|s| s.to_string()).collect());
+            assert_eq!(
+                check_answer(
+                    ex.input,
+                    ex.lowest_terms,
+                    &solved,
+                    ex.answer,
+                    choices.as_deref()
+                ),
+                Ok(true),
+                "{}: example answer {} but the problem gives {solved}",
+                ls.key,
+                ex.answer
+            );
+            // The answer is shown at the end of the worked example.
+            let shown = ex.answer.replace('-', "\u{2212}");
+            let last = ex.steps.last().unwrap();
+            assert!(
+                last.expression.is_some_and(|e| e.contains(&shown))
+                    || last.text[0].contains(&shown),
+                "{}: last step does not show {shown}",
+                ls.key
+            );
+        }
+    }
+
+    #[test]
+    fn step_expressions_are_true_maths() {
+        let mut checked = 0;
+        for ls in all() {
+            for s in ls.example.steps {
+                let Some(e) = s.expression else { continue };
+                // ';' separates two lines of maths in one step.
+                assert!(
+                    notation_ok(&e.replace(';', ",")),
+                    "{}: bad notation {e:?}",
+                    ls.key
+                );
+                assert!(!e.contains('-'), "{}: ASCII minus {e:?}", ls.key);
+                // Each part between ';', ',' or '→' that is plain arithmetic must be true.
+                for part in e.split([';', ',', '→']) {
+                    match eval::check_line(part) {
+                        Some(false) => panic!("{}: false maths {part:?}", ls.key),
+                        Some(true) => checked += 1,
+                        None => {}
+                    }
+                }
+            }
+        }
+        assert!(checked >= 60, "only {checked} lines verified");
+    }
+
+    /// Proofreading fixes from QA (cycle 7, round 1) stay fixed.
+    #[test]
+    fn proofread_phrases_stay_fixed() {
+        let banned = [
+            (2, "Kentzea kentzea"),
+            (2, "10etik beherako"),
+            (2, "Behin batean"),
+            (2, "plus bat"),
+            (2, "ahoa dela"),
+            (3, "Això és!"),
+            (3, "en portes"),
+        ];
+        for ls in all() {
+            for t in all_texts(ls) {
+                for (lang, b) in banned {
+                    assert!(!t[lang].contains(b), "{}: {:?}", ls.key, t[lang]);
+                }
+                // Basque: two percentages in a row ("% 30 % 10 …") or a percentage followed
+                // straight by another number ("% 35 100etik") read badly.
+                let w: Vec<&str> = t[2].split_whitespace().collect();
+                for i in 0..w.len().saturating_sub(2) {
+                    let num = |s: &str| s.starts_with(|c: char| c.is_ascii_digit());
+                    // "% 40, 3/4" is a list, fine; "% 30 % 10" is not.
+                    let bare = w[i + 1].chars().all(|c| c.is_ascii_digit());
+                    if w[i] == "%" && bare {
+                        let next = w[i + 2];
+                        assert!(
+                            next != "%" && !num(next),
+                            "{}: awkward percentages in {:?}",
+                            ls.key,
+                            t[2]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn serializes_contract_shape() {
+        let ls = find("add_within_100").unwrap();
+        let v = serde_json::to_value(ls.to_out(8, L10n::same("T"))).unwrap();
+        assert_eq!(v["skill_id"], 8);
+        for k in ["title", "intro"] {
+            assert_eq!(v[k].as_object().unwrap().len(), 5, "{k}");
+        }
+        assert!(v["steps"].as_array().unwrap().len() >= 2);
+        assert_eq!(v["example"]["expression"], "47 + 38 = ?");
+        assert_eq!(v["example"]["answer"], "85");
+        assert!(v["example"]["prompt"]["eu"].is_string());
+        let st = &v["example"]["steps"][0];
+        assert!(st["text"]["gl"].is_string());
+        assert!(st.get("expression").is_some());
+        assert!(v["tips"].is_array() && v["common_mistakes"].is_array());
+        assert_eq!(v.as_object().unwrap().len(), 7);
+    }
+}

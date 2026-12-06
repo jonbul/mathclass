@@ -10,11 +10,14 @@ import type {
   FinishResult,
   Health,
   Leaderboard,
+  Lesson,
   LeaderboardPeriod,
   Locale,
   PracticeSession,
+  SessionReview,
   Stats,
   Suggestion,
+  SuggestionCounts,
   SuggestionFilter,
   SuggestionReview,
   User,
@@ -164,6 +167,13 @@ export const api = {
   answer: (sessionId: string, b: { question_id: string; answer: string }) =>
     post<AnswerResult>(`/sessions/${encodeURIComponent(sessionId)}/answer`, b),
   finish: (sessionId: string) => post<FinishResult>(`/sessions/${encodeURIComponent(sessionId)}/finish`),
+  review: (sessionId: string) =>
+    get<unknown>(`/sessions/${encodeURIComponent(sessionId)}/review`).then((r) => ({
+      ...(r && typeof r === 'object' && !Array.isArray(r) ? (r as SessionReview) : {}),
+      questions: list<SessionReview['questions'][number]>(r, 'questions'),
+    })),
+  lesson: (skillId: number) => get<unknown>(`/skills/${skillId}/lesson`).then((r) => one<Lesson>(r, 'lesson')),
+  lessonSeen: (skillId: number) => post<unknown>(`/skills/${skillId}/lesson/seen`),
   stats: () => get<Stats>('/me/stats'),
   badges: () => get<BadgesResponse>('/badges').then((r) => r.badges ?? []),
   leaderboard: (period: LeaderboardPeriod, o?: { signal?: AbortSignal }) =>
@@ -177,6 +187,15 @@ export const api = {
   // admin
   adminSuggestions: (status: SuggestionFilter = 'all', o?: { signal?: AbortSignal }) =>
     get<unknown>(`/admin/suggestions?status=${status}`, o).then((r) => list<AdminSuggestion>(r, 'suggestions')),
+  /** Admin list + the server's unfiltered `counts` (null when an older API omits them). */
+  adminSuggestionsWithCounts: (status: SuggestionFilter = 'all', o?: { signal?: AbortSignal }) =>
+    get<unknown>(`/admin/suggestions?status=${status}`, o).then((r) => {
+      const c = (r as { counts?: unknown } | null)?.counts
+      return {
+        suggestions: list<AdminSuggestion>(r, 'suggestions'),
+        counts: c && typeof c === 'object' && !Array.isArray(c) ? (c as Partial<SuggestionCounts>) : null,
+      }
+    }),
   reviewSuggestion: (id: number, b: SuggestionReview) =>
     patch<unknown>(`/admin/suggestions/${id}`, b).then((r) => one<AdminSuggestion>(r, 'suggestion')),
   claudeStatus: (o?: { signal?: AbortSignal }) => get<ClaudeStatus>('/claude/status', o),

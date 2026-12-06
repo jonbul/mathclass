@@ -12,7 +12,7 @@ import {
   type PlanStatus,
   type SuggestionFilter,
 } from '@/api/types'
-import { canSubmitReview, countByStatus, sortSuggestions, suggestionStatus } from '@/utils/suggestions'
+import { canSubmitReview, effectiveCounts, sortSuggestions, suggestionStatus } from '@/utils/suggestions'
 import SuggestionChip from '@/components/SuggestionChip.vue'
 import { useL10n } from '@/composables/useL10n'
 import { formatDateTime, formatTime } from '@/utils/format'
@@ -40,11 +40,13 @@ const suggestions = ref<AdminSuggestion[] | null>(null)
 const suggError = ref<unknown>(null)
 const suggFilter = ref<SuggestionFilter>('pending')
 const SUGG_FILTERS: SuggestionFilter[] = [...SUGGESTION_STATUSES, 'all']
-const suggCounts = computed(() => countByStatus(suggestions.value ?? []))
+/** Server `counts` (unfiltered, uncapped); null = older API → count the list. */
+const serverCounts = ref<Partial<Record<'pending' | 'accepted' | 'rejected', number>> | null>(null)
+const suggCounts = computed(() => effectiveCounts(serverCounts.value, suggestions.value ?? []))
 const suggShown = computed(() =>
   (suggestions.value ?? []).filter((s) => suggFilter.value === 'all' || suggestionStatus(s) === suggFilter.value),
 )
-const filterCount = (f: SuggestionFilter) => (f === 'all' ? (suggestions.value ?? []).length : suggCounts.value[f])
+const filterCount = (f: SuggestionFilter) => suggCounts.value[f]
 /** The open review form: which suggestion, which decision, the reason text. */
 const review = ref<{ id: number; status: 'accepted' | 'rejected'; reason: string; tried: boolean } | null>(null)
 const reviewBusy = ref(false)
@@ -55,7 +57,9 @@ async function loadSuggestions() {
   suggCtrl?.abort()
   suggCtrl = new AbortController()
   try {
-    suggestions.value = sortSuggestions(await api.adminSuggestions('all', { signal: suggCtrl.signal }))
+    const r = await api.adminSuggestionsWithCounts('all', { signal: suggCtrl.signal })
+    suggestions.value = sortSuggestions(r.suggestions)
+    serverCounts.value = r.counts
     suggError.value = null
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return

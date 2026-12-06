@@ -9,7 +9,7 @@ import {
   type RouteLocationRaw,
 } from 'vue-router'
 import { api, ApiError } from '@/api/client'
-import type { AnswerResult, FinishResult, PracticeSession, Skill } from '@/api/types'
+import type { AnswerResult, FinishResult, PracticeSession, ReviewQuestion, Skill } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
@@ -39,6 +39,9 @@ import MathText from '@/components/MathText.vue'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import { useBadgesStore } from '@/stores/badges'
+import { shouldAutoOpenLesson, useLessonsStore } from '@/stores/lessons'
+import { mistakesOf, wrongStreak, STUCK_AFTER } from '@/utils/review'
+import LessonDialog from '@/components/LessonDialog.vue'
 
 const props = defineProps<{ skillId: number }>()
 
@@ -48,6 +51,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
 const badgesStore = useBadgesStore()
+const lessons = useLessonsStore()
 
 type Phase = 'loading' | 'error' | 'question' | 'finishing' | 'results'
 const phase = ref<Phase>('loading')
@@ -85,6 +89,16 @@ const bestBefore = ref<number | null>(null)
 /** The skill after this one, as known when the session started (for the 2-star hint). */
 const nextAtStart = ref<Skill | null | undefined>(undefined)
 const resTitleEl = ref<HTMLElement | null>(null)
+/** The lesson overlay (practice + results); the session stays mounted underneath. */
+const lessonOpen = ref(false)
+const lessonBtn = ref<HTMLButtonElement | null>(null)
+/** What was answered in this session (fallback for the review when GET /review fails). */
+const answers = ref<ReviewQuestion[]>([])
+const review = ref<ReviewQuestion[] | null>(null)
+const reviewLoading = ref(false)
+const mistakes = computed(() => mistakesOf(review.value ?? answers.value))
+/** After 3 wrong answers in a row, gently suggest the lesson. */
+const showStuck = computed(() => !!feedback.value && !feedback.value.correct && wrongStreak(outcomes.value) >= STUCK_AFTER)
 
 const inputEl = ref<HTMLInputElement | null>(null)
 const nextBtn = ref<HTMLButtonElement | null>(null)
@@ -124,9 +138,18 @@ async function start() {
   result.value = null
   unlockedSkills.value = []
   badgesOpen.value = false
+  lessonOpen.value = false
+  answers.value = []
+  review.value = null
   resetQuestion()
   try {
-    const [, s] = await Promise.all([curriculum.load().catch(() => null), api.startSession(props.skillId)])
+    await curriculum.load().catch(() => null)
+    // First time on this skill: show the lesson before the first question.
+    if (shouldAutoOpenLesson(curriculum.findSkill(props.skillId)?.skill, lessons.wasSeen(props.skillId))) {
+      router.replace({ name: 'lesson', params: { skillId: props.skillId }, query: { auto: '1' } })
+      return
+    }
+    const s = await api.startSession(props.skillId)
     const found = curriculum.findSkill(props.skillId)?.skill
     starsBefore.value = found?.stars ?? 0
     bestBefore.value = found?.best_time_ms ?? null
@@ -173,6 +196,20 @@ async function submit(answer: string) {
     const r = await api.answer(session.value.session_id, { question_id: q.id, answer: value })
     feedback.value = r
     outcomes.value = [...outcomes.value, r.correct]
+    answers.value = [
+      ...answers.value,
+      {
+        id: q.id,
+        index: q.index,
+        prompt: q.prompt,
+        expression: q.expression,
+        your_answer: value,
+        correct_answer: r.correct_answer,
+        correct: r.correct,
+        explanation: r.explanation,
+        diagnosis: r.diagnosis ?? null,
+      },
+    ]
     if (r.correct) praiseKey.value = `p${Math.floor(Math.random() * 5)}`
     else doShake()
     await nextTick()
@@ -205,6 +242,7 @@ async function finish() {
     result.value = r
     auth.patchProgress({ xp: r.total_xp, level: r.level, streak_days: r.streak_days })
     phase.value = 'results'
+    loadReview(session.value.session_id)
     animateXp(r.xp_gained)
     if (r.new_badges?.length) {
       badgesStore.award(r.new_badges)
@@ -222,6 +260,26 @@ async function finish() {
     actionError.value = e
     phase.value = 'question'
   }
+}
+
+async function loadReview(sessionId: string) {
+  reviewLoading.value = true
+  try {
+    const r = await api.review(sessionId)
+    // Keep the local record when the server sends nothing usable.
+    if (r.questions.length) review.value = r.questions
+  } catch {
+    /* the local record of this session is shown instead */
+  } finally {
+    reviewLoading.value = false
+  }
+}
+
+function openLesson() {
+  lessonOpen.value = true
+}
+function closeLesson() {
+  lessonOpen.value = false
 }
 
 let raf = 0
@@ -279,7 +337,7 @@ function keypad(k: string) {
 }
 
 function onKey(e: KeyboardEvent) {
-  if (phase.value !== 'question' || quitOpen.value || e.ctrlKey || e.metaKey || e.altKey) return
+  if (phase.value !== 'question' || quitOpen.value || lessonOpen.value || e.ctrlKey || e.metaKey || e.altKey) return
   const target = e.target as HTMLElement | null
   const tag = target?.tagName
   const interactive = tag === 'INPUT' || tag === 'BUTTON' || tag === 'A' || tag === 'TEXTAREA'
@@ -419,14 +477,34 @@ onBeforeUnmount(() => {
         />
         <span class="pill score-pill">✓ {{ correctSoFar }}</span>
       </div>
-      <p class="skill-name">
-        {{ skillInfo ? l(skillInfo.skill.title) : '' }}
-        <span class="muted">· {{ t('practice.progress', { n: idx + 1, total }) }}</span>
-        <span v-if="bestBefore !== null" class="muted best-time">
-          · <span aria-hidden="true">⏱ {{ t('practice.bestTime', { time: formatDuration(bestBefore) }) }}</span
-          ><span class="sr-only">{{ t('practice.bestTime', { time: spokenTime(bestBefore) }) }}</span>
-        </span>
-      </p>
+      <div class="skill-row">
+        <p class="skill-name">
+          {{ skillInfo ? l(skillInfo.skill.title) : '' }}
+          <span class="muted">· {{ t('practice.progress', { n: idx + 1, total }) }}</span>
+          <span v-if="bestBefore !== null" class="muted best-time">
+            · <span aria-hidden="true">⏱ {{ t('practice.bestTime', { time: formatDuration(bestBefore) }) }}</span
+            ><span class="sr-only">{{ t('practice.bestTime', { time: spokenTime(bestBefore) }) }}</span>
+          </span>
+        </p>
+        <button
+          ref="lessonBtn"
+          type="button"
+          class="lesson-btn"
+          aria-haspopup="dialog"
+          @click="openLesson"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+            />
+          </svg>
+          {{ t('practice.lesson') }}
+        </button>
+      </div>
 
       <div class="shake-wrap" :class="{ shake: shaking }">
       <section
@@ -512,7 +590,11 @@ onBeforeUnmount(() => {
       <!-- Feedback -->
       <div class="feedback-slot" aria-live="assertive">
         <Transition name="fb">
-          <div v-if="feedback" class="feedback" :class="feedback.correct ? 'fb-ok' : 'fb-bad'">
+          <div
+            v-if="feedback"
+            class="feedback"
+            :class="[feedback.correct ? 'fb-ok' : 'fb-bad', { 'fb-wide': !feedback.correct && (!!feedback.diagnosis || showStuck) }]"
+          >
             <div class="fb-text">
               <p class="fb-title">
                 <span class="fb-icon" aria-hidden="true">{{ feedback.correct ? '✓' : '✗' }}</span>
@@ -524,7 +606,17 @@ onBeforeUnmount(() => {
                   <template #answer><MathText :text="feedback.correct_answer" :locale="locale" /></template>
                 </i18n-t>
               </p>
+              <div v-if="!feedback.correct && feedback.diagnosis && l(feedback.diagnosis.message)" class="why-box">
+                <p class="why-title"><span class="why-icon" aria-hidden="true">?</span> {{ t('practice.why') }}</p>
+                <p class="why-text"><MathText :text="l(feedback.diagnosis.message)" :locale="locale" /></p>
+              </div>
               <p v-if="feedback.explanation" class="fb-detail"><MathText :text="l(feedback.explanation)" :locale="locale" /></p>
+              <div v-if="showStuck" class="stuck">
+                <p class="stuck-text"><span aria-hidden="true">🤗</span> {{ t('practice.stuck') }}</p>
+                <button type="button" class="btn btn-ghost stuck-btn" aria-haspopup="dialog" @click="openLesson">
+                  <span aria-hidden="true">📖</span> {{ t('practice.stuckButton') }}
+                </button>
+              </div>
             </div>
             <button
               ref="nextBtn"
@@ -619,11 +711,52 @@ onBeforeUnmount(() => {
         @close="badgesOpen = false"
       />
 
+      <section class="review" aria-labelledby="review-title">
+        <h2 id="review-title" class="review-title">{{ t('review.title') }}</h2>
+        <div v-if="reviewLoading && !mistakes.length" class="loading"><span class="spinner" />{{ t('common.loading') }}</div>
+        <p v-else-if="!mistakes.length" class="review-empty"><span aria-hidden="true">🌟</span> {{ t('review.empty') }}</p>
+        <ol v-else class="review-list">
+          <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
+            <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
+            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" /></p>
+            <dl class="ri-answers">
+              <div class="ri-yours">
+                <dt>{{ t('review.yourAnswer') }}</dt>
+                <dd :class="{ struck: !!m.your_answer }">
+                  <MathText v-if="m.your_answer" :text="m.your_answer" :locale="locale" />
+                  <span v-else class="muted">{{ t('review.noAnswer') }}</span>
+                </dd>
+              </div>
+              <div class="ri-correct">
+                <dt>{{ t('review.correctAnswer') }}</dt>
+                <dd><MathText :text="m.correct_answer ?? '—'" :locale="locale" /></dd>
+              </div>
+            </dl>
+            <div v-if="m.diagnosis && l(m.diagnosis.message)" class="why-box">
+              <p class="why-title"><span class="why-icon" aria-hidden="true">?</span> {{ t('practice.why') }}</p>
+              <p class="why-text"><MathText :text="l(m.diagnosis.message)" :locale="locale" /></p>
+            </div>
+            <p v-if="m.explanation && l(m.explanation)" class="ri-expl"><MathText :text="l(m.explanation)" :locale="locale" /></p>
+          </li>
+        </ol>
+        <RouterLink :to="{ name: 'lesson', params: { skillId } }" class="btn btn-ghost review-lesson">
+          <span aria-hidden="true">📖</span> {{ t('review.lesson') }}
+        </RouterLink>
+      </section>
+
       <div class="row">
         <button type="button" class="btn btn-lg btn-ghost" @click="start">{{ t('results.again') }}</button>
         <RouterLink to="/learn" class="btn btn-lg btn-yellow">{{ t('results.backToMap') }}</RouterLink>
       </div>
     </section>
+
+    <LessonDialog
+      v-if="session"
+      :skill-id="skillId"
+      :open="lessonOpen"
+      :fallback-focus="lessonBtn ?? resTitleEl"
+      @close="closeLesson"
+    />
   </div>
 </template>
 
@@ -685,10 +818,96 @@ onBeforeUnmount(() => {
   color: #0b6b35;
   font-size: 1rem;
 }
-.skill-name {
+.skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   margin: 0.6rem 0 0.75rem;
+}
+.skill-name {
+  margin: 0;
+  min-width: 0;
   font-weight: 800;
   color: var(--c-ink-soft);
+}
+.lesson-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 2px solid var(--c-primary-soft);
+  background: #fff;
+  color: var(--c-primary-dark);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--c-primary-soft);
+  touch-action: manipulation;
+}
+.lesson-btn:hover {
+  background: var(--c-primary-soft);
+}
+.lesson-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--c-primary-soft);
+}
+.why-box {
+  margin: 0.6rem 0 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: #fff8db;
+  border: 2px solid #ffd24d;
+  color: #5a3d00;
+  text-align: left;
+}
+.why-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.9rem;
+}
+.why-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--c-yellow);
+  color: var(--c-ink);
+  font-weight: 900;
+}
+.why-text {
+  margin: 0.3rem 0 0;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.stuck {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--c-ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.stuck-text {
+  margin: 0;
+  flex: 1 1 12rem;
+  font-weight: 700;
+}
+.stuck-btn {
+  flex: none;
 }
 
 .qcard {
@@ -897,6 +1116,17 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 12rem;
 }
+.fb-wide .fb-text {
+  flex-basis: 100%;
+}
+.fb-wide > .btn {
+  margin-left: auto;
+}
+@media (max-width: 520px) {
+  .fb-wide > .btn {
+    width: 100%;
+  }
+}
 .fb-title {
   font-size: 1.35rem;
   font-weight: 900;
@@ -1086,6 +1316,99 @@ onBeforeUnmount(() => {
   list-style: none;
   padding: 0;
   margin: 0.4rem 0 0;
+}
+.review {
+  margin: 0.5rem 0 1rem;
+  text-align: left;
+}
+.review-title {
+  text-align: center;
+  font-size: 1.35rem;
+  margin: 0 0 0.75rem;
+}
+.review-empty {
+  text-align: center;
+  font-weight: 800;
+  background: var(--c-green-soft);
+  color: #0b5a2d;
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  margin: 0 0 0.75rem;
+}
+.review-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.review-item {
+  border: 2px solid var(--c-line);
+  border-left: 6px solid var(--c-red);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.85rem;
+  background: #fff;
+  min-width: 0;
+}
+.ri-prompt {
+  margin: 0;
+  font-weight: 700;
+  color: var(--c-ink-soft);
+  font-size: 0.95rem;
+}
+.ri-expr {
+  margin: 0.2rem 0 0.5rem;
+  font-family: var(--font-num);
+  font-weight: 900;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.ri-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+.ri-answers > div {
+  flex: 1 1 8rem;
+  border-radius: 10px;
+  padding: 0.35rem 0.6rem;
+}
+.ri-answers dt {
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ri-answers dd {
+  margin: 0;
+  font-family: var(--font-num);
+  font-weight: 900;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.ri-yours {
+  background: var(--c-red-soft);
+  color: #7d0d22;
+}
+.ri-yours dd.struck {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.ri-correct {
+  background: var(--c-green-soft);
+  color: #0b5a2d;
+}
+.ri-expl {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+  color: var(--c-ink-soft);
+  overflow-wrap: anywhere;
+}
+.review-lesson {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto;
 }
 .new-badges {
   margin: 0 auto 1rem;

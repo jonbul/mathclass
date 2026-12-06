@@ -2,6 +2,7 @@ use crate::{
     answer::{check_answer, Input},
     auth::CurrentUser,
     badges::{self, BadgeOut, Facts},
+    diagnosis::{self, Diagnosis, QuestionView},
     error::{ApiJson, AppError, AppResult},
     game,
     generators::{self, Kind, QUESTIONS_PER_SESSION},
@@ -140,12 +141,16 @@ pub struct AnswerOut {
     correct: bool,
     correct_answer: String,
     explanation: Option<L10n>,
+    diagnosis: Option<Diagnosis>,
     answered: i64,
     correct_count: i64,
 }
 
 #[derive(sqlx::FromRow)]
 struct QuestionRow {
+    skill_key: String,
+    prompt: SqlJson<L10n>,
+    expression: String,
     kind: String,
     choices: Option<SqlJson<Vec<String>>>,
     answer: String,
@@ -202,8 +207,12 @@ pub async fn answer(
     let question_id = Uuid::parse_str(req.question_id.trim())
         .map_err(|_| AppError::not_found("question not found"))?;
     let q: QuestionRow = sqlx::query_as(
-        "SELECT kind, choices, answer, explanation, user_answer, input, lowest_terms
-         FROM session_questions WHERE id = $1 AND session_id = $2",
+        "SELECT sk.key AS skill_key, q.prompt, q.expression, q.kind, q.choices, q.answer,
+                q.explanation, q.user_answer, q.input, q.lowest_terms
+         FROM session_questions q
+         JOIN practice_sessions ps ON ps.id = q.session_id
+         JOIN skills sk ON sk.id = ps.skill_id
+         WHERE q.id = $1 AND q.session_id = $2",
     )
     .bind(question_id)
     .bind(session_id)
@@ -224,6 +233,21 @@ pub async fn answer(
         q.choices.as_ref().map(|c| c.0.as_slice()),
     )
     .map_err(AppError::validation)?;
+    let diagnosis = if correct {
+        None
+    } else {
+        diagnose_stored(
+            &q.skill_key,
+            &q.prompt.0,
+            &q.expression,
+            &q.kind,
+            q.input.as_deref(),
+            q.lowest_terms,
+            &q.answer,
+            q.choices.as_ref().map(|c| c.0.as_slice()),
+            &given,
+        )
+    };
     // Guard against concurrent double answers.
     let updated = sqlx::query(
         "UPDATE session_questions SET user_answer = $1, correct = $2, answered_at = now()
@@ -254,8 +278,171 @@ pub async fn answer(
         correct,
         correct_answer: q.answer,
         explanation: q.explanation.map(|e| e.0),
+        diagnosis,
         answered,
         correct_count,
+    }))
+}
+
+/// Diagnosis of a wrong answer to a stored question (same heuristics for answer and review).
+#[allow(clippy::too_many_arguments)]
+fn diagnose_stored(
+    skill_key: &str,
+    prompt: &L10n,
+    expression: &str,
+    kind: &str,
+    input: Option<&str>,
+    lowest_terms: bool,
+    answer: &str,
+    choices: Option<&[String]>,
+    given: &str,
+) -> Option<Diagnosis> {
+    diagnosis::diagnose(
+        &QuestionView {
+            skill_key,
+            expression,
+            prompt_en: &prompt.en,
+            answer,
+            input: question_input(kind, input),
+            lowest_terms,
+            choices,
+        },
+        given,
+    )
+}
+
+// ------------------------------------------------------------------ review
+
+/// Owner check is in the query: someone else's session is "not found".
+pub(crate) const REVIEW_SESSION_SQL: &str =
+    "SELECT ps.skill_id, ps.total, ps.finished_at IS NOT NULL, sk.key
+     FROM practice_sessions ps JOIN skills sk ON sk.id = ps.skill_id
+     WHERE ps.id = $1 AND ps.user_id = $2";
+
+const REVIEW_QUESTIONS_SQL: &str =
+    "SELECT id, idx, kind, input, prompt, expression, choices, answer, explanation, user_answer,
+            correct, lowest_terms
+     FROM session_questions WHERE session_id = $1 ORDER BY idx";
+
+#[derive(sqlx::FromRow)]
+struct ReviewRow {
+    id: Uuid,
+    idx: i32,
+    kind: String,
+    input: Option<String>,
+    prompt: SqlJson<L10n>,
+    expression: String,
+    choices: Option<SqlJson<Vec<String>>>,
+    answer: String,
+    explanation: Option<SqlJson<L10n>>,
+    user_answer: Option<String>,
+    correct: Option<bool>,
+    lowest_terms: bool,
+}
+
+#[derive(Serialize)]
+pub struct ReviewQuestionOut {
+    id: Uuid,
+    index: i32,
+    kind: String,
+    input: &'static str,
+    prompt: L10n,
+    expression: String,
+    choices: Option<Vec<String>>,
+    your_answer: Option<String>,
+    correct_answer: Option<String>,
+    correct: Option<bool>,
+    explanation: Option<L10n>,
+    diagnosis: Option<Diagnosis>,
+}
+
+#[derive(Serialize)]
+pub struct ReviewOut {
+    session_id: Uuid,
+    skill_id: i32,
+    finished: bool,
+    total: i32,
+    answered: i64,
+    correct_count: i64,
+    questions: Vec<ReviewQuestionOut>,
+}
+
+/// One reviewed question. While the session is running, unanswered questions keep their
+/// answer and explanation hidden.
+fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> ReviewQuestionOut {
+    let input = question_input(&r.kind, r.input.as_deref());
+    let answered = r.user_answer.is_some();
+    let correct = if answered {
+        Some(r.correct.unwrap_or(false))
+    } else {
+        None
+    };
+    let diagnosis = match (&r.user_answer, correct) {
+        (Some(given), Some(false)) => diagnose_stored(
+            skill_key,
+            &r.prompt.0,
+            &r.expression,
+            &r.kind,
+            r.input.as_deref(),
+            r.lowest_terms,
+            &r.answer,
+            r.choices.as_ref().map(|c| c.0.as_slice()),
+            given,
+        ),
+        _ => None,
+    };
+    let show = finished || answered;
+    ReviewQuestionOut {
+        id: r.id,
+        index: r.idx,
+        kind: r.kind,
+        input: input.as_str(),
+        prompt: r.prompt.0,
+        expression: r.expression,
+        choices: r.choices.map(|c| c.0),
+        your_answer: r.user_answer,
+        correct_answer: show.then_some(r.answer),
+        correct,
+        explanation: if show {
+            r.explanation.map(|e| e.0)
+        } else {
+            None
+        },
+        diagnosis,
+    }
+}
+
+pub async fn review(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(session_id): Path<String>,
+) -> AppResult<Json<ReviewOut>> {
+    let session_id = parse_uuid(&session_id, "session")?;
+    let (skill_id, total, finished, skill_key): (i32, i32, bool, String) =
+        sqlx::query_as(REVIEW_SESSION_SQL)
+            .bind(session_id)
+            .bind(user.id)
+            .fetch_optional(&st.pool)
+            .await?
+            .ok_or_else(|| AppError::not_found("session not found"))?;
+    let rows: Vec<ReviewRow> = sqlx::query_as(REVIEW_QUESTIONS_SQL)
+        .bind(session_id)
+        .fetch_all(&st.pool)
+        .await?;
+    let answered = rows.iter().filter(|r| r.user_answer.is_some()).count() as i64;
+    let correct_count = rows.iter().filter(|r| r.correct == Some(true)).count() as i64;
+    let questions = rows
+        .into_iter()
+        .map(|r| review_question(&skill_key, finished, r))
+        .collect();
+    Ok(Json(ReviewOut {
+        session_id,
+        skill_id,
+        finished,
+        total,
+        answered,
+        correct_count,
+        questions,
     }))
 }
 
@@ -510,5 +697,136 @@ mod tests {
         assert_eq!(question_input("numeric", None), Input::Integer);
         assert_eq!(question_input("choice", None), Input::Choice);
         assert_eq!(question_input("numeric", Some("bogus")), Input::Integer);
+    }
+
+    fn row(user_answer: Option<&str>, correct: Option<bool>) -> ReviewRow {
+        ReviewRow {
+            id: Uuid::nil(),
+            idx: 0,
+            kind: "numeric".into(),
+            input: Some("integer".into()),
+            prompt: SqlJson(L10n::new("Solve", "Resuelve", "Ebatzi", "Resol", "Resolve")),
+            expression: "47 + 38 = ?".into(),
+            choices: None,
+            answer: "85".into(),
+            explanation: Some(SqlJson(L10n::same("47 + 38 = 85"))),
+            user_answer: user_answer.map(str::to_string),
+            correct,
+            lowest_terms: false,
+        }
+    }
+
+    #[test]
+    fn review_is_owner_only_and_ordered() {
+        let sql = REVIEW_SESSION_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            sql.ends_with("WHERE ps.id = $1 AND ps.user_id = $2"),
+            "{sql}"
+        );
+        assert!(REVIEW_QUESTIONS_SQL.contains("WHERE session_id = $1 ORDER BY idx"));
+        assert!(parse_uuid("not-a-uuid", "session").is_err());
+    }
+
+    #[test]
+    fn review_wrong_answer_has_diagnosis() {
+        let q = review_question("add_within_100", false, row(Some("75"), Some(false)));
+        let v = serde_json::to_value(&q).unwrap();
+        assert_eq!(v["your_answer"], "75");
+        assert_eq!(v["correct_answer"], "85");
+        assert_eq!(v["correct"], false);
+        assert_eq!(v["diagnosis"]["code"], "forgot_carry");
+        assert!(v["diagnosis"]["message"]["eu"].is_string());
+        assert!(v["explanation"].is_object());
+        assert_eq!(v["input"], "integer");
+        assert_eq!(v.as_object().unwrap().len(), 12);
+    }
+
+    #[test]
+    fn review_right_answer_has_no_diagnosis() {
+        let v = serde_json::to_value(review_question(
+            "add_within_100",
+            true,
+            row(Some("85"), Some(true)),
+        ))
+        .unwrap();
+        assert_eq!(v["correct"], true);
+        assert!(v["diagnosis"].is_null());
+        // A wrong answer nobody can explain: no diagnosis.
+        let v = serde_json::to_value(review_question(
+            "add_within_100",
+            true,
+            row(Some("3"), Some(false)),
+        ))
+        .unwrap();
+        assert!(v["diagnosis"].is_null());
+    }
+
+    #[test]
+    fn review_hides_unanswered_until_finished() {
+        let v = serde_json::to_value(review_question("add_within_100", false, row(None, None)))
+            .unwrap();
+        assert!(v["your_answer"].is_null());
+        assert!(v["correct"].is_null());
+        assert!(v["correct_answer"].is_null());
+        assert!(v["explanation"].is_null());
+        assert!(v["diagnosis"].is_null());
+        let v =
+            serde_json::to_value(review_question("add_within_100", true, row(None, None))).unwrap();
+        assert_eq!(v["correct_answer"], "85");
+        assert!(v["explanation"].is_object());
+        assert!(v["correct"].is_null());
+    }
+
+    #[test]
+    fn answer_diagnosis_uses_stored_question() {
+        let p = L10n::same("Solve");
+        let d = diagnose_stored(
+            "add_within_100",
+            &p,
+            "47 + 38 = ?",
+            "numeric",
+            None,
+            false,
+            "85",
+            None,
+            "75",
+        )
+        .unwrap();
+        assert_eq!(d.code, "forgot_carry");
+        assert!(diagnose_stored(
+            "add_within_100",
+            &p,
+            "47 + 38 = ?",
+            "numeric",
+            None,
+            false,
+            "85",
+            None,
+            "85"
+        )
+        .is_none());
+        let v = serde_json::to_value(AnswerOut {
+            correct: false,
+            correct_answer: "85".into(),
+            explanation: None,
+            diagnosis: Some(d),
+            answered: 1,
+            correct_count: 0,
+        })
+        .unwrap();
+        assert_eq!(v["diagnosis"]["code"], "forgot_carry");
+        let v = serde_json::to_value(AnswerOut {
+            correct: true,
+            correct_answer: "85".into(),
+            explanation: None,
+            diagnosis: None,
+            answered: 1,
+            correct_count: 1,
+        })
+        .unwrap();
+        assert!(v.as_object().unwrap().contains_key("diagnosis") && v["diagnosis"].is_null());
     }
 }

@@ -36,3 +36,21 @@ export function countByStatus(list: Pick<Suggestion, 'status'>[]): Record<'pendi
 export function canSubmitReview(status: 'accepted' | 'rejected', reason: string): boolean {
   return status === 'accepted' || reason.trim().length > 0
 }
+
+/**
+ * Counts for the admin filter chips: the server's `counts` (they cover ALL suggestions, while the
+ * list is capped at 500); a status missing from them (or no counts at all, older API) falls back
+ * to counting the list.
+ */
+export function effectiveCounts(
+  server: Partial<Record<'pending' | 'accepted' | 'rejected', unknown>> | null | undefined,
+  list: Pick<Suggestion, 'status'>[],
+): Record<'pending' | 'accepted' | 'rejected' | 'all', number> {
+  const local = countByStatus(list)
+  const pick = (k: 'pending' | 'accepted' | 'rejected') => {
+    const v = server?.[k]
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : local[k]
+  }
+  const out = { pending: pick('pending'), accepted: pick('accepted'), rejected: pick('rejected') }
+  return { ...out, all: out.pending + out.accepted + out.rejected }
+}

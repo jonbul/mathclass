@@ -41,6 +41,7 @@ async function mountAt(path: string, routes: Route[]) {
     routes: [
       { path: '/learn', name: 'learn', component: Dummy },
       { path: '/badges', name: 'badges', component: BadgesView },
+      { path: '/lesson/:skillId(\\d+)', name: 'lesson', component: { template: '<div class="lesson-stub" />' } },
       {
         path: '/practice/:skillId(\\d+)',
         name: 'practice',
