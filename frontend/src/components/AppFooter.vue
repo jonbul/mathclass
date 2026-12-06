@@ -2,9 +2,11 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const version = ref<string | null>(null)
+const auth = useAuthStore()
 
 onMounted(async () => {
   try {
@@ -18,6 +20,9 @@ onMounted(async () => {
 <template>
   <footer class="footer">
     <p>{{ t('footer.tagline') }}</p>
+    <p v-if="auth.isLoggedIn && !auth.mustChangePassword">
+      <RouterLink to="/suggestions" class="suggest">{{ t('footer.suggestions') }}</RouterLink>
+    </p>
     <p class="ver">{{ version ? t('footer.version', { version }) : ' ' }}</p>
   </footer>
 </template>
@@ -39,6 +44,14 @@ onMounted(async () => {
 }
 .footer p {
   margin: 0.15rem 0;
+}
+.suggest {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  font-weight: 800;
+  color: var(--c-primary-dark);
 }
 .ver {
   font-weight: 800;

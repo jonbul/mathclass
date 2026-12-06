@@ -18,6 +18,7 @@ pub struct SkillOut {
     unlocked: bool,
     stars: i16,
     best_score: i32,
+    best_time_ms: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -63,6 +64,7 @@ pub async fn get_curriculum(
                         unlocked: unlocked.contains(&s.id),
                         stars: p.stars,
                         best_score: p.best_score,
+                        best_time_ms: p.best_time_ms,
                     }
                 })
                 .collect();

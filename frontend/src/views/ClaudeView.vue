@@ -1,8 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
-import { AGENT_NAMES, type ClaudeStatus, type ControlAction, type Plan, type PlanStatus } from '@/api/types'
+import {
+  AGENT_NAMES,
+  SUGGESTION_STATUSES,
+  type AdminSuggestion,
+  type ClaudeStatus,
+  type ControlAction,
+  type Plan,
+  type PlanStatus,
+  type SuggestionFilter,
+} from '@/api/types'
+import { canSubmitReview, countByStatus, sortSuggestions, suggestionStatus } from '@/utils/suggestions'
+import SuggestionChip from '@/components/SuggestionChip.vue'
 import { useL10n } from '@/composables/useL10n'
 import { formatDateTime, formatTime } from '@/utils/format'
 import ErrorAlert from '@/components/ErrorAlert.vue'
@@ -24,7 +35,71 @@ const controlError = ref<unknown>(null)
 let timer: ReturnType<typeof setInterval> | undefined
 let ctrl: AbortController | null = null
 
+// ---- Suggestions review (admin only; GET/PATCH /api/admin/suggestions) ----
+const suggestions = ref<AdminSuggestion[] | null>(null)
+const suggError = ref<unknown>(null)
+const suggFilter = ref<SuggestionFilter>('pending')
+const SUGG_FILTERS: SuggestionFilter[] = [...SUGGESTION_STATUSES, 'all']
+const suggCounts = computed(() => countByStatus(suggestions.value ?? []))
+const suggShown = computed(() =>
+  (suggestions.value ?? []).filter((s) => suggFilter.value === 'all' || suggestionStatus(s) === suggFilter.value),
+)
+const filterCount = (f: SuggestionFilter) => (f === 'all' ? (suggestions.value ?? []).length : suggCounts.value[f])
+/** The open review form: which suggestion, which decision, the reason text. */
+const review = ref<{ id: number; status: 'accepted' | 'rejected'; reason: string; tried: boolean } | null>(null)
+const reviewBusy = ref(false)
+const reviewError = ref<unknown>(null)
+let suggCtrl: AbortController | null = null
+
+async function loadSuggestions() {
+  suggCtrl?.abort()
+  suggCtrl = new AbortController()
+  try {
+    suggestions.value = sortSuggestions(await api.adminSuggestions('all', { signal: suggCtrl.signal }))
+    suggError.value = null
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return
+    suggError.value = e
+  }
+}
+
+function openReview(id: number, status: 'accepted' | 'rejected') {
+  reviewError.value = null
+  review.value = { id, status, reason: '', tried: false }
+  nextTick(() => document.getElementById(`sg-reason-${id}`)?.focus())
+}
+
+async function sendReview() {
+  const r = review.value
+  if (!r || reviewBusy.value) return
+  r.tried = true
+  if (!canSubmitReview(r.status, r.reason)) {
+    document.getElementById(`sg-reason-${r.id}`)?.focus()
+    return
+  }
+  reviewBusy.value = true
+  reviewError.value = null
+  try {
+    const reason = r.reason.trim()
+    const updated = await api.reviewSuggestion(r.id, reason ? { status: r.status, reason } : { status: r.status })
+    if (suggestions.value) {
+      suggestions.value = suggestions.value.map((s) =>
+        s.id === r.id
+          ? { ...s, ...(updated && typeof updated === 'object' && 'id' in updated ? updated : {}), status: r.status, reason: reason || s.reason }
+          : s,
+      )
+    }
+    review.value = null
+    loadSuggestions()
+  } catch (e) {
+    reviewError.value = e
+  } finally {
+    reviewBusy.value = false
+  }
+}
+
 async function load() {
+  loadSuggestions()
   ctrl?.abort()
   ctrl = new AbortController()
   loading.value = true
@@ -54,6 +129,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearInterval(timer)
   ctrl?.abort()
+  suggCtrl?.abort()
   document.removeEventListener('visibilitychange', onVisibility)
 })
 
@@ -234,6 +310,98 @@ async function doControl() {
         </div>
       </section>
 
+      <!-- Suggestions from users (review) -->
+      <section aria-labelledby="sg-h" class="block sugg">
+        <h2 id="sg-h">{{ t('claude.sugg.title') }}</h2>
+        <ErrorAlert :error="suggError" retry @retry="loadSuggestions" />
+        <div class="sugg-filters" role="group" :aria-label="t('claude.sugg.filter')">
+          <button
+            v-for="f in SUGG_FILTERS"
+            :key="f"
+            type="button"
+            class="sugg-filter"
+            :class="`sf-${f}`"
+            :aria-pressed="suggFilter === f ? 'true' : 'false'"
+            :data-filter="f"
+            @click="suggFilter = f"
+          >
+            {{ f === 'all' ? t('claude.sugg.all') : t(`suggestions.status.${f}`) }}
+            <span class="pill">{{ filterCount(f) }}</span>
+          </button>
+        </div>
+        <ul v-if="suggShown.length" class="sugg-list">
+          <li v-for="sg in suggShown" :key="sg.id" class="card sugg-item" :data-id="sg.id">
+            <div class="sugg-head">
+              <SuggestionChip :status="sg.status" />
+              <span class="muted small">
+                <strong>{{ sg.username }}</strong> · {{ String(sg.locale).toUpperCase() }} ·
+                {{ formatDateTime(sg.created_at, locale) }}
+              </span>
+            </div>
+            <p class="sugg-text">{{ sg.text }}</p>
+            <p v-if="sg.reason" class="sugg-reason">
+              <strong>{{ t('suggestions.reply') }}:</strong> {{ sg.reason }}
+            </p>
+            <p v-if="sg.reviewed_at" class="muted small">
+              {{ t('suggestions.reviewedOn', { date: formatDateTime(sg.reviewed_at, locale) }) }}
+            </p>
+            <form v-if="review && review.id === sg.id" class="sugg-form" novalidate @submit.prevent="sendReview">
+              <label :for="`sg-reason-${sg.id}`" class="sugg-label">
+                {{ review.status === 'rejected' ? t('claude.sugg.reasonLabel') : t('claude.sugg.noteLabel') }}
+              </label>
+              <textarea
+                :id="`sg-reason-${sg.id}`"
+                v-model="review.reason"
+                class="input"
+                rows="3"
+                maxlength="1000"
+                :required="review.status === 'rejected'"
+                :aria-invalid="review.tried && !canSubmitReview(review.status, review.reason) ? 'true' : 'false'"
+                :aria-describedby="`sg-err-${sg.id}`"
+              />
+              <p :id="`sg-err-${sg.id}`" class="sugg-err" aria-live="polite">
+                <template v-if="review.tried && !canSubmitReview(review.status, review.reason)">
+                  {{ t('claude.sugg.reasonRequired') }}
+                </template>
+              </p>
+              <ErrorAlert :error="reviewError" />
+              <div class="sugg-actions">
+                <button type="button" class="btn btn-ghost" :disabled="reviewBusy" @click="review = null">
+                  {{ t('common.cancel') }}
+                </button>
+                <button
+                  type="submit"
+                  class="btn"
+                  :class="review.status === 'rejected' ? 'btn-red' : 'btn-green'"
+                  :disabled="reviewBusy"
+                >
+                  {{ review.status === 'rejected' ? t('claude.sugg.confirmReject') : t('claude.sugg.confirmAccept') }}
+                </button>
+              </div>
+            </form>
+            <div v-else class="sugg-actions">
+              <button
+                v-if="suggestionStatus(sg) !== 'rejected'"
+                type="button"
+                class="btn btn-ghost btn-sm sg-reject"
+                @click="openReview(sg.id, 'rejected')"
+              >
+                ✗ {{ t('claude.sugg.reject') }}
+              </button>
+              <button
+                v-if="suggestionStatus(sg) !== 'accepted'"
+                type="button"
+                class="btn btn-green btn-sm sg-accept"
+                @click="openReview(sg.id, 'accepted')"
+              >
+                ✓ {{ t('claude.sugg.accept') }}
+              </button>
+            </div>
+          </li>
+        </ul>
+        <p v-else-if="suggestions" class="card muted">{{ t('claude.sugg.empty') }}</p>
+      </section>
+
       <!-- History -->
       <section aria-labelledby="hi-h" class="block">
         <h2 id="hi-h">{{ t('claude.history') }}</h2>
@@ -272,6 +440,84 @@ async function doControl() {
 </template>
 
 <style scoped>
+.sugg-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.sugg-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  border: 2px solid var(--c-line);
+  background: #fff;
+  font: inherit;
+  font-weight: 800;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.sugg-filter[aria-pressed='true'] {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+}
+.sugg-filter:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.sugg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.sugg-item {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+}
+.sugg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.sugg-text,
+.sugg-reason {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.sugg-reason {
+  background: #f4f2fb;
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+}
+.sugg-form {
+  display: grid;
+  gap: 0.4rem;
+}
+.sugg-label {
+  font-weight: 800;
+}
+.sugg-err {
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--c-red);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.sugg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
 .claude {
   display: grid;
   gap: 1rem;

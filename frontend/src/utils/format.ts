@@ -103,3 +103,22 @@ export function localizeDecimal(value: string, locale: Locale): string {
   const m = /^([-−+]?\d+)[.,](\d+)$/.exec(value.trim())
   return m ? `${m[1]}${decimalSeparator(locale)}${m[2]}` : value
 }
+
+/**
+ * Duration as mm:ss (e.g. "01:05"; "1:02:05" past an hour), rounded down to whole seconds.
+ * Digits and the ":" separator are the same in every supported locale; `null`/invalid → "—".
+ */
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return '—'
+  const total = Math.floor(ms / 1000)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
+}
+
+/** Minutes/seconds parts of a duration, for spoken labels ("1 min 5 s"). */
+export function durationParts(ms: number): { m: number; s: number } {
+  const total = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000))
+  return { m: Math.floor(total / 60), s: total % 60 }
+}

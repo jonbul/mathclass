@@ -8,6 +8,14 @@ Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorize
 `rate_limited` (429), `internal` (500). Framework-generated errors (wrong method, body too large,
 …) use the same JSON shape.
 
+Invalid JSON bodies (since cycle 6) → 400 `validation_error` with a short, stable `message`
+(never parser internals):
+- not JSON / syntax error / wrong top-level type → `"Invalid request body"`;
+- a required field is missing → `"Invalid request body: missing field \"<name>\""`;
+- a field has the wrong type or value → `"Invalid request body: invalid field \"<name>\""`
+  (`<name>` is the JSON path, e.g. `show_on_leaderboard`);
+- missing/other `Content-Type` → `"Invalid request body: expected Content-Type: application/json"`.
+
 Auth uses an opaque session token in cookie `mc_session` (HttpOnly, SameSite=Lax, Secure when
 `COOKIE_SECURE=true`, 30 days). The SPA always sends `credentials: "include"`.
 
@@ -51,11 +59,21 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
 {"worlds": [{"id": 1, "key": "numbers", "order": 1, "title": L10n, "description": L10n,
   "unlocked": true,
   "skills": [{"id": 1, "key": "count_to_20", "order": 1, "title": L10n, "description": L10n,
-              "unlocked": true, "stars": 0, "best_score": 0}]}]}
+              "unlocked": true, "stars": 0, "best_score": 0, "best_time_ms": 83500}]}]}
 ```
-Unlock rules: first skill of world 1 always unlocked. Next skill in a world unlocks when the
-previous one has ≥1 star. First skill of the next world unlocks when every skill of the previous
-world has ≥1 star.
+`best_time_ms` (since cycle 6): the user's fastest finished session on that skill that earned
+**≥1 star** (score ≥60%), in milliseconds (server clock, `finished_at − started_at`); `null` when
+there is none yet. Sessions finished before cycle 6 were backfilled.
+
+Unlock rules (since cycle 6 — 2 stars = ≥80%):
+- the first skill of world 1 is always unlocked;
+- the next skill in a world unlocks when the previous one has **≥2 stars**;
+- the first skill of the next world unlocks when **every** skill of the previous world has
+  **≥2 stars** (a world without skills never blocks);
+- grandfathering: a skill the user has already practised (it has a progress row or any finished
+  session) stays unlocked even if the rule above would lock it. Grandfathering does not unlock
+  further skills by itself: the skill after it still needs ≥2 stars on it.
+- a world's `unlocked` = its first skill is unlocked.
 
 ## Practice sessions
 - `POST /api/skills/{skill_id}/sessions` (auth, skill must be unlocked else 403 `forbidden`) →
@@ -92,8 +110,15 @@ world has ≥1 star.
 ```json
 {"correct_count": 8, "total": 10, "stars": 2, "xp_gained": 80, "total_xp": 200,
  "level": 2, "level_up": false, "streak_days": 3, "unlocked_skill_ids": [5],
- "new_badges": [Badge]}
+ "new_badges": [Badge], "duration_ms": 83500, "new_record": true}
 ```
+  `unlocked_skill_ids`: skills that became unlocked by this finish under the 2-star rule (never
+  the session's own skill); usually `[]`, e.g. a 1-star session unlocks nothing.
+  `duration_ms` (since cycle 6): this session's duration, `finished_at − started_at` on the server
+  clock (≥0), always present. `new_record`: `true` when this session earned ≥1 star and is
+  strictly faster than the skill's previous `best_time_ms` — also `true` for the first qualifying
+  time (no previous best). `false` for 0-star sessions, ties and slower sessions. The skill's
+  `best_time_ms` becomes `duration_ms` whenever `new_record` is true.
   `new_badges` (since cycle 5): badges awarded by this finish (same transaction), in catalogue
   order, each with `earned_at` set and `progress: null`; usually `[]`.
   Stars: ≥60% → 1, ≥80% → 2, 100% → 3. XP: 10 per correct + 20 bonus for 3 stars; replaying a
@@ -131,7 +156,7 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `sessions_10`, `sessions_50`, `sessions_200` | `sessions` | `sessions` | N sessions played [sessions played] |
 | `streak_3`, `streak_7`, `streak_30` | `flame` | `streak` | a streak of N days (best ever) [current streak] |
 | `stars_10`, `stars_50`, `stars_100` | `star` | `stars` | N stars in total (sum of best stars per skill) [stars total] |
-| `world_complete_1` … `world_complete_6` | `globe` | `worlds` | ≥1 star on every skill of world N (curriculum order) [skills with ≥1 star in that world] |
+| `world_complete_1` … `world_complete_6` | `globe` | `worlds` | ≥2 stars on every skill of world N (curriculum order; since cycle 6, was ≥1) [skills with ≥2 stars in that world] |
 | `mastery_world_1` … `mastery_world_6` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
 | `level_5`, `level_10`, `level_20` | `level` | `level` | reach level N [current level] |
 
@@ -163,6 +188,46 @@ value → 400 `validation_error`) →
 - XP history: every finish records an XP event (amount = `xp_gained`, time = finish time); existing
   finished sessions were backfilled from `practice_sessions` (idempotent).
 - Only username, level and numbers of other users are exposed (no ids, no emails).
+
+## Suggestions
+Private feedback from a user to the admins (not chat: never visible to other users).
+
+`Suggestion`:
+```json
+{"id": 7, "text": "More fraction games please", "status": "pending",
+ "reason": null, "created_at": "RFC3339", "reviewed_at": null}
+```
+`status`: `pending` | `accepted` | `rejected`. `reason`: the admin's note (always set when
+`rejected`, optional when `accepted`, `null` while `pending`). `reviewed_at`: time of the last
+review, `null` while pending.
+
+- `POST /api/suggestions` (auth) `{"text": "..."}` → 201 `{"suggestion": Suggestion}`.
+  `text` is trimmed; it must be a string of 10–1000 characters (Unicode characters, after
+  trimming) without control characters other than newline/tab → else 400 `validation_error`.
+  Stored with the user's current `locale` and `status: "pending"`.
+  A user may have at most **5 pending** suggestions: the 6th → 429 `rate_limited`
+  (`message`: "you already have 5 pending suggestions; wait until they are reviewed").
+- `GET /api/suggestions/mine` (auth) → `[Suggestion]` (bare array): the caller's own suggestions,
+  newest first (by `created_at`, then `id`), at most 100.
+
+Admin only (`is_admin`, else 403 `forbidden`):
+- `GET /api/admin/suggestions?status=pending|accepted|rejected|all` (`status` defaults to `all`
+  when omitted; any other value → 400 `validation_error`) →
+```json
+{"counts": {"pending": 3, "accepted": 10, "rejected": 2},
+ "suggestions": [{"id": 7, "text": "...", "status": "pending", "reason": null,
+   "created_at": "RFC3339", "reviewed_at": null, "username": "ana", "locale": "eu"}]}
+```
+  `suggestions` = `AdminSuggestion` (= `Suggestion` + `username` + `locale` = the user's locale
+  when submitting), newest first, at most 500, filtered by `status`; `counts` always covers all
+  suggestions (unfiltered).
+- `PATCH /api/admin/suggestions/{id}` `{"status": "accepted" | "rejected", "reason"?: string | null}`
+  → `{"suggestion": AdminSuggestion}`. `reason` is trimmed, at most 1000 characters; it is
+  **required** (non-empty after trimming) when rejecting → else 400 `validation_error`; optional
+  when accepting (empty/omitted → `null`). Sets `reviewed_at` to now. An already reviewed
+  suggestion may be reviewed again (the new status/reason replace the old ones); it can't go back
+  to `pending` (`status` other than accepted/rejected → 400). Unknown or non-numeric id → 404
+  `not_found`.
 
 ## Claude status (admin only — `is_admin`, else 403)
 - `GET /api/claude/status` →

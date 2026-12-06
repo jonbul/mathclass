@@ -862,32 +862,33 @@ mod tests {
             })
             .collect();
         let first_of = |wi: usize| worlds[wi].skill_ids[0];
+        let none = HashSet::new();
         let mut stars: HashMap<i32, i16> = HashMap::new();
         for w in worlds.iter().take(3) {
             for id in &w.skill_ids {
-                stars.insert(*id, 1);
+                stars.insert(*id, 2);
             }
         }
-        // Everything up to world 3 starred except its last skill: world 4 stays locked.
+        // Everything up to world 3 with 2 stars except its last skill (1 star): world 4 locked.
         let last3 = *worlds[2].skill_ids.last().unwrap();
-        stars.insert(last3, 0);
-        assert!(!unlocked_skills(&worlds, &stars).contains(&first_of(3)));
+        stars.insert(last3, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&first_of(3)));
         stars.insert(last3, 2);
-        let u = unlocked_skills(&worlds, &stars);
+        let u = unlocked_skills(&worlds, &stars, &none);
         assert!(u.contains(&first_of(3)));
         assert!(!u.contains(&worlds[3].skill_ids[1]));
         assert!(!u.contains(&first_of(4)));
         for wi in 3..5 {
             for id in &worlds[wi].skill_ids {
-                stars.insert(*id, 1);
+                stars.insert(*id, 2);
             }
-            let u = unlocked_skills(&worlds, &stars);
+            let u = unlocked_skills(&worlds, &stars, &none);
             assert!(
                 u.contains(&first_of(wi + 1)),
                 "world {} should open",
                 wi + 2
             );
         }
-        assert!(!unlocked_skills(&worlds, &stars).contains(&worlds[5].skill_ids[1]));
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&worlds[5].skill_ids[1]));
     }
 }

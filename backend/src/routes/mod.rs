@@ -8,6 +8,7 @@ mod health;
 mod leaderboard;
 mod me;
 mod sessions;
+mod suggestions;
 
 use crate::{
     error::{json_errors, method_not_allowed_fallback, not_found_fallback},
@@ -34,6 +35,10 @@ pub fn router(state: AppState) -> Router {
         .route("/skills/{skill_id}/sessions", post(sessions::start))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))
+        .route("/suggestions", post(suggestions::create))
+        .route("/suggestions/mine", get(suggestions::mine))
+        .route("/admin/suggestions", get(suggestions::admin_list))
+        .route("/admin/suggestions/{id}", patch(suggestions::admin_review))
         .route("/claude/status", get(claude::status))
         .route("/claude/control", post(claude::control))
         .fallback(not_found_fallback)
@@ -115,6 +120,63 @@ mod tests {
         let (status, _, body) = send(req).await;
         assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(body["error"], "payload_too_large");
+    }
+
+    #[tokio::test]
+    async fn suggestion_endpoints_require_auth() {
+        for (method, uri) in [
+            ("POST", "/api/suggestions"),
+            ("GET", "/api/suggestions/mine"),
+            ("GET", "/api/admin/suggestions?status=pending"),
+            ("PATCH", "/api/admin/suggestions/1"),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"text":"hello world!","status":"accepted"}"#))
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        // Wrong method on a suggestion route.
+        let req = Request::delete("/api/suggestions/mine")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(send(req).await.0, StatusCode::METHOD_NOT_ALLOWED);
+    }
+
+    #[tokio::test]
+    async fn body_validation_message_is_short() {
+        let req = Request::post("/api/auth/register")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(r#"{"email": 5}"#))
+            .unwrap();
+        let (status, _, body) = send(req).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "validation_error");
+        assert_eq!(
+            body["message"],
+            r#"Invalid request body: invalid field "email""#
+        );
+
+        let req = Request::post("/api/auth/register")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from("{oops"))
+            .unwrap();
+        assert_eq!(send(req).await.2["message"], "Invalid request body");
+
+        let req = Request::post("/api/auth/register")
+            .header(header::CONTENT_TYPE, "text/plain")
+            .body(Body::from("{}"))
+            .unwrap();
+        let (status, _, body) = send(req).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            body["message"],
+            "Invalid request body: expected Content-Type: application/json"
+        );
     }
 
     #[tokio::test]

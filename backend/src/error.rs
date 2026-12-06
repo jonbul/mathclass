@@ -1,7 +1,8 @@
 //! API error type mapped to the contract's `{"error": code, "message": text}` JSON.
 
 use axum::{
-    extract::{rejection::JsonRejection, FromRequest, Request},
+    body::Bytes,
+    extract::{FromRequest, Request},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -29,6 +30,9 @@ pub enum AppError {
     UsernameTaken,
     #[error("too many attempts, try again later")]
     RateLimited,
+    /// 429 `rate_limited` with a specific message (e.g. too many pending suggestions).
+    #[error("{0}")]
+    TooManyRequests(String),
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -58,7 +62,7 @@ impl AppError {
             Self::NotFound(_) => "not_found",
             Self::EmailTaken => "email_taken",
             Self::UsernameTaken => "username_taken",
-            Self::RateLimited => "rate_limited",
+            Self::RateLimited | Self::TooManyRequests(_) => "rate_limited",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -72,7 +76,7 @@ impl AppError {
             Self::PasswordChangeRequired | Self::Forbidden(_) => StatusCode::FORBIDDEN,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::EmailTaken | Self::UsernameTaken => StatusCode::CONFLICT,
-            Self::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+            Self::RateLimited | Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -98,8 +102,63 @@ impl IntoResponse for AppError {
 
 pub type AppResult<T> = Result<T, AppError>;
 
-/// JSON body extractor whose rejections are mapped to `validation_error`.
+/// JSON body extractor whose rejections are mapped to `validation_error` with a short, stable
+/// message (see [`body_error_message`]); never serde internals.
 pub struct ApiJson<T>(pub T);
+
+pub const INVALID_BODY: &str = "Invalid request body";
+
+/// `application/json` or any `application/*+json` (parameters such as charset allowed).
+fn is_json_content_type(headers: &axum::http::HeaderMap) -> bool {
+    let Some(ct) = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+    else {
+        return false;
+    };
+    let mime = ct
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
+}
+
+/// Short message for a body that failed to deserialize: names the field when known.
+pub fn body_error_message(err: &serde_path_to_error::Error<serde_json::Error>) -> String {
+    let inner = err.inner();
+    if !inner.is_data() {
+        return INVALID_BODY.to_string();
+    }
+    let path = err.path().to_string();
+    let field = (path != ".").then_some(path);
+    let text = inner.to_string();
+    if let Some(rest) = text.strip_prefix("missing field `") {
+        if let Some(name) = rest.split('`').next() {
+            let full = match &field {
+                Some(p) => format!("{p}.{name}"),
+                None => name.to_string(),
+            };
+            return format!("{INVALID_BODY}: missing field \"{full}\"");
+        }
+    }
+    match field {
+        Some(p) => format!("{INVALID_BODY}: invalid field \"{p}\""),
+        None => INVALID_BODY.to_string(),
+    }
+}
+
+/// Deserialize a JSON body (used by [`ApiJson`]; separate for unit tests).
+pub fn parse_json_body<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, AppError> {
+    let mut de = serde_json::Deserializer::from_slice(bytes);
+    let value: T = serde_path_to_error::deserialize(&mut de)
+        .map_err(|e| AppError::Validation(body_error_message(&e)))?;
+    // Trailing garbage after the JSON value.
+    de.end()
+        .map_err(|_| AppError::Validation(INVALID_BODY.to_string()))?;
+    Ok(value)
+}
 
 impl<S, T> FromRequest<S> for ApiJson<T>
 where
@@ -109,18 +168,19 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        match Json::<T>::from_request(req, state).await {
-            Ok(Json(v)) => Ok(ApiJson(v)),
-            Err(rej) if rej.status() == StatusCode::PAYLOAD_TOO_LARGE => {
-                Err(AppError::PayloadTooLarge)
-            }
-            Err(rej) => Err(AppError::Validation(match rej {
-                JsonRejection::MissingJsonContentType(_) => {
-                    "expected Content-Type: application/json".to_string()
-                }
-                other => other.body_text(),
-            })),
+        if !is_json_content_type(req.headers()) {
+            return Err(AppError::Validation(format!(
+                "{INVALID_BODY}: expected Content-Type: application/json"
+            )));
         }
+        let bytes = match Bytes::from_request(req, state).await {
+            Ok(b) => b,
+            Err(rej) if rej.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+                return Err(AppError::PayloadTooLarge)
+            }
+            Err(_) => return Err(AppError::Validation(INVALID_BODY.to_string())),
+        };
+        parse_json_body(&bytes).map(ApiJson)
     }
 }
 
@@ -199,6 +259,78 @@ mod tests {
         let res = json_errors(StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response()).await;
         assert_eq!(res.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
         assert_eq!(body_json(res).await["error"], "validation_error");
+    }
+
+    #[derive(Debug, serde::Deserialize)]
+    #[allow(dead_code)]
+    struct Body {
+        text: String,
+        flag: Option<bool>,
+        nested: Option<Nested>,
+    }
+    #[derive(Debug, serde::Deserialize)]
+    #[allow(dead_code)]
+    struct Nested {
+        n: i32,
+    }
+
+    fn msg(body: &str) -> String {
+        match parse_json_body::<Body>(body.as_bytes()) {
+            Err(AppError::Validation(m)) => m,
+            other => panic!("expected validation error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn body_errors_are_short_and_name_the_field() {
+        assert!(parse_json_body::<Body>(br#"{"text":"hi"}"#).is_ok());
+        assert_eq!(msg("not json"), "Invalid request body");
+        assert_eq!(msg(r#"{"text":"#), "Invalid request body");
+        assert_eq!(msg(r#"{"text":"a"} x"#), "Invalid request body");
+        assert_eq!(msg(""), "Invalid request body");
+        assert_eq!(msg("5"), "Invalid request body");
+        assert_eq!(msg("\"x\""), "Invalid request body");
+        assert_eq!(msg("{}"), r#"Invalid request body: missing field "text""#);
+        assert_eq!(
+            msg(r#"{"text":1}"#),
+            r#"Invalid request body: invalid field "text""#
+        );
+        assert_eq!(
+            msg(r#"{"text":"a","flag":"true"}"#),
+            r#"Invalid request body: invalid field "flag""#
+        );
+        assert_eq!(
+            msg(r#"{"text":"a","nested":{}}"#),
+            r#"Invalid request body: missing field "nested.n""#
+        );
+        assert_eq!(
+            msg(r#"{"text":"a","nested":{"n":"x"}}"#),
+            r#"Invalid request body: invalid field "nested.n""#
+        );
+        // No serde internals leak.
+        for b in ["{}", r#"{"text":1}"#, "nope", r#"{"text":"a","flag":2}"#] {
+            let m = msg(b);
+            assert!(!m.contains("line"), "{m}");
+            assert!(!m.contains("expected"), "{m}");
+        }
+    }
+
+    #[test]
+    fn json_content_types() {
+        let h = |v: &'static str| {
+            let mut m = axum::http::HeaderMap::new();
+            m.insert(
+                header::CONTENT_TYPE,
+                axum::http::HeaderValue::from_static(v),
+            );
+            m
+        };
+        assert!(is_json_content_type(&h("application/json")));
+        assert!(is_json_content_type(&h("application/json; charset=utf-8")));
+        assert!(is_json_content_type(&h("Application/JSON")));
+        assert!(is_json_content_type(&h("application/merge-patch+json")));
+        assert!(!is_json_content_type(&h("text/plain")));
+        assert!(!is_json_content_type(&axum::http::HeaderMap::new()));
     }
 
     #[tokio::test]

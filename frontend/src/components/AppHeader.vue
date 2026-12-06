@@ -74,7 +74,7 @@ async function logout() {
             </g>
           </svg>
           <span class="nav-text">{{ t(`nav.${it.key}`) }}</span>
-          <span v-if="it.key === 'badges' && badges.loaded" class="nav-count">
+          <span v-if="it.key === 'badges' && badges.loaded && badges.earnedCount > 0" class="nav-count">
             <span aria-hidden="true">{{ badges.earnedCount }}</span>
             <span class="sr-only">{{ t('nav.badgesEarned', { n: badges.earnedCount }, badges.earnedCount) }}</span>
           </span>

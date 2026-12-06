@@ -24,8 +24,8 @@ pub enum Metric {
     Streak,
     /// Sum of the best stars of every skill.
     Stars,
-    /// Skills with >= 1 star in world `n` (index in curriculum order).
-    WorldStarred(usize),
+    /// Skills with >= 2 stars (the unlock threshold) in world `n` (index in curriculum order).
+    WorldComplete(usize),
     /// Skills with 3 stars in world `n`.
     WorldMastered(usize),
     /// Level from total XP.
@@ -54,7 +54,8 @@ pub struct Facts {
     pub stars_total: i64,
     pub level: i64,
     /// Per world in curriculum order (same indexes as `WORLDS`).
-    pub world_starred: Vec<i64>,
+    /// Skills with >= 2 stars per world (`world_complete_<n>`).
+    pub world_complete: Vec<i64>,
     pub world_mastered: Vec<i64>,
 }
 
@@ -72,7 +73,7 @@ impl Facts {
             }
             Metric::Streak => self.best_streak.max(self.current_streak),
             Metric::Stars => self.stars_total,
-            Metric::WorldStarred(i) => self.world_starred.get(i).copied().unwrap_or(0),
+            Metric::WorldComplete(i) => self.world_complete.get(i).copied().unwrap_or(0),
             Metric::WorldMastered(i) => self.world_mastered.get(i).copied().unwrap_or(0),
             Metric::Level => self.level,
         }
@@ -320,7 +321,7 @@ fn build_catalogue() -> Vec<BadgeDef> {
             format!("world_complete_{n}"),
             "globe",
             "worlds",
-            Metric::WorldStarred(i),
+            Metric::WorldComplete(i),
             w.skills.len() as i64,
             t(
                 format!("World {n} complete"),
@@ -330,11 +331,11 @@ fn build_catalogue() -> Vec<BadgeDef> {
                 format!("Mundo {n} completado"),
             ),
             t(
-                format!("Get at least 1 star on every skill of “{en}”."),
-                format!("Consigue al menos 1 estrella en todas las habilidades de «{es}»."),
-                format!("Lortu gutxienez izar bat «{eu}» munduko trebetasun guztietan."),
-                format!("Aconsegueix almenys 1 estrella en totes les habilitats de «{ca}»."),
-                format!("Consegue polo menos 1 estrela en todas as habilidades de «{gl}»."),
+                format!("Get at least 2 stars on every skill of “{en}”."),
+                format!("Consigue al menos 2 estrellas en todas las habilidades de «{es}»."),
+                format!("Lortu gutxienez 2 izar «{eu}» munduko trebetasun guztietan."),
+                format!("Aconsegueix almenys 2 estrelles en totes les habilitats de «{ca}»."),
+                format!("Consegue polo menos 2 estrelas en todas as habilidades de «{gl}»."),
             ),
         ));
     }
@@ -421,7 +422,7 @@ const ACTIVE_DAYS_SQL: &str = "SELECT DISTINCT (s.finished_at AT TIME ZONE 'UTC'
      ORDER BY 1";
 
 const WORLD_FACTS_SQL: &str = "SELECT w.key,
-            COUNT(*) FILTER (WHERE sp.stars >= 1),
+            COUNT(*) FILTER (WHERE sp.stars >= 2),
             COUNT(*) FILTER (WHERE sp.stars >= 3)
      FROM skill_progress sp
      JOIN skills s ON s.id = sp.skill_id
@@ -476,7 +477,7 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         current_streak: game::effective_streak(last_active, streak_stored, today) as i64,
         stars_total,
         level: game::level_for_xp(xp),
-        world_starred: WORLDS
+        world_complete: WORLDS
             .iter()
             .map(|w| world(w.key).map_or(0, |r| r.1))
             .collect(),
@@ -557,7 +558,7 @@ mod tests {
     fn facts() -> Facts {
         Facts {
             level: 1,
-            world_starred: vec![0; WORLDS.len()],
+            world_complete: vec![0; WORLDS.len()],
             world_mastered: vec![0; WORLDS.len()],
             ..Facts::default()
         }
@@ -721,7 +722,7 @@ mod tests {
         assert!(!k.contains(&"stars_100".into()) && !k.contains(&"level_20".into()));
 
         let n1 = WORLDS[0].skills.len() as i64;
-        f.world_starred[0] = n1 - 1;
+        f.world_complete[0] = n1 - 1;
         assert!(!find("world_complete_1").unwrap().is_earned(&f));
         assert_eq!(
             find("world_complete_1").unwrap().progress(&f),
@@ -730,16 +731,29 @@ mod tests {
                 target: n1
             }
         );
-        f.world_starred[0] = n1;
+        f.world_complete[0] = n1;
         f.world_mastered[0] = n1 - 1;
         assert!(find("world_complete_1").unwrap().is_earned(&f));
         assert!(!find("mastery_world_1").unwrap().is_earned(&f));
         assert!(!find("world_complete_2").unwrap().is_earned(&f));
         f.world_mastered[0] = n1;
         assert!(find("mastery_world_1").unwrap().is_earned(&f));
+        // The world rule counts skills with >= 2 stars (WORLD_FACTS_SQL) and says so.
+        let w = WORLD_FACTS_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(w.contains("FILTER (WHERE sp.stars >= 2)"), "{w}");
+        assert!(!w.contains("sp.stars >= 1"), "{w}");
+        let b = find("world_complete_2").unwrap();
+        assert!(b.description.en.contains("2 stars"));
+        assert!(b.description.es.contains("2 estrellas"));
+        assert!(b.description.eu.contains("2 izar"));
+        assert!(b.description.ca.contains("2 estrelles"));
+        assert!(b.description.gl.contains("2 estrelas"));
         // Missing world data (e.g. shorter vectors) never awards anything.
         let mut short = facts();
-        short.world_starred.clear();
+        short.world_complete.clear();
         assert!(!find("world_complete_3").unwrap().is_earned(&short));
     }
 

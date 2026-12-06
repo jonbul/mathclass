@@ -273,6 +273,26 @@ pub struct FinishOut {
     streak_days: i32,
     unlocked_skill_ids: Vec<i32>,
     new_badges: Vec<BadgeOut>,
+    duration_ms: i64,
+    new_record: bool,
+}
+
+/// Marks the session finished and returns its duration (server clock, ms, >= 0).
+const FINISH_SESSION_SQL: &str = "UPDATE practice_sessions
+     SET finished_at = now(), correct_count = $1, stars = $2, xp_gained = $3
+     WHERE id = $4
+     RETURNING GREATEST(0, (EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000)::BIGINT)";
+
+/// Skills newly unlocked by a finish (curriculum order), never the session's own skill.
+fn newly_unlocked(
+    order: impl Iterator<Item = i32>,
+    before: &std::collections::HashSet<i32>,
+    after: &std::collections::HashSet<i32>,
+    own_skill: i32,
+) -> Vec<i32> {
+    order
+        .filter(|id| *id != own_skill && after.contains(id) && !before.contains(id))
+        .collect()
 }
 
 /// XP history row for a finished session (unique per session: never double counted).
@@ -325,31 +345,47 @@ pub async fn finish(
     let outcome = game::finish_outcome(answered, correct_count, total, prior_stars);
     let (stars, xp_gained) = (outcome.stars, outcome.xp);
 
-    let mut newly_unlocked: Vec<i32> = Vec::new();
+    let duration_ms: i64 = sqlx::query_scalar(FINISH_SESSION_SQL)
+        .bind(correct_count as i32)
+        .bind(stars)
+        .bind(xp_gained as i32)
+        .bind(session_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let prior_best = progress_before.get(&skill_id).and_then(|p| p.best_time_ms);
+    let (best_time, new_record) = game::best_time_after(prior_best, duration_ms, stars);
+
+    let mut unlocked_skill_ids: Vec<i32> = Vec::new();
     if outcome.counts {
         let unlocked_before = cur.unlocked(&progress_before);
         sqlx::query(
-            "INSERT INTO skill_progress (user_id, skill_id, stars, best_score) VALUES ($1, $2, $3, $4)
+            "INSERT INTO skill_progress (user_id, skill_id, stars, best_score, best_time_ms)
+             VALUES ($1, $2, $3, $4, $5)
              ON CONFLICT (user_id, skill_id) DO UPDATE
                SET stars = GREATEST(skill_progress.stars, EXCLUDED.stars),
                    best_score = GREATEST(skill_progress.best_score, EXCLUDED.best_score),
+                   best_time_ms = CASE
+                     WHEN EXCLUDED.best_time_ms IS NULL THEN skill_progress.best_time_ms
+                     WHEN skill_progress.best_time_ms IS NULL THEN EXCLUDED.best_time_ms
+                     ELSE LEAST(skill_progress.best_time_ms, EXCLUDED.best_time_ms) END,
                    updated_at = now()",
         )
         .bind(user.id)
         .bind(skill_id)
         .bind(stars)
         .bind(outcome.score)
+        .bind(best_time)
         .execute(&mut *tx)
         .await?;
 
         let progress_after = load_progress(&mut *tx, user.id).await?;
         let unlocked_after = cur.unlocked(&progress_after);
-        newly_unlocked = cur
-            .skills
-            .iter()
-            .map(|s| s.id)
-            .filter(|id| unlocked_after.contains(id) && !unlocked_before.contains(id))
-            .collect();
+        unlocked_skill_ids = newly_unlocked(
+            cur.skills.iter().map(|s| s.id),
+            &unlocked_before,
+            &unlocked_after,
+            skill_id,
+        );
     }
 
     let today = Utc::now().date_naive();
@@ -363,17 +399,6 @@ pub async fn finish(
         .bind(user.id)
         .execute(&mut *tx)
         .await?;
-
-    sqlx::query(
-        "UPDATE practice_sessions SET finished_at = now(), correct_count = $1, stars = $2, xp_gained = $3
-         WHERE id = $4",
-    )
-    .bind(correct_count as i32)
-    .bind(stars)
-    .bind(xp_gained as i32)
-    .bind(session_id)
-    .execute(&mut *tx)
-    .await?;
 
     sqlx::query(XP_EVENT_SQL)
         .bind(user.id)
@@ -400,8 +425,10 @@ pub async fn finish(
         level,
         level_up: level > level_before,
         streak_days: streak,
-        unlocked_skill_ids: newly_unlocked,
+        unlocked_skill_ids,
         new_badges,
+        duration_ms,
+        new_record,
     }))
 }
 
@@ -427,6 +454,52 @@ mod tests {
         assert!(b["earned_at"].is_string());
         assert!(b["progress"].is_null());
         assert_eq!(b["key"], "first_session");
+    }
+
+    #[test]
+    fn finish_measures_duration_on_server_clock() {
+        let sql = FINISH_SESSION_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(sql.contains("finished_at = now()"));
+        assert!(sql.contains("RETURNING GREATEST(0,"));
+        assert!(sql.contains("finished_at - created_at"));
+    }
+
+    #[test]
+    fn newly_unlocked_excludes_own_skill_and_keeps_order() {
+        use std::collections::HashSet;
+        let before = HashSet::from([1, 2]);
+        let after = HashSet::from([1, 2, 3, 4, 7]);
+        assert_eq!(
+            newly_unlocked([1, 2, 3, 4, 5, 7].into_iter(), &before, &after, 4),
+            vec![3, 7]
+        );
+        // A 1-star session changes nothing under the 2-star rule.
+        assert!(newly_unlocked([1, 2, 3].into_iter(), &before, &before, 2).is_empty());
+    }
+
+    #[test]
+    fn finish_out_has_duration_and_record() {
+        let out = FinishOut {
+            correct_count: 8,
+            total: 10,
+            stars: 2,
+            xp_gained: 80,
+            total_xp: 200,
+            level: 2,
+            level_up: false,
+            streak_days: 1,
+            unlocked_skill_ids: vec![5],
+            new_badges: vec![],
+            duration_ms: 83_500,
+            new_record: true,
+        };
+        let v = serde_json::to_value(out).unwrap();
+        assert_eq!(v["duration_ms"], 83_500);
+        assert_eq!(v["new_record"], true);
+        assert_eq!(v["unlocked_skill_ids"], serde_json::json!([5]));
     }
 
     #[test]

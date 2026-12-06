@@ -162,6 +162,12 @@ const tiles = computed(() => {
       <ErrorAlert v-if="privacyError" :error="privacyError" />
     </section>
 
+    <section class="card suggest-card" aria-labelledby="ps-title">
+      <h2 id="ps-title">{{ t('profile.suggestions') }}</h2>
+      <p class="muted">{{ t('profile.suggestionsText') }}</p>
+      <RouterLink to="/suggestions" class="btn btn-ghost suggest-link">💡 {{ t('profile.suggestionsLink') }}</RouterLink>
+    </section>
+
     <p class="actions">
       <RouterLink to="/change-password" class="btn btn-ghost">{{ t('profile.changePassword') }}</RouterLink>
     </p>
@@ -169,6 +175,14 @@ const tiles = computed(() => {
 </template>
 
 <style scoped>
+.suggest-card {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+.suggest-card h2 {
+  margin: 0;
+}
 .profile {
   max-width: 760px;
   margin: 0 auto;

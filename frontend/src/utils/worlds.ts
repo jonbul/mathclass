@@ -56,3 +56,26 @@ export function shouldMoveFocus(active: Element | null, body: Element | null): b
   if (!active || active === body) return false
   return !active.classList.contains('skip-link')
 }
+
+/** Stars a skill needs before the next one unlocks (cycle 6: ≥80% = 2 stars). */
+export const UNLOCK_STARS = 2
+
+/**
+ * The skill after `id` in curriculum order: the next one in its world, or the first skill of the
+ * next world. `null` when `id` is the last skill; `undefined` when `id` is unknown.
+ */
+export function nextSkillAfter<S extends { id: number }>(worlds: { skills: S[] }[], id: number): S | null | undefined {
+  const flat = worlds.flatMap((w) => w.skills)
+  const i = flat.findIndex((s) => s.id === id)
+  if (i < 0) return undefined
+  return flat[i + 1] ?? null
+}
+
+/**
+ * Results hint "Get 2 stars to unlock the next skill": the session got 1 star and the next skill
+ * (as known when the session started) is still locked. No hint for the very last skill.
+ */
+export function showUnlockHint(stars: number, next: { unlocked: boolean } | null | undefined): boolean {
+  if (stars !== 1 || next === null) return false
+  return next === undefined || !next.unlocked
+}

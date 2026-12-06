@@ -8,6 +8,7 @@ import type { Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { scrollTargetSkillId, shouldMoveFocus, worldTheme } from '@/utils/worlds'
+import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
 const { l } = useL10n()
@@ -91,7 +92,10 @@ function lockedKind(w: World): 'skill' | 'world' {
 }
 
 function skillAria(s: Skill): string {
-  return `${l(s.title)} — ${s.unlocked ? t('learn.stars', { n: s.stars }) : t('learn.locked')}`
+  if (!s.unlocked) return `${l(s.title)} — ${t('learn.locked')}`
+  const stars = t('learn.stars', { n: s.stars })
+  if (s.best_time_ms == null) return `${l(s.title)} — ${stars}`
+  return `${l(s.title)} — ${stars}, ${t('learn.bestTime', { time: t('time.spoken', durationParts(s.best_time_ms)) })}`
 }
 </script>
 
@@ -188,7 +192,10 @@ function skillAria(s: Skill): string {
               </button>
               <div class="node-label" aria-hidden="true">
                 <span class="node-title">{{ l(s.title) }}</span>
-                <StarRow :stars="s.stars" :size="18" />
+                <span class="node-meta">
+                  <StarRow :stars="s.stars" :size="18" />
+                  <span v-if="s.best_time_ms != null" class="node-time">⏱ {{ formatDuration(s.best_time_ms) }}</span>
+                </span>
               </div>
             </li>
           </ol>
@@ -496,6 +503,18 @@ function skillAria(s: Skill): string {
   font-weight: 800;
   font-size: 0.92rem;
   line-height: 1.2;
+}
+.node-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.node-time {
+  font-family: var(--font-num);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--c-ink-soft);
+  white-space: nowrap;
 }
 .world.locked .node-title {
   color: var(--c-muted);
