@@ -18,6 +18,11 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `src/routes/exams.rs` wires them up, reusing the session answer checker/diagnosis/review; expired
   exams are closed lazily (curriculum, exam status, start). A pass inserts `world_unlocks`, which
   the unlock rule (`game::unlocked_skills`, `WorldSkills::exam_unlocked`) treats as "whole world open".
+- `src/account.rs` – "Your data" (cycle 15): `DELETE /api/me` statement list (children first, one
+  transaction after locking the user row; a test parses every migration and fails if a table
+  referencing `users`, or hanging from a deleted table, is not covered or is handled out of
+  order), admin/confirm checks, and `GET /api/me/export` (caller's rows only; other users by
+  username; opponent's duel play only once finished). Handlers in `routes/me.rs`.
 - `src/duel.rs` – friend duels (cycle 12): pure rules (creation checks: friends only, skill unlocked
   for both, one open duel per pair, 5 open per user; lifecycle pending 48 h → active 72 h →
   finished/forfeit/expired; 30 min per play; score then time then draw; result privacy until
@@ -103,4 +108,7 @@ Clippy: same command with `sh -c "rustup component add clippy && cargo clippy --
 - Answers that can't be parsed as a number (numeric questions) or aren't one of the choices
   (choice questions) are rejected with 400 `validation_error` and do **not** consume the question.
 - Rate limits (in-memory, per process): login 10/min per IP+login, register 10/min per IP,
-  change-password 10/min per user, friend request creation 30/hour per user (every call counts).
+  change-password 10/min per user, friend request creation 30/hour per user (every call counts),
+  account deletion 5/15 min per user, data export 10/10 min per user.
+- Explanations and diagnosis messages are serialized with `l10n::ser_locale_decimals*`:
+  decimal comma (and `; ` list separators) in es/eu/ca/gl, applied on output (cycle 15).

@@ -1812,6 +1812,61 @@ mod tests {
         }
     }
 
+    /// "a = a" with the same side on both sides of one `=`, e.g. "2/4 = 2/4" (sides end at
+    /// `:` `;` `,` `→`).
+    fn identity_in(text: &str) -> Option<String> {
+        let delim = |c: char| matches!(c, ':' | ';' | ',' | '→');
+        let parts: Vec<&str> = text.split(" = ").collect();
+        parts.windows(2).find_map(|w| {
+            let l = w[0].rsplit(delim).next().unwrap_or("").trim();
+            let r = w[1].split(delim).next().unwrap_or("").trim();
+            let r = r.trim_end_matches('.');
+            (!l.is_empty() && l == r && l.chars().any(|c| c.is_ascii_digit()))
+                .then(|| format!("{l} = {r}"))
+        })
+    }
+
+    #[test]
+    fn identity_detector() {
+        assert_eq!(
+            identity_in("4/4 = 2/4; 2/4 = 2/4 → x").as_deref(),
+            Some("2/4 = 2/4")
+        );
+        assert_eq!(identity_in("by 3: 1 × 3 = 3 → 1/5 = 3/15"), None);
+        assert_eq!(identity_in("1/2 = 2/4; both are 2/4"), None);
+        assert_eq!(identity_in("so: 3 = 3."), Some("3 = 3".into()));
+    }
+
+    /// Cycle 15 leftover: equal-fraction explanations never repeat "2/4 = 2/4", and a
+    /// comparison never shows the same fraction twice.
+    #[test]
+    fn fraction_explanations_have_no_identities() {
+        for key in [
+            "compare_fractions",
+            "equivalent_fractions",
+            "simplify_fractions",
+        ] {
+            for q in sessions(key, 300) {
+                if key == "compare_fractions" {
+                    let (l, r) = q.expression.split_once(" ? ").unwrap();
+                    assert_ne!(l, r, "{q:?}");
+                }
+                for t in q.explanation.as_ref().unwrap().all() {
+                    assert_eq!(identity_in(t), None, "{key}: {t}");
+                }
+            }
+        }
+        // The equivalent case (tier 2) is still generated, with the "both are" wording.
+        let eq: Vec<_> = sessions("compare_fractions", 300)
+            .into_iter()
+            .filter(|q| q.answer == "=")
+            .collect();
+        assert!(eq.len() > 20, "{}", eq.len());
+        assert!(eq
+            .iter()
+            .all(|q| q.explanation.as_ref().unwrap().en.contains("both are")));
+    }
+
     #[test]
     fn compare_fractions_answers() {
         for q in sessions("compare_fractions", 200) {

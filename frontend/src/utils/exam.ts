@@ -96,3 +96,18 @@ export function forgetExam(examId: string) {
     /* ignore */
   }
 }
+
+/** Remove every exam kept on this device (after deleting the account, cycle 15). */
+export function forgetAllExams(storage: Storage | undefined = typeof localStorage !== 'undefined' ? localStorage : undefined) {
+  if (!storage) return
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i)
+      if (k?.startsWith(KEY)) keys.push(k)
+    }
+    keys.forEach((k) => storage.removeItem(k))
+  } catch {
+    /* ignore */
+  }
+}

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { flameTier } from '@/utils/daily'
+import { flameDigitsClass, flameTier } from '@/utils/daily'
 
 /**
  * The daily-challenge streak flame (cycle 14): grows with the streak (out → spark → flame → blaze →
  * inferno), flickers gently (no motion with reduced motion) and shows the number of days on it.
  * Pure SVG + classes (CSP-safe). `lit`: today is already done (brighter flame, a little pop).
+ * The day number sits on an opaque pill (cycle 15) so it stays readable on every tier and theme,
+ * and shrinks for 3+ digits so it never spills off the flame.
  */
 const props = withDefaults(defineProps<{ streak: number; size?: number; lit?: boolean; pop?: boolean }>(), {
   size: 56,
@@ -16,6 +18,7 @@ const props = withDefaults(defineProps<{ streak: number; size?: number; lit?: bo
 const { t } = useI18n()
 const days = computed(() => Math.max(0, Math.floor(Number.isFinite(props.streak) ? props.streak : 0)))
 const tier = computed(() => flameTier(days.value))
+const digits = computed(() => flameDigitsClass(days.value))
 </script>
 
 <template>
@@ -42,7 +45,7 @@ const tier = computed(() => flameTier(days.value))
         <circle cx="50" cy="30" r="1.4" />
       </g>
     </svg>
-    <span class="fl-num" aria-hidden="true">{{ days }}</span>
+    <span class="fl-num" :class="digits" aria-hidden="true" data-testid="flame-num">{{ days }}</span>
   </span>
 </template>
 
@@ -55,6 +58,10 @@ const tier = computed(() => flameTier(days.value))
   --fl-outer: #ff8a1f;
   --fl-mid: #ffb21f;
   --fl-core: #fff1a8;
+  /* the number's pill: opaque, so the flame behind it never lowers the contrast */
+  --fl-num-bg: #fff6e0;
+  --fl-num-ink: #5a1d00;
+  --fl-num-ring: #ff8a1f;
 }
 .flame svg {
   display: block;
@@ -86,28 +93,45 @@ const tier = computed(() => flameTier(days.value))
 }
 .fl-num {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 8%;
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%);
+  min-width: 1.5em;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.12em 0.4em;
+  border-radius: 999px;
   text-align: center;
+  white-space: nowrap;
   font-family: var(--font-num);
   font-weight: 900;
   font-size: 0.95rem;
-  line-height: 1;
-  color: #5a1d00;
+  line-height: 1.05;
+  color: var(--fl-num-ink);
+  background: var(--fl-num-bg);
+  box-shadow: 0 0 0 2px var(--fl-num-ring);
+}
+/* shrink for long numbers so the pill stays inside the flame */
+.fl-d3 {
+  font-size: 0.8rem;
+  padding: 0.12em 0.3em;
+}
+.fl-d4 {
+  font-size: 0.68rem;
+  padding: 0.12em 0.25em;
 }
 /* tiers: the flame grows and warms up */
 .flame-out {
   --fl-outer: var(--c-locked);
   --fl-mid: var(--c-locked-soft);
   --fl-core: var(--c-card);
+  --fl-num-bg: var(--c-card);
+  --fl-num-ink: var(--c-locked-ink);
+  --fl-num-ring: var(--c-locked);
 }
 .flame-out .fl-body {
   animation: none;
   transform: scale(0.82);
-}
-.flame-out .fl-num {
-  color: var(--c-locked-ink);
 }
 .flame-spark .fl-body {
   transform: scale(0.85);
@@ -116,11 +140,13 @@ const tier = computed(() => flameTier(days.value))
   --fl-outer: #ff5a1f;
   --fl-mid: #ff9f1a;
   --fl-core: #fff6c2;
+  --fl-num-ring: #ff5a1f;
 }
 .flame-inferno {
   --fl-outer: #e8331a;
   --fl-mid: #ff7a1a;
   --fl-core: #ffe066;
+  --fl-num-ring: #e8331a;
 }
 .flame-blaze .fl-body,
 .flame-inferno .fl-body {

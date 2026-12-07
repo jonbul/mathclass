@@ -4,12 +4,18 @@
 /// Symbolic powers in prose must use the forms the client's MathText renders (docs/API.md
 /// "Symbolic powers in text"): a one-letter base not glued to a word, then `^n` (one letter,
 /// not followed by a letter, `-` or `(`) or `^(n − 1)` / `^(n + 1)` (U+2212 minus, spaces).
-/// Numeric powers (`x^2`, `2^3`, `x^(−1)`) are not checked here. `Err` names the first bad one.
+/// Numeric powers (`x^2`, `2^3`, `x^(−1)`) only need a one-letter base (`side^3` is wrong). `Err` names the first bad one.
 pub fn symbolic_powers_ok(t: &str) -> Result<(), String> {
     let c: Vec<char> = t.chars().collect();
     for (i, ch) in c.iter().enumerate() {
         if *ch != '^' {
             continue;
+        }
+        // Any power (also numeric, `side^3`) needs a one-letter base: MathText can't render a
+        // word as the base (cycle 15 leftover).
+        if i >= 2 && c[i - 1].is_alphabetic() && c[i - 2].is_alphabetic() {
+            let ctx: String = c[i - 2..(i + 4).min(c.len())].iter().collect();
+            return Err(format!("word base of {ctx:?}"));
         }
         let next = c.get(i + 1).copied();
         let symbolic = match next {
@@ -226,6 +232,8 @@ fn symbolic_power_forms() {
         "(x^n)",
         "x^2 + 2^3, x^(−1)",
         "x^n",
+        "V = a × a × a = a^3",
+        "V = side × side × side = side³",
     ] {
         assert_eq!(symbolic_powers_ok(ok), Ok(()), "{ok}");
     }
@@ -236,6 +244,9 @@ fn symbolic_power_forms() {
         "x^(n−1)",
         "x^nm",
         "x^k(2)",
+        "V = side^3",
+        "lado^3",
+        "px^2",
     ] {
         assert!(symbolic_powers_ok(bad).is_err(), "{bad}");
     }

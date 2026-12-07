@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
 import type { Locale, User } from '@/api/types'
+import { forgetAllExams } from '@/utils/exam'
 import { applyTheme, isThemePref, themePref, type ThemePref } from '@/utils/theme'
 import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
 
@@ -103,6 +104,15 @@ export const useAuthStore = defineStore('auth', () => {
     setUser(null)
   }
 
+  /**
+   * After DELETE /me (cycle 15): the server already removed every session and cleared the cookie,
+   * so only forget the user here, plus any exam kept on this device. Language/theme stay.
+   */
+  function forgetDeletedAccount() {
+    setUser(null)
+    forgetAllExams()
+  }
+
   /** Switch UI language; persist on the server when logged in (best effort). */
   async function setLocale(l: Locale) {
     applyLocale(l)
@@ -166,6 +176,7 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     changePassword,
     logout,
+    forgetDeletedAccount,
     setLocale,
     setTheme,
     setUser,

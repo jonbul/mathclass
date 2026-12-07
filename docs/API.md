@@ -14,6 +14,7 @@ Duels (since cycle 12): `not_friends` (403), `duel_skill_locked` (409, extra fie
 `duel_exists` (409, extra field `duel_id`), `duel_wrong_state` (409), `duel_expired` (409),
 `already_reacted` (409), `too_many_duels` (429, extra field `limit_for`) — see "Duels".
 Daily challenge (since cycle 14): `daily_done` (409), `daily_expired` (409) — see "Daily challenge".
+Your data (since cycle 15): `admin_cannot_delete` (403), `confirm_mismatch` (400) — see "Your data".
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
 carry extra fields next to `error`/`message` (documented per code); clients must ignore unknown
 fields.
@@ -77,6 +78,75 @@ While `must_change_password` is true, every endpoint except `auth/me`, `auth/log
 
 Level formula: `level = floor(sqrt(xp / 100)) + 1`.
 Streak: days in a row (UTC) with at least one finished session that has ≥1 answered question.
+
+## Your data (since cycle 15)
+- `DELETE /api/me` (auth) `{password, confirm}` → **204** (no body) + cookie cleared
+  (`Set-Cookie: mc_session=; Max-Age=0`).
+  `confirm` must be the account's username (compared case-insensitively, no trimming).
+  Checks, in this order:
+  1. body: both fields required strings (else 400 `validation_error`, see "Invalid JSON bodies");
+     while `must_change_password` is true → 403 `password_change_required` (like every endpoint);
+  2. the admin account (`is_admin`) can never be deleted → 403 `admin_cannot_delete`;
+  3. rate limit: 5 attempts per 15 minutes per user (every call counts) → 429 `rate_limited`;
+  4. `confirm` ≠ username → 400 `confirm_mismatch`;
+  5. wrong password → 401 `invalid_credentials` (the session stays valid).
+  On success, in **one transaction**, the user and **all** their data are removed: login
+  sessions (every device is logged out), skill progress, lesson views, practice sessions and
+  their answers, XP history (the user leaves every leaderboard), badges, world exams and world
+  unlocks, daily challenges, suggestions (deleted, not anonymised), friend requests sent and
+  received, friendships (the user disappears from friends' lists), and **every duel the user
+  took part in, in any state** (with its questions, answers, plays and reactions): the opponent
+  keeps no "deleted player" entry — the duel vanishes from their list and their duel stats /
+  head-to-head drop it (badges already earned stay). Other users' XP, stars and badges are not
+  changed. Afterwards the username and the email can be registered again; the old session
+  cookie returns 401.
+- `GET /api/me/export` (auth, also admin) → 200 JSON download of the caller's own data, with
+  headers `Content-Type: application/json`, `Content-Disposition: attachment;
+  filename="mathclass-<username>-<YYYY-MM-DD>.json"` (UTC date) and `Cache-Control: no-store`.
+  Rate limit: 10 exports per 10 minutes per user → 429 `rate_limited`. Never contains the
+  password hash, session tokens, other users' ids/emails/progress, or another user's duel
+  result before the duel is finished. Shape (lists oldest first; timestamps RFC3339, `day`/dates
+  `YYYY-MM-DD`; unknown fields may be added later):
+```json
+{"format": "mathclass-export", "version": 1, "exported_at": "RFC3339",
+ "profile": {"id": 7, "username": "ana", "email": "a@b.c", "is_admin": false, "locale": "eu",
+   "theme": "system", "show_on_leaderboard": true, "xp": 120, "level": 2, "streak_days": 3,
+   "last_active_date": "2026-12-01" | null, "created_at": "RFC3339"},
+ "login_sessions": [{"created_at": "RFC3339", "expires_at": "RFC3339"}],
+ "progress": [{"skill_key": "add_within_100", "world_key": "addition_subtraction", "stars": 2,
+   "best_score": 90, "best_time_ms": 83500 | null, "updated_at": "RFC3339"}],
+ "lessons_seen": [{"skill_key": "add_within_100", "seen_at": "RFC3339"}],
+ "world_unlocks": [{"world_key": "fractions_decimals", "unlocked_at": "RFC3339"}],
+ "badges": [{"key": "first_session", "earned_at": "RFC3339"}],
+ "sessions": {"total": 12, "finished": 10, "answered": 95, "correct": 80,
+   "list": [{"skill_key": "add_within_100", "started_at": "RFC3339",
+     "finished_at": "RFC3339" | null, "total": 10, "correct_count": 9 | null,
+     "stars": 3 | null, "xp_gained": 30 | null}]},
+ "xp_history": [{"amount": 30, "source": "practice" | "daily" | "other", "created_at": "RFC3339"}],
+ "friends": [{"username": "bea", "since": "RFC3339"}],
+ "friend_requests": {"sent": [{"username": "carl", "created_at": "RFC3339"}],
+   "received": [{"username": "dani", "created_at": "RFC3339"}]},
+ "duels": [{"skill_key": "add_within_100", "role": "challenger" | "challenged",
+   "opponent": "bea", "status": "pending|active|finished|declined|cancelled|expired",
+   "end_reason": "played|forfeit|declined|cancelled|unfriended|expired" | null,
+   "outcome": "won" | "lost" | "draw" | null, "created_at": "RFC3339", "ended_at": "RFC3339" | null,
+   "total": 8, "my_play": {"started_at": "RFC3339", "finished_at": "RFC3339" | null,
+     "correct_count": 7 | null, "duration_ms": 61000 | null} | null,
+   "opponent_play": {"correct_count": 6 | null, "duration_ms": 65000 | null} | null,
+   "my_reaction": "well_played" | "good_game" | "rematch" | null}],
+ "exams": [{"world_key": "fractions_decimals", "started_at": "RFC3339",
+   "finished_at": "RFC3339" | null, "total": 12, "correct_count": 12 | null,
+   "passed": true | null, "expired": false}],
+ "daily_challenges": [{"day": "2026-12-01", "started_at": "RFC3339",
+   "finished_at": "RFC3339" | null, "total": 8, "correct_count": 7 | null, "completed": true,
+   "expired": false, "xp_gained": 50 | null}],
+ "suggestions": [{"text": "…", "locale": "es", "status": "pending|accepted|rejected",
+   "reason": "…" | null, "created_at": "RFC3339", "reviewed_at": "RFC3339" | null}]}
+```
+  `duels`: only the opponent's **username** is shared; `outcome` (from the caller's side) and
+  `opponent_play` are `null` unless `status` is `finished`. `opponent_play` never has
+  timestamps or answers; the opponent's reaction is not exported. `suggestions` never names the
+  reviewer. `friends`/`friend_requests` carry usernames only.
 
 ## Curriculum
 `GET /api/curriculum` (auth) →
@@ -420,6 +490,13 @@ Every skill has a hand-written lesson (all five languages).
   `diagnosis` (since cycle 7; the field is always present): for a **wrong** answer, the most
   likely mistake, found by per-skill heuristics that compare the answer with typical errors;
   `null` when the answer is correct or no heuristic fits (the normal `explanation` still applies).
+  Decimals in `explanation` and `diagnosis.message` (since cycle 15) follow the language like
+  lesson prose: `en` writes `0.75`, `es`/`eu`/`ca`/`gl` write `0,75`, and in a text of those
+  four languages that has such a decimal, every `, ` separating two numbers becomes `; `
+  (`(2,5; 3)`, `1,5; 2,25; 4`).
+  Applied on output, so answers stored before cycle 15 are shown the same way. `prompt`,
+  `expression`, `choices` and `correct_answer` keep the practice notation with `.` in every
+  language (the checker still accepts `.` and `,`).
   `Diagnosis = {"code": "forgot_carry", "message": L10n}`. `message` says why the answer is wrong
   and how to fix it, with the question's own numbers (e.g. for `47 + 38` answered `75`: "7 + 8 =
   15: write 5 and carry 1 ten. 4 + 3 + 1 = 8 tens, so 47 + 38 = 85, not 75."). It uses the same

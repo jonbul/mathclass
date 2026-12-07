@@ -15,7 +15,22 @@ declare module 'vue-router' {
 
 export const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  scrollBehavior: (to, _from, saved) => {
+    if (saved) return saved
+    if (!to.hash) return { top: 0 }
+    // `/profile#your-data`: wait for the out-in page transition to mount the target.
+    return new Promise((resolve) =>
+      setTimeout(() => {
+        let found = false
+        try {
+          found = !!document.querySelector(to.hash)
+        } catch {
+          /* not a valid selector */
+        }
+        resolve(found ? { el: to.hash, top: 16 } : { top: 0 })
+      }, 350),
+    )
+  },
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
@@ -78,6 +93,8 @@ export const router = createRouter({
       component: () => import('@/views/ClaudeView.vue'),
       meta: { auth: true, admin: true },
     },
+    { path: '/privacy', name: 'privacy', component: () => import('@/views/PrivacyView.vue') },
+    { path: '/goodbye', name: 'goodbye', component: () => import('@/views/GoodbyeView.vue') },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
   ],
 })

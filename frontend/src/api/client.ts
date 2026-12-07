@@ -73,6 +73,8 @@ const KNOWN_CODES: ErrorCode[] = [
   'too_many_duels',
   'daily_done',
   'daily_expired',
+  'admin_cannot_delete',
+  'confirm_mismatch',
   'network',
 ]
 
@@ -130,6 +132,64 @@ export function onApiError(fn: ErrorListener): () => void {
 
 const BASE = '/api'
 
+/** Build (and announce to the listeners) the ApiError of a non-2xx answer with body `data`. */
+function apiErrorFrom(status: number, data: unknown, path: string): ApiError {
+  const obj = (data ?? {}) as { error?: string; message?: string }
+  const code =
+    obj.error && (KNOWN_CODES as string[]).includes(obj.error) ? (obj.error as ErrorCode) : codeFromStatus(status)
+  const extra: Record<string, unknown> = { ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}) }
+  delete extra.error
+  delete extra.message
+  const err = new ApiError(code, status, obj.message ?? '', extra)
+  listeners.forEach((l) => l(err, path))
+  return err
+}
+
+function networkError(e: unknown, path: string): ApiError {
+  const err = new ApiError('network', 0, e instanceof Error ? e.message : String(e))
+  listeners.forEach((l) => l(err, path))
+  return err
+}
+
+/** `filename="…"` of a Content-Disposition header, reduced to safe file-name characters. */
+export function dispositionFilename(header: string | null, fallback: string): string {
+  const m = header?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+  let name = m ? m[1] : ''
+  try {
+    name = decodeURIComponent(name)
+  } catch {
+    /* keep as is */
+  }
+  name = name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '')
+  return name || fallback
+}
+
+/** GET /me/export (cycle 15): the raw JSON file and its suggested name. */
+async function exportMe(): Promise<{ filename: string; blob: Blob }> {
+  const path = '/me/export'
+  let res: Response
+  try {
+    res = await fetch(BASE + path, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } })
+  } catch (e) {
+    throw networkError(e, path)
+  }
+  const text = await res.text()
+  if (!res.ok) {
+    let data: unknown = null
+    try {
+      data = text ? JSON.parse(text) : null
+    } catch {
+      data = null
+    }
+    throw apiErrorFrom(res.status, data, path)
+  }
+  const day = new Date().toISOString().slice(0, 10)
+  return {
+    filename: dispositionFilename(res.headers.get('Content-Disposition'), `mathclass-${day}.json`),
+    blob: new Blob([text], { type: 'application/json' }),
+  }
+}
+
 export async function request<T>(
   method: string,
   path: string,
@@ -147,9 +207,7 @@ export async function request<T>(
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    const err = new ApiError('network', 0, e instanceof Error ? e.message : String(e))
-    listeners.forEach((l) => l(err, path))
-    throw err
+    throw networkError(e, path)
   }
 
   if (res.status === 204) return undefined as T
@@ -164,19 +222,7 @@ export async function request<T>(
     }
   }
 
-  if (!res.ok) {
-    const obj = (data ?? {}) as { error?: string; message?: string }
-    const code =
-      obj.error && (KNOWN_CODES as string[]).includes(obj.error)
-        ? (obj.error as ErrorCode)
-        : codeFromStatus(res.status)
-    const extra: Record<string, unknown> = { ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}) }
-    delete extra.error
-    delete extra.message
-    const err = new ApiError(code, res.status, obj.message ?? '', extra)
-    listeners.forEach((l) => l(err, path))
-    throw err
-  }
+  if (!res.ok) throw apiErrorFrom(res.status, data, path)
   return data as T
 }
 
@@ -208,6 +254,9 @@ export const api = {
   me: () => get<{ user: User }>('/auth/me').then((r) => r.user),
   changePassword: (b: { current_password: string; new_password: string }) =>
     post<{ user: User }>('/auth/change-password', b).then((r) => r.user),
+  /** Cycle 15: delete the account for ever (204; the server clears the cookie). */
+  deleteMe: (b: { password: string; confirm: string }) => request<void>('DELETE', '/me', b),
+  exportMe,
   updateMe: (b: { locale?: Locale; show_on_leaderboard?: boolean; theme?: ThemePref }) => patch<{ user: User }>('/me', b).then((r) => r.user),
 
   // learning

@@ -91,3 +91,10 @@ export function dailyMood(r: { correct_count: number; total: number; completed: 
 export function dailyPending(u: Pick<User, 'daily_challenge_pending'> | null | undefined): boolean {
   return u?.daily_challenge_pending === true
 }
+
+/** Size class of the flame's day number (cycle 15): `fl-d1`/`fl-d2` normal, `fl-d3` and `fl-d4` (4+ digits) shrink. */
+export function flameDigitsClass(streak: number): 'fl-d1' | 'fl-d2' | 'fl-d3' | 'fl-d4' {
+  const n = Number.isFinite(streak) ? Math.max(0, Math.floor(streak)) : 0
+  const d = String(n).length
+  return d <= 1 ? 'fl-d1' : d === 2 ? 'fl-d2' : d === 3 ? 'fl-d3' : 'fl-d4'
+}

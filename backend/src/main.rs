@@ -1,5 +1,6 @@
 //! MathClass API server.
 
+mod account;
 mod answer;
 mod auth;
 mod badges;
@@ -85,6 +86,14 @@ async fn main() -> anyhow::Result<()> {
         friend_request_limiter: Arc::new(auth::RateLimiter::new(
             friends::REQUESTS_PER_HOUR,
             Duration::from_secs(3600),
+        )),
+        delete_account_limiter: Arc::new(auth::RateLimiter::new(
+            account::DELETE_ATTEMPTS,
+            account::DELETE_WINDOW,
+        )),
+        export_limiter: Arc::new(auth::RateLimiter::new(
+            account::EXPORTS,
+            account::EXPORT_WINDOW,
         )),
     };
     let app = routes::router(state).layer(TraceLayer::new_for_http());
