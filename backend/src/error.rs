@@ -85,6 +85,12 @@ pub enum AppError {
     /// 409: the daily challenge's 15 minutes are over.
     #[error("the time for this daily challenge is over")]
     DailyExpired,
+    /// 403: the admin account can't be deleted (since cycle 15).
+    #[error("the admin account cannot be deleted")]
+    AdminCannotDelete,
+    /// 400: `confirm` is not the account's username (since cycle 15).
+    #[error("type your username to confirm")]
+    ConfirmMismatch,
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -132,6 +138,8 @@ impl AppError {
             Self::TooManyDuels { .. } => "too_many_duels",
             Self::DailyDone => "daily_done",
             Self::DailyExpired => "daily_expired",
+            Self::AdminCannotDelete => "admin_cannot_delete",
+            Self::ConfirmMismatch => "confirm_mismatch",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -140,11 +148,14 @@ impl AppError {
 
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::Validation(_) | Self::CannotFriendSelf => StatusCode::BAD_REQUEST,
-            Self::InvalidCredentials | Self::Unauthorized => StatusCode::UNAUTHORIZED,
-            Self::PasswordChangeRequired | Self::Forbidden(_) | Self::NotFriends => {
-                StatusCode::FORBIDDEN
+            Self::Validation(_) | Self::CannotFriendSelf | Self::ConfirmMismatch => {
+                StatusCode::BAD_REQUEST
             }
+            Self::InvalidCredentials | Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::PasswordChangeRequired
+            | Self::Forbidden(_)
+            | Self::NotFriends
+            | Self::AdminCannotDelete => StatusCode::FORBIDDEN,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::EmailTaken
             | Self::UsernameTaken

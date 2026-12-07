@@ -1,13 +1,88 @@
 use crate::{
-    auth::CurrentUser,
+    account,
+    auth::{self as a, CurrentUser},
     error::{ApiJson, AppError, AppResult},
     game,
     l10n::{is_valid_locale, LOCALE_ERROR},
     models::{User, UserEnvelope, USER_COLUMNS},
     state::AppState,
 };
-use axum::{extract::State, Json};
+use axum::{
+    extract::State,
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
 use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize)]
+pub struct DeleteMeReq {
+    password: String,
+    /// The account's username (case-insensitive).
+    confirm: String,
+}
+
+/// `DELETE /api/me` (cycle 15): checks in the documented order, then deletes everything in one
+/// transaction and clears the cookie.
+pub async fn delete_me(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    ApiJson(req): ApiJson<DeleteMeReq>,
+) -> AppResult<Response> {
+    account::check_deletable(&user)?;
+    if !st
+        .delete_account_limiter
+        .check(&format!("delete-account|{}", user.id))
+    {
+        return Err(AppError::RateLimited);
+    }
+    if !account::confirm_matches(&req.confirm, &user.username) {
+        return Err(AppError::ConfirmMismatch);
+    }
+    if req.password.chars().count() > super::auth::MAX_PASSWORD
+        || !a::verify_password(req.password, Some(user.password_hash.clone())).await?
+    {
+        return Err(AppError::InvalidCredentials);
+    }
+    let mut tx = st.pool.begin().await?;
+    account::delete_account(&mut tx, user.id).await?;
+    tx.commit().await?;
+    tracing::info!(user_id = user.id, "account deleted");
+    let mut h = HeaderMap::new();
+    h.insert(header::SET_COOKIE, a::clear_cookie(st.config.cookie_secure));
+    Ok((StatusCode::NO_CONTENT, h).into_response())
+}
+
+/// `GET /api/me/export` (cycle 15): the caller's own data as a JSON download.
+pub async fn export(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> AppResult<Response> {
+    if !st.export_limiter.check(&format!("export|{}", user.id)) {
+        return Err(AppError::RateLimited);
+    }
+    let data = account::export(&st.pool, &user).await?;
+    Ok(export_response(
+        &user.username,
+        chrono::Utc::now().date_naive(),
+        &data,
+    ))
+}
+
+fn export_response(username: &str, day: chrono::NaiveDate, data: &impl Serialize) -> Response {
+    let disposition = format!(
+        "attachment; filename=\"{}\"",
+        account::export_filename(username, day)
+    );
+    let mut h = HeaderMap::new();
+    h.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_str(&disposition)
+            .unwrap_or_else(|_| HeaderValue::from_static("attachment")),
+    );
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    (h, Json(data)).into_response()
+}
 
 #[derive(Deserialize)]
 pub struct UpdateMeReq {
@@ -125,8 +200,51 @@ pub async fn stats(
 #[cfg(test)]
 mod tests {
     use super::{
-        patch_locale, patch_theme, UpdateMeReq, SESSIONS_PLAYED_SQL, THEME_ERROR, UPDATE_ME_SQL,
+        export_response, patch_locale, patch_theme, DeleteMeReq, UpdateMeReq, SESSIONS_PLAYED_SQL,
+        THEME_ERROR, UPDATE_ME_SQL,
     };
+    use axum::http::header;
+
+    #[test]
+    fn delete_body_shape() {
+        let r: DeleteMeReq =
+            serde_json::from_str(r#"{"password": "secret123", "confirm": "ana"}"#).unwrap();
+        assert_eq!(
+            (r.password.as_str(), r.confirm.as_str()),
+            ("secret123", "ana")
+        );
+        for bad in [
+            r#"{"password": "secret123"}"#,
+            r#"{"confirm": "ana"}"#,
+            r#"{"password": 1, "confirm": "ana"}"#,
+            r#"{"password": "x", "confirm": null}"#,
+        ] {
+            assert!(serde_json::from_str::<DeleteMeReq>(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn export_is_an_attachment() {
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 7).unwrap();
+        let res = export_response(
+            "ana",
+            day,
+            &serde_json::json!({"format": "mathclass-export"}),
+        );
+        assert_eq!(res.status().as_u16(), 200);
+        let h = res.headers();
+        assert_eq!(
+            h[header::CONTENT_DISPOSITION],
+            "attachment; filename=\"mathclass-ana-2026-12-07.json\""
+        );
+        assert_eq!(h[header::CACHE_CONTROL], "no-store");
+        assert_eq!(h[header::CONTENT_TYPE], "application/json");
+        let body = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["format"], "mathclass-export");
+    }
     use crate::error::AppError;
 
     fn parse(s: &str) -> Result<UpdateMeReq, serde_json::Error> {

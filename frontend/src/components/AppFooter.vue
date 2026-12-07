@@ -26,6 +26,7 @@ onMounted(async () => {
     <p v-if="auth.isLoggedIn && !auth.mustChangePassword">
       <RouterLink to="/suggestions" class="suggest">{{ t('footer.suggestions') }}</RouterLink>
     </p>
+    <p><RouterLink to="/privacy" class="suggest" data-testid="footer-privacy">{{ t('footer.privacy') }}</RouterLink></p>
     <p v-if="!inApp"><AndroidAppLink variant="footer" /></p>
     <p class="ver">{{ version ? t('footer.version', { version }) : ' ' }}</p>
   </footer>

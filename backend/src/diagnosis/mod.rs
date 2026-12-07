@@ -32,6 +32,8 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Diagnosis {
     pub code: &'static str,
+    /// Decimals follow the language (cycle 15).
+    #[serde(serialize_with = "crate::l10n::ser_locale_decimals")]
     pub message: L10n,
 }
 

@@ -145,6 +145,8 @@ pub struct AnswerReq {
 pub struct AnswerOut {
     pub(crate) correct: bool,
     pub(crate) correct_answer: String,
+    /// Decimals follow the language (cycle 15).
+    #[serde(serialize_with = "crate::l10n::ser_locale_decimals_opt")]
     pub(crate) explanation: Option<L10n>,
     pub(crate) diagnosis: Option<Diagnosis>,
     pub(crate) answered: i64,
@@ -390,6 +392,8 @@ pub struct ReviewQuestionOut {
     pub(crate) your_answer: Option<String>,
     pub(crate) correct_answer: Option<String>,
     pub(crate) correct: Option<bool>,
+    /// Decimals follow the language (cycle 15).
+    #[serde(serialize_with = "crate::l10n::ser_locale_decimals_opt")]
     pub(crate) explanation: Option<L10n>,
     pub(crate) diagnosis: Option<Diagnosis>,
 }
@@ -774,6 +778,45 @@ mod tests {
         );
         assert!(REVIEW_QUESTIONS_SQL.contains("WHERE session_id = $1 ORDER BY idx"));
         assert!(parse_uuid("not-a-uuid", "session").is_err());
+    }
+
+    /// Cycle 15: decimals in explanations and diagnosis messages follow the language; the
+    /// expression and the answers keep the practice notation.
+    #[test]
+    fn explanation_and_diagnosis_use_the_locale_decimal_comma() {
+        let mut r = row(Some("50.3"), Some(false));
+        r.expression = "r = 4, π ≈ 3.14".into();
+        r.answer = "50.2".into();
+        r.input = Some("decimal".into());
+        r.explanation = Some(SqlJson(L10n::same("A = 3.14 × 4^2 = 50.24 ≈ 50.2")));
+        let v =
+            serde_json::to_value(review_question("area_circle_circumference", false, r)).unwrap();
+        assert_eq!(v["explanation"]["en"], "A = 3.14 × 4^2 = 50.24 ≈ 50.2");
+        for k in ["es", "eu", "ca", "gl"] {
+            assert_eq!(v["explanation"][k], "A = 3,14 × 4^2 = 50,24 ≈ 50,2", "{k}");
+        }
+        assert_eq!(v["expression"], "r = 4, π ≈ 3.14");
+        assert_eq!(v["correct_answer"], "50.2");
+        assert_eq!(v["your_answer"], "50.3");
+
+        let out = AnswerOut {
+            correct: false,
+            correct_answer: "0.75".into(),
+            explanation: Some(L10n::same("3 ÷ 4 = 0.75")),
+            diagnosis: Some(Diagnosis {
+                code: "decimal_place",
+                message: L10n::same("0.75, not 7.5"),
+            }),
+            answered: 1,
+            correct_count: 0,
+        };
+        let v = serde_json::to_value(&out).unwrap();
+        assert_eq!(v["correct_answer"], "0.75");
+        assert_eq!(v["explanation"]["en"], "3 ÷ 4 = 0.75");
+        assert_eq!(v["explanation"]["ca"], "3 ÷ 4 = 0,75");
+        assert_eq!(v["diagnosis"]["message"]["en"], "0.75, not 7.5");
+        assert_eq!(v["diagnosis"]["message"]["es"], "0,75, not 7,5");
+        assert_eq!(v["diagnosis"]["code"], "decimal_place");
     }
 
     #[test]

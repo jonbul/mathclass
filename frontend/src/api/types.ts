@@ -38,6 +38,8 @@ export type ErrorCode =
   | 'too_many_duels' // cycle 12: 5 open duels (429, + limit_for)
   | 'daily_done' // cycle 14: today's daily challenge is already finished (409)
   | 'daily_expired' // cycle 14: answer past the daily challenge's expires_at (409)
+  | 'admin_cannot_delete' // cycle 15: DELETE /me by the admin (403)
+  | 'confirm_mismatch' // cycle 15: DELETE /me `confirm` is not the username (400)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {

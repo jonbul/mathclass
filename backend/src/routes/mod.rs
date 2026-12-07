@@ -34,7 +34,8 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me))
         .route("/auth/change-password", post(auth::change_password))
-        .route("/me", patch(me::update_me))
+        .route("/me", patch(me::update_me).delete(me::delete_me))
+        .route("/me/export", get(me::export))
         .route("/me/stats", get(me::stats))
         .route("/curriculum", get(curriculum::get_curriculum))
         .route("/badges", get(badges::list))
@@ -129,6 +130,8 @@ mod tests {
             login_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
             register_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
             friend_request_limiter: Arc::new(RateLimiter::new(30, Duration::from_secs(3600))),
+            delete_account_limiter: Arc::new(RateLimiter::new(5, Duration::from_secs(900))),
+            export_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(600))),
         })
     }
 
@@ -168,6 +171,23 @@ mod tests {
         let (status, _, body) = send(req).await;
         assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(body["error"], "payload_too_large");
+    }
+
+    #[tokio::test]
+    async fn your_data_endpoints_require_auth() {
+        for (method, uri) in [("DELETE", "/api/me"), ("GET", "/api/me/export")] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"password":"secret123","confirm":"ana"}"#))
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        let req = Request::post("/api/me/export").body(Body::empty()).unwrap();
+        assert_eq!(send(req).await.0, StatusCode::METHOD_NOT_ALLOWED);
     }
 
     #[tokio::test]

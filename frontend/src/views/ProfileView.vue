@@ -13,6 +13,7 @@ import ErrorAlert from '@/components/ErrorAlert.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import AndroidAppLink from '@/components/AndroidAppLink.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import YourDataCard from '@/components/YourDataCard.vue'
 import { isNativeApp } from '@/utils/native'
 
 const { t } = useI18n()
@@ -185,8 +186,12 @@ const tiles = computed(() => {
       <AndroidAppLink variant="button" />
     </section>
 
+    <!-- cycle 15: download / delete my data — never for the admin account -->
+    <YourDataCard v-if="auth.user && !auth.isAdmin" />
+
     <p class="actions">
       <RouterLink to="/change-password" class="btn btn-ghost">{{ t('profile.changePassword') }}</RouterLink>
+      <RouterLink to="/privacy" class="btn btn-ghost" data-testid="profile-privacy">{{ t('privacy.title') }}</RouterLink>
     </p>
   </div>
 </template>
@@ -301,7 +306,11 @@ const tiles = computed(() => {
   font-size: 0.92rem;
 }
 .actions {
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0;
 }
 .badges-head {
   display: flex;

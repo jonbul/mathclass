@@ -301,7 +301,35 @@ pub(super) fn simplify_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usiz
 
 pub(super) fn compare_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Question {
     let t = tier(i, n);
-    let ((a, b), (c, d)) = match t {
+    // Never the same fraction twice ("3/5 ? 3/5" would only explain "3/5 = 3/5").
+    let ((a, b), (c, d)) = loop {
+        let pair = compare_pair(rng, t);
+        if pair.0 != pair.1 {
+            break pair;
+        }
+    };
+    let (a, b, c, d) = if rng.gen_bool(0.5) {
+        (a, b, c, d)
+    } else {
+        (c, d, a, b)
+    };
+    let sign = match (a * d).cmp(&(c * b)) {
+        std::cmp::Ordering::Less => "<",
+        std::cmp::Ordering::Greater => ">",
+        std::cmp::Ordering::Equal => "=",
+    };
+    choice_q(
+        super::prompts::compare_sign(),
+        format!("{a}/{b} ? {c}/{d}"),
+        vec!["<".into(), "=".into(), ">".into()],
+        sign.into(),
+        Some(compare_expl(a, b, c, d, sign)),
+    )
+}
+
+/// Two fractions to compare for tier `t` (may be equal; the caller re-rolls).
+fn compare_pair<R: Rng + ?Sized>(rng: &mut R, t: usize) -> ((i64, i64), (i64, i64)) {
+    match t {
         0 => {
             let d = rng.gen_range(3..=10);
             ((rng.gen_range(1..d), d), (rng.gen_range(1..d), d))
@@ -337,19 +365,14 @@ pub(super) fn compare_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
                 ((rng.gen_range(1..b), b), (rng.gen_range(1..d), d))
             }
         }
-    };
-    let (a, b, c, d) = if rng.gen_bool(0.5) {
-        (a, b, c, d)
-    } else {
-        (c, d, a, b)
-    };
-    let sign = match (a * d).cmp(&(c * b)) {
-        std::cmp::Ordering::Less => "<",
-        std::cmp::Ordering::Greater => ">",
-        std::cmp::Ordering::Equal => "=",
-    };
+    }
+}
+
+/// Why `a/b sign c/d`. Equivalent fractions with different denominators say "both are x/l"
+/// instead of repeating "2/4 = 2/4" (cycle 15 leftover).
+fn compare_expl(a: i64, b: i64, c: i64, d: i64, sign: &str) -> L10n {
     let result = format!("{a}/{b} {sign} {c}/{d}");
-    let expl = if b == d {
+    if b == d {
         let tail = format!("{a} {sign} {c} → {result}");
         tr(
             format!("Same denominator: compare the numerators, {tail}"),
@@ -376,23 +399,41 @@ pub(super) fn compare_fractions<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
         if d != l {
             conv.push(format!("{c}/{d} = {cc}/{l}"));
         }
-        let tail = format!("{aa}/{l} {sign} {cc}/{l} → {result}");
-        let body = |and: &str| format!("{}; {tail}", conv.join(&format!(" {and} ")));
-        tr(
-            format!("Common denominator {l}: {}", body("and")),
-            format!("Denominador común {l}: {}", body("y")),
-            format!("Izendatzaile komuna {l}: {}", body("eta")),
-            format!("Denominador comú {l}: {}", body("i")),
-            format!("Denominador común {l}: {}", body("e")),
-        )
-    };
-    choice_q(
-        super::prompts::compare_sign(),
-        format!("{a}/{b} ? {c}/{d}"),
-        vec!["<".into(), "=".into(), ">".into()],
-        sign.into(),
-        Some(expl),
-    )
+        let conv = |and: &str| conv.join(&format!(" {and} "));
+        if aa == cc {
+            tr(
+                format!(
+                    "Common denominator {l}: {}; both are {aa}/{l} → {result}",
+                    conv("and")
+                ),
+                format!(
+                    "Denominador común {l}: {}; las dos son {aa}/{l} → {result}",
+                    conv("y")
+                ),
+                format!(
+                    "Izendatzaile komuna {l}: {}; biak {aa}/{l} dira → {result}",
+                    conv("eta")
+                ),
+                format!(
+                    "Denominador comú {l}: {}; totes dues són {aa}/{l} → {result}",
+                    conv("i")
+                ),
+                format!(
+                    "Denominador común {l}: {}; as dúas son {aa}/{l} → {result}",
+                    conv("e")
+                ),
+            )
+        } else {
+            let tail = format!("{aa}/{l} {sign} {cc}/{l} → {result}");
+            tr(
+                format!("Common denominator {l}: {}; {tail}", conv("and")),
+                format!("Denominador común {l}: {}; {tail}", conv("y")),
+                format!("Izendatzaile komuna {l}: {}; {tail}", conv("eta")),
+                format!("Denominador comú {l}: {}; {tail}", conv("i")),
+                format!("Denominador común {l}: {}; {tail}", conv("e")),
+            )
+        }
+    }
 }
 
 // ------------------------------------------------------------------ add_sub_fractions

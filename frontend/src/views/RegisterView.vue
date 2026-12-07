@@ -111,6 +111,9 @@ async function submit() {
           {{ busy ? t('common.loading') : t('auth.registerSubmit') }}
         </button>
       </form>
+      <p class="privacy-note" data-testid="register-privacy">
+        {{ t('auth.privacyLead') }} <RouterLink to="/privacy">{{ t('auth.privacyLink') }}</RouterLink>
+      </p>
       <p class="switch">
         {{ t('auth.haveAccount') }} <RouterLink to="/login">{{ t('nav.login') }}</RouterLink>
       </p>

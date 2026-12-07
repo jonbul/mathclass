@@ -565,11 +565,11 @@ pub(super) const LESSONS: &[LessonDef] = &[
                 "Ortoedro: V = longo × ancho × alto.",
             ],
             [
-                "Cube: all edges are equal, V = side × side × side = side^3.",
-                "Cubo: todas las aristas son iguales, V = lado × lado × lado = lado^3.",
-                "Kuboa: ertz guztiak berdinak dira, V = aldea × aldea × aldea = aldea^3.",
-                "Cub: totes les arestes són iguals, V = costat × costat × costat = costat^3.",
-                "Cubo: todas as arestas son iguais, V = lado × lado × lado = lado^3.",
+                "Cube: all edges are equal, V = side × side × side = side³.",
+                "Cubo: todas las aristas son iguales, V = lado × lado × lado = lado³.",
+                "Kuboa: ertz guztiak berdinak dira, V = aldea × aldea × aldea = aldea³.",
+                "Cub: totes les arestes són iguals, V = costat × costat × costat = costat³.",
+                "Cubo: todas as arestas son iguais, V = lado × lado × lado = lado³.",
             ],
             [
                 "A missing edge: divide the volume by the product of the other two edges.",

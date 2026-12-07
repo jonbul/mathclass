@@ -78,6 +78,72 @@ impl L10n {
     }
 }
 
+impl L10n {
+    /// The same texts with decimals written the way each language writes them in prose
+    /// (cycle 15, for explanations and diagnosis messages): `en` unchanged, `es`/`eu`/`ca`/`gl`
+    /// through `comma_decimals`.
+    pub fn with_locale_decimals(&self) -> L10n {
+        L10n {
+            en: self.en.clone(),
+            es: comma_decimals(&self.es),
+            eu: comma_decimals(&self.eu),
+            ca: comma_decimals(&self.ca),
+            gl: comma_decimals(&self.gl),
+        }
+    }
+}
+
+/// Decimal comma for prose: every `.` between two digits becomes `,` (`0.75` → `0,75`). When at
+/// least one decimal was converted, every `, ` separating two numbers becomes `; ` so lists
+/// and coordinates stay readable (`(2.5, 3)` → `(2,5; 3)`). Text without such a decimal is
+/// returned unchanged.
+pub fn comma_decimals(s: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let digit = |i: usize| c.get(i).is_some_and(|ch| ch.is_ascii_digit());
+    let mut out: Vec<char> = Vec::with_capacity(c.len());
+    let mut converted = false;
+    for (i, &ch) in c.iter().enumerate() {
+        if ch == '.' && i > 0 && digit(i - 1) && digit(i + 1) {
+            out.push(',');
+            converted = true;
+        } else {
+            out.push(ch);
+        }
+    }
+    if !converted {
+        return s.to_string();
+    }
+    let num_start = |i: usize| match out.get(i) {
+        Some(d) if d.is_ascii_digit() => true,
+        Some('-' | '−') => out.get(i + 1).is_some_and(|d| d.is_ascii_digit()),
+        _ => false,
+    };
+    let mut res = String::with_capacity(out.len() + 4);
+    for i in 0..out.len() {
+        let list_sep = out[i] == ','
+            && i > 0
+            && out[i - 1].is_ascii_digit()
+            && out.get(i + 1) == Some(&' ')
+            && num_start(i + 2);
+        res.push(if list_sep { ';' } else { out[i] });
+    }
+    res
+}
+
+/// `serialize_with` for prose texts whose decimals follow the language (explanations,
+/// diagnosis messages).
+pub fn ser_locale_decimals<S: serde::Serializer>(l: &L10n, s: S) -> Result<S::Ok, S::Error> {
+    l.with_locale_decimals().serialize(s)
+}
+
+/// `ser_locale_decimals` for an optional text.
+pub fn ser_locale_decimals_opt<S: serde::Serializer>(
+    l: &Option<L10n>,
+    s: S,
+) -> Result<S::Ok, S::Error> {
+    l.as_ref().map(L10n::with_locale_decimals).serialize(s)
+}
+
 /// Supported UI locales.
 pub const LOCALES: [&str; 5] = ["en", "es", "eu", "ca", "gl"];
 
@@ -114,6 +180,68 @@ mod tests {
         );
         let s = serde_json::to_value(L10n::same("7")).unwrap();
         assert_eq!(s.as_object().unwrap().len(), 5);
+    }
+
+    #[test]
+    fn decimal_commas_in_prose() {
+        assert_eq!(
+            comma_decimals("3.14 × 16 = 50.24 ≈ 50.2"),
+            "3,14 × 16 = 50,24 ≈ 50,2"
+        );
+        assert_eq!(comma_decimals("0.75 = 75/100"), "0,75 = 75/100");
+        assert_eq!(comma_decimals("−0.5 y -2.25"), "−0,5 y -2,25");
+        // Lists and coordinates: the separator becomes "; " (only between numbers).
+        assert_eq!(comma_decimals("(2.5, 3)"), "(2,5; 3)");
+        assert_eq!(comma_decimals("1.5, 2.25, −3 eta 4"), "1,5; 2,25; −3 eta 4");
+        assert_eq!(comma_decimals("x = 2.5, so y = 3"), "x = 2,5, so y = 3");
+        // Nothing converted: unchanged, including integer lists and sentence ends.
+        for t in [
+            "1, 2, 3",
+            "Es 5. Luego 3.",
+            "x = 4, y = 5",
+            "...",
+            "2,5 ya",
+            "",
+            "a.b",
+            "x^2 + 5x",
+        ] {
+            assert_eq!(comma_decimals(t), t);
+        }
+        assert_eq!(comma_decimals("Es 5. 3.5 es"), "Es 5. 3,5 es");
+    }
+
+    #[test]
+    fn locale_decimals_keep_english() {
+        let l = L10n::new("0.5, 1", "0.5, 1", "0.5, 1", "0.5, 1", "0.5, 1");
+        let v = serde_json::to_value(l.with_locale_decimals()).unwrap();
+        assert_eq!(v["en"], "0.5, 1");
+        for k in ["es", "eu", "ca", "gl"] {
+            assert_eq!(v[k], "0,5; 1", "{k}");
+        }
+        #[derive(Serialize)]
+        struct W {
+            #[serde(serialize_with = "ser_locale_decimals")]
+            a: L10n,
+            #[serde(serialize_with = "ser_locale_decimals_opt")]
+            b: Option<L10n>,
+            #[serde(serialize_with = "ser_locale_decimals_opt")]
+            c: Option<L10n>,
+        }
+        let v = serde_json::to_value(W {
+            a: L10n::same("1.5"),
+            b: Some(L10n::same("2.5")),
+            c: None,
+        })
+        .unwrap();
+        assert_eq!(
+            (&v["a"]["en"], &v["a"]["gl"]),
+            (&"1.5".into(), &"1,5".into())
+        );
+        assert_eq!(
+            (&v["b"]["en"], &v["b"]["eu"]),
+            (&"2.5".into(), &"2,5".into())
+        );
+        assert!(v["c"].is_null());
     }
 
     #[test]
