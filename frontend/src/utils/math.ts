@@ -157,3 +157,251 @@ export function spokenToken(tk: MathToken, t: Translate): string {
       return t('math.prime', { f: tk.f })
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Unbreakable equations (cycle 17, suggestion #8): an equation / expression is one unit that never
+// wraps inside; lines may only break between separate equations or between words of a sentence.
+
+/** A run of tokens; `unit` runs are rendered as one `white-space: nowrap` span. */
+export interface MathGroup {
+  unit: boolean
+  tokens: MathToken[]
+  /** Rough width in character cells (for long units, which get their own scroll box). */
+  width: number
+}
+
+/** Operators between two operands of an equation. */
+const OPS = new Set(['=', '+', '−', '-', '×', '÷', '·', '<', '>', '≤', '≥', '≈', '≠', '→', '⇒', '±'])
+/** Words that may follow an operand without an operator: units, `dx`. */
+const SUFFIX = /^(?:mm|cm|km|m|kg|g|cm²|m²|cm³|m³|°|€|%|dx)[.,;:!?)\]]*$/u
+/** Function names and units that are allowed letter runs inside an operand. */
+const NAMES = /sin|cos|tan|lim|dx|mm|cm|km|kg/gu
+/** Spaces where a line may break (no-break spaces stay glued). */
+const BREAKABLE_WS = /([^\S\u00a0\u202f]+)/u
+
+type Part = MathToken
+type Word = { parts: Part[]; text: string; math: boolean; prefix: boolean }
+type Piece = { ws: string } | { word: Word }
+
+function classify(w: Word): 'op' | 'operand' | 'prefix' | 'suffix' | 'prose' {
+  if (w.prefix) return 'prefix'
+  if (w.math) return 'operand'
+  if (OPS.has(w.text)) return 'op'
+  if (SUFFIX.test(w.text)) return 'suffix'
+  const bare = w.text.replace(NAMES, '')
+  if (/\p{L}{2,}/u.test(bare)) return 'prose'
+  return /[\p{L}\p{N}?√π∞]/u.test(w.text) ? 'operand' : 'prose'
+}
+
+const depthOf = (s: string) => (s.match(/[([{]/g)?.length ?? 0) - (s.match(/[)\]}]/g)?.length ?? 0)
+
+/** Width of a token list in character cells (a stacked fraction counts its wider half). */
+export function tokensWidth(tokens: MathToken[]): number {
+  let w = 0
+  for (const tk of tokens) {
+    switch (tk.type) {
+      case 'text':
+        for (const c of tk.text) w += /\s/.test(c) ? 0.5 : 1
+        break
+      case 'frac':
+        w += 0.8 * Math.max(textWidth(tk.num), textWidth(tk.den)) + 0.4
+        break
+      case 'pow':
+        w += textWidth(tk.base) + 0.6 * tk.exp.length
+        break
+      case 'sqrt':
+        w += 1 + textWidth(tk.arg.replace(/^\((.*)\)$/, '$1'))
+        break
+      case 'bar':
+        w += tk.text.length
+        break
+      case 'lim':
+        w += 3
+        break
+      case 'int':
+        w += 1.6
+        break
+      case 'fn':
+        w += 3
+        break
+      case 'prime':
+        w += 1.3
+        break
+    }
+  }
+  return w
+}
+
+/** Width of a math text in character cells. */
+export function textWidth(text: string): number {
+  return tokensWidth(parseMath(text))
+}
+
+function pushTok(out: MathToken[], tk: MathToken) {
+  const prev = out[out.length - 1]
+  if (tk.type === 'text' && prev?.type === 'text') prev.text += tk.text
+  else out.push(tk.type === 'text' ? { ...tk } : tk)
+}
+
+/**
+ * Split parsed prose into groups: every equation or expression inside a sentence (operands joined
+ * by operators, `sin θ`, `220 €`, a bracket that is still open…) becomes one `unit` group, which
+ * the renderer keeps on one line. Breaks stay possible between words and between two equations
+ * (`x = 2, y = 3` → two units).
+ */
+export function groupUnits(tokens: MathToken[]): MathGroup[] {
+  // 1. words and breakable whitespace
+  const pieces: Piece[] = []
+  let cur: Word | null = null
+  const flush = () => {
+    if (cur) pieces.push({ word: cur })
+    cur = null
+  }
+  const addPart = (p: Part) => {
+    cur ??= { parts: [], text: '', math: false, prefix: true }
+    cur.parts.push(p)
+    if (p.type === 'text') {
+      cur.text += p.text
+      cur.prefix = false
+    } else {
+      cur.math = true
+      if (p.type !== 'fn' && p.type !== 'lim' && p.type !== 'int') cur.prefix = false
+    }
+  }
+  for (const tk of tokens) {
+    if (tk.type !== 'text') {
+      addPart(tk)
+      continue
+    }
+    for (const s of tk.text.split(BREAKABLE_WS)) {
+      if (!s) continue
+      if (/^[^\S\u00a0\u202f]+$/u.test(s)) {
+        flush()
+        pieces.push({ ws: s })
+      } else addPart({ type: 'text', text: s })
+    }
+  }
+  flush()
+
+  // 2. runs of words that form one equation
+  const kinds = pieces.map((p) => ('word' in p ? classify(p.word) : null))
+  const inUnit = new Array<boolean>(pieces.length).fill(false)
+  const wordIdx = pieces.map((p, i) => ('word' in p ? i : -1)).filter((i) => i >= 0)
+  let k = 0
+  while (k < wordIdx.length) {
+    const startKind = kinds[wordIdx[k]]
+    if (startKind !== 'operand' && startKind !== 'prefix') {
+      k++
+      continue
+    }
+    const run = [wordIdx[k]]
+    let need = startKind === 'prefix'
+    let depth = depthOf((pieces[wordIdx[k]] as { word: Word }).word.text)
+    let lastGood = 0 // index in run of the last word that completes the equation
+    let j = k + 1
+    for (; j < wordIdx.length; j++) {
+      const kind = kinds[wordIdx[j]]
+      if (need) {
+        if (kind !== 'operand' && kind !== 'prefix') break
+        need = kind === 'prefix'
+      } else if (kind === 'op') need = true
+      else if (kind === 'suffix') {
+        /* 36 cm, 220 €, … dx */
+      } else if (kind === 'operand' && depth > 0) {
+        /* inside a bracket: (1, 3) */
+      } else break
+      run.push(wordIdx[j])
+      depth += depthOf((pieces[wordIdx[j]] as { word: Word }).word.text)
+      if (!need) lastGood = run.length - 1
+    }
+    const words = run.slice(0, lastGood + 1)
+    const single = words.length === 1 ? (pieces[words[0]] as { word: Word }).word : null
+    // One word needs a unit only when it glues text to drawn maths ("2x+3/4").
+    if (!single || (single.math && single.parts.length > 1)) {
+      for (let i = words[0]; i <= words[words.length - 1]; i++) inUnit[i] = true
+    }
+    k = wordIdx.indexOf(words[words.length - 1]) + 1
+  }
+
+  // 3. groups
+  const groups: MathGroup[] = []
+  pieces.forEach((p, i) => {
+    const unit = inUnit[i]
+    let g = groups[groups.length - 1]
+    if (!g || g.unit !== unit) {
+      g = { unit, tokens: [], width: 0 }
+      groups.push(g)
+    }
+    if ('ws' in p) pushTok(g.tokens, { type: 'text', text: p.ws })
+    else p.word.parts.forEach((part) => pushTok(g.tokens, part))
+  })
+  for (const g of groups) if (g.unit) g.width = tokensWidth(g.tokens)
+  return groups
+}
+
+/** One line of a displayed expression; `lhs`/`rhs` are set when the line is aligned on its `=`. */
+export interface ExprLine {
+  text: string
+  lhs?: string
+  rhs?: string
+}
+
+export interface ExprLayout {
+  /** Two or more given equations: one per line, aligned on `=`. */
+  stacked: boolean
+  /** Units: whole lines when stacked; otherwise pieces that may wrap between them (never inside). */
+  lines: ExprLine[]
+  /** Width of the widest line (stacked: widest left side + widest right side), in character cells. */
+  width: number
+}
+
+/** Split at a separator outside brackets / braces. */
+function splitTop(text: string, sep: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if ('([{'.includes(c)) depth++
+    else if (')]}'.includes(c)) depth = Math.max(0, depth - 1)
+    else if (depth === 0 && text.startsWith(sep, i)) {
+      out.push(text.slice(start, i))
+      start = i + sep.length
+      i += sep.length - 1
+    }
+  }
+  out.push(text.slice(start))
+  return out
+}
+
+/**
+ * Lay out an expression line (`question.expression`, lesson expressions): `x + y = 10, x − y = 4
+ * → x = ?` becomes three aligned lines; `f(x) = x^2 − 3x → f(−2) = ?` two units that sit side by
+ * side when there is room and stack when there isn't; everything else one unit.
+ */
+export function layoutExpression(text: string): ExprLayout {
+  const arrow = splitTop(text, ' → ')
+  const given = arrow[0]
+  const asked = arrow.length > 1 ? arrow.slice(1).join(' → ') : null
+  const parts = splitTop(given, ', ')
+  const equations = parts.filter((p) => p.includes(' = ')).length
+  if (parts.length >= 2 && equations >= 2) {
+    const lines: ExprLine[] = [...parts, ...(asked !== null ? [`→ ${asked}`] : [])].map((t) => {
+      const at = t.indexOf(' = ')
+      return at < 0 ? { text: t } : { text: t, lhs: t.slice(0, at), rhs: t.slice(at + 3) }
+    })
+    const aligned = lines.filter((l) => l.lhs !== undefined)
+    const lw = Math.max(0, ...aligned.map((l) => textWidth(l.lhs!)))
+    const rw = Math.max(0, ...aligned.map((l) => textWidth(l.rhs!)))
+    const full = Math.max(0, ...lines.filter((l) => l.lhs === undefined).map((l) => textWidth(l.text)))
+    return { stacked: true, lines, width: Math.max(lw + rw + 2, full) }
+  }
+  const lines: ExprLine[] = asked !== null ? [{ text: given }, { text: `→ ${asked}` }] : [{ text }]
+  return { stacked: false, lines, width: Math.max(...lines.map((l) => textWidth(l.text))) }
+}
+
+/** CSS class that sizes an expression to its container (`m-w-6` … `m-w-48`, even steps). */
+export function widthClass(width: number): string {
+  const w = Math.min(48, Math.max(6, Math.ceil(width / 2) * 2))
+  return `m-w-${w}`
+}

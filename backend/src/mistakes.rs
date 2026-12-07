@@ -14,6 +14,7 @@ use crate::{
     diagnosis::{self, QuestionView},
     game,
     generators::{self, Kind, Question, QUESTIONS_PER_SESSION},
+    session_rules::{self, SessionRules},
 };
 use chrono::{DateTime, Duration, Utc};
 use rand::{seq::SliceRandom, Rng};
@@ -32,10 +33,6 @@ pub const FIX_TARGET: i64 = 2;
 /// At most this many recent wrong answers are looked at.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const MAX_SCANNED: i64 = 500;
-/// Tries to get a question that is not a repeat.
-pub const FRESH_TRIES: usize = 40;
-/// Fresh candidates checked for "the topic's mistake is possible".
-pub const CODE_TRIES: usize = 24;
 /// Difficulty assumed for a failed world exam question (exams use positions 4–9).
 pub const EXAM_POSITION: usize = 6;
 
@@ -115,23 +112,7 @@ pub fn failed_position(
     }
 }
 
-/// Identity of a question: expression, English prompt and figure (world 8 questions share an
-/// expression like `A = ?`).
-pub fn fingerprint(expression: &str, prompt_en: &str, figure_json: Option<&str>) -> String {
-    format!(
-        "{expression}\u{1f}{prompt_en}\u{1f}{}",
-        figure_json.unwrap_or("")
-    )
-}
-
-pub fn question_fingerprint(q: &Question) -> String {
-    let fig = q
-        .figure
-        .as_ref()
-        .and_then(|f| serde_json::to_value(f).ok())
-        .map(|v| v.to_string());
-    fingerprint(&q.expression, &q.prompt.en, fig.as_deref())
-}
+pub use crate::session_rules::{fingerprint, question_fingerprint};
 
 /// A topic with its occurrences in the window.
 #[derive(Debug, Clone)]
@@ -355,44 +336,39 @@ pub fn near_positions<R: Rng + ?Sized>(failed: usize, rng: &mut R) -> Vec<usize>
 }
 
 /// One new question for a topic whose failed question was at position `failed`: generated at
-/// a position within ±1 of it; never one in `avoid` (best effort, up to [`FRESH_TRIES`]); with a
-/// code, the first of up to [`CODE_TRIES`] fresh candidates where the mistake is possible
-/// (trying the near positions in turn: some positions only make choice questions whose
-/// choices can't show every mistake), else the first fresh one. Returns the question and its
-/// position; `None` if the skill has no generator.
+/// a position within ±1 of it, drawn through the session rules (up to
+/// [`session_rules::MAX_TRIES`] candidates, trying the near positions in turn: some positions
+/// only make choice questions whose choices can't show every mistake; then, for tiny pools,
+/// the other positions, see [`session_rules::attempt_positions`]). Preference, best
+/// effort: fresh (never one in `avoid` nor already in the session) > a correct answer that
+/// differs from the previous question's > the topic's mistake `code` is possible. Returns the
+/// question and its position (not yet recorded in `rules`); `None` if the skill has no
+/// generator.
 pub fn pick_question<R: rand::RngCore>(
     skill_key: &str,
     code: Option<&str>,
     failed: usize,
     avoid: &HashSet<String>,
+    rules: &SessionRules,
     rng: &mut R,
 ) -> Option<(Question, usize)> {
-    let positions = near_positions(failed, rng);
-    let mut fallback: Option<(Question, usize)> = None;
-    let mut checked = 0;
-    let mut last = None;
-    for i in 0..FRESH_TRIES {
-        let position = positions[i % positions.len()];
-        let q = generators::generate_at(skill_key, rng, position, QUESTIONS_PER_SESSION)?;
-        if avoid.contains(&question_fingerprint(&q)) {
-            last = Some((q, position));
-            continue;
-        }
-        let Some(code) = code else {
-            return Some((q, position));
-        };
-        if mistake_possible(skill_key, &q, code) {
-            return Some((q, position));
-        }
-        checked += 1;
-        if fallback.is_none() {
-            fallback = Some((q, position));
-        }
-        if checked >= CODE_TRIES {
-            break;
-        }
-    }
-    fallback.or(last)
+    let positions =
+        session_rules::attempt_positions(&near_positions(failed, rng), QUESTIONS_PER_SESSION);
+    session_rules::pick_best(
+        positions.len(),
+        7,
+        |i| {
+            let position = positions[i];
+            generators::generate_at(skill_key, rng, position, QUESTIONS_PER_SESSION)
+                .map(|q| (q, position))
+        },
+        |(q, _)| {
+            let fresh = !rules.is_repeat(q) && !avoid.contains(&question_fingerprint(q));
+            let new_answer = !rules.repeats_last_answer(q);
+            let code_ok = code.is_none_or(|c| mistake_possible(skill_key, q, c));
+            4 * u32::from(fresh) + 2 * u32::from(new_answer) + u32::from(code_ok)
+        },
+    )
 }
 
 /// A planned question: topic index, position and the question.
@@ -408,14 +384,14 @@ pub fn generate_session<R: rand::RngCore>(
     topics: &[(String, Topic)],
     rng: &mut R,
 ) -> Option<Vec<Planned>> {
-    let mut used: HashSet<String> = HashSet::new();
+    let mut rules = SessionRules::new();
     let mut out = Vec::with_capacity(SESSION_QUESTIONS);
     for ti in plan(topics.len(), SESSION_QUESTIONS) {
         let (key, t) = &topics[ti];
-        let mut avoid = used.clone();
-        avoid.extend(t.seen.iter().cloned());
-        let (q, position) = pick_question(key, t.key.code.as_deref(), t.position, &avoid, rng)?;
-        used.insert(question_fingerprint(&q));
+        let avoid: HashSet<String> = t.seen.iter().cloned().collect();
+        let (q, position) =
+            pick_question(key, t.key.code.as_deref(), t.position, &avoid, &rules, rng)?;
+        rules.accept(&q);
         out.push(Planned {
             topic: ti,
             position,

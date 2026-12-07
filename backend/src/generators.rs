@@ -4,6 +4,7 @@
 pub use crate::answer::Input;
 use crate::figure::Figure;
 use crate::l10n::L10n;
+use crate::session_rules::SessionRules;
 use rand::seq::SliceRandom;
 use rand::Rng;
 
@@ -1247,14 +1248,19 @@ pub fn generate_at<R: rand::RngCore>(
     lookup(skill_key).map(|f| f(rng, i, n))
 }
 
-/// Generate `count` questions for a skill, easiest first. `None` if the skill has no generator.
+/// Generate `count` questions for a skill, easiest first, keeping the session rules (no
+/// repeat, no two consecutive equal answers; see `session_rules`). `None` if the skill has no
+/// generator.
 pub fn generate<R: rand::RngCore>(
     skill_key: &str,
     rng: &mut R,
     count: usize,
 ) -> Option<Vec<Question>> {
     let f = lookup(skill_key)?;
-    Some((0..count).map(|i| f(rng, i, count)).collect())
+    let mut rules = SessionRules::new();
+    (0..count)
+        .map(|i| rules.next_at(i, count, |p| Some(f(rng, p, count))))
+        .collect()
 }
 
 #[cfg(test)]

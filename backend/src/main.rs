@@ -24,6 +24,7 @@ mod mistakes;
 mod models;
 mod progress;
 mod routes;
+mod session_rules;
 mod state;
 mod suggestions;
 #[cfg(test)]
