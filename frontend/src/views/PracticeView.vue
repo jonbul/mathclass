@@ -9,7 +9,7 @@ import {
   type RouteLocationRaw,
 } from 'vue-router'
 import { api, ApiError } from '@/api/client'
-import type { AnswerResult, FinishResult, PracticeSession, ReviewQuestion, Skill } from '@/api/types'
+import type { AnswerResult, FinishResult, MistakeTopic, MistakesQuestion, PracticeSession, ReviewQuestion, Skill } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
@@ -43,8 +43,18 @@ import { useBadgesStore } from '@/stores/badges'
 import { shouldAutoOpenLesson, useLessonsStore } from '@/stores/lessons'
 import { mistakesOf, wrongStreak, STUCK_AFTER } from '@/utils/review'
 import LessonDialog from '@/components/LessonDialog.vue'
+import { FIXED_TARGET, MISTAKES_XP, progressDots, remainingToFix, topicKey } from '@/utils/mistakes'
 
-const props = defineProps<{ skillId: number }>()
+/**
+ * Practice session of one skill — or, with `mode: 'mistakes'` (route `/mistakes/play`, cycle 16), a
+ * "Fix my mistakes" session: questions over several skills/topics, topic progress after each
+ * answer, 2 XP per correct answer, and a results screen with the topics fixed instead of stars.
+ */
+const props = withDefaults(defineProps<{ skillId?: number; mode?: 'practice' | 'mistakes' }>(), {
+  skillId: 0,
+  mode: 'practice',
+})
+const isMistakes = computed(() => props.mode === 'mistakes')
 
 const { t } = useI18n()
 const { l, locale } = useL10n()
@@ -108,10 +118,26 @@ const questionEl = ref<HTMLElement | null>(null)
 const coarse = isCoarsePointer()
 const showKeypad = ref(coarse)
 const decimalKey = computed(() => decimalSeparator(locale.value))
-const answerXp = computed(() => xpPerCorrect(starsBefore.value))
+const answerXp = computed(() => (isMistakes.value ? MISTAKES_XP : xpPerCorrect(starsBefore.value)))
 
-const skillInfo = computed(() => curriculum.findSkill(props.skillId))
 const question = computed(() => session.value?.questions[idx.value] ?? null)
+/** The skill of the current question (mistakes sessions mix skills; practice has one). */
+const activeSkillId = computed(() =>
+  isMistakes.value ? ((question.value as MistakesQuestion | null)?.skill_id ?? session.value?.skill_id ?? 0) : props.skillId,
+)
+const skillInfo = computed(() => curriculum.findSkill(activeSkillId.value))
+
+// ---- mistakes mode: the topics of this session and their "fixed" progress
+type TopicState = { topic: MistakeTopic; progress: number; target: number; fixed: boolean }
+const topicStates = ref<Record<string, TopicState>>({})
+/** The answer that just fixed a topic (for the celebration in the feedback). */
+const justFixed = ref(false)
+const currentTopic = computed<TopicState | null>(() => {
+  const q = question.value as MistakesQuestion | null
+  if (!isMistakes.value || !q?.topic) return null
+  return topicStates.value[topicKey(q.topic)] ?? null
+})
+const topicsFixed = computed(() => result.value?.topics_fixed ?? [])
 const total = computed(() => session.value?.total ?? session.value?.questions.length ?? 0)
 const isLast = computed(() => idx.value >= (session.value?.questions.length ?? 0) - 1)
 const answeredCount = computed(() => outcomes.value.length)
@@ -144,9 +170,31 @@ async function start() {
   lessonOpen.value = false
   answers.value = []
   review.value = null
+  topicStates.value = {}
   resetQuestion()
   try {
     await curriculum.load().catch(() => null)
+    if (isMistakes.value) {
+      const m = await api.startMistakes()
+      const states: Record<string, TopicState> = {}
+      for (const tp of m.topics ?? []) {
+        states[topicKey(tp)] = {
+          topic: tp,
+          progress: tp.fixed_progress ?? 0,
+          target: tp.fixed_target || FIXED_TARGET,
+          fixed: false,
+        }
+      }
+      topicStates.value = states
+      starsBefore.value = 0
+      bestBefore.value = null
+      nextAtStart.value = undefined
+      m.questions.sort((a, b) => a.index - b.index)
+      session.value = { session_id: m.session_id, skill_id: m.skill_id, total: m.total, questions: m.questions, kind: 'mistakes' }
+      phase.value = 'question'
+      focusQuestion()
+      return
+    }
     // First time on this skill: show the lesson before the first question.
     if (shouldAutoOpenLesson(curriculum.findSkill(props.skillId)?.skill, lessons.wasSeen(props.skillId))) {
       router.replace({ name: 'lesson', params: { skillId: props.skillId }, query: { auto: '1' } })
@@ -168,6 +216,7 @@ async function start() {
 }
 
 function resetQuestion() {
+  justFixed.value = false
   input.value = ''
   inputHint.value = ''
   feedback.value = null
@@ -199,6 +248,22 @@ async function submit(answer: string) {
     const r = await api.answer(session.value.session_id, { question_id: q.id, answer: value })
     feedback.value = r
     outcomes.value = [...outcomes.value, r.correct]
+    if (isMistakes.value && r.topic) {
+      const key = topicKey(r.topic)
+      const prev = topicStates.value[key]
+      if (prev) {
+        topicStates.value = {
+          ...topicStates.value,
+          [key]: {
+            ...prev,
+            progress: r.topic.fixed_progress ?? prev.progress,
+            target: r.topic.fixed_target || prev.target,
+            fixed: !!r.topic.fixed,
+          },
+        }
+      }
+      justFixed.value = !!r.topic.just_fixed
+    }
     answers.value = [
       ...answers.value,
       {
@@ -400,13 +465,14 @@ function guardLeave(to: RouteLocationNormalized) {
 }
 onBeforeRouteLeave(guardLeave)
 onBeforeRouteUpdate((to, from) => (to.path === from.path ? true : guardLeave(to)))
+const homeRoute = computed(() => ({ name: isMistakes.value ? 'mistakes' : 'learn' }))
 function requestQuit() {
-  router.push({ name: 'learn' })
+  router.push(homeRoute.value)
 }
 function confirmQuit() {
   quitOpen.value = false
   leaveConfirmed = true
-  router.push(pendingLeave ?? { name: 'learn' }).finally(() => {
+  router.push(pendingLeave ?? homeRoute.value).finally(() => {
     leaveConfirmed = false
   })
   pendingLeave = null
@@ -431,6 +497,8 @@ function spokenTime(ms: number) {
 }
 
 const isLocked = computed(() => loadError.value instanceof ApiError && loadError.value.code === 'forbidden')
+/** Mistakes mode: nothing left to fix (409 `no_mistakes`) is good news, not an error. */
+const nothingToFix = computed(() => loadError.value instanceof ApiError && loadError.value.code === 'no_mistakes')
 
 onMounted(() => {
   window.addEventListener('keydown', onKey)
@@ -456,11 +524,19 @@ onBeforeUnmount(() => {
     <div v-if="phase === 'loading'" class="loading"><span class="spinner" />{{ t('practice.loading') }}</div>
 
     <!-- Could not start -->
+    <div v-else-if="phase === 'error' && nothingToFix" class="card center" data-testid="mistakes-none">
+      <p class="big-emoji" aria-hidden="true">🎉</p>
+      <p role="status" class="err-text">{{ t('mistakes.noMistakesText') }}</p>
+      <div class="row">
+        <RouterLink to="/learn" class="btn btn-yellow">{{ t('results.backToMap') }}</RouterLink>
+      </div>
+    </div>
     <div v-else-if="phase === 'error'" class="card center">
       <p class="big-emoji" aria-hidden="true">{{ isLocked ? '🔒' : '😕' }}</p>
       <p role="alert" class="err-text">{{ isLocked ? t('errors.skillLocked') : t(errorKey(loadError)) }}</p>
       <div class="row">
-        <RouterLink to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>
+        <RouterLink v-if="isMistakes" :to="{ name: 'mistakes' }" class="btn btn-ghost">{{ t('mistakes.backToList') }}</RouterLink>
+        <RouterLink v-else to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>
         <button v-if="!isLocked" type="button" class="btn" @click="start">{{ t('common.retry') }}</button>
       </div>
     </div>
@@ -481,9 +557,22 @@ onBeforeUnmount(() => {
         />
         <span class="pill score-pill">✓ {{ correctSoFar }}</span>
       </div>
+      <div v-if="isMistakes && currentTopic" class="topic-row" data-testid="mistakes-topic-row">
+        <p class="topic-kicker"><span aria-hidden="true">🐞</span> {{ t('mistakes.playKicker') }}</p>
+        <p class="topic-name">
+          <span>{{ t('mistakes.topicLine', { label: l(currentTopic.topic.label) }) }}</span>
+          <span
+            class="topic-dots"
+            :class="{ fixed: currentTopic.fixed }"
+            role="img"
+            :aria-label="t('mistakes.progressLabel', { n: currentTopic.progress, total: currentTopic.target })"
+            data-testid="mistakes-topic-dots"
+          >{{ currentTopic.fixed ? '✓' : progressDots(currentTopic.progress, currentTopic.target).map((d) => (d ? '●' : '○')).join('') }}</span>
+        </p>
+      </div>
       <div class="skill-row">
         <p class="skill-name">
-          {{ skillInfo ? l(skillInfo.skill.title) : '' }}
+          {{ skillInfo ? l(skillInfo.skill.title) : currentTopic ? l(currentTopic.topic.skill_title) : '' }}
           <span class="muted">· {{ t('practice.progress', { n: idx + 1, total }) }}</span>
           <span v-if="bestBefore !== null" class="muted best-time">
             · <span aria-hidden="true">⏱ {{ t('practice.bestTime', { time: formatDuration(bestBefore) }) }}</span
@@ -606,6 +695,17 @@ onBeforeUnmount(() => {
                 {{ feedback.correct ? t(`practice.praise.${praiseKey}`) : t('practice.incorrect') }}
                 <span v-if="feedback.correct" class="xp-float" aria-hidden="true">{{ t('results.xpGained', { xp: answerXp }) }}</span>
               </p>
+              <div v-if="justFixed" class="fixed-cheer" data-testid="mistakes-just-fixed">
+                <ConfettiBurst />
+                <span aria-hidden="true">🐞✨</span> {{ t('mistakes.justFixed') }}
+              </div>
+              <p
+                v-else-if="feedback.correct && currentTopic && !currentTopic.fixed && remainingToFix(currentTopic.progress, currentTopic.target) === 1"
+                class="fb-detail"
+                data-testid="mistakes-one-more"
+              >
+                {{ t('mistakes.oneMore') }}
+              </p>
               <p v-if="!feedback.correct" class="fb-detail">
                 <i18n-t keypath="practice.correctAnswer" tag="span" scope="global">
                   <template #answer><MathText :text="feedback.correct_answer" :locale="locale" /></template>
@@ -651,6 +751,102 @@ onBeforeUnmount(() => {
         @cancel="cancelQuit"
       />
     </template>
+
+    <!-- Results of a mistakes session: the topics fixed, XP, streak (no stars, no times) -->
+    <section v-else-if="phase === 'results' && result && isMistakes" class="results card" aria-labelledby="res-title" data-testid="mistakes-results">
+      <ConfettiBurst v-if="topicsFixed.length || result.level_up" />
+      <p class="res-kicker">{{ t('mistakes.playKicker') }}</p>
+      <h1 id="res-title" ref="resTitleEl" class="res-title" tabindex="-1">
+        {{ topicsFixed.length ? t('mistakes.resultsFixed', { n: topicsFixed.length }, topicsFixed.length) : t('mistakes.resultsNone') }}
+      </h1>
+      <p class="res-score">{{ t('results.score', { correct: result.correct_count, total: result.total }) }}</p>
+
+      <div v-if="topicsFixed.length" class="fixed-list" data-testid="mistakes-fixed">
+        <p class="unlocked-title"><span aria-hidden="true">🐞</span> {{ t('mistakes.fixedListTitle') }}</p>
+        <ul>
+          <li v-for="(f, fi) in topicsFixed" :key="topicKey(f) + fi" class="fixed-item">
+            <span class="fixed-check" aria-hidden="true">✓</span>
+            <span class="fixed-text">
+              <strong>{{ l(f.label) }}</strong>
+              <span class="sr-only">: </span>
+              <span class="muted">{{ l(f.skill_title) }}</span>
+            </span>
+          </li>
+        </ul>
+      </div>
+      <p v-else class="muted" data-testid="mistakes-none-fixed">{{ t('mistakes.resultsNoneText', { n: FIXED_TARGET }) }}</p>
+
+      <div class="res-grid">
+        <div class="res-tile xp">
+          <span class="res-big" aria-hidden="true">{{ t('results.xpGained', { xp: xpShown }) }}</span>
+          <span class="sr-only">{{ t('results.xpGained', { xp: result.xp_gained }) }}</span>
+          <span class="res-small">{{ t('results.totalXp', { xp: result.total_xp }) }}</span>
+        </div>
+        <div class="res-tile lvl" :class="{ up: result.level_up }">
+          <span v-if="result.level_up" class="res-badge">{{ t('results.levelUp') }}</span>
+          <span class="res-big">{{ t('results.level', { n: result.level }) }}</span>
+        </div>
+        <div class="res-tile streak">
+          <span class="res-big" aria-hidden="true">🔥 {{ result.streak_days }}</span>
+          <span class="res-small">{{ t('results.streak', { days: t('common.days', result.streak_days) }) }}</span>
+        </div>
+      </div>
+
+      <div v-if="newBadges.length" class="new-badges">
+        <p class="unlocked-title">{{ t('newBadges.title', newBadges.length) }}</p>
+        <ul>
+          <li v-for="b in newBadges" :key="b.key">
+            <RouterLink to="/badges" class="nb-link">
+              <BadgeIcon :icon="b.icon" :badge-key="b.key" :category="b.category" :size="40" />
+              <span>{{ l(b.title) }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+      </div>
+      <NewBadgesDialog
+        v-if="newBadges.length"
+        :badges="newBadges"
+        :open="badgesOpen"
+        :fallback-focus="resTitleEl"
+        @close="badgesOpen = false"
+      />
+
+      <section class="review" aria-labelledby="review-title">
+        <h2 id="review-title" class="review-title">{{ t('review.title') }}</h2>
+        <div v-if="reviewLoading && !mistakes.length" class="loading"><span class="spinner" />{{ t('common.loading') }}</div>
+        <p v-else-if="!mistakes.length" class="review-empty"><span aria-hidden="true">🌟</span> {{ t('review.empty') }}</p>
+        <ol v-else class="review-list">
+          <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
+            <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
+            <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
+            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" /></p>
+            <dl class="ri-answers">
+              <div class="ri-yours">
+                <dt>{{ t('review.yourAnswer') }}</dt>
+                <dd :class="{ struck: !!m.your_answer }">
+                  <MathText v-if="m.your_answer" :text="m.your_answer" :locale="locale" />
+                  <span v-else class="muted">{{ t('review.noAnswer') }}</span>
+                </dd>
+              </div>
+              <div class="ri-correct">
+                <dt>{{ t('review.correctAnswer') }}</dt>
+                <dd><MathText :text="m.correct_answer ?? '—'" :locale="locale" /></dd>
+              </div>
+            </dl>
+            <div v-if="m.diagnosis && l(m.diagnosis.message)" class="why-box">
+              <p class="why-title"><span class="why-icon" aria-hidden="true">?</span> {{ t('practice.why') }}</p>
+              <p class="why-text"><MathText :text="l(m.diagnosis.message)" :locale="locale" /></p>
+            </div>
+            <p v-if="m.explanation && l(m.explanation)" class="ri-expl"><MathText :text="l(m.explanation)" :locale="locale" /></p>
+          </li>
+        </ol>
+      </section>
+
+      <div class="row">
+        <RouterLink :to="{ name: 'mistakes' }" class="btn btn-lg btn-green" data-testid="mistakes-back">{{ t('mistakes.backToList') }}</RouterLink>
+        <RouterLink to="/learn" class="btn btn-lg btn-yellow">{{ t('results.backToMap') }}</RouterLink>
+      </div>
+    </section>
 
     <!-- Results -->
     <section v-else-if="phase === 'results' && result" class="results card" aria-labelledby="res-title">
@@ -758,7 +954,7 @@ onBeforeUnmount(() => {
 
     <LessonDialog
       v-if="session"
-      :skill-id="skillId"
+      :skill-id="activeSkillId"
       :open="lessonOpen"
       :fallback-focus="lessonBtn ?? resTitleEl"
       @close="closeLesson"
@@ -1205,6 +1401,90 @@ onBeforeUnmount(() => {
   }
 }
 
+.topic-row {
+  margin: 0.4rem 0 0;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--c-green-soft);
+  border: 2px solid var(--c-green-line);
+  color: var(--c-green-ink);
+}
+.topic-kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.topic-name {
+  margin: 0.1rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 0.6rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.topic-name > span:first-child {
+  min-width: 0;
+}
+.topic-dots {
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+.topic-dots.fixed {
+  font-weight: 900;
+}
+.fixed-cheer {
+  margin: 0.2rem 0 0.4rem;
+  font-weight: 900;
+  font-size: 1.15rem;
+  animation: bounce-in 0.35s ease both;
+}
+.fixed-list {
+  margin: 1rem auto 0;
+  max-width: 28rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  background: var(--c-green-soft);
+  border: 2px solid var(--c-green-line);
+  color: var(--c-green-ink);
+  text-align: left;
+}
+.fixed-list ul {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.fixed-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.fixed-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--c-green-strong, var(--c-green));
+  color: #fff;
+  font-weight: 900;
+}
+.fixed-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fixed-text .muted {
+  font-size: 0.9rem;
+}
 .results {
   text-align: center;
   padding: 2rem 1.25rem;

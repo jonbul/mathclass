@@ -326,7 +326,8 @@ pub fn status(
 // ------------------------------------------------------------------ SQL
 
 /// Serializes start / finish / closing per user (and the XP update).
-pub const LOCK_USER_SQL: &str = "SELECT id FROM users WHERE id = $1 FOR UPDATE";
+#[cfg(test)]
+pub const LOCK_USER_SQL: &str = crate::auth::LOCK_CALLER_SQL;
 
 pub const TODAY_SQL: &str = "SELECT id, day, total, created_at, expires_at, finished_at,
             correct_count, completed, expired, xp_gained
@@ -405,7 +406,7 @@ pub const STREAK_DAYS_SQL: &str = "SELECT day FROM daily_challenges
 
 /// Last finished practice session per skill (read only: "recently practised").
 pub const LAST_PRACTISED_SQL: &str = "SELECT skill_id, MAX(finished_at) FROM practice_sessions
-     WHERE user_id = $1 AND finished_at IS NOT NULL GROUP BY skill_id";
+     WHERE user_id = $1 AND finished_at IS NOT NULL AND kind = 'practice' GROUP BY skill_id";
 
 /// `User.daily_challenge_pending`: today's challenge not finished and not expired (`$2` = today,
 /// `$3` = now).

@@ -33,6 +33,8 @@ import type {
   LeaderboardScope,
   SendRequestResult,
   Locale,
+  MistakesOverview,
+  MistakesSession,
   PracticeSession,
   SessionReview,
   Stats,
@@ -75,6 +77,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'daily_expired',
   'admin_cannot_delete',
   'confirm_mismatch',
+  'no_mistakes',
   'network',
 ]
 
@@ -272,6 +275,18 @@ export const api = {
     })),
   lesson: (skillId: number) => get<unknown>(`/skills/${skillId}/lesson`).then((r) => one<Lesson>(r, 'lesson')),
   lessonSeen: (skillId: number) => post<unknown>(`/skills/${skillId}/lesson/seen`),
+  // "Fix my mistakes" (cycle 16); answer/finish/review use the normal session endpoints
+  mistakes: () =>
+    get<Partial<MistakesOverview> | null>('/mistakes').then((r) => ({
+      topics: Array.isArray(r?.topics) ? r.topics : [],
+      open_count: typeof r?.open_count === 'number' ? r.open_count : Array.isArray(r?.topics) ? r.topics.length : 0,
+      fixed_total: typeof r?.fixed_total === 'number' ? r.fixed_total : 0,
+      window_days: r?.window_days || 30,
+      max_topics: r?.max_topics || 8,
+      session_size: r?.session_size || 10,
+      fixed_target: r?.fixed_target || 2,
+    })),
+  startMistakes: () => post<MistakesSession>('/mistakes/start'),
   // world skip exams (cycle 11)
   examStatus: (worldKey: string) => get<ExamStatus>(`/worlds/${encodeURIComponent(worldKey)}/exam`),
   startExam: (worldKey: string) => post<ExamSession>(`/worlds/${encodeURIComponent(worldKey)}/exam/start`),

@@ -40,6 +40,7 @@ export type ErrorCode =
   | 'daily_expired' // cycle 14: answer past the daily challenge's expires_at (409)
   | 'admin_cannot_delete' // cycle 15: DELETE /me by the admin (403)
   | 'confirm_mismatch' // cycle 15: DELETE /me `confirm` is not the username (400)
+  | 'no_mistakes' // cycle 16: POST /mistakes/start with no open topic (409)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -206,6 +207,71 @@ export interface PracticeSession {
   skill_id: number
   total: number
   questions: Question[]
+  /** Since cycle 16: `practice`, or `mistakes` for "Fix my mistakes" sessions. */
+  kind?: SessionKind
+}
+
+export type SessionKind = 'practice' | 'mistakes'
+
+// ---- "Fix my mistakes" (cycle 16) ----
+/** One mistake topic: a skill + a diagnosis code (null = "other mistakes on this skill"). */
+export interface MistakeTopic {
+  skill_id: number
+  skill_key: string
+  world_key: string
+  skill_title: L10n
+  code: string | null
+  label: L10n
+  count: number
+  last_seen: string
+  fixed_progress: number
+  fixed_target: number
+}
+
+export interface MistakesOverview {
+  topics: MistakeTopic[]
+  open_count: number
+  fixed_total: number
+  window_days: number
+  max_topics: number
+  session_size: number
+  fixed_target: number
+}
+
+/** The topic a mistakes-session question belongs to. */
+export interface TopicRef {
+  skill_id: number
+  code: string | null
+}
+
+export interface MistakesQuestion extends Question {
+  skill_id: number
+  topic: TopicRef
+}
+
+export interface MistakesSession {
+  session_id: string
+  kind: 'mistakes'
+  skill_id: number
+  total: number
+  topics: MistakeTopic[]
+  questions: MistakesQuestion[]
+}
+
+/** `topic` of an answer in a mistakes session: the topic after this answer. */
+export interface AnswerTopic extends TopicRef {
+  fixed_progress: number
+  fixed_target: number
+  fixed: boolean
+  just_fixed: boolean
+}
+
+export interface FixedTopic {
+  skill_id: number
+  skill_key: string
+  skill_title: L10n
+  code: string | null
+  label: L10n
 }
 
 /** Why a wrong answer is wrong (cycle 7): a typical-error code + a friendly message. */
@@ -222,6 +288,8 @@ export interface AnswerResult {
   correct_count: number
   /** Wrong answers only; null/absent when no heuristic fits. */
   diagnosis?: Diagnosis | null
+  /** Mistakes sessions only (cycle 16). */
+  topic?: AnswerTopic | null
 }
 
 // ---- Lessons (cycle 7) ----
@@ -286,6 +354,10 @@ export interface FinishResult {
   duration_ms?: number
   /** This session set the user's best time for the skill (also true for the first qualifying time). */
   new_record?: boolean
+  /** Since cycle 16. */
+  kind?: SessionKind
+  /** Mistakes sessions only: topics fixed by this session's answers, in fix order. */
+  topics_fixed?: FixedTopic[]
 }
 
 // ---- Suggestions (one-way user → team; never shown to other users) ----

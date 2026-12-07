@@ -1,6 +1,6 @@
 use crate::{
     answer::{check_answer_tol, Input},
-    auth::CurrentUser,
+    auth::{caller_row, lock_caller, CurrentUser},
     badges::{self, BadgeOut, Facts},
     diagnosis::{self, Diagnosis, QuestionView},
     error::{ApiJson, AppError, AppResult},
@@ -8,6 +8,7 @@ use crate::{
     game,
     generators::{self, Kind, QUESTIONS_PER_SESSION},
     l10n::L10n,
+    mistakes::{self as mk, TopicKey},
     progress::{load_curriculum, load_progress},
     state::AppState,
 };
@@ -20,6 +21,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::types::Json as SqlJson;
 use uuid::Uuid;
+
+use super::mistakes::{self as mroutes, AnswerTopicOut, FixedTopicOut, QuestionTopicOut};
 
 pub(crate) fn parse_uuid(s: &str, what: &str) -> AppResult<Uuid> {
     Uuid::parse_str(s.trim()).map_err(|_| AppError::not_found(format!("{what} not found")))
@@ -39,9 +42,30 @@ pub struct QuestionOut {
     figure: Option<Figure>,
 }
 
+impl QuestionOut {
+    pub(crate) fn new(id: Uuid, index: i32, q: generators::Question) -> Self {
+        Self {
+            id,
+            index,
+            kind: q.kind.as_str(),
+            input: q.input.as_str(),
+            prompt: q.prompt,
+            expression: q.expression,
+            choices: q.choices,
+            figure: q.figure,
+        }
+    }
+}
+
+/// Session kinds (`practice_sessions.kind`, since cycle 16).
+pub(crate) const KIND_PRACTICE: &str = "practice";
+pub(crate) const KIND_MISTAKES: &str = "mistakes";
+
 #[derive(Serialize)]
 pub struct StartOut {
     session_id: Uuid,
+    /// Always `practice` here (since cycle 16).
+    kind: &'static str,
     skill_id: i32,
     total: i32,
     questions: Vec<QuestionOut>,
@@ -77,6 +101,8 @@ pub async fn start(
     let session_id = Uuid::new_v4();
     let total = questions.len() as i32;
     let mut tx = st.pool.begin().await?;
+    // Re-check the caller under a lock: an account deleted meanwhile is 401 (cycle 16).
+    lock_caller(&mut tx, user.id).await?;
     sqlx::query(
         "INSERT INTO practice_sessions (id, user_id, skill_id, total) VALUES ($1, $2, $3, $4)",
     )
@@ -111,21 +137,13 @@ pub async fn start(
         .bind(q.tolerance.as_deref())
         .execute(&mut *tx)
         .await?;
-        out.push(QuestionOut {
-            id: qid,
-            index: i as i32,
-            kind: q.kind.as_str(),
-            input: q.input.as_str(),
-            prompt: q.prompt,
-            expression: q.expression,
-            choices: q.choices,
-            figure: q.figure,
-        });
+        out.push(QuestionOut::new(qid, i as i32, q));
     }
     tx.commit().await?;
 
     Ok(Json(StartOut {
         session_id,
+        kind: KIND_PRACTICE,
         skill_id,
         total,
         questions: out,
@@ -176,7 +194,7 @@ pub(crate) fn stored_figure(v: Option<SqlJson<Value>>) -> Option<Figure> {
 
 /// Answer format of a stored question; rows from before the `input` column fall back to the
 /// old behaviour (choice, or any number).
-fn question_input(kind: &str, input: Option<&str>) -> Input {
+pub(crate) fn question_input(kind: &str, input: Option<&str>) -> Input {
     input
         .and_then(Input::parse)
         .unwrap_or(if kind == Kind::Choice.as_str() {
@@ -237,48 +255,79 @@ pub(crate) fn check_stored(q: &QuestionRow, given: &str) -> AppResult<(bool, Opt
     Ok((correct, diagnosis))
 }
 
+/// Answer response: practice, or practice + the question's `topic` (mistakes sessions).
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum AnswerResp {
+    Practice(AnswerOut),
+    Mistakes {
+        #[serde(flatten)]
+        base: AnswerOut,
+        topic: AnswerTopicOut,
+    },
+}
+
+/// The question (with its skill: the question's own in mistakes sessions, else the session's).
+const ANSWER_QUESTION_SQL: &str =
+    "SELECT sk.key AS skill_key, q.prompt, q.expression, q.kind, q.choices, q.answer,
+            q.explanation, q.user_answer, q.input, q.lowest_terms, q.figure, q.tolerance
+     FROM session_questions q
+     JOIN practice_sessions ps ON ps.id = q.session_id
+     JOIN skills sk ON sk.id = COALESCE(q.skill_id, ps.skill_id)
+     WHERE q.id = $1 AND q.session_id = $2";
+
+const COUNTS_SQL: &str =
+    "SELECT COUNT(*) FILTER (WHERE user_answer IS NOT NULL), COUNT(*) FILTER (WHERE correct)
+     FROM session_questions WHERE session_id = $1";
+
+/// `(finished, kind)` of a session of the caller.
+const SESSION_STATE_SQL: &str =
+    "SELECT finished_at IS NOT NULL, kind FROM practice_sessions WHERE id = $1 AND user_id = $2";
+
+fn check_open(state: Option<(bool, String)>) -> AppResult<String> {
+    match state {
+        None => Err(AppError::not_found("session not found")),
+        Some((true, _)) => Err(AppError::validation("this session is already finished")),
+        Some((false, kind)) => Ok(kind),
+    }
+}
+
+fn parse_question_id(raw: &str) -> AppResult<Uuid> {
+    Uuid::parse_str(raw.trim()).map_err(|_| AppError::not_found("question not found"))
+}
+
+fn already_answered() -> AppError {
+    AppError::validation("this question has already been answered")
+}
+
 pub async fn answer(
     State(st): State<AppState>,
     CurrentUser(user): CurrentUser,
     Path(session_id): Path<String>,
     ApiJson(req): ApiJson<AnswerReq>,
-) -> AppResult<Json<AnswerOut>> {
+) -> AppResult<Json<AnswerResp>> {
     let session_id = parse_uuid(&session_id, "session")?;
     let given = given_answer(&req.answer)?;
 
-    let finished: Option<Option<chrono::DateTime<Utc>>> = sqlx::query_scalar(
-        "SELECT finished_at FROM practice_sessions WHERE id = $1 AND user_id = $2",
-    )
-    .bind(session_id)
-    .bind(user.id)
-    .fetch_optional(&st.pool)
-    .await?;
-    match finished {
-        None => return Err(AppError::not_found("session not found")),
-        Some(Some(_)) => return Err(AppError::validation("this session is already finished")),
-        Some(None) => {}
+    let state: Option<(bool, String)> = sqlx::query_as(SESSION_STATE_SQL)
+        .bind(session_id)
+        .bind(user.id)
+        .fetch_optional(&st.pool)
+        .await?;
+    if check_open(state)? == KIND_MISTAKES {
+        return answer_mistakes(&st, user.id, session_id, &req.question_id, &given).await;
     }
 
-    let question_id = Uuid::parse_str(req.question_id.trim())
-        .map_err(|_| AppError::not_found("question not found"))?;
-    let q: QuestionRow = sqlx::query_as(
-        "SELECT sk.key AS skill_key, q.prompt, q.expression, q.kind, q.choices, q.answer,
-                q.explanation, q.user_answer, q.input, q.lowest_terms, q.figure, q.tolerance
-         FROM session_questions q
-         JOIN practice_sessions ps ON ps.id = q.session_id
-         JOIN skills sk ON sk.id = ps.skill_id
-         WHERE q.id = $1 AND q.session_id = $2",
-    )
-    .bind(question_id)
-    .bind(session_id)
-    .fetch_optional(&st.pool)
-    .await?
-    .ok_or_else(|| AppError::not_found("question not found"))?;
+    let question_id = parse_question_id(&req.question_id)?;
+    let q: QuestionRow = sqlx::query_as(ANSWER_QUESTION_SQL)
+        .bind(question_id)
+        .bind(session_id)
+        .fetch_optional(&st.pool)
+        .await?
+        .ok_or_else(|| AppError::not_found("question not found"))?;
 
     if q.user_answer.is_some() {
-        return Err(AppError::validation(
-            "this question has already been answered",
-        ));
+        return Err(already_answered());
     }
     let (correct, diagnosis) = check_stored(&q, &given)?;
     // Guard against concurrent double answers.
@@ -294,26 +343,90 @@ pub async fn answer(
     .await?
     .rows_affected();
     if updated == 0 {
-        return Err(AppError::validation(
-            "this question has already been answered",
-        ));
+        return Err(already_answered());
     }
 
-    let (answered, correct_count): (i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*) FILTER (WHERE user_answer IS NOT NULL), COUNT(*) FILTER (WHERE correct)
-         FROM session_questions WHERE session_id = $1",
-    )
-    .bind(session_id)
-    .fetch_one(&st.pool)
-    .await?;
+    let (answered, correct_count): (i64, i64) = sqlx::query_as(COUNTS_SQL)
+        .bind(session_id)
+        .fetch_one(&st.pool)
+        .await?;
 
-    Ok(Json(AnswerOut {
+    Ok(Json(AnswerResp::Practice(AnswerOut {
         correct,
         correct_answer: q.answer,
         explanation: q.explanation.map(|e| e.0),
         diagnosis,
         answered,
         correct_count,
+    })))
+}
+
+/// An answer in a mistakes session: one transaction with the user row locked (serializes the
+/// fixed-topic bookkeeping; a deleted account → 401), then the topic's new status.
+async fn answer_mistakes(
+    st: &AppState,
+    user_id: i64,
+    session_id: Uuid,
+    raw_question_id: &str,
+    given: &str,
+) -> AppResult<Json<AnswerResp>> {
+    let cur = load_curriculum(&st.pool).await?;
+    let mut tx = st.pool.begin().await?;
+    lock_caller(&mut tx, user_id).await?;
+    // Re-check under the lock (a concurrent finish).
+    let state: Option<(bool, String)> = sqlx::query_as(SESSION_STATE_SQL)
+        .bind(session_id)
+        .bind(user_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    check_open(state)?;
+    let question_id = parse_question_id(raw_question_id)?;
+    let q: QuestionRow = sqlx::query_as(ANSWER_QUESTION_SQL)
+        .bind(question_id)
+        .bind(session_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::not_found("question not found"))?;
+    if q.user_answer.is_some() {
+        return Err(already_answered());
+    }
+    let (skill_id, topic_code): (Option<i32>, Option<String>) =
+        sqlx::query_as("SELECT skill_id, topic_code FROM session_questions WHERE id = $1")
+            .bind(question_id)
+            .fetch_one(&mut *tx)
+            .await?;
+    let (correct, diagnosis) = check_stored(&q, given)?;
+    let updated = sqlx::query(mk::ANSWER_SQL)
+        .bind(given)
+        .bind(correct)
+        .bind(question_id)
+        .bind(session_id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    if updated == 0 {
+        return Err(already_answered());
+    }
+    let key = TopicKey {
+        skill_id: skill_id.unwrap_or_default(),
+        code: topic_code,
+    };
+    let topic = mroutes::after_answer(&mut tx, &cur, user_id, session_id, key, Utc::now()).await?;
+    let (answered, correct_count): (i64, i64) = sqlx::query_as(COUNTS_SQL)
+        .bind(session_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(AnswerResp::Mistakes {
+        base: AnswerOut {
+            correct,
+            correct_answer: q.answer,
+            explanation: q.explanation.map(|e| e.0),
+            diagnosis,
+            answered,
+            correct_count,
+        },
+        topic,
     }))
 }
 
@@ -352,14 +465,47 @@ fn diagnose_stored(skill_key: &str, q: &StoredQ, given: &str) -> Option<Diagnosi
 
 /// Owner check is in the query: someone else's session is "not found".
 pub(crate) const REVIEW_SESSION_SQL: &str =
-    "SELECT ps.skill_id, ps.total, ps.finished_at IS NOT NULL, sk.key
+    "SELECT ps.skill_id, ps.total, ps.finished_at IS NOT NULL, sk.key, ps.kind
      FROM practice_sessions ps JOIN skills sk ON sk.id = ps.skill_id
      WHERE ps.id = $1 AND ps.user_id = $2";
 
+/// Each question with its skill key (its own skill in mistakes sessions) and topic.
 const REVIEW_QUESTIONS_SQL: &str =
-    "SELECT id, idx, kind, input, prompt, expression, choices, answer, explanation, user_answer,
-            correct, lowest_terms, figure, tolerance
-     FROM session_questions WHERE session_id = $1 ORDER BY idx";
+    "SELECT q.id, q.idx, q.kind, q.input, q.prompt, q.expression, q.choices, q.answer,
+            q.explanation, q.user_answer, q.correct, q.lowest_terms, q.figure, q.tolerance,
+            sk.key AS skill_key, q.skill_id AS topic_skill_id, q.topic_code
+     FROM session_questions q
+     JOIN practice_sessions ps ON ps.id = q.session_id
+     JOIN skills sk ON sk.id = COALESCE(q.skill_id, ps.skill_id)
+     WHERE q.session_id = $1 ORDER BY q.idx";
+
+#[derive(sqlx::FromRow)]
+struct SessionReviewRow {
+    #[sqlx(flatten)]
+    q: ReviewRow,
+    skill_key: String,
+    topic_skill_id: Option<i32>,
+    topic_code: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct SessionReviewQuestionOut {
+    #[serde(flatten)]
+    q: ReviewQuestionOut,
+    /// Mistakes sessions only (since cycle 16).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    topic: Option<QuestionTopicOut>,
+}
+
+fn session_review_question(finished: bool, r: SessionReviewRow) -> SessionReviewQuestionOut {
+    let topic = r
+        .topic_skill_id
+        .map(|skill_id| QuestionTopicOut::new(skill_id, r.topic_code));
+    SessionReviewQuestionOut {
+        q: review_question(&r.skill_key, finished, r.q),
+        topic,
+    }
+}
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct ReviewRow {
@@ -401,12 +547,14 @@ pub struct ReviewQuestionOut {
 #[derive(Serialize)]
 pub struct ReviewOut {
     session_id: Uuid,
+    /// `practice` | `mistakes` (since cycle 16).
+    kind: String,
     skill_id: i32,
     finished: bool,
     total: i32,
     answered: i64,
     correct_count: i64,
-    questions: Vec<ReviewQuestionOut>,
+    questions: Vec<SessionReviewQuestionOut>,
 }
 
 /// One reviewed question. While the session is running, unanswered questions keep their
@@ -466,25 +614,26 @@ pub async fn review(
     Path(session_id): Path<String>,
 ) -> AppResult<Json<ReviewOut>> {
     let session_id = parse_uuid(&session_id, "session")?;
-    let (skill_id, total, finished, skill_key): (i32, i32, bool, String) =
+    let (skill_id, total, finished, _skill_key, kind): (i32, i32, bool, String, String) =
         sqlx::query_as(REVIEW_SESSION_SQL)
             .bind(session_id)
             .bind(user.id)
             .fetch_optional(&st.pool)
             .await?
             .ok_or_else(|| AppError::not_found("session not found"))?;
-    let rows: Vec<ReviewRow> = sqlx::query_as(REVIEW_QUESTIONS_SQL)
+    let rows: Vec<SessionReviewRow> = sqlx::query_as(REVIEW_QUESTIONS_SQL)
         .bind(session_id)
         .fetch_all(&st.pool)
         .await?;
-    let answered = rows.iter().filter(|r| r.user_answer.is_some()).count() as i64;
-    let correct_count = rows.iter().filter(|r| r.correct == Some(true)).count() as i64;
+    let answered = rows.iter().filter(|r| r.q.user_answer.is_some()).count() as i64;
+    let correct_count = rows.iter().filter(|r| r.q.correct == Some(true)).count() as i64;
     let questions = rows
         .into_iter()
-        .map(|r| review_question(&skill_key, finished, r))
+        .map(|r| session_review_question(finished, r))
         .collect();
     Ok(Json(ReviewOut {
         session_id,
+        kind,
         skill_id,
         finished,
         total,
@@ -498,6 +647,8 @@ pub async fn review(
 
 #[derive(Serialize)]
 pub struct FinishOut {
+    /// `practice` | `mistakes` (since cycle 16).
+    kind: &'static str,
     correct_count: i64,
     total: i64,
     stars: i16,
@@ -510,6 +661,9 @@ pub struct FinishOut {
     new_badges: Vec<BadgeOut>,
     duration_ms: i64,
     new_record: bool,
+    /// Mistakes sessions only: topics fixed by this session's answers (since cycle 16).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    topics_fixed: Option<Vec<FixedTopicOut>>,
 }
 
 /// Marks the session finished and returns its duration (server clock, ms, >= 0).
@@ -544,36 +698,83 @@ pub async fn finish(
     let cur = load_curriculum(&st.pool).await?;
 
     let mut tx = st.pool.begin().await?;
-    // Lock the user row: serializes concurrent finishes for XP/streak bookkeeping.
-    let (xp_before, streak_stored, last_active): (i64, i32, Option<NaiveDate>) = sqlx::query_as(
-        "SELECT xp, streak_days, last_active_date FROM users WHERE id = $1 FOR UPDATE",
-    )
-    .bind(user.id)
-    .fetch_one(&mut *tx)
-    .await?;
+    // Lock the user row: serializes concurrent finishes for XP/streak bookkeeping (a deleted
+    // account → 401).
+    lock_caller(&mut tx, user.id).await?;
+    let (xp_before, streak_stored, last_active): (i64, i32, Option<NaiveDate>) = caller_row(
+        sqlx::query_as(USER_FACTS_SQL)
+            .bind(user.id)
+            .fetch_one(&mut *tx)
+            .await,
+    )?;
 
-    let session: Option<(i32, i32, Option<chrono::DateTime<Utc>>)> = sqlx::query_as(
-        "SELECT skill_id, total, finished_at FROM practice_sessions WHERE id = $1 AND user_id = $2 FOR UPDATE",
-    )
-    .bind(session_id)
-    .bind(user.id)
-    .fetch_optional(&mut *tx)
-    .await?;
-    let (skill_id, total) = match session {
+    let session: Option<(i32, i32, Option<chrono::DateTime<Utc>>, String)> =
+        sqlx::query_as(FINISH_LOCK_SESSION_SQL)
+            .bind(session_id)
+            .bind(user.id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let (skill_id, total, kind) = match session {
         None => return Err(AppError::not_found("session not found")),
-        Some((_, _, Some(_))) => {
+        Some((_, _, Some(_), _)) => {
             return Err(AppError::validation("this session is already finished"))
         }
-        Some((skill_id, total, None)) => (skill_id, total as i64),
+        Some((skill_id, total, None, kind)) => (skill_id, total as i64, kind),
     };
 
-    let (answered, correct_count): (i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*) FILTER (WHERE user_answer IS NOT NULL), COUNT(*) FILTER (WHERE correct)
-         FROM session_questions WHERE session_id = $1",
-    )
-    .bind(session_id)
-    .fetch_one(&mut *tx)
-    .await?;
+    let (answered, correct_count): (i64, i64) = sqlx::query_as(COUNTS_SQL)
+        .bind(session_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+    if kind == KIND_MISTAKES {
+        // "Fix my mistakes": 2 XP per correct, no stars/best time/progress/unlocks; counts for
+        // the practice streak unless empty.
+        let (xp_gained, counts) = mk::reward(answered, correct_count);
+        let duration_ms: i64 = sqlx::query_scalar(mk::FINISH_SQL)
+            .bind(correct_count as i32)
+            .bind(xp_gained as i32)
+            .bind(session_id)
+            .fetch_one(&mut *tx)
+            .await?;
+        let today = Utc::now().date_naive();
+        let (streak, streak_store, last_active_store) =
+            game::streak_after_finish(counts, last_active, streak_stored, today);
+        let total_xp = xp_before + xp_gained;
+        sqlx::query(UPDATE_USER_SQL)
+            .bind(total_xp)
+            .bind(streak_store)
+            .bind(last_active_store)
+            .bind(user.id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(XP_EVENT_SQL)
+            .bind(user.id)
+            .bind(xp_gained)
+            .bind(session_id)
+            .execute(&mut *tx)
+            .await?;
+        let new_badges = award_badges(&mut tx, user.id).await?;
+        let topics_fixed = mroutes::session_fixes(&mut tx, &cur, user.id, session_id).await?;
+        tx.commit().await?;
+        let level = game::level_for_xp(total_xp);
+        return Ok(Json(FinishOut {
+            kind: KIND_MISTAKES,
+            correct_count,
+            total,
+            stars: 0,
+            xp_gained,
+            total_xp,
+            level,
+            level_up: level > game::level_for_xp(xp_before),
+            streak_days: streak,
+            unlocked_skill_ids: Vec::new(),
+            new_badges,
+            duration_ms,
+            new_record: false,
+            topics_fixed: Some(topics_fixed),
+        }));
+    }
 
     let progress_before = load_progress(&mut tx, user.id).await?;
     let prior_stars = progress_before.get(&skill_id).map(|p| p.stars).unwrap_or(0);
@@ -627,7 +828,7 @@ pub async fn finish(
     let (streak, streak_store, last_active_store) =
         game::streak_after_finish(outcome.counts, last_active, streak_stored, today);
     let total_xp = xp_before + xp_gained;
-    sqlx::query("UPDATE users SET xp = $1, streak_days = $2, last_active_date = $3 WHERE id = $4")
+    sqlx::query(UPDATE_USER_SQL)
         .bind(total_xp)
         .bind(streak_store)
         .bind(last_active_store)
@@ -642,16 +843,13 @@ pub async fn finish(
         .execute(&mut *tx)
         .await?;
     // Badges are awarded in the same transaction (the user row is locked above).
-    let new_badges: Vec<BadgeOut> = badges::award(&mut tx, user.id)
-        .await?
-        .into_iter()
-        .map(|(def, at)| BadgeOut::new(def, Some(at), &Facts::default()))
-        .collect();
+    let new_badges = award_badges(&mut tx, user.id).await?;
     tx.commit().await?;
 
     let level_before = game::level_for_xp(xp_before);
     let level = game::level_for_xp(total_xp);
     Ok(Json(FinishOut {
+        kind: KIND_PRACTICE,
         correct_count,
         total,
         stars,
@@ -664,7 +862,27 @@ pub async fn finish(
         new_badges,
         duration_ms,
         new_record,
+        topics_fixed: None,
     }))
+}
+
+/// The caller's XP and streak (read after [`lock_caller`]).
+const USER_FACTS_SQL: &str = "SELECT xp, streak_days, last_active_date FROM users WHERE id = $1";
+
+const UPDATE_USER_SQL: &str =
+    "UPDATE users SET xp = $1, streak_days = $2, last_active_date = $3 WHERE id = $4";
+
+/// The session to finish, locked.
+const FINISH_LOCK_SESSION_SQL: &str = "SELECT skill_id, total, finished_at, kind
+     FROM practice_sessions WHERE id = $1 AND user_id = $2 FOR UPDATE";
+
+/// Badges earned by this finish (same transaction, user row locked).
+async fn award_badges(conn: &mut sqlx::PgConnection, user_id: i64) -> AppResult<Vec<BadgeOut>> {
+    Ok(badges::award(conn, user_id)
+        .await?
+        .into_iter()
+        .map(|(def, at)| BadgeOut::new(def, Some(at), &Facts::default()))
+        .collect())
 }
 
 #[cfg(test)]
@@ -718,6 +936,7 @@ mod tests {
     #[test]
     fn finish_out_has_duration_and_record() {
         let out = FinishOut {
+            kind: KIND_PRACTICE,
             correct_count: 8,
             total: 10,
             stars: 2,
@@ -730,11 +949,117 @@ mod tests {
             new_badges: vec![],
             duration_ms: 83_500,
             new_record: true,
+            topics_fixed: None,
         };
         let v = serde_json::to_value(out).unwrap();
+        assert_eq!(v["kind"], "practice");
+        assert!(v.get("topics_fixed").is_none());
         assert_eq!(v["duration_ms"], 83_500);
         assert_eq!(v["new_record"], true);
         assert_eq!(v["unlocked_skill_ids"], serde_json::json!([5]));
+    }
+
+    /// Cycle 16: the finish locks the caller's row (via `lock_caller`, a deleted account is
+    /// 401) and the session row; mistakes finishes report the topics fixed.
+    #[test]
+    fn finish_locks_and_reports_the_kind() {
+        let f = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(f(FINISH_LOCK_SESSION_SQL).ends_with("WHERE id = $1 AND user_id = $2 FOR UPDATE"));
+        assert!(f(FINISH_LOCK_SESSION_SQL).contains("kind"));
+        assert!(!USER_FACTS_SQL.contains("FOR UPDATE"));
+        let out = FinishOut {
+            kind: KIND_MISTAKES,
+            correct_count: 7,
+            total: 10,
+            stars: 0,
+            xp_gained: 14,
+            total_xp: 214,
+            level: 2,
+            level_up: false,
+            streak_days: 2,
+            unlocked_skill_ids: vec![],
+            new_badges: vec![],
+            duration_ms: 1000,
+            new_record: false,
+            topics_fixed: Some(vec![]),
+        };
+        let v = serde_json::to_value(out).unwrap();
+        assert_eq!(v["kind"], "mistakes");
+        assert_eq!(v["topics_fixed"], serde_json::json!([]));
+        assert_eq!(v["stars"], 0);
+        assert_eq!(v["new_record"], false);
+    }
+
+    #[test]
+    fn mistakes_answers_carry_their_topic() {
+        let base = || AnswerOut {
+            correct: true,
+            correct_answer: "85".into(),
+            explanation: None,
+            diagnosis: None,
+            answered: 1,
+            correct_count: 1,
+        };
+        let v = serde_json::to_value(AnswerResp::Practice(base())).unwrap();
+        assert!(v.get("topic").is_none());
+        assert_eq!(v.as_object().unwrap().len(), 6);
+        let v = serde_json::to_value(AnswerResp::Mistakes {
+            base: base(),
+            topic: AnswerTopicOut {
+                skill_id: 12,
+                code: Some("forgot_carry".into()),
+                fixed_progress: 1,
+                fixed_target: 2,
+                fixed: false,
+                just_fixed: false,
+            },
+        })
+        .unwrap();
+        assert_eq!(v["correct"], true);
+        assert_eq!(v["topic"]["code"], "forgot_carry");
+        assert_eq!(v["topic"]["fixed_progress"], 1);
+        assert_eq!(v.as_object().unwrap().len(), 7);
+        // A finished session refuses answers; another user's is not found.
+        assert!(check_open(None).is_err());
+        assert_eq!(
+            check_open(Some((true, KIND_MISTAKES.into())))
+                .unwrap_err()
+                .status()
+                .as_u16(),
+            400
+        );
+        assert_eq!(
+            check_open(Some((false, KIND_MISTAKES.into()))).unwrap(),
+            "mistakes"
+        );
+        // The question's own skill is used in mistakes sessions.
+        assert!(ANSWER_QUESTION_SQL.contains("sk.id = COALESCE(q.skill_id, ps.skill_id)"));
+        assert!(REVIEW_QUESTIONS_SQL.contains("sk.id = COALESCE(q.skill_id, ps.skill_id)"));
+    }
+
+    #[test]
+    fn review_questions_of_mistakes_sessions_have_a_topic() {
+        let r = SessionReviewRow {
+            q: row(Some("75"), Some(false)),
+            skill_key: "add_within_100".into(),
+            topic_skill_id: Some(12),
+            topic_code: Some("forgot_carry".into()),
+        };
+        let v = serde_json::to_value(session_review_question(true, r)).unwrap();
+        assert_eq!(
+            v["topic"],
+            serde_json::json!({"skill_id": 12, "code": "forgot_carry"})
+        );
+        assert_eq!(v["diagnosis"]["code"], "forgot_carry");
+        let r = SessionReviewRow {
+            q: row(Some("75"), Some(false)),
+            skill_key: "add_within_100".into(),
+            topic_skill_id: None,
+            topic_code: None,
+        };
+        let v = serde_json::to_value(session_review_question(true, r)).unwrap();
+        assert!(v.get("topic").is_none());
+        assert_eq!(v.as_object().unwrap().len(), 13);
     }
 
     #[test]
@@ -776,7 +1101,7 @@ mod tests {
             sql.ends_with("WHERE ps.id = $1 AND ps.user_id = $2"),
             "{sql}"
         );
-        assert!(REVIEW_QUESTIONS_SQL.contains("WHERE session_id = $1 ORDER BY idx"));
+        assert!(REVIEW_QUESTIONS_SQL.contains("WHERE q.session_id = $1 ORDER BY q.idx"));
         assert!(parse_uuid("not-a-uuid", "session").is_err());
     }
 

@@ -243,6 +243,7 @@ fn migrations_parse_every_foreign_key() {
         "friend_requests",
         "friendships",
         "lesson_views",
+        "mistake_fixes",
         "practice_sessions",
         "skill_progress",
         "suggestions",
@@ -398,10 +399,8 @@ fn deletion_statements_shape() {
             "{s}"
         );
     }
-    assert_eq!(
-        LOCK_USER_SQL,
-        "SELECT id FROM users WHERE id = $1 FOR UPDATE"
-    );
+    assert_eq!(LOCK_USER_SQL, crate::auth::LOCK_CALLER_SQL);
+    assert!(LOCK_USER_SQL.ends_with("WHERE id = $1 FOR UPDATE"));
 }
 
 // ------------------------------------------------------------------ checks
@@ -586,4 +585,23 @@ fn duel_export_hides_the_opponent_until_finished() {
     let v = serde_json::to_value(duel_out(duel_row("finished", true, Some("draw")))).unwrap();
     let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
     assert_eq!(keys.len(), 12, "{keys:?}");
+}
+
+/// Cycle 16: `error::USER_FK_CONSTRAINTS` lists exactly the foreign keys to `users` in the
+/// migrations (Postgres default names), so a write racing a deletion maps to 401 everywhere.
+#[test]
+fn user_fk_constraint_list_matches_the_migrations() {
+    let mut from_migrations: Vec<String> = migration_fks()
+        .iter()
+        .filter(|f| f.target == "users")
+        .map(|f| format!("{}_{}_fkey", f.table, f.column))
+        .collect();
+    from_migrations.sort();
+    from_migrations.dedup();
+    let mut listed: Vec<String> = crate::error::USER_FK_CONSTRAINTS
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    listed.sort();
+    assert_eq!(listed, from_migrations);
 }

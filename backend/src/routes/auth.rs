@@ -231,14 +231,17 @@ pub async fn change_password(
     }
     let hash = a::hash_password(req.new_password).await?;
     let mut tx = st.pool.begin().await?;
-    let updated: User = sqlx::query_as(&format!(
-        "UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2
-         RETURNING {USER_COLUMNS}"
-    ))
-    .bind(&hash)
-    .bind(user.id)
-    .fetch_one(&mut *tx)
-    .await?;
+    // The row gone (account deleted meanwhile) → 401, not 500.
+    let updated: User = a::caller_row(
+        sqlx::query_as(&format!(
+            "UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2
+             RETURNING {USER_COLUMNS}"
+        ))
+        .bind(&hash)
+        .bind(user.id)
+        .fetch_one(&mut *tx)
+        .await,
+    )?;
     // Log out every other device.
     sqlx::query("DELETE FROM auth_sessions WHERE user_id = $1 AND token_hash <> $2")
         .bind(user.id)

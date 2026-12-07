@@ -715,3 +715,14 @@ fn migration_is_additive_with_one_challenge_per_day() {
     assert!(n.contains("UNIQUE (challenge_id, idx)"));
     assert!(n.contains("ADD COLUMN IF NOT EXISTS daily_challenge_id UUID UNIQUE"));
 }
+
+/// Cycle 16: "recently practised" ignores "Fix my mistakes" sessions (their `skill_id` is just
+/// the first topic's skill).
+#[test]
+fn recently_practised_is_practice_only() {
+    let s = LAST_PRACTISED_SQL
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(s.contains("AND kind = 'practice'"), "{s}");
+}

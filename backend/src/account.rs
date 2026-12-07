@@ -61,6 +61,7 @@ pub const DELETE_ACCOUNT_SQL: &[&str] = &[
     "DELETE FROM world_unlocks WHERE user_id = $1",
     "DELETE FROM exam_questions WHERE exam_id IN (SELECT id FROM world_exams WHERE user_id = $1)",
     "DELETE FROM world_exams WHERE user_id = $1",
+    "DELETE FROM mistake_fixes WHERE user_id = $1",
     "DELETE FROM session_questions WHERE session_id IN \
      (SELECT id FROM practice_sessions WHERE user_id = $1)",
     "DELETE FROM practice_sessions WHERE user_id = $1",
@@ -75,7 +76,7 @@ pub const DELETE_ACCOUNT_SQL: &[&str] = &[
 
 /// Locks the user row first: concurrent writes of this user (which take a key-share lock on
 /// the row through their foreign keys) wait, then fail, so nothing is left behind.
-pub const LOCK_USER_SQL: &str = "SELECT id FROM users WHERE id = $1 FOR UPDATE";
+pub const LOCK_USER_SQL: &str = crate::auth::LOCK_CALLER_SQL;
 
 /// The admin account can never be deleted (403 `admin_cannot_delete`).
 pub fn check_deletable(user: &User) -> AppResult<()> {
@@ -144,6 +145,16 @@ pub struct Export {
     exams: Vec<Exam>,
     daily_challenges: Vec<Daily>,
     suggestions: Vec<Suggestion>,
+    /// Since cycle 16: every topic fix ("Fix my mistakes"), oldest first.
+    mistakes_fixed: Vec<MistakeFix>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct MistakeFix {
+    skill_key: String,
+    /// `None` = the skill's "other mistakes" topic (stored as '').
+    code: Option<String>,
+    fixed_at: DateTime<Utc>,
 }
 
 /// The caller's profile, built from the `User` row: never the password hash.
@@ -234,6 +245,8 @@ struct SessionSummary {
     correct_count: Option<i32>,
     stars: Option<i16>,
     xp_gained: Option<i32>,
+    /// `practice` | `mistakes` (since cycle 16).
+    kind: String,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -408,7 +421,7 @@ const EXPORT_ANSWER_COUNTS_SQL: &str = "SELECT COUNT(*), COUNT(*) FILTER (WHERE 
      FROM session_questions q JOIN practice_sessions ps ON ps.id = q.session_id
      WHERE ps.user_id = $1 AND q.user_answer IS NOT NULL";
 const EXPORT_SESSIONS_SQL: &str = "SELECT s.key AS skill_key, ps.created_at AS started_at,
-            ps.finished_at, ps.total, ps.correct_count, ps.stars, ps.xp_gained
+            ps.finished_at, ps.total, ps.correct_count, ps.stars, ps.xp_gained, ps.kind
      FROM practice_sessions ps JOIN skills s ON s.id = ps.skill_id
      WHERE ps.user_id = $1 ORDER BY ps.created_at, ps.id";
 const EXPORT_XP_SQL: &str = "SELECT amount,
@@ -455,6 +468,10 @@ const EXPORT_DAILY_SQL: &str = "SELECT day, created_at AS started_at, finished_a
      FROM daily_challenges WHERE user_id = $1 ORDER BY day, id";
 const EXPORT_SUGGESTIONS_SQL: &str = "SELECT text, locale, status, reason, created_at, reviewed_at
      FROM suggestions WHERE user_id = $1 ORDER BY created_at, id";
+const EXPORT_MISTAKE_FIXES_SQL: &str = "SELECT s.key AS skill_key, NULLIF(f.code, '') AS code,
+            f.fixed_at
+     FROM mistake_fixes f JOIN skills s ON s.id = f.skill_id
+     WHERE f.user_id = $1 ORDER BY f.fixed_at, f.id";
 
 #[cfg(test)]
 const EXPORT_SQL: &[&str] = &[
@@ -474,6 +491,7 @@ const EXPORT_SQL: &[&str] = &[
     EXPORT_EXAMS_SQL,
     EXPORT_DAILY_SQL,
     EXPORT_SUGGESTIONS_SQL,
+    EXPORT_MISTAKE_FIXES_SQL,
 ];
 
 async fn rows<T>(tx: &mut Transaction<'_, Postgres>, sql: &str, id: i64) -> AppResult<Vec<T>>
@@ -526,6 +544,7 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
         exams: rows(&mut tx, EXPORT_EXAMS_SQL, id).await?,
         daily_challenges: rows(&mut tx, EXPORT_DAILY_SQL, id).await?,
         suggestions: rows(&mut tx, EXPORT_SUGGESTIONS_SQL, id).await?,
+        mistakes_fixed: rows(&mut tx, EXPORT_MISTAKE_FIXES_SQL, id).await?,
     };
     tx.commit().await?;
     Ok(out)

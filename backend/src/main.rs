@@ -20,6 +20,7 @@ mod generators;
 mod l10n;
 mod leaderboard;
 mod lessons;
+mod mistakes;
 mod models;
 mod progress;
 mod routes;

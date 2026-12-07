@@ -63,6 +63,14 @@ export const router = createRouter({
       meta: { auth: true },
       props: (r) => ({ worldKey: String(r.params.worldKey) }),
     },
+    { path: '/mistakes', name: 'mistakes', component: () => import('@/views/MistakesView.vue'), meta: { auth: true } },
+    {
+      path: '/mistakes/play',
+      name: 'mistakes-play',
+      component: () => import('@/views/PracticeView.vue'),
+      meta: { auth: true },
+      props: { skillId: 0, mode: 'mistakes' },
+    },
     { path: '/daily', name: 'daily', component: () => import('@/views/DailyView.vue'), meta: { auth: true } },
     { path: '/badges', name: 'badges', component: () => import('@/views/BadgesView.vue'), meta: { auth: true } },
     {

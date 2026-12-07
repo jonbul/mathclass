@@ -43,13 +43,14 @@ pub struct RequestsOut {
     outgoing: Vec<OutgoingOut>,
 }
 
-async fn lock_pair(conn: &mut PgConnection, a: i64, b: i64) -> AppResult<()> {
-    sqlx::query(fr::LOCK_PAIR_SQL)
+/// Locks both user rows (id order). The caller's row gone (account deleted meanwhile) → 401.
+async fn lock_pair(conn: &mut PgConnection, a: i64, b: i64, caller: i64) -> AppResult<()> {
+    let ids: Vec<i64> = sqlx::query_scalar(fr::LOCK_PAIR_SQL)
         .bind(a)
         .bind(b)
         .fetch_all(conn)
         .await?;
-    Ok(())
+    fr::check_caller_locked(&ids, caller)
 }
 
 /// One friend of `me` with stats (inside the caller's transaction).
@@ -102,7 +103,7 @@ pub async fn create_request(
     }
 
     let mut tx = st.pool.begin().await?;
-    lock_pair(&mut tx, user.id, target_id).await?;
+    lock_pair(&mut tx, user.id, target_id, user.id).await?;
     let (already_friends, outgoing_pending, incoming_request, outgoing_count): (
         bool,
         bool,
@@ -181,7 +182,7 @@ async fn locked_request(
             .await?;
     let (from, to) = parties.ok_or(fr::ActionError::NotFound)?;
     fr::check_action(action, from, to, caller)?;
-    lock_pair(&mut tx, from, to).await?;
+    lock_pair(&mut tx, from, to, caller).await?;
     let locked: Option<(i64, i64)> = sqlx::query_as(fr::GET_REQUEST_SQL)
         .bind(id)
         .fetch_optional(&mut *tx)
@@ -272,7 +273,7 @@ pub async fn remove_friend(
         return Err(not_found());
     }
     let mut tx = st.pool.begin().await?;
-    lock_pair(&mut tx, user.id, other_id).await?;
+    lock_pair(&mut tx, user.id, other_id, user.id).await?;
     let removed: Option<i64> = sqlx::query_scalar(fr::DELETE_FRIENDSHIP_SQL)
         .bind(user.id)
         .bind(username.trim())

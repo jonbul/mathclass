@@ -3297,3 +3297,93 @@ fn symbolic_powers_in_explanations_render() {
         assert!(checked > 0, "{key}");
     }
 }
+
+/// Cycle 16: `10 − ? = 5` — the working (10 − 5 = 5) and the check (10 − 5 = 5) are the same
+/// equation; the messages print it once.
+#[test]
+fn repeated_equation_is_printed_once() {
+    let d = |given: &str| {
+        diagnose(
+            &QuestionView {
+                skill_key: "missing_number",
+                expression: "10 − ? = 5",
+                prompt_en: "",
+                answer: "5",
+                input: Input::Integer,
+                lowest_terms: false,
+                choices: None,
+                figure: None,
+                tolerance: None,
+            },
+            given,
+        )
+        .unwrap()
+    };
+    let off = d("6");
+    assert_eq!(off.code, "off_by_one");
+    for text in off.message.all() {
+        assert_eq!(text.matches("10 − 5 = 5").count(), 1, "{text}");
+    }
+    let op = d("15");
+    assert_eq!(op.code, "wrong_operation");
+    for text in op.message.all() {
+        assert_eq!(text.matches("10 − 5 = 5").count(), 1, "{text}");
+    }
+    // Different working and check are both still shown.
+    let d2 = diagnose(
+        &QuestionView {
+            skill_key: "missing_number",
+            expression: "12 − ? = 5",
+            prompt_en: "",
+            answer: "7",
+            input: Input::Integer,
+            lowest_terms: false,
+            choices: None,
+            figure: None,
+            tolerance: None,
+        },
+        "8",
+    )
+    .unwrap();
+    assert_eq!(d2.code, "off_by_one");
+    assert!(
+        d2.message.en.contains("12 − 5 = 7; 12 − 7 = 5"),
+        "{}",
+        d2.message.en
+    );
+}
+
+/// Cycle 16: "Fix my mistakes" — which mistakes a question makes possible.
+#[test]
+fn possible_codes_follow_the_question() {
+    let v = |expression: &'static str, answer: &'static str| QuestionView {
+        skill_key: "add_within_100",
+        expression,
+        prompt_en: "",
+        answer,
+        input: Input::Integer,
+        lowest_terms: false,
+        choices: None,
+        figure: None,
+        tolerance: None,
+    };
+    let carry = possible_codes(&v("47 + 38 = ?", "85"));
+    assert!(carry.contains(&"forgot_carry"), "{carry:?}");
+    let no_carry = possible_codes(&v("42 + 31 = ?", "73"));
+    assert!(!no_carry.contains(&"forgot_carry"), "{no_carry:?}");
+    assert!(no_carry.contains(&"off_by_one"), "{no_carry:?}");
+    // Choice questions: only the mistakes one of the wrong choices shows.
+    let choices = vec!["85".to_string(), "75".to_string(), "86".to_string()];
+    let c = possible_codes(&QuestionView {
+        input: Input::Choice,
+        choices: Some(&choices),
+        ..v("47 + 38 = ?", "85")
+    });
+    assert!(
+        c.contains(&"forgot_carry") && c.contains(&"off_by_one"),
+        "{c:?}"
+    );
+    assert!(!c.contains(&"off_by_ten"), "{c:?}");
+    // Unparseable → nothing claimed.
+    assert!(possible_codes(&v("blob", "1")).is_empty());
+}

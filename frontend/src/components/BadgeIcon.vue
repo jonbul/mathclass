@@ -102,6 +102,17 @@ const num = computed(() => badgeNumber(props.badgeKey))
       <rect x="37.5" y="15" width="3.5" height="8" rx="1.75" />
       <path d="M25 35l5 4.5 9-10" class="lines" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
     </g>
+    <g v-else-if="art === 'bug'" class="emblem">
+      <!-- a friendly ladybug with a tick: a mistake fixed (cycle 16) -->
+      <path d="M27 18l-3-4M37 18l3-4" class="lines" fill="none" stroke-width="2.4" stroke-linecap="round" />
+      <circle cx="32" cy="21" r="5.5" class="head" />
+      <ellipse cx="32" cy="33" rx="12" ry="12.5" />
+      <circle cx="26" cy="29" r="2.4" class="accent" />
+      <circle cx="38" cy="29" r="2.4" class="accent" />
+      <circle cx="26.5" cy="38" r="2" class="accent" />
+      <circle cx="37.5" cy="38" r="2" class="accent" />
+      <path d="M27 33.5l3.6 3.4 6.4-7" class="tick" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
     <g v-else class="emblem">
       <circle cx="32" cy="31" r="12" />
       <polygon
@@ -184,6 +195,16 @@ const num = computed(() => badgeNumber(props.badgeKey))
   stroke: var(--emblem);
 }
 .art-calendar { --ring: #ff8a1f; --emblem: #5b3df5; --accent: #ff4f8b; }
+.art-bug { --ring: #12a150; --emblem: #e5383b; --accent: #1d1640; }
+.art-bug .head {
+  fill: #1d1640;
+}
+.art-bug .emblem .lines {
+  stroke: #1d1640;
+}
+.art-bug .tick {
+  stroke: #fff;
+}
 .art-trophy { --ring: #ffc61a; --emblem: #d08b00; --accent: #fff4cc; }
 .locked {
   filter: grayscale(1);

@@ -2016,6 +2016,31 @@ mod tests {
             .any(|q| q.expression.contains(&format!(" € {MINUS} "))));
     }
 
+    /// Cycle 16: the percentage-change explanation never writes a fraction equal to itself
+    /// ("50/100 = 50/100" when the price was 100 €).
+    #[test]
+    fn percent_change_has_no_tautological_fraction() {
+        let qs = sessions("percent_change", 1500);
+        let mut hundred = 0;
+        for q in &qs {
+            let Some(ex) = &q.explanation else { continue };
+            for text in ex.all() {
+                let words: Vec<&str> = text.split([' ', ';', ',']).collect();
+                for w in words.windows(3) {
+                    assert!(
+                        !(w[1] == "=" && w[0] == w[2] && w[0].contains('/')),
+                        "{text}"
+                    );
+                }
+            }
+            if q.expression.starts_with("100 € → ") {
+                hundred += 1;
+                assert!(ex.en.contains("/100, so"), "{}", ex.en);
+            }
+        }
+        assert!(hundred > 0, "no 100 € change generated");
+    }
+
     #[test]
     fn basque_percent_of_number_explanation() {
         let e = world5::percent_of_expl(90, 80, 72);

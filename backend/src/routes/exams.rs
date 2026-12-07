@@ -26,7 +26,8 @@ use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 /// Serializes exam bookkeeping per user (start / finish / closing expired exams).
-const LOCK_USER_SQL: &str = "SELECT id FROM users WHERE id = $1 FOR UPDATE";
+#[cfg(test)]
+const LOCK_USER_SQL: &str = crate::auth::LOCK_CALLER_SQL;
 
 // ------------------------------------------------------------------ status helpers
 
@@ -124,10 +125,7 @@ pub(crate) async fn close_expired(
         .await?;
     for id in ids {
         let mut tx = st.pool.begin().await?;
-        sqlx::query(LOCK_USER_SQL)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+        crate::auth::lock_caller(&mut tx, user_id).await?;
         if let Some(e) = load_exam(&mut tx, id, user_id).await? {
             if e.finished_at.is_none() {
                 finalize(&mut tx, cur, user_id, id, &e, now).await?;
@@ -243,10 +241,7 @@ pub async fn start(
         .collect();
 
     let mut tx = st.pool.begin().await?;
-    sqlx::query(LOCK_USER_SQL)
-        .bind(user.id)
-        .execute(&mut *tx)
-        .await?;
+    crate::auth::lock_caller(&mut tx, user.id).await?;
     let progress = load_progress(&mut tx, user.id).await?;
     let unlocked = cur.unlocked(&progress);
     let passed = load_passed(&mut tx, user.id).await?;
@@ -526,10 +521,7 @@ pub async fn finish(
     let cur = load_curriculum(&st.pool).await?;
     let now = Utc::now();
     let mut tx = st.pool.begin().await?;
-    sqlx::query(LOCK_USER_SQL)
-        .bind(user.id)
-        .execute(&mut *tx)
-        .await?;
+    crate::auth::lock_caller(&mut tx, user.id).await?;
     let e = load_exam(&mut tx, exam_id, user.id)
         .await?
         .ok_or_else(|| AppError::not_found("exam not found"))?;

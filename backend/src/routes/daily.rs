@@ -122,17 +122,18 @@ async fn load_streak(
     Ok(daily::streak(&days, daily::day_of(now)))
 }
 
-async fn lock_user(conn: &mut PgConnection, user_id: i64) -> Result<(), sqlx::Error> {
-    sqlx::query(daily::LOCK_USER_SQL)
-        .bind(user_id)
-        .execute(&mut *conn)
-        .await?;
-    Ok(())
+/// Locks the caller's row (`daily::LOCK_USER_SQL`); a row deleted meanwhile → 401.
+async fn lock_user(conn: &mut PgConnection, user_id: i64) -> AppResult<()> {
+    crate::auth::lock_caller(conn, user_id).await
 }
 
 /// Close every challenge of the user that expired unfinished (with the answers given in time;
 /// gives the XP when completed). Idempotent.
-async fn close_expired(st: &AppState, user_id: i64, now: DateTime<Utc>) -> AppResult<()> {
+pub(crate) async fn close_expired(
+    st: &AppState,
+    user_id: i64,
+    now: DateTime<Utc>,
+) -> AppResult<()> {
     let ids: Vec<Uuid> = sqlx::query_scalar(daily::EXPIRED_SQL)
         .bind(user_id)
         .bind(now)

@@ -61,13 +61,44 @@ pub async fn export(
     if !st.export_limiter.check(&format!("export|{}", user.id)) {
         return Err(AppError::RateLimited);
     }
-    let data = account::export(&st.pool, &user).await?;
-    Ok(export_response(
-        &user.username,
-        chrono::Utc::now().date_naive(),
-        &data,
-    ))
+    let now = chrono::Utc::now();
+    let mut data = None;
+    for step in EXPORT_STEPS {
+        match step {
+            ExportStep::CloseDuels => super::duels::sweep_user(&st, user.id, now).await?,
+            ExportStep::CloseExams => {
+                let cur = crate::progress::load_curriculum(&st.pool).await?;
+                super::exams::close_expired(&st, &cur, user.id, now).await?
+            }
+            ExportStep::CloseDaily => super::daily::close_expired(&st, user.id, now).await?,
+            ExportStep::Collect => data = Some(account::export(&st.pool, &user).await?),
+        }
+    }
+    let data = data.ok_or_else(|| AppError::Internal(anyhow::anyhow!("export not collected")))?;
+    Ok(export_response(&user.username, now.date_naive(), &data))
 }
+
+/// What `GET /api/me/export` does, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExportStep {
+    /// Due duels (expired phases, plays past their deadline) are closed.
+    CloseDuels,
+    /// Expired world exams are closed (counted as attempts).
+    CloseExams,
+    /// Expired daily challenges are closed (with their XP when completed).
+    CloseDaily,
+    /// The data is read (one snapshot).
+    Collect,
+}
+
+/// Cycle 16: close everything that is due **before** reading, so the export never shows a duel,
+/// exam or daily challenge as still running past its deadline.
+const EXPORT_STEPS: [ExportStep; 4] = [
+    ExportStep::CloseDuels,
+    ExportStep::CloseExams,
+    ExportStep::CloseDaily,
+    ExportStep::Collect,
+];
 
 fn export_response(username: &str, day: chrono::NaiveDate, data: &impl Serialize) -> Response {
     let disposition = format!(
@@ -112,13 +143,16 @@ pub async fn update_me(
     let locale = req.locale.as_deref().map(patch_locale).transpose()?;
     let theme = req.theme.as_deref().map(patch_theme).transpose()?;
     if locale.is_some() || req.show_on_leaderboard.is_some() || theme.is_some() {
-        user = sqlx::query_as::<_, User>(&format!("{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"))
-            .bind(locale)
-            .bind(req.show_on_leaderboard)
-            .bind(theme)
-            .bind(user.id)
-            .fetch_one(&st.pool)
-            .await?;
+        // The row gone (account deleted while this request ran) → 401, not 500.
+        user = a::caller_row(
+            sqlx::query_as::<_, User>(&format!("{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"))
+                .bind(locale)
+                .bind(req.show_on_leaderboard)
+                .bind(theme)
+                .bind(user.id)
+                .fetch_one(&st.pool)
+                .await,
+        )?;
     }
     Ok(Json(UserEnvelope::load(&st.pool, &user).await?))
 }
@@ -141,9 +175,10 @@ fn patch_theme(theme: &str) -> AppResult<&str> {
     }
 }
 
-/// Finished sessions with at least one answered question (empty sessions don't count).
+/// Finished practice sessions with at least one answered question (empty sessions and "Fix my
+/// mistakes" sessions don't count).
 const SESSIONS_PLAYED_SQL: &str = "SELECT COUNT(*) FROM practice_sessions s
-     WHERE s.user_id = $1 AND s.finished_at IS NOT NULL
+     WHERE s.user_id = $1 AND s.finished_at IS NOT NULL AND s.kind = 'practice'
        AND EXISTS (SELECT 1 FROM session_questions q
                    WHERE q.session_id = s.id AND q.user_answer IS NOT NULL)";
 
@@ -176,7 +211,7 @@ pub async fn stats(
     let (answered, correct): (i64, i64) = sqlx::query_as(
         "SELECT COUNT(*), COUNT(*) FILTER (WHERE q.correct)
          FROM session_questions q JOIN practice_sessions s ON s.id = q.session_id
-         WHERE s.user_id = $1 AND q.user_answer IS NOT NULL",
+         WHERE s.user_id = $1 AND s.kind = 'practice' AND q.user_answer IS NOT NULL",
     )
     .bind(user.id)
     .fetch_one(&st.pool)
@@ -200,9 +235,32 @@ pub async fn stats(
 #[cfg(test)]
 mod tests {
     use super::{
-        export_response, patch_locale, patch_theme, DeleteMeReq, UpdateMeReq, SESSIONS_PLAYED_SQL,
-        THEME_ERROR, UPDATE_ME_SQL,
+        export_response, patch_locale, patch_theme, DeleteMeReq, ExportStep, UpdateMeReq,
+        EXPORT_STEPS, SESSIONS_PLAYED_SQL, THEME_ERROR, UPDATE_ME_SQL,
     };
+
+    /// Cycle 16: the export closes due duels, expired exams and expired daily challenges
+    /// first, and reads the data last (once).
+    #[test]
+    fn export_closes_due_activities_before_reading() {
+        let last = EXPORT_STEPS.len() - 1;
+        assert_eq!(EXPORT_STEPS[last], ExportStep::Collect);
+        assert_eq!(
+            EXPORT_STEPS
+                .iter()
+                .filter(|s| **s == ExportStep::Collect)
+                .count(),
+            1
+        );
+        for s in [
+            ExportStep::CloseDuels,
+            ExportStep::CloseExams,
+            ExportStep::CloseDaily,
+        ] {
+            let i = EXPORT_STEPS.iter().position(|x| *x == s).unwrap();
+            assert!(i < last, "{s:?}");
+        }
+    }
     use axum::http::header;
 
     #[test]
@@ -351,5 +409,7 @@ mod tests {
             .join(" ");
         assert!(sql.contains("finished_at IS NOT NULL"));
         assert!(sql.contains("q.user_answer IS NOT NULL"), "{sql}");
+        // Cycle 16: "Fix my mistakes" sessions are not counted.
+        assert!(sql.contains("s.kind = 'practice'"), "{sql}");
     }
 }

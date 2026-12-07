@@ -472,6 +472,44 @@ pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
         })
 }
 
+/// Codes of the mistakes a (new) question makes possible — best effort, for "Fix my mistakes"
+/// (cycle 16). Choice questions: the codes of their wrong choices' diagnoses. Typed questions:
+/// the codes of the heuristics' candidates (computed without an answer) whose value differs
+/// from the right one, plus `not_lowest_terms` when lowest terms are required.
+pub fn possible_codes(q: &QuestionView) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    if q.input == Input::Choice {
+        for c in q.choices.unwrap_or_default() {
+            if let Some(d) = diagnose(q, c) {
+                out.push(d.code);
+            }
+        }
+    } else if let Some(problem) =
+        problem::parse_full(q.skill_key, q.expression, q.prompt_en, q.figure)
+    {
+        let correct = problem.answer().and_then(|a| match a {
+            Ans::Text(t) => Some(Val::Text(t)),
+            other => other.value().map(Val::Num),
+        });
+        if q.lowest_terms {
+            out.push("not_lowest_terms");
+        }
+        for c in candidates(q.skill_key, &problem, &Given::new("")) {
+            let same = match (&c.val, &correct) {
+                (Val::Approx(r, tol), Some(Val::Num(v))) => within(*v, *r, *tol),
+                (v, Some(k)) => v == k,
+                (_, None) => false,
+            };
+            if !same {
+                out.push(c.code);
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 /// Every diagnosis code the heuristics can produce (documented in docs/API.md).
 #[cfg_attr(not(test), allow(dead_code))]
 pub const CODES: &[&str] = &[
