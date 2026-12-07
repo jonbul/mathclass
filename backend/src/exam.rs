@@ -4,6 +4,7 @@
 //! `xp_events` (a unit test checks the SQL).
 
 use crate::generators::{self, Question, QUESTIONS_PER_SESSION};
+use crate::session_rules::SessionRules;
 use chrono::{DateTime, Duration, Utc};
 use rand::seq::SliceRandom;
 use rand::Rng;
@@ -72,15 +73,28 @@ pub fn generate_exam<R: Rng>(
     rng: &mut R,
 ) -> Option<Vec<(i32, Question)>> {
     let counts = question_counts(skills.len(), EXAM_QUESTIONS, rng);
-    let mut out = Vec::with_capacity(EXAM_QUESTIONS);
-    for ((id, key), count) in skills.iter().zip(counts) {
-        for pos in positions(count) {
-            let q = generators::generate_at(key, rng, pos, QUESTIONS_PER_SESSION)?;
-            out.push((*id, q));
-        }
-    }
-    out.shuffle(rng);
-    Some(out)
+    // Shuffle the plan first, then generate in the final order so the session rules (no
+    // repeat, no two consecutive equal answers) see the real sequence.
+    let mut plan: Vec<(i32, &str, usize)> = skills
+        .iter()
+        .zip(counts)
+        .flat_map(|((id, key), count)| {
+            positions(count)
+                .into_iter()
+                .map(move |pos| (*id, key.as_str(), pos))
+        })
+        .collect();
+    plan.shuffle(rng);
+    let mut rules = SessionRules::new();
+    plan.into_iter()
+        .map(|(id, key, pos)| {
+            rules
+                .next_at(pos, QUESTIONS_PER_SESSION, |p| {
+                    generators::generate_at(key, rng, p, QUESTIONS_PER_SESSION)
+                })
+                .map(|q| (id, q))
+        })
+        .collect()
 }
 
 // ------------------------------------------------------------------ availability

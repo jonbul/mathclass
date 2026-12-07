@@ -2,58 +2,160 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
-import { localizeDecimals, localizePercent, parseMath, prettyMinus, spokenToken, type MathToken } from '@/utils/math'
+import MathTokens from './MathTokens.vue'
+import {
+  groupUnits,
+  layoutExpression,
+  localizeDecimals,
+  localizePercent,
+  parseMath,
+  prettyMinus,
+  widthClass,
+  type MathGroup,
+  type MathToken,
+} from '@/utils/math'
 
 /**
  * Renders a question text with stacked fractions, superscript powers and square roots.
  * Pure HTML + CSS classes (CSP-safe). Each math piece is a labelled `role="img"` so screen readers
  * say "3 over 4" instead of "3 slash 4".
+ *
+ * Since cycle 17 equations never break across lines: in prose every equation is one
+ * `white-space: nowrap` unit (`.m-unit`; a long one scrolls in its own box), and with `display`
+ * (a question's expression, a lesson's maths line, a choice) the whole text is laid out by
+ * `layoutExpression`: one unit per line, two or more given equations stacked and aligned on `=`,
+ * sized down a little to fit its box and scrolling sideways inside that box when still too wide.
  */
-const props = defineProps<{ text: string; locale?: Locale }>()
-const { t, locale: uiLocale } = useI18n()
+const props = defineProps<{ text: string; locale?: Locale; display?: boolean }>()
+const { locale: uiLocale } = useI18n()
 
 const tokens = computed<MathToken[]>(() => {
   // Decimals only when asked (prompts may contain lists like "3,4"); the percent sign always follows the locale.
   const text = props.locale ? localizeDecimals(props.text, props.locale) : props.text
   return parseMath(prettyMinus(localizePercent(text, props.locale ?? (uiLocale.value as Locale))))
 })
-const label = (tk: MathToken) => spokenToken(tk, (k, p) => t(k, p))
-const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
+const groups = computed<MathGroup[]>(() => (props.display ? [] : groupUnits(tokens.value)))
+const layout = computed(() => (props.display ? layoutExpression(props.text) : null))
+/** Prose units wider than this (character cells) get their own horizontal scroll box. */
+const LONG_UNIT = 18
+const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' : 'm-unit')
 </script>
 
 <template>
-  <template v-for="(tk, i) in tokens" :key="i">
-    <template v-if="tk.type === 'text'">{{ tk.text }}</template>
-    <span v-else-if="tk.type === 'frac'" class="m-frac" role="img" :aria-label="label(tk)"
-      ><span class="m-num"><MathText :text="tk.num" /></span><span class="m-den"><MathText :text="tk.den" /></span></span
-    >
-    <span v-else-if="tk.type === 'pow'" class="m-pow" role="img" :aria-label="label(tk)"
-      ><span class="m-base"><MathText :text="tk.base" /></span><sup class="m-exp">{{ tk.exp }}</sup></span
-    >
-    <span v-else-if="tk.type === 'bar'" class="m-bar" role="img" :aria-label="label(tk)"
-      ><span aria-hidden="true">{{ tk.text }}</span></span
-    >
-    <span v-else-if="tk.type === 'lim'" class="m-lim" role="img" :aria-label="label(tk)"
-      ><span class="m-lim-word" aria-hidden="true">lim</span><span class="m-lim-sub" aria-hidden="true">{{ tk.v }}→{{ tk.to }}</span></span
-    >
-    <span v-else-if="tk.type === 'int'" class="m-int" role="img" :aria-label="label(tk)"
-      ><span class="m-int-sign" aria-hidden="true">∫</span><span class="m-int-lims" aria-hidden="true"
-        ><span class="m-int-hi">{{ tk.hi }}</span><span class="m-int-lo">{{ tk.lo }}</span></span
-      ></span
-    >
-    <span v-else-if="tk.type === 'fn'" class="m-fn" role="img" :aria-label="label(tk)"
-      ><span aria-hidden="true">{{ tk.name }}</span></span
-    >
-    <span v-else-if="tk.type === 'prime'" class="m-prime" role="img" :aria-label="label(tk)"
-      ><span aria-hidden="true">{{ tk.f }}<span class="m-prime-mark">′</span></span></span
-    >
-    <span v-else-if="tk.type === 'sqrt'" class="m-sqrt" role="img" :aria-label="label(tk)"
-      ><span class="m-rad" aria-hidden="true">√</span><span class="m-arg"><MathText :text="unwrap(tk.arg)" /></span></span
-    >
-  </template>
+  <span v-if="layout" class="m-expr-box"
+    ><span class="m-expr" :class="[layout.stacked ? 'm-stack' : 'm-flow', widthClass(layout.width)]"
+      ><template v-if="layout.stacked"
+        ><span v-for="(ln, li) in layout.lines" :key="li" class="m-line"
+          ><template v-if="ln.lhs !== undefined"
+            ><span class="m-lhs m-unit"><MathText :text="ln.lhs" :locale="locale" /></span
+            ><span class="m-eq">=</span
+            ><span class="m-rhs m-unit"><MathText :text="ln.rhs ?? ''" :locale="locale" /></span></template
+          ><span v-else class="m-full m-unit"><MathText :text="ln.text" :locale="locale" /></span
+          ><span v-if="li < layout.lines.length - 1" class="sr-only">, </span></span
+      ></template
+      ><template v-else
+        ><span v-for="(ln, li) in layout.lines" :key="li" class="m-line m-unit"><MathText :text="ln.text" :locale="locale" /></span
+      ></template></span
+  ></span>
+  <span v-else class="m-text"
+    ><template v-for="(g, gi) in groups" :key="gi"
+      ><span v-if="g.unit" :class="unitClass(g)"><MathTokens :tokens="g.tokens" /></span
+      ><MathTokens v-else :tokens="g.tokens" /></template
+  ></span>
 </template>
 
 <style>
+/* ---- unbreakable equations (cycle 17) ---- */
+.m-unit {
+  white-space: nowrap;
+}
+/* a long equation inside a sentence: still one line, scrolling sideways inside its own box */
+.m-unit-long {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: bottom;
+  padding: 0.12em 0;
+}
+/* inside a displayed expression the expression box itself scrolls: no second scroll box */
+.m-expr .m-unit-long {
+  display: inline;
+  max-width: none;
+  overflow: visible;
+  padding: 0;
+}
+/* a displayed expression: fills its box, shrinks a little to fit, then scrolls inside the box */
+.m-expr-box {
+  display: block;
+  max-width: 100%;
+  container-type: inline-size;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.1em 0;
+}
+.m-expr {
+  --m-w: 10;
+  max-width: none;
+  vertical-align: middle;
+  /* 0.62em ≈ one character cell of the bold rounded number font; never below half size (then it scrolls) */
+  font-size: max(0.5em, min(1em, calc(100cqi / (var(--m-w) * 0.62))));
+}
+.m-flow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 0.4em;
+  row-gap: 0.15em;
+}
+/* two or more equations: one per line, aligned on "=" */
+.m-stack {
+  display: inline-grid;
+  grid-template-columns: auto auto auto;
+  column-gap: 0.3em;
+  row-gap: 0.1em;
+  align-items: baseline;
+}
+.m-line {
+  white-space: nowrap;
+}
+.m-stack .m-line {
+  display: contents;
+}
+.m-lhs {
+  justify-self: end;
+}
+.m-rhs {
+  justify-self: start;
+}
+.m-full {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.m-w-6 { --m-w: 6; }
+.m-w-8 { --m-w: 8; }
+.m-w-10 { --m-w: 10; }
+.m-w-12 { --m-w: 12; }
+.m-w-14 { --m-w: 14; }
+.m-w-16 { --m-w: 16; }
+.m-w-18 { --m-w: 18; }
+.m-w-20 { --m-w: 20; }
+.m-w-22 { --m-w: 22; }
+.m-w-24 { --m-w: 24; }
+.m-w-26 { --m-w: 26; }
+.m-w-28 { --m-w: 28; }
+.m-w-30 { --m-w: 30; }
+.m-w-32 { --m-w: 32; }
+.m-w-34 { --m-w: 34; }
+.m-w-36 { --m-w: 36; }
+.m-w-38 { --m-w: 38; }
+.m-w-40 { --m-w: 40; }
+.m-w-42 { --m-w: 42; }
+.m-w-44 { --m-w: 44; }
+.m-w-46 { --m-w: 46; }
+.m-w-48 { --m-w: 48; }
+
 .m-lim {
   display: inline-flex;
   flex-direction: column;

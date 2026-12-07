@@ -166,7 +166,15 @@ fn new_positions_stay_near_the_failed_one() {
     let mut seen = HashSet::new();
     for seed in 0..40 {
         let mut rng = StdRng::seed_from_u64(seed);
-        let (_, pos) = pick_question("add_within_100", None, 5, &HashSet::new(), &mut rng).unwrap();
+        let (_, pos) = pick_question(
+            "add_within_100",
+            None,
+            5,
+            &HashSet::new(),
+            &SessionRules::new(),
+            &mut rng,
+        )
+        .unwrap();
         assert!((4..=6).contains(&pos));
         seen.insert(pos);
     }
@@ -401,11 +409,19 @@ fn questions_are_fresh_not_repeats() {
     // Only position 0 or 1 is tried here; repeat until position 0 came first.
     for seed in 0..20 {
         let mut rng = StdRng::seed_from_u64(seed);
-        let (q, _) = pick_question("count_to_20", None, 0, &avoid, &mut rng).unwrap();
+        let (q, _) = pick_question(
+            "count_to_20",
+            None,
+            0,
+            &avoid,
+            &SessionRules::new(),
+            &mut rng,
+        )
+        .unwrap();
         assert_ne!(question_fingerprint(&q), fp);
     }
     // Unknown skill: no question.
-    assert!(pick_question("nope", None, 0, &avoid, &mut rng).is_none());
+    assert!(pick_question("nope", None, 0, &avoid, &SessionRules::new(), &mut rng).is_none());
 }
 
 #[test]
@@ -468,6 +484,7 @@ fn mistake_preference_is_best_effort() {
         Some("differentiated_instead"),
         3,
         &HashSet::new(),
+        &SessionRules::new(),
         &mut rng,
     );
     assert!(q.is_some());

@@ -245,6 +245,12 @@ const eu: MessageSchema = {
     backToPractice: "Itzuli galderetara",
     autoIntro: "Trebetasun berria! Begiratu nola egiten den, eta gero praktikatu.",
     notFound: "Ez dugu ikasgai hau aurkitu. Aukeratu trebetasun bat mapan.",
+    nav: "Beste ikasgai batzuk",
+    next: "Hurrengo ikasgaia",
+    prev: "Aurreko ikasgaia",
+    nextLockedStars: "Lortu 2 izar trebetasun honetan hurrengo ikasgaia desblokeatzeko.",
+    nextLockedWorld: "Lortu 2 izar mundu honetako trebetasun guztietan, edo gainditu hurrengo munduaren azterketa, hurrengo ikasgaia desblokeatzeko.",
+    locked: "blokeatuta",
   },
   review: {
     title: "Berrikusi zure akatsak",

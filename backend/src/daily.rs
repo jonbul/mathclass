@@ -9,6 +9,7 @@ use crate::{
     badges::longest_run,
     generators::{self, Question, QUESTIONS_PER_SESSION},
     leaderboard::{madrid_day, madrid_midnight, madrid_rfc3339},
+    session_rules::SessionRules,
 };
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use rand::seq::SliceRandom;
@@ -203,9 +204,13 @@ pub fn generate<R: Rng>(
     if plan.is_empty() {
         return None;
     }
+    let mut rules = SessionRules::new();
     plan.into_iter()
         .map(|(i, pos)| {
-            generators::generate_at(&pool[i].key, rng, pos, QUESTIONS_PER_SESSION)
+            rules
+                .next_at(pos, QUESTIONS_PER_SESSION, |p| {
+                    generators::generate_at(&pool[i].key, rng, p, QUESTIONS_PER_SESSION)
+                })
                 .map(|q| (pool[i].id, q))
         })
         .collect()

@@ -667,7 +667,7 @@ onBeforeUnmount(() => {
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
             <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" /></p>
+            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>
             <dl class="ri-answers">
               <div class="ri-yours">
                 <dt>{{ t('review.yourAnswer') }}</dt>
@@ -1075,7 +1075,7 @@ onBeforeUnmount(() => {
   font-family: var(--font-num);
   font-weight: 900;
   font-size: 1.5rem;
-  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .ri-answers {
   display: flex;

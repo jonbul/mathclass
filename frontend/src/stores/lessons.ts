@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '@/api/client'
-import type { Lesson } from '@/api/types'
+import type { Lesson, LessonNeighbour } from '@/api/types'
 import { useCurriculumStore } from './curriculum'
 
 /** Lessons are static content: fetch each once per page load. */
@@ -68,6 +68,22 @@ export function normalizeLesson(l: Partial<Lesson> | null | undefined, skillId: 
     },
     tips: Array.isArray(l?.tips) ? l.tips : [],
     common_mistakes: Array.isArray(l?.common_mistakes) ? l.common_mistakes : [],
+    next: neighbour(l?.next),
+    prev: neighbour(l?.prev),
+  }
+}
+
+/** A well-formed neighbour, `null` (none), or `undefined` (absent or broken: older API → derive it). */
+function neighbour(n: unknown): LessonNeighbour | null | undefined {
+  if (n === null) return null
+  if (!n || typeof n !== 'object') return undefined
+  const o = n as Partial<LessonNeighbour>
+  if (typeof o.skill_id !== 'number') return undefined
+  return {
+    skill_id: o.skill_id,
+    title: o.title ?? ({} as LessonNeighbour['title']),
+    ...(typeof o.world_id === 'number' ? { world_id: o.world_id } : {}),
+    unlocked: o.unlocked === true,
   }
 }
 

@@ -245,6 +245,12 @@ const ca: MessageSchema = {
     backToPractice: "Torna a les preguntes",
     autoIntro: "Habilitat nova! Fes una ullada a com es fa i després practica.",
     notFound: "No hem trobat aquesta lliçó. Tria una habilitat al mapa.",
+    nav: "Altres lliçons",
+    next: "Lliçó següent",
+    prev: "Lliçó anterior",
+    nextLockedStars: "Aconsegueix 2 estrelles en aquesta habilitat per desbloquejar la lliçó següent.",
+    nextLockedWorld: "Aconsegueix 2 estrelles en totes les habilitats d’aquest món, o aprova l’examen del món següent, per desbloquejar la lliçó següent.",
+    locked: "bloquejada",
   },
   review: {
     title: "Repassa els teus errors",

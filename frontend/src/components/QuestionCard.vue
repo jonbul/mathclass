@@ -160,7 +160,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <section class="qcard card" :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }">
     <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
     <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-    <p class="expression"><MathText :text="question.expression" :locale="locale" /></p>
+    <p class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
     <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
       <button
@@ -173,7 +173,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         @click="submit(c)"
       >
         <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
-        <span class="choice-val"><MathText :text="c" :locale="locale" /></span>
+        <span class="choice-val"><MathText :text="c" :locale="locale" display /></span>
       </button>
     </div>
 
@@ -261,7 +261,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   margin: 0.25rem 0 1.25rem;
   color: var(--c-ink);
   letter-spacing: 0.02em;
-  word-break: break-word;
+  min-width: 0;
 }
 .choices {
   display: grid;

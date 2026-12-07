@@ -245,6 +245,12 @@ const es: MessageSchema = {
     backToPractice: "Volver a las preguntas",
     autoIntro: "¡Habilidad nueva! Echa un vistazo a cómo se hace y luego practica.",
     notFound: "No hemos encontrado esta lección. Elige una habilidad en el mapa.",
+    nav: "Otras lecciones",
+    next: "Lección siguiente",
+    prev: "Lección anterior",
+    nextLockedStars: "Consigue 2 estrellas en esta habilidad para desbloquear la lección siguiente.",
+    nextLockedWorld: "Consigue 2 estrellas en todas las habilidades de este mundo, o aprueba el examen del mundo siguiente, para desbloquear la lección siguiente.",
+    locked: "bloqueada",
   },
   review: {
     title: "Repasa tus errores",

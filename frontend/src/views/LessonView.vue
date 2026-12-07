@@ -9,6 +9,8 @@ import { useLessonsStore } from '@/stores/lessons'
 import { useL10n } from '@/composables/useL10n'
 import { errorKey } from '@/utils/errors'
 import LessonContent from '@/components/LessonContent.vue'
+import MathText from '@/components/MathText.vue'
+import { lessonNav } from '@/utils/lessonNav'
 
 /** `/lesson/:skillId` — opened from the map, from results, or automatically before a first practice (`?auto=1`). */
 const props = defineProps<{ skillId: number }>()
@@ -26,6 +28,11 @@ const skillTitle = computed(() => {
   const s = curriculum.findSkill(props.skillId)?.skill
   return s ? l(s.title) : ''
 })
+/** Previous / next lesson (cycle 17): from the lesson response, or the curriculum on older APIs. */
+const nav = computed(() => lessonNav(props.skillId, lesson.value, curriculum.data))
+const nextHint = computed(() =>
+  nav.value.next?.reason === 'world' ? t('lesson.nextLockedWorld') : t('lesson.nextLockedStars'),
+)
 const isLocked = computed(() => error.value instanceof ApiError && error.value.code === 'forbidden')
 const isMissing = computed(() => error.value instanceof ApiError && error.value.code === 'not_found')
 
@@ -90,6 +97,42 @@ watch(
             {{ t('lesson.practise') }} <span aria-hidden="true">→</span>
           </RouterLink>
         </div>
+        <nav v-if="nav.prev?.unlocked || nav.next" class="lesson-nav" :aria-label="t('lesson.nav')" data-testid="lesson-nav">
+          <RouterLink
+            v-if="nav.prev?.unlocked"
+            :to="{ name: 'lesson', params: { skillId: nav.prev.skill_id } }"
+            class="ln-link ln-prev"
+            data-testid="lesson-prev"
+          >
+            <span class="ln-dir"><span aria-hidden="true">←</span> {{ t('lesson.prev') }}</span>
+            <span class="ln-title"><MathText :text="l(nav.prev.title)" /></span>
+          </RouterLink>
+          <RouterLink
+            v-if="nav.next?.unlocked"
+            :to="{ name: 'lesson', params: { skillId: nav.next.skill_id } }"
+            class="ln-link ln-next"
+            data-testid="lesson-next"
+          >
+            <span class="ln-dir">{{ t('lesson.next') }} <span aria-hidden="true">→</span></span>
+            <span class="ln-title"><MathText :text="l(nav.next.title)" /></span>
+          </RouterLink>
+          <div v-else-if="nav.next" class="ln-locked">
+            <button
+              type="button"
+              class="ln-link ln-next"
+              disabled
+              aria-describedby="lesson-next-hint"
+              data-testid="lesson-next"
+            >
+              <span class="ln-dir"
+                ><span aria-hidden="true">🔒</span> {{ t('lesson.next') }}
+                <span class="sr-only">({{ t('lesson.locked') }})</span><span aria-hidden="true">→</span></span
+              >
+              <span class="ln-title"><MathText :text="l(nav.next.title)" /></span>
+            </button>
+            <p id="lesson-next-hint" class="ln-hint" data-testid="lesson-next-hint">{{ nextHint }}</p>
+          </div>
+        </nav>
       </template>
     </LessonContent>
   </div>
@@ -141,5 +184,71 @@ watch(
   .lesson-actions .btn {
     flex: 1 1 100%;
   }
+}
+/* previous / next lesson (cycle 17): secondary to "Practise now" */
+.lesson-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+}
+.ln-link,
+.ln-locked {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.ln-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--c-line);
+  background: var(--c-card);
+  color: var(--c-ink);
+  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ln-locked .ln-link {
+  width: 100%;
+}
+a.ln-link:hover {
+  border-color: var(--c-primary);
+}
+.ln-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.ln-next {
+  align-items: flex-end;
+  text-align: right;
+  margin-left: auto;
+}
+.ln-dir {
+  font-weight: 900;
+  color: var(--c-primary-dark);
+}
+.ln-title {
+  font-weight: 700;
+  color: var(--c-ink-soft);
+  overflow-wrap: anywhere;
+}
+.ln-link:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  background: transparent;
+}
+.ln-link:disabled .ln-dir,
+.ln-link:disabled .ln-title {
+  color: var(--c-muted);
+}
+.ln-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--c-ink-soft);
+  text-align: right;
 }
 </style>

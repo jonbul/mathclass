@@ -607,7 +607,7 @@ onBeforeUnmount(() => {
       >
         <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
         <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-        <p class="expression"><MathText :text="question.expression" :locale="locale" /></p>
+        <p class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
         <!-- Multiple choice -->
         <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
             @click="submit(c)"
           >
             <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
-            <span class="choice-val"><MathText :text="c" :locale="locale" /></span>
+            <span class="choice-val"><MathText :text="c" :locale="locale" display /></span>
           </button>
         </div>
 
@@ -819,7 +819,7 @@ onBeforeUnmount(() => {
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
             <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" /></p>
+            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>
             <dl class="ri-answers">
               <div class="ri-yours">
                 <dt>{{ t('review.yourAnswer') }}</dt>
@@ -920,7 +920,7 @@ onBeforeUnmount(() => {
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
             <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" /></p>
+            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>
             <dl class="ri-answers">
               <div class="ri-yours">
                 <dt>{{ t('review.yourAnswer') }}</dt>
@@ -1147,7 +1147,7 @@ onBeforeUnmount(() => {
   margin: 0.25rem 0 1.25rem;
   color: var(--c-ink);
   letter-spacing: 0.02em;
-  word-break: break-word;
+  min-width: 0;
 }
 
 .choices {
@@ -1647,7 +1647,7 @@ onBeforeUnmount(() => {
   font-family: var(--font-num);
   font-weight: 900;
   font-size: 1.5rem;
-  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .ri-answers {
   display: flex;

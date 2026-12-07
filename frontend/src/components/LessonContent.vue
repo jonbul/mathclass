@@ -75,7 +75,7 @@ function showAll() {
         <MathText :text="l(lesson.example.prompt)" />
       </p>
       <FigureView v-if="lesson.example.figure" :figure="lesson.example.figure" :locale="locale" />
-      <p class="lc-ex-expr"><MathText :text="lesson.example.expression" :locale="locale" /></p>
+      <p class="lc-ex-expr"><MathText :text="lesson.example.expression" :locale="locale" display /></p>
 
       <ol class="lc-ex-steps" aria-live="polite">
         <li v-for="(s, i) in exSteps.slice(0, revealed)" :key="i" class="lc-ex-step">
@@ -83,7 +83,7 @@ function showAll() {
           <div class="lc-ex-body">
             <p class="sr-only">{{ t('lesson.stepOf', { n: i + 1, total: exSteps.length }) }}</p>
             <p class="lc-ex-text"><MathText :text="l(s.text)" :locale="locale" /></p>
-            <p v-if="s.expression" class="lc-ex-math"><MathText :text="s.expression" :locale="locale" /></p>
+            <p v-if="s.expression" class="lc-ex-math"><MathText :text="s.expression" :locale="locale" display /></p>
           </div>
         </li>
         <li v-if="done && lesson.example.answer" class="lc-ex-answer">
@@ -140,6 +140,8 @@ function showAll() {
 <style scoped>
 .lesson-content {
   display: grid;
+  /* minmax(0, 1fr): a long equation scrolls inside its own box instead of widening the page (cycle 17) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }
@@ -195,6 +197,7 @@ function showAll() {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.7rem;
 }
 .lc-method-list li {
@@ -244,7 +247,7 @@ function showAll() {
   border-radius: var(--radius-sm);
   border: 2px dashed var(--c-yellow-line);
   padding: 0.6rem 0.5rem;
-  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .lc-ex-step {
   display: flex;
@@ -269,7 +272,8 @@ function showAll() {
 }
 .lc-ex-math {
   margin: 0.35rem 0 0;
-  display: inline-block;
+  /* a block (not inline-block): the expression inside sizes itself to this box (cycle 17) */
+  display: block;
   max-width: 100%;
   font-family: var(--font-num);
   font-weight: 900;
@@ -278,7 +282,6 @@ function showAll() {
   border-radius: 10px;
   padding: 0.2rem 0.6rem;
   border: 2px solid var(--c-line);
-  overflow-wrap: anywhere;
 }
 .lc-ex-answer {
   display: flex;

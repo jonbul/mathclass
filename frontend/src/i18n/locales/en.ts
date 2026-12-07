@@ -243,6 +243,12 @@ const en = {
     backToPractice: "Back to the questions",
     autoIntro: "New skill! Take a quick look at how it works, then practise.",
     notFound: "We couldn't find this lesson. Pick a skill on the map.",
+    nav: "Other lessons",
+    next: "Next lesson",
+    prev: "Previous lesson",
+    nextLockedStars: "Get 2 stars in this skill to unlock the next lesson.",
+    nextLockedWorld: "Get 2 stars in every skill of this world, or pass the next world’s exam, to unlock the next lesson.",
+    locked: "locked",
   },
   review: {
     title: "Review your mistakes",

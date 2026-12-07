@@ -331,8 +331,22 @@ Every skill has a hand-written lesson (all five languages).
              "steps": [{"text": L10n, "expression": "7 + 8 = 15" | null}],
              "answer": "85"},
  "tips": [L10n],
- "common_mistakes": [L10n]}
+ "common_mistakes": [L10n],
+ "prev": LessonLink | null,
+ "next": LessonLink | null}
 ```
+`LessonLink` (since cycle 17): `{"skill_id": 9, "title": L10n, "world_id": 2, "unlocked": true}`.
+- `next` / `prev` = the skill right after / before this one in **curriculum order** (worlds by
+  order, then skills by order; crossing world boundaries: the last skill of world 1 has `next` =
+  the first skill of world 2). `next` is `null` at the last skill of the curriculum, `prev` is
+  `null` at the first one. `title` = that skill's title (as in the curriculum), `world_id` = its
+  world (differs from this lesson's world → the next world).
+- `unlocked` follows the normal unlock rule for the caller, exactly as the curriculum's
+  `unlocked`: stars (≥ 2 ★ on the previous skill / every skill of the previous world), worlds
+  unlocked by a passed exam, and grandfathered (already practised) skills. A locked `next`
+  is still returned (so the UI can show it disabled with "Get 2 ★ here…" when it is in the
+  same world, or the exam hint when `world_id` differs); its lesson GET stays 403 until unlocked.
+  `prev` can be locked too (e.g. the first skill of a world opened by exam).
 - `title` = the skill title (same as in the curriculum). `intro`: one or two short sentences.
 - `steps`: the method, in order (2–5 items; the UI numbers them).
 - `example`: one fully worked example. `prompt` is the question as it would be asked in practice
@@ -372,6 +386,15 @@ Every skill has a hand-written lesson (all five languages).
    "figure": Figure | null}]}
 ```
   The server generates the questions (random, difficulty by skill) and keeps the answers.
+  **Session rules (since cycle 17)**, for every session kind (practice, mistakes, exam, duel,
+  daily): no question appears twice in one session (same English prompt + expression + figure)
+  and no two consecutive questions have the same correct answer (compared as answers are
+  checked, so `1/2` and `0.5` are the same). A candidate breaking a rule is regenerated (bounded:
+  80 tries at the planned difficulty, then 20 at each other difficulty position, nearest first,
+  so a skill with a tiny pool, e.g. `special_angles` with 6 easy questions, may drift one level
+  rather than repeat). Skills where the rules are mathematically impossible: **none** (every
+  skill has ≥ 13 distinct questions and ≥ 3 distinct answers over all levels; tests check 200+
+  sessions per skill and kind).
   `input` (optional for clients; always sent since cycle 4) tells the UI which keys to offer:
   `integer` (digits, and `-` in worlds 6–7 where answers can be negative), `decimal` (digits + `.`/`,`),
   `fraction` (digits + `/`; in world 7 also `-`, answers can be negative fractions), `ratio`

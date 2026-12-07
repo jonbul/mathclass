@@ -313,6 +313,21 @@ export interface Lesson {
   }
   tips: L10n[]
   common_mistakes: L10n[]
+  /**
+   * The neighbouring lessons in curriculum order (cycle 17). `null` = none (first / last skill);
+   * absent on older APIs (the lesson page then works them out from the curriculum).
+   */
+  next?: LessonNeighbour | null
+  prev?: LessonNeighbour | null
+}
+
+/** Next / previous lesson link (cycle 17). */
+export interface LessonNeighbour {
+  skill_id: number
+  title: L10n
+  /** That skill's world (differs from this lesson's world → the next world). */
+  world_id?: number
+  unlocked: boolean
 }
 
 /** One question of `GET /sessions/{id}/review`. */

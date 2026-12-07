@@ -14,6 +14,12 @@ cycles; progress is visible to the admin at `/claude`.
 - [Product plan & curriculum](docs/PLAN.md)
 - [Manager runbook / environments](ops/MANAGER.md)
 
+## Session rules
+Within one session of any kind (practice, mistakes, exam, duel, daily) no question repeats and no
+two consecutive questions share the correct answer (`backend/src/session_rules.rs`, bounded
+regeneration). Skills where this is mathematically impossible: none (see
+[API contract](docs/API.md#practice-sessions)).
+
 ## Run
 ```sh
 cp deploy/example.env.example .state/qa.env   # fill in values

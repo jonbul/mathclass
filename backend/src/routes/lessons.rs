@@ -1,8 +1,10 @@
 //! Lessons (cycle 7): `GET /skills/{id}/lesson` and `POST /skills/{id}/lesson/seen`.
+//! Since cycle 17 the lesson carries `prev` / `next` links in curriculum order.
 
 use crate::{
     auth::CurrentUser,
     error::{AppError, AppResult},
+    l10n::L10n,
     lessons::{self, LessonOut},
     progress::{load_curriculum, load_progress, Curriculum, SkillRow, UserProgress},
     state::AppState,
@@ -12,6 +14,7 @@ use axum::{
     Json,
 };
 use serde::Serialize;
+use std::collections::HashSet;
 
 /// Marks a lesson as seen; the first time is kept.
 pub(crate) const LESSON_SEEN_SQL: &str = "INSERT INTO lesson_views (user_id, skill_id)
@@ -41,6 +44,45 @@ fn accessible_skill<'a>(
     Ok(skill)
 }
 
+/// A neighbouring lesson (cycle 17).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LessonLink {
+    skill_id: i32,
+    title: L10n,
+    world_id: i32,
+    unlocked: bool,
+}
+
+/// The lesson plus its neighbours in curriculum order.
+#[derive(Serialize)]
+pub struct LessonResponse {
+    #[serde(flatten)]
+    lesson: LessonOut,
+    prev: Option<LessonLink>,
+    next: Option<LessonLink>,
+}
+
+/// `(prev, next)` of `skill_id` in curriculum order (`cur.skills` is ordered by world order,
+/// then skill order), with the caller's unlock state.
+fn neighbours(
+    cur: &Curriculum,
+    unlocked: &HashSet<i32>,
+    skill_id: i32,
+) -> (Option<LessonLink>, Option<LessonLink>) {
+    let Some(i) = cur.skills.iter().position(|s| s.id == skill_id) else {
+        return (None, None);
+    };
+    let link = |s: &SkillRow| LessonLink {
+        skill_id: s.id,
+        title: s.title.0.clone(),
+        world_id: s.world_id,
+        unlocked: unlocked.contains(&s.id),
+    };
+    let prev = i.checked_sub(1).and_then(|j| cur.skills.get(j)).map(link);
+    let next = cur.skills.get(i + 1).map(link);
+    (prev, next)
+}
+
 fn lesson_for(skill: &SkillRow) -> AppResult<LessonOut> {
     let def = lessons::find(&skill.key)
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("no lesson for skill {}", skill.key)))?;
@@ -51,11 +93,24 @@ pub async fn get_lesson(
     State(st): State<AppState>,
     CurrentUser(user): CurrentUser,
     Path(skill_id): Path<String>,
-) -> AppResult<Json<LessonOut>> {
+) -> AppResult<Json<LessonResponse>> {
     let cur = load_curriculum(&st.pool).await?;
     let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     let skill = accessible_skill(&cur, &progress, &skill_id)?;
-    Ok(Json(lesson_for(skill)?))
+    Ok(Json(lesson_response(&cur, &progress, skill)?))
+}
+
+fn lesson_response(
+    cur: &Curriculum,
+    progress: &UserProgress,
+    skill: &SkillRow,
+) -> AppResult<LessonResponse> {
+    let (prev, next) = neighbours(cur, &cur.unlocked(progress), skill.id);
+    Ok(LessonResponse {
+        lesson: lesson_for(skill)?,
+        prev,
+        next,
+    })
 }
 
 #[derive(Serialize)]
@@ -205,6 +260,153 @@ mod tests {
             ..cur.skills[0].clone()
         };
         assert!(lesson_for(&unknown).is_err());
+    }
+
+    fn stars_on(ids: impl IntoIterator<Item = i32>, stars: i16) -> UserProgress {
+        UserProgress {
+            skills: ids
+                .into_iter()
+                .map(|id| {
+                    (
+                        id,
+                        SkillProgress {
+                            stars,
+                            best_score: 8,
+                            best_time_ms: None,
+                        },
+                    )
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    fn links(cur: &Curriculum, p: &UserProgress, id: i32) -> serde_json::Value {
+        let skill = cur.skills.iter().find(|s| s.id == id).unwrap();
+        let v = serde_json::to_value(lesson_response(cur, p, skill).unwrap()).unwrap();
+        // The lesson itself is still there (flattened).
+        assert_eq!(v["skill_id"], id);
+        assert!(v["steps"].is_array());
+        serde_json::json!({"prev": v["prev"], "next": v["next"]})
+    }
+
+    fn link(id: i32, key: &str, world: i32, unlocked: bool) -> serde_json::Value {
+        serde_json::json!({
+            "skill_id": id,
+            "title": serde_json::to_value(L10n::same(format!("title {key}"))).unwrap(),
+            "world_id": world,
+            "unlocked": unlocked,
+        })
+    }
+
+    #[test]
+    fn first_skill_has_no_prev_and_a_locked_next() {
+        let cur = curriculum();
+        let k = |i: usize| cur.skills[i].key.clone();
+        let none = UserProgress::default();
+        assert_eq!(
+            links(&cur, &none, 1),
+            serde_json::json!({"prev": null, "next": link(2, &k(1), 1, false)})
+        );
+        // Two stars on skill 1: the next one opens; prev of skill 2 is skill 1.
+        let p = stars_on([1], 2);
+        assert_eq!(links(&cur, &p, 1)["next"], link(2, &k(1), 1, true));
+        assert_eq!(
+            links(&cur, &p, 2),
+            serde_json::json!({"prev": link(1, &k(0), 1, true), "next": link(3, &k(2), 1, false)})
+        );
+    }
+
+    #[test]
+    fn last_skill_has_no_next() {
+        let cur = curriculum();
+        let last = cur.skills.last().unwrap().clone();
+        let before = &cur.skills[cur.skills.len() - 2];
+        let all = stars_on(cur.skills.iter().map(|s| s.id), 3);
+        let v = links(&cur, &all, last.id);
+        assert_eq!(v["next"], serde_json::Value::Null);
+        assert_eq!(
+            v["prev"],
+            link(before.id, &before.key, before.world_id, true)
+        );
+        assert_eq!(cur.skills.len(), 58);
+    }
+
+    #[test]
+    fn links_cross_worlds_in_curriculum_order() {
+        let cur = curriculum();
+        // Every skill: prev/next are the neighbours in the ordered list (no gaps, no repeats).
+        let all = stars_on(cur.skills.iter().map(|s| s.id), 2);
+        for (i, s) in cur.skills.iter().enumerate() {
+            let v = links(&cur, &all, s.id);
+            let want = |j: Option<usize>| {
+                j.and_then(|j| cur.skills.get(j))
+                    .map_or(serde_json::Value::Null, |n| {
+                        link(n.id, &n.key, n.world_id, true)
+                    })
+            };
+            assert_eq!(v["prev"], want(i.checked_sub(1)), "{}", s.key);
+            assert_eq!(v["next"], want(Some(i + 1)), "{}", s.key);
+        }
+        // Last skill of world 1 (id 5) → first of world 2 (id 6), locked until every world 1
+        // skill has 2 stars.
+        let w1 = stars_on(1..=4, 2);
+        let mut p = w1.clone();
+        p.skills.insert(
+            5,
+            SkillProgress {
+                stars: 1,
+                best_score: 6,
+                best_time_ms: None,
+            },
+        );
+        let v = links(&cur, &p, 5);
+        assert_eq!(v["next"]["skill_id"], 6);
+        assert_eq!(v["next"]["world_id"], 2);
+        assert_eq!(v["next"]["unlocked"], false);
+        let v = links(&cur, &stars_on(1..=5, 2), 5);
+        assert_eq!(v["next"]["unlocked"], true);
+    }
+
+    #[test]
+    fn links_respect_exam_unlocks_and_grandfathering() {
+        let cur = curriculum();
+        // World 2 opened by exam (skills 6..=10), nothing practised: the first skill of world
+        // 2 has a locked prev (world 1's last skill) and an unlocked next; the last skill of
+        // world 2 has a locked next (world 3 needs stars or its own exam).
+        let ex = UserProgress {
+            exam_worlds: HashSet::from([2]),
+            ..Default::default()
+        };
+        let v = links(&cur, &ex, 6);
+        assert_eq!(v["prev"]["skill_id"], 5);
+        assert_eq!(v["prev"]["unlocked"], false);
+        assert_eq!(v["next"]["skill_id"], 7);
+        assert_eq!(v["next"]["unlocked"], true);
+        let v = links(&cur, &ex, 10);
+        assert_eq!(v["next"]["skill_id"], 11);
+        assert_eq!(v["next"]["unlocked"], false);
+        // Grandfathered: skill 3 practised with 0 stars stays open even though skill 2 has
+        // only 1 star; skill 4 after it stays locked.
+        let mut g = stars_on([1], 2);
+        g.skills.insert(
+            2,
+            SkillProgress {
+                stars: 1,
+                best_score: 5,
+                best_time_ms: None,
+            },
+        );
+        g.skills.insert(3, SkillProgress::default());
+        let v = links(&cur, &g, 2);
+        assert_eq!(v["next"]["skill_id"], 3);
+        assert_eq!(v["next"]["unlocked"], true);
+        let v = links(&cur, &g, 3);
+        assert_eq!(v["prev"]["unlocked"], true);
+        assert_eq!(v["next"]["skill_id"], 4);
+        assert_eq!(v["next"]["unlocked"], false);
+        // Unknown id: no neighbours.
+        assert_eq!(neighbours(&cur, &HashSet::new(), 999), (None, None));
     }
 
     #[test]
