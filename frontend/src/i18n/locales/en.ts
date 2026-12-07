@@ -433,6 +433,15 @@ const en = {
     sentOn: 'Sent {date}',
     reviewedOn: 'Reviewed {date}',
   },
+  pwa: {
+    installTitle: "Install MathClass",
+    installText: "Add MathClass to your home screen: it opens full screen, like an app.",
+    installButton: "Install app",
+    iosHint: "On iPhone or iPad: tap Share, then “Add to Home Screen”.",
+    updateAvailable: "New version available",
+    updateReload: "Reload",
+    updateLater: "Later",
+  },
   android: {
     getApp: "Get the Android app",
   },
@@ -743,6 +752,7 @@ const en = {
     deviceTitle: "Cookies and your device",
     cookie: "Just one cookie, mc_session, which keeps you logged in. Logging out removes it.",
     local: "Your browser also remembers your language (mc_locale, mc_locale_explicit), your colour theme (mc_theme) and an exam in progress (mathclass.exam.…), so a reload doesn't lose it.",
+    swCache: "To open faster, your browser keeps a copy of the app's own files (pages, styles and pictures). No personal data is kept there, and nothing from your account.",
     server: "Our server sees your IP address while you use the app, to stop abuse such as too many login attempts. It is not saved in your account.",
     controlTitle: "Your data, your choice",
     controlText: "In your profile, under “Your data”, you can download everything we keep about you as a file, or delete your account. Deleting is permanent: your account and all your data are erased straight away.",

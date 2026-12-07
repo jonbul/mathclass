@@ -6,9 +6,13 @@ import { i18n, currentLocale } from './i18n'
 import { onApiError } from './api/client'
 import { useAuthStore } from './stores/auth'
 import { initTheme } from './utils/theme'
+import { initServiceWorker } from './pwa/register'
+import { listenForInstall } from './pwa/install'
 import './styles/main.css'
 
 initTheme()
+// Before mounting: the browser may offer installation right away.
+listenForInstall()
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -34,3 +38,6 @@ onApiError((err, path) => {
 })
 
 app.mount('#app')
+
+// Installable web app (cycle 18): cache the app files, offline page, update toast. Never /api.
+void initServiceWorker()

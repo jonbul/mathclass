@@ -435,6 +435,15 @@ const eu: MessageSchema = {
     sentOn: 'Bidalia: {date}',
     reviewedOn: 'Berrikusia: {date}',
   },
+  pwa: {
+    installTitle: "Instalatu MathClass",
+    installText: "Gehitu MathClass hasierako pantailan: pantaila osoan irekitzen da, aplikazio bat bezala.",
+    installButton: "Instalatu aplikazioa",
+    iosHint: "iPhone edo iPad-en: sakatu Partekatu eta gero «Gehitu hasierako pantailan».",
+    updateAvailable: "Bertsio berria eskuragarri",
+    updateReload: "Berriz kargatu",
+    updateLater: "Geroago",
+  },
   android: {
     getApp: "Deskargatu Android aplikazioa",
   },
@@ -745,6 +754,7 @@ const eu: MessageSchema = {
     deviceTitle: "Cookieak eta zure gailua",
     cookie: "Cookie bakarra, mc_session, saioa irekita mantentzeko. Saioa ixtean ezabatzen da.",
     local: "Zure nabigatzaileak, gainera, zure hizkuntza (mc_locale, mc_locale_explicit), kolore-gaia (mc_theme) eta martxan dagoen azterketa (mathclass.exam.…) gogoratzen ditu, orria berriz kargatzean ez galtzeko.",
+    swCache: "Azkarrago irekitzeko, zure nabigatzaileak aplikazioaren beraren fitxategien kopia bat gordetzen du (orriak, estiloak eta irudiak). Ez da han datu pertsonalik gordetzen, ezta zure kontuko ezer ere.",
     server: "Gure zerbitzariak zure IP helbidea ikusten du aplikazioa erabiltzen duzun bitartean, gehiegikeriak geldiarazteko, adibidez saioa hasteko saiakera gehiegi. Ez da zure kontuan gordetzen.",
     controlTitle: "Zure datuak, zure erabakia",
     controlText: "Zure profilean, «Zure datuak» atalean, zuri buruz gordetzen dugun guztia fitxategi batean deskarga dezakezu, edo zure kontua ezabatu. Ezabatzea behin betikoa da: zure kontua eta datu guztiak berehala ezabatzen dira.",
