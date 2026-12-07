@@ -4,7 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+# Emergency service worker kill switch: docker build --build-arg MC_SW_KILL=1 (README "Service worker")
+ARG MC_SW_KILL=0
+RUN MC_SW_KILL=$MC_SW_KILL npm run build
 
 # ---- runtime ----
 FROM nginx:alpine

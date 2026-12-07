@@ -435,6 +435,15 @@ const es: MessageSchema = {
     sentOn: 'Enviada el {date}',
     reviewedOn: 'Revisada el {date}',
   },
+  pwa: {
+    installTitle: "Instala MathClass",
+    installText: "Añade MathClass a tu pantalla de inicio: se abre a pantalla completa, como una app.",
+    installButton: "Instalar app",
+    iosHint: "En iPhone o iPad: toca Compartir y luego «Añadir a pantalla de inicio».",
+    updateAvailable: "Nueva versión disponible",
+    updateReload: "Recargar",
+    updateLater: "Más tarde",
+  },
   android: {
     getApp: "Descarga la app para Android",
   },
@@ -745,6 +754,7 @@ const es: MessageSchema = {
     deviceTitle: "Cookies y tu dispositivo",
     cookie: "Una sola cookie, mc_session, que mantiene tu sesión abierta. Al cerrar sesión se borra.",
     local: "Tu navegador recuerda además tu idioma (mc_locale, mc_locale_explicit), tu tema de color (mc_theme) y un examen en curso (mathclass.exam.…), para no perderlo al recargar.",
+    swCache: "Para abrir más rápido, tu navegador guarda una copia de los archivos de la propia app (páginas, estilos e imágenes). Ahí no se guardan datos personales ni nada de tu cuenta.",
     server: "Nuestro servidor ve tu dirección IP mientras usas la app, para frenar abusos como demasiados intentos de entrar. No se guarda en tu cuenta.",
     controlTitle: "Tus datos, tu decisión",
     controlText: "En tu perfil, en «Tus datos», puedes descargar en un archivo todo lo que guardamos sobre ti o borrar tu cuenta. Borrarla es definitivo: tu cuenta y todos tus datos se eliminan al momento.",

@@ -435,6 +435,15 @@ const ca: MessageSchema = {
     sentOn: 'Enviat el {date}',
     reviewedOn: 'Revisat el {date}',
   },
+  pwa: {
+    installTitle: "Instal·la MathClass",
+    installText: "Afegeix MathClass a la pantalla d’inici: s’obre a pantalla completa, com una app.",
+    installButton: "Instal·la l’app",
+    iosHint: "A l’iPhone o l’iPad: toca Comparteix i després «Afegeix a la pantalla d’inici».",
+    updateAvailable: "Nova versió disponible",
+    updateReload: "Torna a carregar",
+    updateLater: "Més tard",
+  },
   android: {
     getApp: "Baixa l’aplicació per a Android",
   },
@@ -745,6 +754,7 @@ const ca: MessageSchema = {
     deviceTitle: "Galetes i el teu dispositiu",
     cookie: "Una sola galeta, mc_session, que manté la sessió oberta. Quan tanques la sessió s’esborra.",
     local: "El teu navegador recorda també el teu idioma (mc_locale, mc_locale_explicit), el tema de color (mc_theme) i un examen en curs (mathclass.exam.…), perquè no es perdi en recarregar.",
+    swCache: "Per obrir-se més ràpid, el navegador desa una còpia dels fitxers de la mateixa app (pàgines, estils i imatges). No s’hi desen dades personals ni res del teu compte.",
     server: "El nostre servidor veu la teva adreça IP mentre fas servir l’app, per aturar abusos com massa intents d’entrar. No es desa al teu compte.",
     controlTitle: "Les teves dades, la teva decisió",
     controlText: "Al teu perfil, a «Les teves dades», pots baixar en un fitxer tot el que guardem sobre tu o esborrar el teu compte. Esborrar-lo és definitiu: el compte i totes les dades s’eliminen a l’instant.",

@@ -12,6 +12,7 @@ import ProgressBar from '@/components/ProgressBar.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import AndroidAppLink from '@/components/AndroidAppLink.vue'
+import InstallAppCard from '@/components/InstallAppCard.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import YourDataCard from '@/components/YourDataCard.vue'
 import { isNativeApp } from '@/utils/native'
@@ -179,6 +180,9 @@ const tiles = computed(() => {
       <p class="muted">{{ t('profile.suggestionsText') }}</p>
       <RouterLink to="/suggestions" class="btn btn-ghost suggest-link">💡 {{ t('profile.suggestionsLink') }}</RouterLink>
     </section>
+
+    <!-- cycle 18: install the web app (hidden in the Android app and once installed) -->
+    <InstallAppCard />
 
     <section v-if="!inApp" class="card suggest-card android-card" aria-labelledby="pa-title">
       <h2 id="pa-title">{{ t('profile.androidTitle') }}</h2>

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
+import UpdateToast from '@/components/UpdateToast.vue'
 
 const auth = useAuthStore()
 /** Room for the bottom tab bar (shown on small screens when logged in). */
@@ -20,4 +21,5 @@ const tabbar = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
     </RouterView>
   </main>
   <AppFooter :class="{ 'with-tabbar': tabbar }" />
+  <UpdateToast />
 </template>

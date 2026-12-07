@@ -6,7 +6,8 @@ import { useAuthStore } from '@/stores/auth'
  * Privacy note (cycle 15): short, friendly and true to what the app really does. Public page.
  * Keep it in sync with the code: the only cookie is the API's `mc_session`; the localStorage keys
  * are `mc_locale`, `mc_locale_explicit` (src/i18n), `mc_theme` (utils/theme, public/theme-init.js)
- * and `mathclass.exam.<id>` (utils/exam).
+ * and `mathclass.exam.<id>` (utils/exam). The service worker cache (cycle 18, pwa/sw.js) holds only
+ * the app's own files ("mathclass-<version>"), never /api answers.
  */
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -51,6 +52,7 @@ const auth = useAuthStore()
       <ul>
         <li>{{ t('privacy.cookie') }}</li>
         <li>{{ t('privacy.local') }}</li>
+        <li data-testid="privacy-sw">{{ t('privacy.swCache') }}</li>
         <li>{{ t('privacy.server') }}</li>
       </ul>
     </section>
