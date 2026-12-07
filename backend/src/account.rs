@@ -396,6 +396,8 @@ struct Suggestion {
     reason: Option<String>,
     created_at: DateTime<Utc>,
     reviewed_at: Option<DateTime<Utc>>,
+    applied_at: Option<DateTime<Utc>>,
+    applied_version: Option<String>,
 }
 
 // Every export query binds only `$1` = the caller's id. Other users are joined as `o` and only
@@ -466,7 +468,8 @@ const EXPORT_EXAMS_SQL: &str = "SELECT w.key AS world_key, e.created_at AS start
 const EXPORT_DAILY_SQL: &str = "SELECT day, created_at AS started_at, finished_at, total,
             correct_count, completed, expired, xp_gained
      FROM daily_challenges WHERE user_id = $1 ORDER BY day, id";
-const EXPORT_SUGGESTIONS_SQL: &str = "SELECT text, locale, status, reason, created_at, reviewed_at
+const EXPORT_SUGGESTIONS_SQL: &str = "SELECT text, locale, status, reason, created_at, reviewed_at,
+            applied_at, applied_version
      FROM suggestions WHERE user_id = $1 ORDER BY created_at, id";
 const EXPORT_MISTAKE_FIXES_SQL: &str = "SELECT s.key AS skill_key, NULLIF(f.code, '') AS code,
             f.fixed_at

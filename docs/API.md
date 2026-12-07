@@ -16,6 +16,7 @@ Duels (since cycle 12): `not_friends` (403), `duel_skill_locked` (409, extra fie
 Daily challenge (since cycle 14): `daily_done` (409), `daily_expired` (409) — see "Daily challenge".
 Your data (since cycle 15): `admin_cannot_delete` (403), `confirm_mismatch` (400) — see "Your data".
 Mistakes practice (since cycle 16): `no_mistakes` (409) — see "Mistakes practice".
+Suggestions (since cycle 19): `suggestion_wrong_state` (409) — see "Suggestions".
 Since cycle 16, a request whose account is deleted while it runs (it passed the session check
 just before the deletion committed) gets 401 `unauthorized`, never 500.
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
@@ -146,13 +147,15 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
  "daily_challenges": [{"day": "2026-12-01", "started_at": "RFC3339",
    "finished_at": "RFC3339" | null, "total": 8, "correct_count": 7 | null, "completed": true,
    "expired": false, "xp_gained": 50 | null}],
- "suggestions": [{"text": "…", "locale": "es", "status": "pending|accepted|rejected",
-   "reason": "…" | null, "created_at": "RFC3339", "reviewed_at": "RFC3339" | null}]}
+ "suggestions": [{"text": "…", "locale": "es", "status": "pending|accepted|rejected|applied",
+   "reason": "…" | null, "created_at": "RFC3339", "reviewed_at": "RFC3339" | null,
+   "applied_at": "RFC3339" | null, "applied_version": "a1b2c3d" | null}]}
 ```
   `duels`: only the opponent's **username** is shared; `outcome` (from the caller's side) and
   `opponent_play` are `null` unless `status` is `finished`. `opponent_play` never has
   timestamps or answers; the opponent's reaction is not exported. `suggestions` never names the
   reviewer. `friends`/`friend_requests` carry usernames only.
+  Since cycle 19: `suggestions[].applied_at` / `applied_version` (see "Suggestions").
   Since cycle 16: `sessions.list[].kind` (`"mistakes"` for "Fix my mistakes" sessions, whose
   `skill_key` is the skill of the session's first topic; `sessions.total/finished/answered/correct`
   count both kinds), and `mistakes_fixed` (every topic fix, oldest first; see "Mistakes
@@ -1334,11 +1337,17 @@ Private feedback from a user to the admins (not chat: never visible to other use
 `Suggestion`:
 ```json
 {"id": 7, "text": "More fraction games please", "status": "pending",
- "reason": null, "created_at": "RFC3339", "reviewed_at": null}
+ "reason": null, "created_at": "RFC3339", "reviewed_at": null,
+ "applied_at": null, "applied_version": null}
 ```
-`status`: `pending` | `accepted` | `rejected`. `reason`: the admin's note (always set when
-`rejected`, optional when `accepted`, `null` while `pending`). `reviewed_at`: time of the last
-review, `null` while pending.
+`status`: `pending` | `accepted` | `rejected` | `applied` (since cycle 19). `reason`: the admin's
+note (always set when `rejected`, optional when `accepted`, `null` while `pending`; kept when it
+becomes `applied`). `reviewed_at`: time of the last accept/reject review, `null` while pending
+(unchanged when marked applied).
+Since cycle 19: `applied_at` (RFC3339, when it was marked applied) and `applied_version` (the
+MathClass version it shipped in, e.g. `"a1b2c3d"`) — both `null` unless `status` is `applied`.
+Lifecycle: `pending` → `accepted` | `rejected` (re-reviewable between those two) → only an
+`accepted` suggestion can become `applied`; `applied` is **final** (no further review).
 
 - `POST /api/suggestions` (auth) `{"text": "..."}` → 201 `{"suggestion": Suggestion}`.
   `text` is trimmed; it must be a string of 10–1000 characters (Unicode characters, after
@@ -1349,13 +1358,29 @@ review, `null` while pending.
 - `GET /api/suggestions/mine` (auth) → `[Suggestion]` (bare array): the caller's own suggestions,
   newest first (by `created_at`, then `id`), at most 100.
 
+Status-change notices (since cycle 19). The author sees each status change (`accepted`,
+`rejected`, `applied`) once, on the next visit. The server remembers per suggestion the last
+status the author has seen:
+- `GET /api/suggestions/unseen` (auth) → `[Suggestion]` (bare array, same shape as `mine`): the
+  caller's own suggestions whose current `status` is not `pending` and differs from the last
+  status the author has seen; newest change first (by `applied_at`/`reviewed_at`, then `id`), at
+  most 100. Usually `[]`. Never contains other users' suggestions.
+- `POST /api/suggestions/seen` (auth) `{"ids": [7, 9]}` → `{"marked": 2}`: marks the current
+  status of those suggestions as seen. `ids`: array of at most 100 integers (else 400
+  `validation_error`); ids that are not the caller's, unknown, pending or already seen are
+  ignored silently (`marked` counts only the rows changed). Idempotent. A later status change
+  (e.g. `accepted` → `applied`, or a re-review) makes the suggestion unseen again.
+Suggestions reviewed before cycle 19 count as already seen (no flood of old notices); ones
+marked `applied` afterwards (including back-filled ones) appear as unseen once.
+
 Admin only (`is_admin`, else 403 `forbidden`):
-- `GET /api/admin/suggestions?status=pending|accepted|rejected|all` (`status` defaults to `all`
-  when omitted; any other value → 400 `validation_error`) →
+- `GET /api/admin/suggestions?status=pending|accepted|rejected|applied|all` (`status` defaults to
+  `all` when omitted; any other value → 400 `validation_error`) →
 ```json
-{"counts": {"pending": 3, "accepted": 10, "rejected": 2},
+{"counts": {"pending": 3, "accepted": 10, "rejected": 2, "applied": 7},
  "suggestions": [{"id": 7, "text": "...", "status": "pending", "reason": null,
-   "created_at": "RFC3339", "reviewed_at": null, "username": "ana", "locale": "eu"}]}
+   "created_at": "RFC3339", "reviewed_at": null, "applied_at": null, "applied_version": null,
+   "username": "ana", "locale": "eu"}]}
 ```
   `suggestions` = `AdminSuggestion` (= `Suggestion` + `username` + `locale` = the user's locale
   when submitting), newest first, at most 500, filtered by `status`; `counts` always covers all
@@ -1366,7 +1391,17 @@ Admin only (`is_admin`, else 403 `forbidden`):
   when accepting (empty/omitted → `null`). Sets `reviewed_at` to now. An already reviewed
   suggestion may be reviewed again (the new status/reason replace the old ones); it can't go back
   to `pending` (`status` other than accepted/rejected → 400). Unknown or non-numeric id → 404
-  `not_found`.
+  `not_found`. Since cycle 19: an `applied` suggestion can't be reviewed any more → 409
+  `suggestion_wrong_state` (checked after body validation).
+- `POST /api/admin/suggestions/{id}/applied` (since cycle 19) `{"version"?: string | null}` →
+  `{"suggestion": AdminSuggestion}` with `status: "applied"`, `applied_at` = now and
+  `applied_version` = `version`. A JSON body is required (`{}` is fine), like the other admin
+  writes. `version` is trimmed; omitted/`null`/empty → the running build's version (the `version`
+  of `GET /api/health`, cut to 40 characters); else at most 40 characters, no control characters
+  → else 400 `validation_error`. Only an `accepted` suggestion can be marked applied: `pending`,
+  `rejected` or already `applied` → 409 `suggestion_wrong_state` (so a second call is a 409 and
+  changes nothing). Unknown or non-numeric id → 404 `not_found`. Anonymous → 401, non-admin →
+  403 `forbidden`.
 
 ## Claude status (admin only — `is_admin`, else 403)
 - `GET /api/claude/status` →

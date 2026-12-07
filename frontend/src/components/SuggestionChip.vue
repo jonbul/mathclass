@@ -3,15 +3,20 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { suggestionStatus } from '@/utils/suggestions'
 
-const props = defineProps<{ status: string }>()
+/** `soon`: the author's view says "Accepted — coming soon" (the admin view just "Accepted"). */
+const props = defineProps<{ status: string; soon?: boolean }>()
 const { t } = useI18n()
 const st = computed(() => suggestionStatus({ status: props.status }))
+const icon = computed(() => ({ accepted: '✓', applied: '✓', rejected: '✗', pending: '…' })[st.value])
+const label = computed(() =>
+  st.value === 'accepted' && props.soon ? t('suggestions.acceptedSoon') : t(`suggestions.status.${st.value}`),
+)
 </script>
 
 <template>
-  <span class="chip" :class="`chip-${st}`">
-    <span class="chip-icon" aria-hidden="true">{{ st === 'accepted' ? '✓' : st === 'rejected' ? '✗' : '…' }}</span>
-    {{ t(`suggestions.status.${st}`) }}
+  <span class="chip" :class="`chip-${st}`" :data-status="st">
+    {{ label }}
+    <span class="chip-icon" aria-hidden="true">{{ icon }}</span>
   </span>
 </template>
 
@@ -36,6 +41,12 @@ const st = computed(() => suggestionStatus({ status: props.status }))
 .chip-accepted {
   background: var(--c-green-soft);
   color: var(--c-green-ink);
+}
+.chip-applied {
+  /* distinct from "accepted" (green): teal, outlined; teal-ink on teal-soft is AA in both themes */
+  background: var(--c-teal-soft);
+  color: var(--c-teal-ink);
+  box-shadow: inset 0 0 0 2px var(--c-teal-ink);
 }
 .chip-rejected {
   background: var(--c-red-soft);

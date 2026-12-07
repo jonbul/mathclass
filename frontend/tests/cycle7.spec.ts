@@ -308,9 +308,10 @@ describe('admin suggestion counts (cycle-6 leftover)', () => {
       pending: 700,
       accepted: 3,
       rejected: 1,
+      applied: 0, // cycle 19: missing from these (older) counts → counted from the list
       all: 704,
     })
-    expect(effectiveCounts(null, [{ status: 'pending' }, { status: 'accepted' }])).toEqual({ pending: 1, accepted: 1, rejected: 0, all: 2 })
+    expect(effectiveCounts(null, [{ status: 'pending' }, { status: 'accepted' }])).toEqual({ pending: 1, accepted: 1, rejected: 0, applied: 0, all: 2 })
     expect(effectiveCounts({ pending: 'x' }, [{ status: 'pending' }]).pending).toBe(1)
   })
   it('ClaudeView chips use the server counts, not the capped list', async () => {
@@ -327,7 +328,7 @@ describe('admin suggestion counts (cycle-6 leftover)', () => {
       { is_admin: true },
     )
     const counts = Object.fromEntries(wrapper.findAll('.sugg-filter').map((b) => [b.attributes('data-filter'), b.find('.pill').text()]))
-    expect(counts).toEqual({ pending: '612', accepted: '40', rejected: '9', all: '661' })
+    expect(counts).toEqual({ pending: '612', accepted: '40', rejected: '9', applied: '0', all: '661' })
     wrapper.unmount()
   })
 })

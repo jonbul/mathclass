@@ -24,6 +24,7 @@ import WorldBanner from '@/components/WorldBanner.vue'
 import ExamCard from '@/components/ExamCard.vue'
 import DailyCard from '@/components/DailyCard.vue'
 import MistakesCard from '@/components/MistakesCard.vue'
+import SuggestionNotice from '@/components/SuggestionNotice.vue'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
@@ -129,6 +130,7 @@ function skillAria(s: Skill): string {
       <p class="intro">{{ t('learn.intro') }}</p>
     </header>
 
+    <SuggestionNotice v-if="auth.user" />
     <DailyCard />
     <MistakesCard />
 

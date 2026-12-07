@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, ApiError } from '@/api/client'
 import { SUGGESTION_MAX, SUGGESTION_MAX_PENDING, SUGGESTION_MIN, type Suggestion } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
-import { formatDate } from '@/utils/format'
+import { formatDate, formatDateTime } from '@/utils/format'
 import { countByStatus, sortSuggestions, suggestionLength, suggestionProblem } from '@/utils/suggestions'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import SuggestionChip from '@/components/SuggestionChip.vue'
@@ -132,7 +132,7 @@ async function submit() {
       <ul v-if="list.length" class="mine">
         <li v-for="s in list" :key="s.id" class="card item" :data-status="s.status">
           <div class="item-head">
-            <SuggestionChip :status="s.status" />
+            <SuggestionChip :status="s.status" soon />
             <span class="muted small">{{ t('suggestions.sentOn', { date: formatDate(s.created_at, locale) }) }}</span>
           </div>
           <p class="item-text">{{ s.text }}</p>
@@ -142,6 +142,16 @@ async function submit() {
           </div>
           <p v-if="s.reviewed_at" class="muted small">
             {{ t('suggestions.reviewedOn', { date: formatDate(s.reviewed_at, locale) }) }}
+          </p>
+          <p
+            v-if="s.status === 'applied' && (s.applied_at || s.applied_version)"
+            class="applied-info small"
+            data-testid="applied-info"
+          >
+            <span aria-hidden="true">🎉</span>
+            <template v-if="s.applied_at">{{ t('suggestions.appliedOn', { date: formatDateTime(s.applied_at, locale) }) }}</template>
+            <template v-if="s.applied_at && s.applied_version"> · </template>
+            <template v-if="s.applied_version">{{ t('suggestions.inVersion', { version: s.applied_version }) }}</template>
           </p>
         </li>
       </ul>
@@ -250,6 +260,20 @@ h2 {
 .reply-accepted {
   background: var(--c-green-soft);
   border-left-color: var(--c-green);
+}
+.reply-applied {
+  background: var(--c-teal-soft);
+  border-left-color: var(--c-teal-ink);
+}
+.applied-info {
+  margin: 0;
+  font-weight: 800;
+  color: var(--c-teal-ink);
+  background: var(--c-teal-soft);
+  border-radius: 10px;
+  padding: 0.35rem 0.7rem;
+  justify-self: start;
+  overflow-wrap: anywhere;
 }
 .reply-rejected {
   background: var(--c-red-soft);
