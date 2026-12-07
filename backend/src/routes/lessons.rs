@@ -145,7 +145,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "44", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "59", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,

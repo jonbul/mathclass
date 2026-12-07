@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapScene } from '@/utils/worlds'
-import { gearPath, slicePath } from '@/utils/scenery'
+import { gearPath, roadGraph, slicePath } from '@/utils/scenery'
 
 /**
  * Header banner of a world (cycle 9): a small landscape strip that says where you are before the
@@ -10,6 +10,8 @@ defineProps<{ scene: MapScene }>()
 const PIZZA = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 15))
 const GEAR = gearPath(10, 15, 11)
 const GEAR_SMALL = gearPath(7, 9, 6.5)
+/** Function city (cycle 13): the road is the graph of y = x², its vertex on the ground. */
+const BANNER_ROAD = roadGraph('parabola', 220, 40, 16)
 </script>
 
 <template>
@@ -186,6 +188,77 @@ const GEAR_SMALL = gearPath(7, 9, 6.5)
       </g>
     </template>
 
+    <template v-else-if="scene === 'city'">
+      <!-- function city: a skyline on a coordinate grid, a road shaped like a parabola, an f(x) sign -->
+      <path d="M0 18 H400 M0 38 H400 M50 0 V58 M150 0 V58 M250 0 V58 M350 0 V58" class="ln grid" stroke-width="1" />
+      <g transform="translate(0 58)">
+        <rect x="14" y="-34" width="26" height="34" class="a" />
+        <rect x="44" y="-50" width="22" height="50" class="b" />
+        <rect x="70" y="-26" width="30" height="26" class="a" />
+        <rect x="272" y="-44" width="24" height="44" class="b" />
+        <rect x="300" y="-30" width="28" height="30" class="a" />
+        <path d="M20 -28 h5 v5 h-5z M30 -28 h5 v5 h-5z M20 -16 h5 v5 h-5z M30 -16 h5 v5 h-5z M50 -44 h4 v5 h-4z M57 -44 h4 v5 h-4z M50 -32 h4 v5 h-4z M57 -32 h4 v5 h-4z M50 -20 h4 v5 h-4z M57 -20 h4 v5 h-4z M76 -20 h5 v5 h-5z M88 -20 h5 v5 h-5z M278 -38 h4 v5 h-4z M286 -38 h4 v5 h-4z M278 -26 h4 v5 h-4z M286 -26 h4 v5 h-4z M306 -24 h5 v5 h-5z M317 -24 h5 v5 h-5z" class="d lit" />
+      </g>
+      <rect y="58" width="400" height="18" class="e" />
+      <g transform="translate(200 38)">
+        <path :d="BANNER_ROAD" class="ln e" stroke-width="9" />
+        <path :d="BANNER_ROAD" class="ln d" stroke-width="1.6" stroke-dasharray="5 5" />
+      </g>
+      <path d="M0 67 H400" class="ln d" stroke-width="1.6" stroke-dasharray="10 8" />
+      <g transform="translate(360 58)">
+        <rect x="-2" y="-22" width="4" height="22" class="f" />
+        <rect x="-20" y="-42" width="40" height="22" rx="5" class="c" />
+        <text x="0" y="-26.5" class="lbl lbl-sm">f(x)</text>
+      </g>
+    </template>
+
+    <template v-else-if="scene === 'coast'">
+      <!-- lighthouse coast: a lighthouse whose beam makes an angle, the sea, a sailboat -->
+      <path d="M0 50 Q60 42 120 52 L170 76 H0z" class="b" />
+      <path d="M120 52 Q240 48 400 50 V76 H150z" class="water" />
+      <path d="M180 58 q10 -4 20 0 t20 0 M260 64 q10 -4 20 0 t20 0 M330 56 q10 -4 20 0 t20 0" class="ln foam" stroke-width="2" />
+      <g transform="translate(62 50)">
+        <path d="M-2 -38 L120 -60 L120 -22 Z" class="d beam" />
+        <path d="M40 -45.5 A 42 42 0 0 1 40 -31.5" class="ln f" stroke-width="1.5" />
+        <text x="54" y="-34" class="lbl lbl-dark">θ</text>
+        <path d="M-11 0 L-7 -32 H5 L9 0z" class="w" />
+        <path d="M-10 -8 h18 l-0.8 -8 h-16.4z M-8.4 -22 h14.8 l-0.6 -6 h-13.6z" class="c" />
+        <rect x="-7" y="-41" width="12" height="9" class="d lit" />
+        <path d="M-9 -41 h16 l-8 -9z" class="f" />
+      </g>
+      <g transform="translate(300 56)">
+        <path d="M-20 4 h40 l-6 8 h-28z" class="f" />
+        <path d="M0 3 V-28" class="ln f" stroke-width="2" />
+        <path d="M2 -27 L20 1 H2z" class="w" />
+        <path d="M-2 -22 L-15 1 H-2z" class="c" />
+      </g>
+      <path d="M220 20 q5 -6 10 0 q5 -6 10 0 M250 30 q4 -5 8 0 q4 -5 8 0" class="ln f" stroke-width="2" />
+    </template>
+
+    <template v-else-if="scene === 'observatory'">
+      <!-- space observatory: a dome with its telescope, a planet on an elliptic orbit, a comet -->
+      <circle cx="30" cy="12" r="1.6" class="d" />
+      <circle cx="170" cy="22" r="1.3" class="d" />
+      <circle cx="250" cy="8" r="1.5" class="d" />
+      <path d="M0 62 Q100 50 200 60 T400 58 V76 H0z" class="b" />
+      <g transform="translate(86 60)">
+        <rect x="-28" y="-14" width="56" height="14" class="e" />
+        <path d="M-30 -13 A30 30 0 0 1 30 -13z" class="a" />
+        <path d="M-4 -42 L4 -42 L5 -13 H-5z" class="f" />
+        <path d="M2 -34 L26 -54" class="ln a" stroke-width="7" />
+        <path d="M-20 -9 h6 v5 h-6z M14 -9 h6 v5 h-6z" class="d lit" />
+      </g>
+      <g transform="translate(300 34) rotate(-14)">
+        <path d="M-58 0 A58 18 0 1 0 58 0 A58 18 0 1 0 -58 0Z" class="ln f" stroke-width="1.5" stroke-dasharray="4 5" />
+        <circle r="10" class="d" />
+        <circle cx="58" cy="0" r="6" class="c" />
+        <circle cx="-40" cy="13" r="4" class="a" />
+      </g>
+      <path d="M150 40 Q176 36 200 14" class="ln d" stroke-width="5" />
+      <path d="M150 40 Q176 36 200 14" class="ln w" stroke-width="1.5" />
+      <circle cx="200" cy="14" r="4" class="w" />
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -222,6 +295,9 @@ const GEAR_SMALL = gearPath(7, 9, 6.5)
 .ln.d { stroke: var(--sd); }
 .ln.k { stroke: var(--sf); }
 .ln.grid { stroke: var(--grid); }
+.ln.w { stroke: var(--sw); }
+.beam { opacity: 0.45; }
+.lbl-dark { fill: var(--sf); font-size: 12px; }
 .o5 { opacity: 0.5; }
 .o6 { opacity: 0.6; }
 .lbl {
@@ -263,6 +339,9 @@ const GEAR_SMALL = gearPath(7, 9, 6.5)
 .bn-mountain { --bsky: #dcecff; --sa: #8b93b8; --sb: #b9c0dd; --sc: #ff7a59; --sd: #ffc94a; --se: #f2b880; --sf: #7a5a3a; --water: #5fb2e8; }
 .bn-workshop { --bsky: #fbeedd; --sa: #6c8cd5; --sb: #f3dcb4; --sc: #ff7a59; --sd: #ffc94a; --se: #c8915a; --sf: #7a5232; }
 .bn-builder { --bsky: #e3f1fd; --sa: #5aa9e6; --sb: #ffffff; --sc: #ff6b4a; --sd: #ffc226; --se: #c9d6e6; --sf: #44506a; --grid: rgba(40, 110, 190, 0.18); }
+.bn-city { --bsky: #efeafd; --sa: #7a6fd0; --sb: #b9b2e6; --sc: #e0344f; --sd: #ffc226; --se: #6e6a80; --sf: #4a4560; --grid: rgba(90, 70, 160, 0.14); }
+.bn-coast { --bsky: #def2fc; --sa: #3fa45b; --sb: #efdcae; --sc: #e8434f; --sd: #ffc226; --se: #9aa3b5; --sf: #555a70; --water: #7cc8f0; }
+.bn-observatory { --bsky: #e6e6fb; --sa: #5b5fd6; --sb: #c9cbf2; --sc: #ff7a59; --sd: #ffc226; --se: #a9add6; --sf: #44477a; }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -279,5 +358,9 @@ const GEAR_SMALL = gearPath(7, 9, 6.5)
 :root[data-theme='dark'] .bn-mountain { --bsky: #121a3c; --sa: #4a4f7a; --sb: #5d6390; --sc: #e06a4a; --sd: #e0b040; --se: #9a7250; --sf: #5a4028; --water: #13335c; }
 :root[data-theme='dark'] .bn-workshop { --bsky: #221a2e; --sa: #5a74b8; --sb: #6a5238; --sc: #d9643f; --sd: #e0b040; --se: #6a4e34; --sf: #3e2a18; }
 :root[data-theme='dark'] .bn-builder { --bsky: #0f2240; --sa: #3d7fbf; --sb: #2c4d78; --sc: #e0603f; --sd: #e0b040; --se: #1e3558; --sf: #8792ad; --grid: rgba(120, 180, 255, 0.16); }
+:root[data-theme='dark'] .bn-city { --bsky: #17152b; --sa: #4b4490; --sb: #3a3566; --sc: #c8304a; --sd: #e0b040; --se: #3a3652; --sf: #9a95b8; --grid: rgba(200, 190, 255, 0.1); }
+:root[data-theme='dark'] .bn-coast { --bsky: #101a36; --sa: #2c7a4a; --sb: #5a4e34; --sc: #c8384a; --sd: #ffd95a; --se: #5d6378; --sf: #a3abc6; --water: #1b4f80; }
+:root[data-theme='dark'] .bn-observatory { --bsky: #0b0c28; --sa: #6a6fe0; --sb: #2b2d5c; --sc: #e06a4a; --sd: #ffd95a; --se: #3a3d80; --sf: #a3a8e0; }
+:root[data-theme='dark'] .banner .beam { opacity: 0.7; }
 :root[data-theme='dark'] .bn-generic { --bsky: #18163a; }
 </style>

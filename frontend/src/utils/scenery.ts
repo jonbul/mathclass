@@ -50,6 +50,10 @@ export const MOTIFS: Record<MapScene, string[]> = {
   mountain: ['peak', 'cloud', 'bird', 'peak'],
   workshop: ['balance', 'xbox', 'gear', 'puzzle', 'bench', 'xbox', 'lamp', 'gear'],
   builder: ['crane', 'blocks', 'compass', 'setsquare', 'cone', 'blocks', 'protractor', 'compass'],
+  // cycle 13: function city (roads drawn as graphs), lighthouse coast, space observatory
+  city: ['tower', 'parabola', 'fsign', 'car', 'tower', 'lineroad', 'streetlamp', 'parabola'],
+  coast: ['lighthouse', 'sailboat', 'shadowpole', 'gull', 'buoy', 'cliff', 'sailboat', 'shadowpole'],
+  observatory: ['telescope', 'orbit', 'comet', 'dome', 'planet', 'telescope', 'orbit', 'starburst'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -166,6 +170,26 @@ export function gearPath(teeth: number, rOut: number, rIn: number): string {
     pts.push(f(a - step * 0.3, rIn), f(a - step * 0.18, rOut), f(a + step * 0.18, rOut), f(a + step * 0.3, rIn))
   }
   return `M ${pts.join(' L ')} Z`
+}
+
+/**
+ * A road drawn as the graph of a function inside a w × h box centred at 0,0 (scene motif of the
+ * function city): `kind` "parabola" = y = x² over x ∈ [−1, 1], "line" = y = x over [−1, 1]. Points
+ * are sampled from the formula itself, so the road really is the graph (y up → screen y down).
+ */
+export function roadGraph(kind: 'parabola' | 'line', w: number, h: number, samples = 12): string {
+  const pts: string[] = []
+  for (let i = 0; i <= samples; i++) {
+    const x = -1 + (2 * i) / samples
+    const y = kind === 'parabola' ? x * x * 2 - 1 : x
+    pts.push(`${((x * w) / 2).toFixed(1)} ${((-y * h) / 2).toFixed(1)}`)
+  }
+  return `M ${pts.join(' L ')}`
+}
+
+/** Elliptic orbit (radii rx, ry) around 0,0 as one closed path (observatory; rotate it with a transform). */
+export function orbitPath(rx: number, ry: number): string {
+  return `M ${-rx} 0 A ${rx} ${ry} 0 1 0 ${rx} 0 A ${rx} ${ry} 0 1 0 ${-rx} 0 Z`
 }
 
 /** Tick marks of a protractor of radius r (every 15°, longer every 45°), centred at 0,0, opening up. */

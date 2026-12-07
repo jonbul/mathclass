@@ -25,7 +25,7 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
   <template v-for="(tk, i) in tokens" :key="i">
     <template v-if="tk.type === 'text'">{{ tk.text }}</template>
     <span v-else-if="tk.type === 'frac'" class="m-frac" role="img" :aria-label="label(tk)"
-      ><span class="m-num">{{ tk.num }}</span><span class="m-den">{{ tk.den }}</span></span
+      ><span class="m-num"><MathText :text="tk.num" /></span><span class="m-den"><MathText :text="tk.den" /></span></span
     >
     <span v-else-if="tk.type === 'pow'" class="m-pow" role="img" :aria-label="label(tk)"
       ><span class="m-base"><MathText :text="tk.base" /></span><sup class="m-exp">{{ tk.exp }}</sup></span
@@ -33,13 +33,74 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
     <span v-else-if="tk.type === 'bar'" class="m-bar" role="img" :aria-label="label(tk)"
       ><span aria-hidden="true">{{ tk.text }}</span></span
     >
-    <span v-else class="m-sqrt" role="img" :aria-label="label(tk)"
+    <span v-else-if="tk.type === 'lim'" class="m-lim" role="img" :aria-label="label(tk)"
+      ><span class="m-lim-word" aria-hidden="true">lim</span><span class="m-lim-sub" aria-hidden="true">{{ tk.v }}→{{ tk.to }}</span></span
+    >
+    <span v-else-if="tk.type === 'int'" class="m-int" role="img" :aria-label="label(tk)"
+      ><span class="m-int-sign" aria-hidden="true">∫</span><span class="m-int-lims" aria-hidden="true"
+        ><span class="m-int-hi">{{ tk.hi }}</span><span class="m-int-lo">{{ tk.lo }}</span></span
+      ></span
+    >
+    <span v-else-if="tk.type === 'fn'" class="m-fn" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true">{{ tk.name }}</span></span
+    >
+    <span v-else-if="tk.type === 'prime'" class="m-prime" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true">{{ tk.f }}<span class="m-prime-mark">′</span></span></span
+    >
+    <span v-else-if="tk.type === 'sqrt'" class="m-sqrt" role="img" :aria-label="label(tk)"
       ><span class="m-rad" aria-hidden="true">√</span><span class="m-arg"><MathText :text="unwrap(tk.arg)" /></span></span
     >
   </template>
 </template>
 
 <style>
+.m-lim {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1;
+  margin-right: 0.15em;
+  white-space: nowrap;
+}
+.m-lim-sub {
+  font-size: 0.6em;
+  margin-top: 0.1em;
+}
+.m-int {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  margin-right: 0.1em;
+}
+.m-int-sign {
+  font-size: 1.5em;
+  line-height: 1;
+  font-style: italic;
+  font-weight: 400;
+}
+.m-int-lims {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: stretch;
+  font-size: 0.6em;
+  line-height: 1;
+  margin-left: 0.05em;
+  padding: 0.05em 0;
+}
+.m-int-lo {
+  margin-left: -0.3em;
+}
+.m-fn,
+.m-prime {
+  white-space: nowrap;
+}
+/* the prime would touch a slanted f: a little room */
+.m-prime-mark {
+  margin-left: 0.08em;
+}
 .m-frac {
   display: inline-flex;
   flex-direction: column;

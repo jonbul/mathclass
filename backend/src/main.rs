@@ -23,6 +23,8 @@ mod progress;
 mod routes;
 mod state;
 mod suggestions;
+#[cfg(test)]
+mod testmath;
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tower_http::trace::TraceLayer;

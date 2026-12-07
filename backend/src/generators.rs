@@ -7,11 +7,14 @@ use crate::l10n::L10n;
 use rand::seq::SliceRandom;
 use rand::Rng;
 
+mod world10;
+mod world11;
 mod world4;
 mod world5;
 mod world6;
 mod world7;
 mod world8;
+mod world9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -1216,6 +1219,21 @@ gen_table! {
     "angles" => world8::angles,
     "pythagoras" => world8::pythagoras,
     "volume_cuboid" => world8::volume_cuboid,
+    "expand_factorise" => world9::expand_factorise,
+    "quadratic_equations" => world9::quadratic_equations,
+    "linear_functions" => world9::linear_functions,
+    "function_values" => world9::function_values,
+    "simultaneous_equations" => world9::simultaneous_equations,
+    "trig_ratios_right_triangle" => world10::trig_ratios_right_triangle,
+    "find_side" => world10::find_side,
+    "find_angle" => world10::find_angle,
+    "special_angles" => world10::special_angles,
+    "sine_cosine_rule" => world10::sine_cosine_rule,
+    "limits_basic" => world11::limits_basic,
+    "derivative_power_rule" => world11::derivative_power_rule,
+    "tangent_slope" => world11::tangent_slope,
+    "stationary_points" => world11::stationary_points,
+    "integral_basic" => world11::integral_basic,
 }
 
 /// One question at position `i` of an `n`-question session (difficulty rises with `i`).
@@ -1316,7 +1334,8 @@ mod tests {
                                     "simplify_like_terms",
                                     "equations_negatives_fractions",
                                 ]
-                                .contains(key);
+                                .contains(key)
+                                    || crate::diagnosis::adv::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -2817,6 +2836,7 @@ mod tests {
                         *seen.entry(format!("{kind:?}").leak() as &str).or_insert(0) += 1;
                         v as f64
                     }
+                    Figure::Graph { .. } => unreachable!("{key}: graph"),
                     Figure::Cuboid { l, w, h, .. } => {
                         let ks = ["l", "w", "h"];
                         for (k, v) in ks.iter().zip([l, w, h]) {
@@ -2859,6 +2879,508 @@ mod tests {
         match fig {
             Figure::Circle { r, .. } => r,
             _ => unreachable!(),
+        }
+    }
+}
+/// Independent verification of the worlds 9–11 generators: every answer is re-derived from
+/// the question text and figure with floating-point maths (`crate::testmath`), sharing no
+/// code with the generators or with `diagnosis::adv` / `diagnosis::poly`.
+#[cfg(test)]
+mod independent_w911 {
+    use super::{generate, Question};
+    use crate::figure::Figure;
+    use crate::testmath::{close, deriv, func, fval, simpson};
+    use rand::{rngs::StdRng, SeedableRng};
+
+    fn num(s: &str) -> Option<f64> {
+        fval(&s.replace('-', "−"), None)
+    }
+
+    /// `{−3, 5}` → [−3, 5].
+    fn set(s: &str) -> Option<Vec<f64>> {
+        let inner = s.strip_prefix('{')?.strip_suffix('}')?;
+        inner.split(", ").map(num).collect()
+    }
+
+    fn defs(left: &str) -> Vec<(char, String)> {
+        left.split(", ")
+            .map(|d| {
+                let (head, body) = d.split_once(" = ").unwrap();
+                (head.chars().next().unwrap(), body.to_string())
+            })
+            .collect()
+    }
+
+    /// Labels of a triangle figure: sides a = BC, b = CA, c = AB (`None` = unknown or
+    /// unlabelled), angles at A, B, C (the right-angle mark counts as 90°), and the
+    /// vertex/side carrying `x` or `θ`.
+    struct Tri {
+        sides: [Option<f64>; 3],
+        angles: [Option<f64>; 3],
+        unknown_side: Option<usize>,
+        unknown_angle: Option<usize>,
+        measured_sides: [f64; 3],
+        measured_angles: [f64; 3],
+    }
+
+    fn tri(f: &Figure) -> Tri {
+        let Figure::Triangle {
+            points,
+            right_angle,
+            labels,
+            angles,
+            ..
+        } = f
+        else {
+            panic!("not a triangle: {f:?}")
+        };
+        let d = |i: usize, j: usize| {
+            ((points[i][0] - points[j][0]).powi(2) + (points[i][1] - points[j][1]).powi(2)).sqrt()
+        };
+        let ms = [d(1, 2), d(2, 0), d(0, 1)];
+        let ang = |i: usize| {
+            let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+            ((ms[j].powi(2) + ms[k].powi(2) - ms[i].powi(2)) / (2.0 * ms[j] * ms[k]))
+                .acos()
+                .to_degrees()
+        };
+        let mut t = Tri {
+            sides: [None; 3],
+            angles: [None; 3],
+            unknown_side: None,
+            unknown_angle: None,
+            measured_sides: ms,
+            measured_angles: [ang(0), ang(1), ang(2)],
+        };
+        for (k, v) in labels.iter() {
+            let i = ["BC", "CA", "AB"].iter().position(|s| s == k).unwrap();
+            match v.strip_suffix(" cm") {
+                Some(n) => t.sides[i] = num(n),
+                None => {
+                    assert_eq!(v, "x");
+                    t.unknown_side = Some(i);
+                }
+            }
+        }
+        for (k, v) in angles.iter() {
+            let i = ["A", "B", "C"].iter().position(|s| s == k).unwrap();
+            match v.strip_suffix('°') {
+                Some(n) => t.angles[i] = num(n),
+                None => {
+                    assert!(v == "x" || v == "θ", "{v}");
+                    t.unknown_angle = Some(i);
+                }
+            }
+        }
+        if let Some(r) = right_angle {
+            let i = ["A", "B", "C"].iter().position(|s| s == r).unwrap();
+            t.angles[i] = Some(90.0);
+        }
+        t
+    }
+
+    /// Solve the whole triangle from its labels (angle sum, cosine rule, sine rule; an
+    /// ambiguous sine-rule angle is resolved with the drawing).
+    fn solve(t: &Tri) -> ([f64; 3], [f64; 3]) {
+        let (mut s, mut a) = (t.sides, t.angles);
+        let r = |d: f64| d.to_radians();
+        for _ in 0..6 {
+            if a.iter().flatten().count() == 2 {
+                let sum: f64 = a.iter().flatten().sum();
+                for v in a.iter_mut() {
+                    if v.is_none() {
+                        *v = Some(180.0 - sum);
+                    }
+                }
+            }
+            for i in 0..3 {
+                let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+                if let (None, Some(b), Some(c), Some(x)) = (s[i], s[j], s[k], a[i]) {
+                    s[i] = Some((b * b + c * c - 2.0 * b * c * r(x).cos()).sqrt());
+                }
+                if let (None, Some(x), Some(b), Some(c)) = (a[i], s[i], s[j], s[k]) {
+                    a[i] = Some(
+                        ((b * b + c * c - x * x) / (2.0 * b * c))
+                            .acos()
+                            .to_degrees(),
+                    );
+                }
+            }
+            if let Some(p) = (0..3).find(|&i| s[i].is_some() && a[i].is_some()) {
+                let k = s[p].unwrap() / r(a[p].unwrap()).sin();
+                for i in 0..3 {
+                    match (s[i], a[i]) {
+                        (None, Some(x)) => s[i] = Some(k * r(x).sin()),
+                        (Some(x), None) => {
+                            let acute = (x / k).asin().to_degrees();
+                            let m = t.measured_angles[i];
+                            a[i] = Some(if (m - acute).abs() <= (m - (180.0 - acute)).abs() {
+                                acute
+                            } else {
+                                180.0 - acute
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        (
+            s.map(|v| v.expect("side unsolved")),
+            a.map(|v| v.expect("angle unsolved")),
+        )
+    }
+
+    /// The predicate "this text is a right answer" for one question.
+    fn checker(key: &str, q: &Question) -> Box<dyn Fn(&str) -> bool> {
+        let e = q.expression.clone();
+        let en = q.prompt.en.clone();
+        let fig = q.figure.clone();
+        let eq_num = |v: f64| {
+            Box::new(move |s: &str| num(s).is_some_and(|g| close(g, v, 1e-9)))
+                as Box<dyn Fn(&str) -> bool>
+        };
+        // World 10 rounded answers: the right value to 1 decimal place.
+        let rounded = |v: f64| {
+            Box::new(move |s: &str| num(s).is_some_and(|g| (g - v).abs() <= 0.05 + 1e-9))
+                as Box<dyn Fn(&str) -> bool>
+        };
+        match key {
+            "expand_factorise" => {
+                if e.contains('?') {
+                    Box::new(move |s: &str| {
+                        let full = e.replace('?', &format!("({})", s.replace('-', "−")));
+                        let (l, r) = full.split_once(" = ").unwrap();
+                        [-2.5, 0.5, 1.7, 3.0].iter().all(|x| {
+                            matches!((fval(l, Some(*x)), fval(r, Some(*x))), (Some(a), Some(b)) if close(a, b, 1e-9))
+                        })
+                    })
+                } else {
+                    assert!(en.contains("factorised"));
+                    Box::new(move |s: &str| {
+                        [-2.5, 0.5, 1.7, 3.0].iter().all(|x| {
+                            matches!((fval(s, Some(*x)), fval(&e, Some(*x))), (Some(a), Some(b)) if close(a, b, 1e-9))
+                        })
+                    })
+                }
+            }
+            "quadratic_equations" => {
+                let (l, r) = e.split_once(" = ").unwrap();
+                let p = |x: f64| fval(l, Some(x)).unwrap() - fval(r, Some(x)).unwrap();
+                let (a, b, c) = (
+                    (p(1.0) + p(-1.0) - 2.0 * p(0.0)) / 2.0,
+                    (p(1.0) - p(-1.0)) / 2.0,
+                    p(0.0),
+                );
+                assert!(
+                    close(p(2.0), 4.0 * a + 2.0 * b + c, 1e-9),
+                    "{e}: not quadratic"
+                );
+                let d = (b * b - 4.0 * a * c).sqrt();
+                let mut roots = [(-b - d) / (2.0 * a), (-b + d) / (2.0 * a)];
+                roots.sort_by(f64::total_cmp);
+                assert!(roots[0] < roots[1], "{e}: two different roots");
+                if en.contains("larger") {
+                    eq_num(roots[1])
+                } else if en.contains("smaller") {
+                    eq_num(roots[0])
+                } else {
+                    assert!(en.contains("solutions"));
+                    Box::new(move |s: &str| {
+                        set(s).is_some_and(|v| {
+                            v.len() == 2
+                                && close(v[0], roots[0], 1e-9)
+                                && close(v[1], roots[1], 1e-9)
+                        })
+                    })
+                }
+            }
+            "linear_functions" => {
+                let pts: Vec<(f64, f64)> = match &fig {
+                    Some(Figure::Graph {
+                        points,
+                        poly,
+                        tangent_at,
+                        x_range,
+                        y_range,
+                        ..
+                    }) => {
+                        assert!(tangent_at.is_none() && points.len() == 2);
+                        let pl = poly.clone().unwrap();
+                        for p in points {
+                            assert!(
+                                close(pl[0] + pl[1] * p.x, p.y, 1e-9),
+                                "{e}: point off the line"
+                            );
+                            assert!((x_range[0] as f64..=x_range[1] as f64).contains(&p.x));
+                            assert!((y_range[0] as f64..=y_range[1] as f64).contains(&p.y));
+                            let lab = format!("({}, {})", p.x, p.y).replace('-', "−");
+                            assert_eq!(p.label.as_deref(), Some(lab.as_str()));
+                        }
+                        points.iter().map(|p| (p.x, p.y)).collect()
+                    }
+                    None => {
+                        let left = e.split(" → ").next().unwrap();
+                        let inner = left.strip_prefix('(').unwrap().strip_suffix(')').unwrap();
+                        inner
+                            .split("), (")
+                            .map(|p| {
+                                let (x, y) = p.split_once(", ").unwrap();
+                                (num(x).unwrap(), num(y).unwrap())
+                            })
+                            .collect()
+                    }
+                    f => panic!("{e}: {f:?}"),
+                };
+                let m = (pts[1].1 - pts[0].1) / (pts[1].0 - pts[0].0);
+                let b = pts[0].1 - m * pts[0].0;
+                if let Some(Figure::Graph { poly: Some(pl), .. }) = &fig {
+                    assert!(close(pl[0], b, 1e-9) && close(pl[1], m, 1e-9));
+                }
+                if e.ends_with("m = ?") {
+                    eq_num(m)
+                } else {
+                    assert!(e.ends_with("b = ?"));
+                    eq_num(b)
+                }
+            }
+            "function_values" => {
+                let (left, call) = e.split_once(" → ").unwrap();
+                let ds = defs(left);
+                let call = call.strip_suffix(" = ?").unwrap();
+                let names: Vec<char> = call.chars().filter(|c| c.is_ascii_lowercase()).collect();
+                let arg = num(call
+                    .trim_start_matches(|c: char| c.is_ascii_lowercase() || c == '(')
+                    .trim_end_matches(')'))
+                .unwrap();
+                let v = names.iter().rev().fold(arg, |v, n| {
+                    let body = &ds.iter().find(|d| d.0 == *n).unwrap().1;
+                    func(body)(v)
+                });
+                eq_num(v)
+            }
+            "simultaneous_equations" => {
+                let (left, ask) = e.split_once(" → ").unwrap();
+                // a·x + b·y = c by substitution: y → a number, x → fval's x.
+                let rows: Vec<[f64; 3]> = left
+                    .split(", ")
+                    .map(|eq| {
+                        let (l, r) = eq.split_once(" = ").unwrap();
+                        let at = |x: f64, y: f64| {
+                            fval(&l.replace('y', &format!("({y})")), Some(x)).unwrap()
+                        };
+                        let c0 = at(0.0, 0.0);
+                        [at(1.0, 0.0) - c0, at(0.0, 1.0) - c0, num(r).unwrap() - c0]
+                    })
+                    .collect();
+                let [a1, b1, c1] = rows[0];
+                let [a2, b2, c2] = rows[1];
+                let det = a1 * b2 - a2 * b1;
+                assert!(det.abs() > 1e-9, "{e}: no unique solution");
+                let (x, y) = ((c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det);
+                eq_num(if ask.starts_with("x") { x } else { y })
+            }
+            "trig_ratios_right_triangle" | "find_side" | "find_angle" | "sine_cosine_rule" => {
+                let t = tri(fig.as_ref().unwrap());
+                // The drawing matches the labels: one scale for all sides, the angles as marked.
+                let (sides, angles) = solve(&t);
+                let scale = sides[0] / t.measured_sides[0];
+                for i in 0..3 {
+                    assert!(
+                        close(sides[i], t.measured_sides[i] * scale, 0.02),
+                        "{e}: side {i} {sides:?} {:?}",
+                        t.measured_sides
+                    );
+                    assert!(
+                        (angles[i] - t.measured_angles[i]).abs() < 1.0,
+                        "{e}: angle {i}"
+                    );
+                }
+                assert!((angles.iter().sum::<f64>() - 180.0).abs() < 1e-6);
+                if key == "trig_ratios_right_triangle" {
+                    let v = t.unknown_angle.unwrap();
+                    let x = angles[v].to_radians();
+                    let r = if e.starts_with("sin") {
+                        x.sin()
+                    } else if e.starts_with("cos") {
+                        x.cos()
+                    } else {
+                        x.tan()
+                    };
+                    eq_num(r)
+                } else {
+                    assert!(
+                        t.unknown_side.is_some() != t.unknown_angle.is_some(),
+                        "{e}: one unknown"
+                    );
+                    if key == "sine_cosine_rule" {
+                        assert!(
+                            angles.iter().all(|a| (a - 90.0).abs() > 1.0),
+                            "{e}: right angle {fig:?}"
+                        );
+                        // Base angles below 90°: C is drawn above AB, between A and B.
+                        assert!(
+                            t.measured_angles[0] < 90.0 && t.measured_angles[1] < 90.0,
+                            "{e}"
+                        );
+                    } else {
+                        assert_eq!(t.angles[1], Some(90.0), "{e}: right angle at B");
+                    }
+                    match (t.unknown_side, t.unknown_angle) {
+                        (Some(i), _) => rounded(sides[i]),
+                        (_, Some(i)) => rounded(angles[i]),
+                        _ => unreachable!(),
+                    }
+                }
+            }
+            "special_angles" => {
+                let trig = |name: &str, d: f64| match name {
+                    "sin" => d.to_radians().sin(),
+                    "cos" => d.to_radians().cos(),
+                    _ => d.to_radians().tan(),
+                };
+                if let Some((lhs, rest)) = e.split_once(" x = ") {
+                    // `cos x = √2/2 → x = ?`: x between 0° and 90°.
+                    let value = num(rest.split(" → ").next().unwrap()).unwrap();
+                    let name = lhs.to_string();
+                    Box::new(move |s: &str| {
+                        num(s).is_some_and(|d| {
+                            (0.0..=90.0).contains(&d) && close(trig(&name, d), value, 1e-9)
+                        })
+                    })
+                } else {
+                    let (name, d) = e.strip_suffix("° = ?").unwrap().split_once(' ').unwrap();
+                    eq_num(trig(name, num(d).unwrap()))
+                }
+            }
+            "limits_basic" => {
+                let rest = e.strip_prefix("lim x→").unwrap();
+                let (a, body) = rest.split_once(' ').unwrap();
+                let (a, body) = (
+                    num(a).unwrap(),
+                    body.strip_suffix(" = ?").unwrap().to_string(),
+                );
+                let h = 1e-5;
+                let f = move |x: f64| fval(&body, Some(x)).unwrap();
+                let v = (f(a + h) + f(a - h)) / 2.0;
+                Box::new(move |s: &str| num(s).is_some_and(|g| close(g, v, 1e-6)))
+            }
+            "derivative_power_rule" => {
+                let (body, ask) = e
+                    .strip_prefix("f(x) = ")
+                    .unwrap()
+                    .split_once(" → ")
+                    .unwrap();
+                let body = body.to_string();
+                let ask = ask.to_string();
+                Box::new(move |s: &str| {
+                    let f = func(&body);
+                    let Some(g) = num(s) else { return false };
+                    if let Some(rhs) = ask.strip_prefix("f′(x) = ") {
+                        // The claimed f′ must equal the numerical derivative everywhere.
+                        let claimed = rhs.replace('?', &format!("({g})"));
+                        [0.7, 1.3, 2.1, -1.6].iter().all(|t| {
+                            fval(&claimed, Some(*t)).is_some_and(|c| close(c, deriv(&f, *t), 1e-6))
+                        })
+                    } else {
+                        let a = num(ask
+                            .strip_prefix("f′(")
+                            .unwrap()
+                            .strip_suffix(") = ?")
+                            .unwrap())
+                        .unwrap();
+                        close(g, deriv(&f, a), 1e-6)
+                    }
+                })
+            }
+            "tangent_slope" => {
+                let (left, ask) = e.split_once(" → ").unwrap();
+                let (body, at) = left
+                    .strip_prefix("f(x) = ")
+                    .unwrap()
+                    .rsplit_once(", x = ")
+                    .unwrap();
+                let (f, a) = (func(body), num(at).unwrap());
+                assert!(en.contains(&format!("x = {at}")), "{en}");
+                let Some(Figure::Graph {
+                    poly: Some(pl),
+                    points,
+                    tangent_at,
+                    ..
+                }) = &fig
+                else {
+                    panic!("{e}: graph")
+                };
+                for t in [-1.5, 0.0, 0.7, 2.0] {
+                    let pv: f64 = pl
+                        .iter()
+                        .enumerate()
+                        .map(|(k, c)| c * f64::powi(t, k as i32))
+                        .sum();
+                    assert!(close(pv, f(t), 1e-9), "{e}: graph poly");
+                }
+                assert_eq!(*tangent_at, Some(a));
+                assert!(points.len() == 1 && points[0].x == a && close(points[0].y, f(a), 1e-9));
+                let m = deriv(&f, a);
+                let v = if ask == "m = ?" { m } else { f(a) - m * a };
+                Box::new(move |s: &str| num(s).is_some_and(|g| close(g, v, 1e-6)))
+            }
+            "stationary_points" => {
+                let body = e
+                    .strip_prefix("f(x) = ")
+                    .unwrap()
+                    .strip_suffix(" → x = ?")
+                    .unwrap()
+                    .to_string();
+                let max = en.contains("maximum");
+                assert!(max || en.contains("minimum"));
+                Box::new(move |s: &str| {
+                    let f = func(&body);
+                    num(s).is_some_and(|x| {
+                        let second = deriv(&|t| deriv(&f, t), x);
+                        deriv(&f, x).abs() < 1e-6
+                            && if max { second < -1e-3 } else { second > 1e-3 }
+                    })
+                })
+            }
+            "integral_basic" => {
+                let rest = e.strip_prefix("∫_").unwrap();
+                let (lo, rest) = rest.split_once('^').unwrap();
+                let (hi, rest) = rest.split_once(' ').unwrap();
+                let body = rest.strip_suffix(" dx = ?").unwrap();
+                let v = simpson(&func(body), num(lo).unwrap(), num(hi).unwrap());
+                Box::new(move |s: &str| num(s).is_some_and(|g| close(g, v, 1e-9)))
+            }
+            k => panic!("unexpected {k}"),
+        }
+    }
+
+    #[test]
+    fn worlds_9_to_11_answers_are_independently_right() {
+        for key in crate::diagnosis::adv::KEYS {
+            for seed in 0..60 {
+                let mut rng = StdRng::seed_from_u64(seed);
+                for q in generate(key, &mut rng, super::QUESTIONS_PER_SESSION).unwrap() {
+                    let ok = checker(key, &q);
+                    assert!(
+                        ok(&q.answer),
+                        "{key}: {:?} → {:?} is wrong",
+                        q.expression,
+                        q.answer
+                    );
+                    if let Some(ch) = &q.choices {
+                        let right: Vec<&String> = ch.iter().filter(|c| ok(c)).collect();
+                        assert_eq!(right.len(), 1, "{key}: {:?} choices {ch:?}", q.expression);
+                        // The stored answer uses an ASCII minus, the choices U+2212.
+                        assert!(ch.contains(&q.answer.replace('-', "−")), "{key}: {q:?}");
+                    }
+                    // Rounded answers carry the documented tolerance; exact ones none.
+                    let tol = ["find_side", "find_angle", "sine_cosine_rule"].contains(key);
+                    if q.choices.is_none() {
+                        assert_eq!(q.tolerance.as_deref(), tol.then_some("0.1"), "{key}");
+                    }
+                }
+            }
         }
     }
 }

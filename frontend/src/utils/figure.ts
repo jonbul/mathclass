@@ -30,6 +30,8 @@ export interface TriangleFigure {
   height?: boolean
   highlight?: Highlight | null
   labels?: Labels<'AB' | 'BC' | 'CA' | 'h'>
+  /** Angle labels by vertex (cycle 13, trigonometry): `{"A": "θ"}`, `{"A": "35°", "C": "x"}`. */
+  angles?: Labels<Vertex>
 }
 export interface CircleFigure {
   type: 'circle'
@@ -63,8 +65,26 @@ export interface LShapeFigure {
   highlight?: Highlight | null
   labels?: Labels<LEdge>
 }
-export type Figure = RectFigure | TriangleFigure | CircleFigure | AnglesFigure | CuboidFigure | LShapeFigure
-export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape'] as const
+export interface GraphPoint {
+  x: number
+  y: number
+  label?: string
+}
+/** Coordinate grid with a curve (cycle 13, docs/API.md "Figures" → `graph`). */
+export interface GraphFigure {
+  type: 'graph'
+  x_range: [number, number]
+  y_range: [number, number]
+  x_step: number
+  y_step: number
+  /** y = poly[0] + poly[1]·x + poly[2]·x² + poly[3]·x³ (2–4 coefficients); absent = no curve. */
+  poly?: number[]
+  points: GraphPoint[]
+  /** Draw the tangent to `poly` at this x; absent = no tangent. */
+  tangent_at?: number
+}
+export type Figure = RectFigure | TriangleFigure | CircleFigure | AnglesFigure | CuboidFigure | LShapeFigure | GraphFigure
+export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph'] as const
 
 // ---------------------------------------------------------------- validation
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -107,6 +127,7 @@ export function toFigure(raw: unknown): Figure | null {
         height: raw.height === true,
         highlight: hl(raw.highlight),
         labels: labelsOf(raw.labels, ['AB', 'BC', 'CA', 'h']),
+        angles: labelsOf(raw.angles, ['A', 'B', 'C']),
       }
     }
     case 'circle':
@@ -144,9 +165,58 @@ export function toFigure(raw: unknown): Figure | null {
         highlight: hl(raw.highlight),
         labels: labelsOf(raw.labels, L_EDGES),
       }
+    case 'graph':
+      return toGraph(raw)
     default:
       return null
   }
+}
+
+/** Most ticks per axis (a finer `step` is coarsened to a multiple so labels stay readable). */
+export const MAX_TICKS = 16
+const range = (v: unknown): [number, number] | null =>
+  Array.isArray(v) && v.length >= 2 && fin(v[0]) && fin(v[1]) && v[0] < v[1] ? [v[0], v[1]] : null
+
+function toGraph(raw: Record<string, unknown>): GraphFigure | null {
+  const xr = range(raw.x_range)
+  const yr = range(raw.y_range)
+  if (!xr || !yr) return null
+  // a step that would give too many ticks is replaced by a whole multiple of itself
+  const step = (v: unknown, r: [number, number]) => {
+    let s = pos(v) ? v : 1
+    while ((r[1] - r[0]) / s > MAX_TICKS) s *= 2
+    return s
+  }
+  const f: GraphFigure = { type: 'graph', x_range: xr, y_range: yr, x_step: step(raw.x_step, xr), y_step: step(raw.y_step, yr), points: [] }
+  if (Array.isArray(raw.poly) && raw.poly.length >= 2 && raw.poly.length <= 4 && raw.poly.every(fin)) f.poly = [...(raw.poly as number[])]
+  if (Array.isArray(raw.points)) {
+    for (const p of raw.points) {
+      if (!isObj(p) || !fin(p.x) || !fin(p.y)) continue
+      // only dots inside the window (a hair of tolerance for rounding)
+      if (p.x < xr[0] - 1e-9 || p.x > xr[1] + 1e-9 || p.y < yr[0] - 1e-9 || p.y > yr[1] + 1e-9) continue
+      const q: GraphPoint = { x: p.x, y: p.y }
+      if (typeof p.label === 'string' && p.label.trim()) q.label = p.label.trim()
+      f.points.push(q)
+    }
+  }
+  if (f.poly && fin(raw.tangent_at) && raw.tangent_at >= xr[0] && raw.tangent_at <= xr[1]) f.tangent_at = raw.tangent_at
+  return f
+}
+
+/** y = poly(x), ascending coefficients. */
+export function polyAt(poly: number[], x: number): number {
+  let y = 0
+  for (let i = poly.length - 1; i >= 0; i--) y = y * x + poly[i]
+  return y
+}
+/** Coefficients of the derivative (ascending). */
+export function polyDerivative(poly: number[]): number[] {
+  return poly.slice(1).map((c, i) => c * (i + 1))
+}
+/** Tangent line to `poly` at x = a as [intercept, slope]. */
+export function tangentLine(poly: number[], a: number): [number, number] {
+  const m = polyAt(polyDerivative(poly), a)
+  return [polyAt(poly, a) - m * a, m]
 }
 
 // ---------------------------------------------------------------- render model
@@ -173,6 +243,8 @@ export interface FigModel {
   labels: FigLabel[]
   /** Main outline in drawing space (tests check proportions on it). */
   outline: Pt[]
+  /** Graphs: data → drawing space mapping (X = x0 + kx·x, Y = y0 − ky·y; tests invert paths). */
+  frame?: { x0: number; y0: number; kx: number; ky: number }
 }
 
 /** Label font size (units) and an upper bound of one character's width at that size. */
@@ -244,7 +316,7 @@ function shapeClasses(highlight: Highlight | null | undefined): { fill: string; 
   }
 }
 
-function finish(type: Figure['type'], paths: FigPath[], labels: FigLabel[], outline: Pt[], extra: Pt[] = []): FigModel {
+function finish(type: Figure['type'], paths: FigPath[], labels: FigLabel[], outline: Pt[], extra: Pt[] = [], skipPaths = false): FigModel {
   let x0 = Infinity
   let y0 = Infinity
   let x1 = -Infinity
@@ -256,7 +328,7 @@ function finish(type: Figure['type'], paths: FigPath[], labels: FigLabel[], outl
     y1 = Math.max(y1, y)
   }
   for (const p of [...outline, ...extra]) take(p[0], p[1])
-  for (const p of paths) {
+  for (const p of skipPaths ? [] : paths) {
     const nums = p.d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? []
     // only M/L paths carry plain point lists; arcs add their end points (radius flags are small)
     if (!/[AC]/.test(p.d)) for (let i = 0; i + 1 < nums.length; i += 2) take(nums[i], nums[i + 1])
@@ -349,6 +421,14 @@ function triangleModel(f: TriangleFigure): FigModel {
     paths.push(rightMark(foot, [0, -1], toward, 9))
     const t = f.labels?.h
     if (t) labels.push(heightLabel(P, foot, toward, t, paths, labels))
+  }
+  if (f.angles) {
+    for (const v of ['A', 'B', 'C'] as const) {
+      const text = f.angles[v]
+      if (!text || v === f.right_angle) continue
+      const [p, q, r] = at[v]
+      vertexAngle(p, q, r, text, paths, labels)
+    }
   }
   return finish('triangle', paths, labels, P)
 }
@@ -514,6 +594,31 @@ function sector(o: Pt, a0: number, a1: number, text: string, unknown: boolean, p
   else labels.push(lbl(polar(bis, lr, o), text, 'middle', unknown))
 }
 
+const dirDeg = (p: Pt, q: Pt) => (Math.atan2(-(q[1] - p[1]), q[0] - p[0]) * 180) / Math.PI
+const normDeg = (d: number) => ((d % 360) + 360) % 360
+/** How far a label may go along the bisector at p before it meets the opposite side q–r. */
+function reachAt(p: Pt, q: Pt, r: Pt): number {
+  const d = unit(add(unit(sub(q, p)), unit(sub(r, p))))
+  const e = sub(r, q)
+  const den = d[0] * e[1] - d[1] * e[0]
+  return Math.abs(den) < 1e-9 ? Infinity : ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den - 4
+}
+
+/**
+ * Angle mark of a triangle's vertex p (neighbours q, r): an arc inside the triangle and its text
+ * on the bisector (cycle 13: `angles` of a trigonometry triangle). A label that would not fit
+ * between the sides goes just outside the vertex, away from the side labels.
+ */
+function vertexAngle(p: Pt, q: Pt, r: Pt, text: string, paths: FigPath[], labels: FigLabel[]) {
+  let a0 = dirDeg(p, q)
+  let span = normDeg(dirDeg(p, r) - a0)
+  if (span > 180) {
+    a0 = dirDeg(p, r)
+    span = 360 - span
+  }
+  sector(p, a0, a0 + span, text, isX(text), paths, labels, 22, reachAt(p, q, r))
+}
+
 function anglesModel(f: AnglesFigure): FigModel {
   const x = f.unknown ?? 'x'
   const paths: FigPath[] = []
@@ -559,16 +664,9 @@ function anglesModel(f: AnglesFigure): FigModel {
     const C: Pt = [(Cd[0] - minX) * k, 0]
     outline = [A, B, C]
     paths.push({ d: poly(outline), cls: 'fill' }, { d: poly(outline), cls: 'line' })
-    const dirDeg = (p: Pt, q: Pt) => (Math.atan2(-(q[1] - p[1]), q[0] - p[0]) * 180) / Math.PI
-    const norm = (d: number) => ((d % 360) + 360) % 360
-    // sectors measured counter-clockwise inside the triangle
-    // how far a label may go along each bisector before it meets the opposite side
-    const reach = (p: Pt, q: Pt, r: Pt) => {
-      const d = unit(add(unit(sub(q, p)), unit(sub(r, p))))
-      const e = sub(r, q)
-      const den = d[0] * e[1] - d[1] * e[0]
-      return Math.abs(den) < 1e-9 ? Infinity : ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den - 4
-    }
+    // sectors measured counter-clockwise inside the triangle; labels stop before the opposite side
+    const norm = normDeg
+    const reach = reachAt
     const aA = dirDeg(A, B) // 0
     sector(A, aA, aA + a, deg(a), false, paths, labels, 24, reach(A, B, C))
     const bStart = norm(dirDeg(B, C))
@@ -649,6 +747,227 @@ function lshapeModel(f: LShapeFigure): FigModel {
   return finish('lshape', paths, labels, P)
 }
 
+// ---- graph (cycle 13): axes with ticks and numbers, grid, curve, marked points, tangent
+/** Plot area limits (units): the window is drawn to scale when that fits, else stretched. */
+export const GRAPH = { W: 250, MAX_H: 236, MIN_H: 130, SAMPLES: 200 } as const
+const TICK_FONT_W = 7.4
+
+/** A tick number: whole or up to 2 decimals, U+2212 for negatives. */
+export function tickText(v: number): string {
+  const r = Math.round(v * 100) / 100
+  return (r < 0 ? '−' : '') + String(Math.abs(r))
+}
+
+/** Liang–Barsky: the part of segment p→q inside [x0, x1] × [y0, y1], or null. */
+function clipSegment(p: Pt, q: Pt, b: [number, number, number, number]): [Pt, Pt] | null {
+  const dx = q[0] - p[0]
+  const dy = q[1] - p[1]
+  let t0 = 0
+  let t1 = 1
+  for (const [pp, qq] of [
+    [-dx, p[0] - b[0]],
+    [dx, b[2] - p[0]],
+    [-dy, p[1] - b[1]],
+    [dy, b[3] - p[1]],
+  ] as [number, number][]) {
+    if (pp === 0) {
+      if (qq < 0) return null
+    } else {
+      const r = qq / pp
+      if (pp < 0) t0 = Math.max(t0, r)
+      else t1 = Math.min(t1, r)
+      if (t0 > t1) return null
+    }
+  }
+  return [add(p, mul([dx, dy], t0)), add(p, mul([dx, dy], t1))]
+}
+
+/**
+ * Curve y = poly(x) across the window in data space, clipped to the y range: a list of runs
+ * (the curve leaves and re-enters the window, e.g. a steep parabola). Sampled finely; where it
+ * crosses y_min / y_max the crossing point is found by bisection, so runs end exactly on the edge.
+ */
+export function curveRuns(poly: number[], xr: [number, number], yr: [number, number], samples: number = GRAPH.SAMPLES): Pt[][] {
+  const inside = (y: number) => y >= yr[0] - 1e-9 && y <= yr[1] + 1e-9
+  const edge = (a: number, b: number): Pt => {
+    // a inside, b outside (or the other way round): bisect to the boundary
+    let lo = a
+    let hi = b
+    const inLo = inside(polyAt(poly, lo))
+    for (let k = 0; k < 40; k++) {
+      const m = (lo + hi) / 2
+      if (inside(polyAt(poly, m)) === inLo) lo = m
+      else hi = m
+    }
+    const x = inLo ? lo : hi
+    return [x, Math.min(yr[1], Math.max(yr[0], polyAt(poly, x)))]
+  }
+  const runs: Pt[][] = []
+  let run: Pt[] = []
+  let px = xr[0]
+  let pin = inside(polyAt(poly, px))
+  if (pin) run.push([px, polyAt(poly, px)])
+  for (let i = 1; i <= samples; i++) {
+    const x = xr[0] + ((xr[1] - xr[0]) * i) / samples
+    const y = polyAt(poly, x)
+    const iin = inside(y)
+    if (iin && !pin) run.push(edge(px, x))
+    if (!iin && pin) {
+      run.push(edge(px, x))
+      if (run.length > 1) runs.push(run)
+      run = []
+    }
+    if (iin) run.push([x, y])
+    px = x
+    pin = iin
+  }
+  if (run.length > 1) runs.push(run)
+  return runs
+}
+
+function graphModel(f: GraphFigure): FigModel {
+  const [xmin, xmax] = f.x_range
+  const [ymin, ymax] = f.y_range
+  const kx = GRAPH.W / (xmax - xmin)
+  let ky = kx
+  if ((ymax - ymin) * ky > GRAPH.MAX_H) ky = GRAPH.MAX_H / (ymax - ymin)
+  if ((ymax - ymin) * ky < GRAPH.MIN_H) ky = GRAPH.MIN_H / (ymax - ymin)
+  const X = (x: number) => (x - xmin) * kx
+  const Y = (y: number) => (ymax - y) * ky
+  const S = (p: Pt): Pt => [X(p[0]), Y(p[1])]
+  const W = X(xmax)
+  const H = Y(ymin)
+  const box: [number, number, number, number] = [0, 0, W, H]
+  // axes sit on x = 0 / y = 0, or on the window edge nearest to it
+  const ax = X(Math.min(xmax, Math.max(xmin, 0)))
+  const ay = Y(Math.min(ymax, Math.max(ymin, 0)))
+  const paths: FigPath[] = []
+  const labels: FigLabel[] = []
+
+  const ticks = (lo: number, hi: number, step: number) => {
+    const out: number[] = []
+    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6)
+    return out
+  }
+  const xt = ticks(xmin, xmax, f.x_step)
+  const yt = ticks(ymin, ymax, f.y_step)
+  // grid
+  const grid = [...xt.map((v) => line([X(v), 0], [X(v), H])), ...yt.map((v) => line([0, Y(v)], [W, Y(v)]))].join(' ')
+  paths.push({ d: poly([[0, 0], [W, 0], [W, H], [0, H]]), cls: 'plot' })
+  if (grid) paths.push({ d: grid, cls: 'grid' })
+  // axes with arrowheads at the positive ends (just past the window)
+  const AR = 12
+  paths.push({ d: `${line([0, ay], [W + AR, ay])} ${line([ax, H], [ax, -AR])}`, cls: 'axis' })
+  paths.push({ d: `${poly([[W + AR + 1, ay], [W + AR - 7, ay - 4.5], [W + AR - 7, ay + 4.5]])} ${poly([[ax, -AR - 1], [ax - 4.5, -AR + 7], [ax + 4.5, -AR + 7]])}`, cls: 'arrow' })
+  labels.push({ x: W + AR + 4, y: ay - 11, text: 'x', anchor: 'start', cls: 'lbl lbl-axis' })
+  labels.push({ x: ax + 9, y: -AR - 2, text: 'y', anchor: 'start', cls: 'lbl lbl-axis' })
+  // tick marks and numbers; every 2nd / 3rd… number when they would crowd. Numbers go below the
+  // x axis and left of the y axis; one that would touch an earlier one (near the origin) is left out.
+  const tickMarks: string[] = []
+  const tickLabels: FigLabel[] = []
+  const place = (l: FigLabel) => {
+    const b = labelBox(l, 1)
+    if (!tickLabels.some((o) => boxesOverlap(b, labelBox(o)))) tickLabels.push(l)
+  }
+  const r1 = (n: number) => Math.round(n * 10) / 10
+  const widest = Math.max(...xt.map((v) => [...tickText(v)].length)) * TICK_FONT_W + 6
+  const xEvery = Math.max(1, Math.ceil(widest / (f.x_step * kx)))
+  const yEvery = Math.max(1, Math.ceil((FONT + 3) / (f.y_step * ky)))
+  if (xmin <= 0 && xmax >= 0 && ymin <= 0 && ymax >= 0) place({ x: r1(ax - 6), y: r1(ay + 12), text: '0', anchor: 'end', cls: 'lbl lbl-tick' })
+  for (const v of xt) {
+    if (Math.abs(v) < 1e-9) continue
+    tickMarks.push(line([X(v), ay - 4], [X(v), ay + 4]))
+    if (Math.round(v / f.x_step) % xEvery === 0) place({ x: r1(X(v)), y: r1(ay + 13), text: tickText(v), anchor: 'middle', cls: 'lbl lbl-tick' })
+  }
+  for (const v of yt) {
+    if (Math.abs(v) < 1e-9) continue
+    tickMarks.push(line([ax - 4, Y(v)], [ax + 4, Y(v)]))
+    if (Math.round(v / f.y_step) % yEvery === 0) place({ x: r1(ax - 7), y: r1(Y(v)), text: tickText(v), anchor: 'end', cls: 'lbl lbl-tick' })
+  }
+  if (tickMarks.length) paths.push({ d: tickMarks.join(' '), cls: 'tick' })
+  labels.push(...tickLabels)
+
+  // the curve and the tangent (segments kept for label placement)
+  const segs: [Pt, Pt][] = [
+    [[0, ay], [W, ay]],
+    [[ax, 0], [ax, H]],
+  ]
+  if (f.poly) {
+    const runs = curveRuns(f.poly, f.x_range, f.y_range).map((r) => r.map(S))
+    if (runs.length) paths.push({ d: runs.map((r) => poly(r, false)).join(' '), cls: 'curve' })
+    for (const r of runs) for (let i = 1; i < r.length; i++) segs.push([r[i - 1], r[i]])
+    if (f.tangent_at != null) {
+      const [b, m] = tangentLine(f.poly, f.tangent_at)
+      const c = clipSegment(S([xmin, b + m * xmin]), S([xmax, b + m * xmax]), box)
+      if (c) {
+        paths.push({ d: line(c[0], c[1]), cls: 'tangent' })
+        segs.push(c)
+      }
+    }
+  }
+  // points: a dot each; labels placed around it where they clear lines, other labels and the edge
+  const dots: Pt[] = f.points.map((p) => S([p.x, p.y]))
+  // a tick number under a marked dot gives way (the dot matters more)
+  for (let i = labels.length - 1; i >= 0; i--) {
+    if (!labels[i].cls.includes('lbl-tick')) continue
+    const b = labelBox(labels[i], 2)
+    if (dots.some((o) => o[0] + 4.5 > b[0] && o[0] - 4.5 < b[2] && o[1] + 4.5 > b[1] && o[1] - 4.5 < b[3])) labels.splice(i, 1)
+  }
+  for (const d of dots) paths.push({ d: `M ${f1(d[0] - 4.5)} ${f1(d[1])} a 4.5 4.5 0 1 0 9 0 a 4.5 4.5 0 1 0 -9 0 Z`, cls: 'pt' })
+  f.points.forEach((p, i) => {
+    if (!p.label) return
+    labels.push(pointLabel(dots[i], p.label, segs, labels, dots, box))
+  })
+  const outline: Pt[] = [[0, 0], [W, 0], [W, H], [0, H]]
+  const extra: Pt[] = [[W + AR + 2, ay], [ax, -AR - 2], ...dots.map((d) => [d[0] - 5, d[1] - 5] as Pt), ...dots.map((d) => [d[0] + 5, d[1] + 5] as Pt)]
+  const m = finish('graph', paths, labels, outline, extra, true)
+  m.frame = { x0: -xmin * kx, y0: ymax * ky, kx, ky }
+  return m
+}
+
+/**
+ * Label of a marked point: the first spot around the dot (upper right first, then further out)
+ * whose text box clears the curve, the tangent, the axes, the other dots and point labels and
+ * stays near the window; else the spot with the fewest clashes. Tick numbers are the least
+ * important text: a point label may take their place (the covered numbers are removed).
+ */
+function pointLabel(d: Pt, text: string, segs: [Pt, Pt][], labels: FigLabel[], dots: Pt[], box: number[]): FigLabel {
+  const cands: [Pt, FigLabel['anchor']][] = []
+  for (const g of [8, 16, 26]) {
+    cands.push(
+      [[d[0] + g, d[1] - g - 2], 'start'],
+      [[d[0] - g, d[1] - g - 2], 'end'],
+      [[d[0] + g, d[1] + g + 2], 'start'],
+      [[d[0] - g, d[1] + g + 2], 'end'],
+      [[d[0] + g + 2, d[1]], 'start'],
+      [[d[0] - g - 2, d[1]], 'end'],
+      [[d[0], d[1] - g - 9], 'middle'],
+      [[d[0], d[1] + g + 9], 'middle'],
+    )
+  }
+  const isTick = (o: FigLabel) => o.cls.includes('lbl-tick')
+  let best: FigLabel | null = null
+  let bestScore = Infinity
+  for (const [at, anchor] of cands) {
+    const l = lbl(at, text, anchor, false)
+    const b = labelBox(l, 1.5)
+    let score = 0
+    for (const [p, q] of segs) if (segmentHitsBox(p, q, b)) score += 3
+    for (const o of labels) if (boxesOverlap(b, labelBox(o))) score += isTick(o) ? 1 : 5
+    for (const o of dots) if (o[0] + 4.5 > b[0] && o[0] - 4.5 < b[2] && o[1] + 4.5 > b[1] && o[1] - 4.5 < b[3]) score += 5
+    if (b[0] < box[0] - 30 || b[2] > box[2] + 30 || b[1] < box[1] - 10 || b[3] > box[3] + 20) score += 2
+    if (score < bestScore) {
+      best = l
+      bestScore = score
+      if (score === 0) break
+    }
+  }
+  // tick numbers under the chosen label give way
+  const b = labelBox(best!, 1)
+  for (let i = labels.length - 1; i >= 0; i--) if (isTick(labels[i]) && boxesOverlap(b, labelBox(labels[i]))) labels.splice(i, 1)
+  return best!
+}
+
 /** Render model of a figure, labels in the locale's decimal notation; null = draw nothing. */
 export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | null {
   const f = toFigure(raw)
@@ -664,9 +983,53 @@ export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | nul
             ? anglesModel(f)
             : f.type === 'cuboid'
               ? cuboidModel(f)
-              : lshapeModel(f)
-  for (const l of m.labels) l.text = localizeDecimals(l.text, locale)
+              : f.type === 'graph'
+                ? graphModel(f)
+                : lshapeModel(f)
+  for (const l of m.labels) l.text = localizePoint(l.text, locale)
   return m
+}
+
+/**
+ * Decimals in the locale's notation; a coordinate pair with a decimal comma gets `;` between its
+ * numbers so "(1,5; 3)" never reads as three numbers.
+ */
+export function localizePoint(text: string, locale: Locale): string {
+  const out = localizeDecimals(text, locale)
+  return out !== text && /^\(.*\)$/.test(out) && /\d,\d/.test(out) ? out.replace(/, /g, '; ') : out
+}
+
+/** Degree of a polynomial (trailing zero coefficients ignored). */
+export function polyDegree(poly: number[]): number {
+  let d = poly.length - 1
+  while (d > 0 && Math.abs(poly[d]) < 1e-12) d--
+  return d
+}
+
+/** A coefficient as text: whole, a simple fraction (2/3) when it is one, else 2 decimals. */
+function coefText(c: number): string {
+  const a = Math.abs(c)
+  if (Math.abs(a - Math.round(a)) < 1e-9) return String(Math.round(a))
+  for (let q = 2; q <= 12; q++) {
+    const p = Math.round(a * q)
+    if (Math.abs(a - p / q) < 1e-9) return `${p}/${q}`
+  }
+  return String(Math.round(a * 100) / 100)
+}
+
+/** The function of a graph as written in the questions: "x² − 4x + 3", "2/3x + 1", "−x³". */
+export function polyText(poly: number[]): string {
+  const terms: string[] = []
+  for (let i = polyDegree(poly); i >= 0; i--) {
+    const c = poly[i]
+    if (Math.abs(c) < 1e-12 && !(i === 0 && terms.length === 0)) continue
+    const k = coefText(c)
+    const xs = i === 0 ? '' : i === 1 ? 'x' : `x${i === 2 ? '²' : '³'}`
+    const body = i > 0 && k === '1' ? xs : `${k}${xs}`
+    if (terms.length === 0) terms.push(c < 0 ? `−${body}` : body)
+    else terms.push(c < 0 ? `− ${body}` : `+ ${body}`)
+  }
+  return terms.join(' ')
 }
 
 // ---------------------------------------------------------------- spoken description
@@ -690,6 +1053,7 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       for (const k of ['AB', 'BC', 'CA'] as const) if (f.labels?.[k]) parts.push(t('figure.sideNamed', { side: k, v: v(f.labels[k]!) }))
       if (f.height) parts.push(f.labels?.h ? t('figure.heightDrawn', { v: v(f.labels.h) }) : t('figure.heightLine'))
       if (f.right_angle) parts.push(t('figure.rightAngleAt', { p: f.right_angle }))
+      for (const k of ['A', 'B', 'C'] as const) if (f.angles?.[k]) parts.push(t('figure.angleAt', { p: k, v: v(f.angles[k]!) }))
       break
     case 'circle':
       name = t('figure.circle')
@@ -702,6 +1066,19 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       if (f.labels?.l) parts.push(t(cube ? 'figure.edge' : 'figure.length', { v: v(f.labels.l) }))
       if (f.labels?.w) parts.push(t('figure.depth', { v: v(f.labels.w) }))
       if (f.labels?.h) parts.push(t('figure.height', { v: v(f.labels.h) }))
+      break
+    }
+    case 'graph': {
+      name = t('figure.graph')
+      const n = (x: number) => v(tickText(x))
+      parts.push(t('figure.graphWindow', { x0: n(f.x_range[0]), x1: n(f.x_range[1]), y0: n(f.y_range[0]), y1: n(f.y_range[1]) }))
+      if (f.poly) {
+        const kind = polyDegree(f.poly)
+        parts.push(t(kind <= 1 ? 'figure.graphLine' : kind === 2 ? 'figure.graphParabola' : 'figure.graphCubic', { f: v(polyText(f.poly)) }))
+      }
+      if (f.points.length)
+        parts.push(t('figure.graphPoints', { list: f.points.map((p) => localizePoint(p.label ?? `(${tickText(p.x)}, ${tickText(p.y)})`, locale)).join(', ') }))
+      if (f.tangent_at != null) parts.push(t('figure.graphTangent', { a: n(f.tangent_at) }))
       break
     }
     case 'lshape':

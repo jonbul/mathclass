@@ -11,6 +11,9 @@ export type MapScene =
   | 'mountain'
   | 'workshop'
   | 'builder'
+  | 'city'
+  | 'coast'
+  | 'observatory'
   | 'generic'
 export const MAP_SCENES: MapScene[] = [
   'meadow',
@@ -21,6 +24,9 @@ export const MAP_SCENES: MapScene[] = [
   'mountain',
   'workshop',
   'builder',
+  'city',
+  'coast',
+  'observatory',
   'generic',
 ]
 
@@ -41,6 +47,9 @@ export const WORLD_THEMES: WorldTheme[] = [
   { name: 'blue', icon: '±' },
   { name: 'plum', icon: 'x' },
   { name: 'ochre', icon: '△' },
+  { name: 'crimson', icon: 'f(x)' },
+  { name: 'cyan', icon: 'sin' },
+  { name: 'indigo', icon: '∫' },
 ]
 
 const SCENE_BY_KEY: Record<string, MapScene> = {
@@ -52,6 +61,9 @@ const SCENE_BY_KEY: Record<string, MapScene> = {
   integers_powers: 'mountain', // mountain above / sea below sea level, power tower
   algebra_1: 'workshop', // puzzle workshop: balance scales, x-boxes, gears (cycle 10)
   geometry: 'builder', // builder's town on blueprint paper: shapes, compasses, rulers (cycle 10)
+  algebra_2: 'city', // function city: roads drawn as graphs, towers, f(x) signs (cycle 13)
+  trigonometry: 'coast', // lighthouse coast: beam angles, poles and their shadows (cycle 13)
+  calculus: 'observatory', // space observatory: telescopes, orbits, comet curves (cycle 13)
 }
 
 /** Illustrated scene for a world key; unknown (future) worlds get the generic themed map. */
@@ -68,6 +80,9 @@ const BY_KEY: Record<string, number> = {
   integers_powers: 5,
   algebra_1: 6,
   geometry: 7,
+  algebra_2: 8,
+  trigonometry: 9,
+  calculus: 10,
 }
 
 /** Theme for a world: by its key, or by its position for worlds this build doesn't know yet. */

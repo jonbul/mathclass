@@ -5,7 +5,8 @@ import type { Locale } from '@/api/types'
 import { figureLabel, figureModel } from '@/utils/figure'
 
 /**
- * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid or L-shape drawn as
+ * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid, L-shape or (cycle 13)
+ * a coordinate graph drawn as
  * SVG from the API's `figure` JSON (utils/figure.ts does the geometry). Colours come from CSS
  * classes and theme tokens (light / dark), never inline styles. One `role="img"` with a full
  * spoken description; the drawing's own texts are hidden from screen readers. Unknown or broken
@@ -65,6 +66,12 @@ const label = computed(() => (model.value ? figureLabel(props.figure, (k, p) => 
   --fig-arc: var(--c-ink-soft);
   --fig-x: var(--c-pink-ink);
   --fig-mark: var(--c-ink);
+  /* graphs (cycle 13) */
+  --fig-plot: var(--c-card);
+  --fig-grid: color-mix(in srgb, var(--c-ink) 13%, var(--c-card));
+  --fig-curve: var(--c-primary);
+  --fig-tangent: var(--c-pink-ink);
+  --fig-pt: var(--c-ink);
 }
 :root[data-theme='dark'] .fig {
   --fig-fill: color-mix(in srgb, var(--c-card) 85%, #fff);
@@ -73,6 +80,10 @@ const label = computed(() => (model.value ? figureLabel(props.figure, (k, p) => 
   --fig-face-side: color-mix(in srgb, var(--c-primary) 45%, var(--c-card));
   --fig-face-front: color-mix(in srgb, var(--c-primary) 32%, var(--c-card));
   --fig-x: var(--c-pink);
+  --fig-plot: color-mix(in srgb, var(--c-card) 92%, #fff);
+  --fig-grid: color-mix(in srgb, var(--c-ink) 18%, var(--c-card));
+  --fig-curve: color-mix(in srgb, var(--c-primary) 70%, #fff);
+  --fig-tangent: var(--c-pink);
 }
 .fig-svg {
   display: block;
@@ -141,6 +152,55 @@ const label = computed(() => (model.value ? figureLabel(props.figure, (k, p) => 
   stroke: var(--c-card);
   stroke-width: 4px;
   stroke-linejoin: round;
+}
+.plot {
+  fill: var(--fig-plot);
+}
+.grid {
+  fill: none;
+  stroke: var(--fig-grid);
+  stroke-width: 1;
+}
+.axis,
+.tick {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.tick {
+  stroke-width: 1.5;
+}
+.arrow {
+  fill: var(--fig-ink);
+}
+.curve,
+.tangent {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.curve {
+  stroke: var(--fig-curve);
+  stroke-width: 3.5;
+}
+.tangent {
+  stroke: var(--fig-tangent);
+  stroke-width: 2.5;
+  stroke-dasharray: 8 6;
+}
+.pt {
+  fill: var(--fig-pt);
+  stroke: var(--c-card);
+  stroke-width: 2;
+}
+.lbl-tick {
+  font-size: 12px;
+  font-weight: 700;
+}
+.lbl-axis {
+  font-style: italic;
+  font-size: 15px;
 }
 .lbl-x {
   fill: var(--fig-x);

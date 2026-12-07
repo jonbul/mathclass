@@ -902,6 +902,318 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "algebra_2",
+        title: [
+            "Algebra II & functions",
+            "Álgebra II y funciones",
+            "Aljebra II eta funtzioak",
+            "Àlgebra II i funcions",
+            "Álxebra II e funcións",
+        ],
+        description: [
+            "Brackets, quadratic equations, lines and functions.",
+            "Paréntesis, ecuaciones de segundo grado, rectas y funciones.",
+            "Parentesiak, bigarren mailako ekuazioak, zuzenak eta funtzioak.",
+            "Parèntesis, equacions de segon grau, rectes i funcions.",
+            "Parénteses, ecuacións de segundo grao, rectas e funcións.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "expand_factorise",
+                title: [
+                    "Expand and factorise",
+                    "Desarrollar y factorizar",
+                    "Garatu eta faktorizatu",
+                    "Desenvolupar i factoritzar",
+                    "Desenvolver e factorizar",
+                ],
+                description: [
+                    "Multiply out brackets and write expressions as products.",
+                    "Quita paréntesis y escribe expresiones como productos.",
+                    "Kendu parentesiak eta idatzi adierazpenak biderkadura gisa.",
+                    "Treu parèntesis i escriu expressions com a productes.",
+                    "Quita parénteses e escribe expresións como produtos.",
+                ],
+            },
+            SkillDef {
+                key: "quadratic_equations",
+                title: [
+                    "Quadratic equations",
+                    "Ecuaciones de segundo grado",
+                    "Bigarren mailako ekuazioak",
+                    "Equacions de segon grau",
+                    "Ecuacións de segundo grao",
+                ],
+                description: [
+                    "Solve x² equations by factorising: two solutions.",
+                    "Resuelve ecuaciones con x² factorizando: dos soluciones.",
+                    "Ebatzi x²-dun ekuazioak faktorizatuz: bi soluzio.",
+                    "Resol equacions amb x² factoritzant: dues solucions.",
+                    "Resolve ecuacións con x² factorizando: dúas solucións.",
+                ],
+            },
+            SkillDef {
+                key: "linear_functions",
+                title: [
+                    "Linear functions",
+                    "Funciones lineales",
+                    "Funtzio linealak",
+                    "Funcions lineals",
+                    "Funcións lineais",
+                ],
+                description: [
+                    "Slope and intercept of a line from two points or a graph.",
+                    "Pendiente y ordenada en el origen de una recta a partir de dos puntos o de una gráfica.",
+                    "Zuzen baten malda eta jatorriko ordenatua, bi puntutatik edo grafiko batetik.",
+                    "Pendent i ordenada a l’origen d’una recta a partir de dos punts o d’una gràfica.",
+                    "Pendente e ordenada na orixe dunha recta a partir de dous puntos ou dunha gráfica.",
+                ],
+            },
+            SkillDef {
+                key: "function_values",
+                title: [
+                    "Function values",
+                    "Valores de una función",
+                    "Funtzio baten balioak",
+                    "Valors d’una funció",
+                    "Valores dunha función",
+                ],
+                description: [
+                    "Work out f(x) for a number, also f(g(x)).",
+                    "Calcula f(x) para un número, también f(g(x)).",
+                    "Kalkulatu f(x) zenbaki baterako, baita f(g(x)) ere.",
+                    "Calcula f(x) per a un nombre, també f(g(x)).",
+                    "Calcula f(x) para un número, tamén f(g(x)).",
+                ],
+            },
+            SkillDef {
+                key: "simultaneous_equations",
+                title: [
+                    "Simultaneous equations",
+                    "Sistemas de ecuaciones",
+                    "Ekuazio-sistemak",
+                    "Sistemes d’equacions",
+                    "Sistemas de ecuacións",
+                ],
+                description: [
+                    "Two equations, two unknowns: find x and y.",
+                    "Dos ecuaciones, dos incógnitas: halla x e y.",
+                    "Bi ekuazio, bi ezezagun: aurkitu x eta y.",
+                    "Dues equacions, dues incògnites: troba x i y.",
+                    "Dúas ecuacións, dúas incógnitas: acha x e y.",
+                ],
+            },
+        ],
+    },
+    WorldDef {
+        key: "trigonometry",
+        title: [
+            "Trigonometry",
+            "Trigonometría",
+            "Trigonometria",
+            "Trigonometria",
+            "Trigonometría",
+        ],
+        description: [
+            "Sine, cosine and tangent: sides and angles of triangles.",
+            "Seno, coseno y tangente: lados y ángulos de triángulos.",
+            "Sinua, kosinua eta tangentea: triangeluen aldeak eta angeluak.",
+            "Sinus, cosinus i tangent: costats i angles de triangles.",
+            "Seno, coseno e tanxente: lados e ángulos de triángulos.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "trig_ratios_right_triangle",
+                title: [
+                    "Trigonometric ratios",
+                    "Razones trigonométricas",
+                    "Arrazoi trigonometrikoak",
+                    "Raons trigonomètriques",
+                    "Razóns trigonométricas",
+                ],
+                description: [
+                    "sin, cos and tan as fractions of the sides of a right triangle.",
+                    "sin, cos y tan como fracciones de los lados de un triángulo rectángulo.",
+                    "sin, cos eta tan triangelu zuzen baten aldeen zatiki gisa.",
+                    "sin, cos i tan com a fraccions dels costats d’un triangle rectangle.",
+                    "sin, cos e tan como fraccións dos lados dun triángulo rectángulo.",
+                ],
+            },
+            SkillDef {
+                key: "find_side",
+                title: [
+                    "Find a side",
+                    "Hallar un lado",
+                    "Alde bat aurkitu",
+                    "Trobar un costat",
+                    "Achar un lado",
+                ],
+                description: [
+                    "Use an angle and a side to find another side (SOHCAHTOA).",
+                    "Usa un ángulo y un lado para hallar otro lado.",
+                    "Erabili angelu bat eta alde bat beste alde bat aurkitzeko.",
+                    "Fes servir un angle i un costat per trobar-ne un altre.",
+                    "Usa un ángulo e un lado para achar outro lado.",
+                ],
+            },
+            SkillDef {
+                key: "find_angle",
+                title: [
+                    "Find an angle",
+                    "Hallar un ángulo",
+                    "Angelu bat aurkitu",
+                    "Trobar un angle",
+                    "Achar un ángulo",
+                ],
+                description: [
+                    "Use two sides and sin⁻¹, cos⁻¹ or tan⁻¹ to find an angle.",
+                    "Usa dos lados y sin⁻¹, cos⁻¹ o tan⁻¹ para hallar un ángulo.",
+                    "Erabili bi alde eta sin⁻¹, cos⁻¹ edo tan⁻¹ angelu bat aurkitzeko.",
+                    "Fes servir dos costats i sin⁻¹, cos⁻¹ o tan⁻¹ per trobar un angle.",
+                    "Usa dous lados e sin⁻¹, cos⁻¹ ou tan⁻¹ para achar un ángulo.",
+                ],
+            },
+            SkillDef {
+                key: "special_angles",
+                title: [
+                    "Special angles",
+                    "Ángulos notables",
+                    "Angelu bereziak",
+                    "Angles notables",
+                    "Ángulos notables",
+                ],
+                description: [
+                    "Exact values of sin, cos and tan at 30°, 45° and 60°.",
+                    "Valores exactos de sin, cos y tan en 30°, 45° y 60°.",
+                    "sin, cos eta tan-en balio zehatzak 30°, 45° eta 60°-tan.",
+                    "Valors exactes de sin, cos i tan a 30°, 45° i 60°.",
+                    "Valores exactos de sin, cos e tan en 30°, 45° e 60°.",
+                ],
+            },
+            SkillDef {
+                key: "sine_cosine_rule",
+                title: [
+                    "Sine and cosine rules",
+                    "Teoremas del seno y del coseno",
+                    "Sinuaren eta kosinuaren teoremak",
+                    "Teoremes del sinus i del cosinus",
+                    "Teoremas do seno e do coseno",
+                ],
+                description: [
+                    "Sides and angles of triangles without a right angle.",
+                    "Lados y ángulos de triángulos sin ángulo recto.",
+                    "Angelu zuzenik gabeko triangeluen aldeak eta angeluak.",
+                    "Costats i angles de triangles sense angle recte.",
+                    "Lados e ángulos de triángulos sen ángulo recto.",
+                ],
+            },
+        ],
+    },
+    WorldDef {
+        key: "calculus",
+        title: [
+            "Calculus intro",
+            "Introducción al cálculo",
+            "Kalkuluaren sarrera",
+            "Introducció al càlcul",
+            "Introdución ao cálculo",
+        ],
+        description: [
+            "Limits, derivatives and integrals of polynomials.",
+            "Límites, derivadas e integrales de polinomios.",
+            "Polinomioen limiteak, deribatuak eta integralak.",
+            "Límits, derivades i integrals de polinomis.",
+            "Límites, derivadas e integrais de polinomios.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "limits_basic",
+                title: [
+                    "Limits",
+                    "Límites",
+                    "Limiteak",
+                    "Límits",
+                    "Límites",
+                ],
+                description: [
+                    "Limits of polynomials and of fractions that give 0/0.",
+                    "Límites de polinomios y de fracciones que dan 0/0.",
+                    "Polinomioen eta 0/0 ematen duten zatikien limiteak.",
+                    "Límits de polinomis i de fraccions que donen 0/0.",
+                    "Límites de polinomios e de fraccións que dan 0/0.",
+                ],
+            },
+            SkillDef {
+                key: "derivative_power_rule",
+                title: [
+                    "Power rule",
+                    "Regla de la potencia",
+                    "Berreturaren erregela",
+                    "Regla de la potència",
+                    "Regra da potencia",
+                ],
+                description: [
+                    "Differentiate polynomials and evaluate f′(a).",
+                    "Deriva polinomios y calcula f′(a).",
+                    "Deribatu polinomioak eta kalkulatu f′(a).",
+                    "Deriva polinomis i calcula f′(a).",
+                    "Deriva polinomios e calcula f′(a).",
+                ],
+            },
+            SkillDef {
+                key: "tangent_slope",
+                title: [
+                    "Tangent slope",
+                    "Pendiente de la tangente",
+                    "Ukitzailearen malda",
+                    "Pendent de la tangent",
+                    "Pendente da tanxente",
+                ],
+                description: [
+                    "The slope and the line of the tangent at a point of a curve.",
+                    "La pendiente y la recta tangente en un punto de una curva.",
+                    "Kurba baten puntu bateko zuzen ukitzailea eta haren malda.",
+                    "El pendent i la recta tangent en un punt d’una corba.",
+                    "A pendente e a recta tanxente nun punto dunha curva.",
+                ],
+            },
+            SkillDef {
+                key: "stationary_points",
+                title: [
+                    "Stationary points",
+                    "Puntos estacionarios",
+                    "Puntu geldikorrak",
+                    "Punts estacionaris",
+                    "Puntos estacionarios",
+                ],
+                description: [
+                    "Where f′(x) = 0: maximum and minimum points.",
+                    "Donde f′(x) = 0: puntos máximos y mínimos.",
+                    "f′(x) = 0 den tokian: puntu maximoak eta minimoak.",
+                    "On f′(x) = 0: punts màxims i mínims.",
+                    "Onde f′(x) = 0: puntos máximos e mínimos.",
+                ],
+            },
+            SkillDef {
+                key: "integral_basic",
+                title: [
+                    "Definite integrals",
+                    "Integrales definidas",
+                    "Integral mugatuak",
+                    "Integrals definides",
+                    "Integrais definidas",
+                ],
+                description: [
+                    "Integrate polynomials between two limits.",
+                    "Integra polinomios entre dos límites.",
+                    "Integratu polinomioak bi mugaren artean.",
+                    "Integra polinomis entre dos límits.",
+                    "Integra polinomios entre dous límites.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -988,7 +1300,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 8 + 2 * 43);
+        assert_eq!(n, 2 * 11 + 2 * 58);
     }
 
     #[test]
@@ -1039,7 +1351,10 @@ mod tests {
                 "percent_ratio",
                 "integers_powers",
                 "algebra_1",
-                "geometry"
+                "geometry",
+                "algebra_2",
+                "trigonometry",
+                "calculus"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -1197,5 +1512,93 @@ mod tests {
             );
         }
         assert!(!unlocked_skills(&worlds, &stars, &none).contains(&worlds[5].skill_ids[1]));
+    }
+
+    #[test]
+    fn worlds_9_to_11_have_the_planned_skills() {
+        let keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
+        assert_eq!(
+            [WORLDS[8].key, WORLDS[9].key, WORLDS[10].key],
+            ["algebra_2", "trigonometry", "calculus"]
+        );
+        assert_eq!(
+            keys(8),
+            [
+                "expand_factorise",
+                "quadratic_equations",
+                "linear_functions",
+                "function_values",
+                "simultaneous_equations"
+            ]
+        );
+        assert_eq!(
+            keys(9),
+            [
+                "trig_ratios_right_triangle",
+                "find_side",
+                "find_angle",
+                "special_angles",
+                "sine_cosine_rule"
+            ]
+        );
+        assert_eq!(
+            keys(10),
+            [
+                "limits_basic",
+                "derivative_power_rule",
+                "tangent_slope",
+                "stationary_points",
+                "integral_basic"
+            ]
+        );
+    }
+
+    /// Worlds 8 → 9 → 10 → 11 open with the 2-star rule.
+    #[test]
+    fn unlock_chain_reaches_worlds_9_to_11() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(8) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
+        for wi in 8..11 {
+            let first = worlds[wi].skill_ids[0];
+            let last_prev = *worlds[wi - 1].skill_ids.last().unwrap();
+            stars.insert(last_prev, 1);
+            assert!(
+                !unlocked_skills(&worlds, &stars, &none).contains(&first),
+                "world {}",
+                wi + 1
+            );
+            stars.insert(last_prev, 2);
+            let u = unlocked_skills(&worlds, &stars, &none);
+            assert!(
+                u.contains(&first) && !u.contains(&worlds[wi].skill_ids[1]),
+                "world {}",
+                wi + 1
+            );
+            for id in &worlds[wi].skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
     }
 }

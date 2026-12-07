@@ -675,6 +675,7 @@ fn area_figure() -> Figure {
             ("h", "6 cm".into()),
             ("CA", "10 cm".into()),
         ]),
+        angles: Default::default(),
     }
 }
 
@@ -706,6 +707,7 @@ fn pythagoras_figure() -> Figure {
             ("CA", "6 cm".into()),
             ("BC", "x".into()),
         ]),
+        angles: Default::default(),
     }
 }
 

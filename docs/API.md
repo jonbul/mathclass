@@ -113,8 +113,14 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `fractions_decimals`, `percent_ratio`, `integers_powers`, `algebra_1` (skills
 `evaluate_expressions`, `simplify_like_terms`, `one_step_equations`, `two_step_equations`,
 `equations_negatives_fractions`), `geometry` (skills `perimeter`, `area_rect_triangle`,
-`area_circle_circumference`, `angles`, `pythagoras`, `volume_cuboid`). World 7 opens when every
-skill of world 6 has ≥2 stars, world 8 when every skill of world 7 has.
+`area_circle_circumference`, `angles`, `pythagoras`, `volume_cuboid`), and since cycle 13
+`algebra_2` (world 9, "Algebra II & functions": skills `expand_factorise`, `quadratic_equations`,
+`linear_functions`, `function_values`, `simultaneous_equations`), `trigonometry` (world 10:
+`trig_ratios_right_triangle`, `find_side`, `find_angle`, `special_angles`, `sine_cosine_rule`),
+`calculus` (world 11, "Calculus intro": `limits_basic`, `derivative_power_rule`,
+`tangent_slope`, `stationary_points`, `integral_basic`). World 7 opens when every skill of
+world 6 has ≥2 stars, world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 (same
+2-star rule; every world from 2 on also has a skip exam).
 
 ## World exams (since cycle 11)
 A skip exam lets a player unlock a whole world without practising the worlds before it. It needs a
@@ -252,6 +258,12 @@ Every skill has a hand-written lesson (all five languages).
   example's drawing (see "Figures" below), `null` for skills without figures (worlds 1–7). Step
   expressions of world 7–8 lessons may use the algebra/geometry notation (`2x + 3 − 3 = 11 − 3`,
   `x = 4`, `P = 2 × (8 + 5) = 26`, `A = 3.14 × 4^2 = 50.24 ≈ 50.2`, `x = 180 − 130 = 50`).
+  Worlds 9–11 (since cycle 13) use the notation of "Worlds 9–11 notation" below in examples and
+  step expressions (`(x + 2)(x + 3) = x^2 + 5x + 6`, `f(3) = 2 × 3 + 1 = 7`,
+  `sin θ = 3/5`, `x = 10 × sin 35° ≈ 5.7`, `f′(x) = 6x − 4`, `∫_0^2 (3x^2) dx = 2^3 − 0^3 = 8`).
+  Figures in lessons (since cycle 13): world 10 examples (except `special_angles`: none) carry a `triangle` (with `angles`),
+  `linear_functions` and `tangent_slope` examples a `graph`; the other world 9 and 11 lessons have
+  `null`.
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 
 ## Practice sessions
@@ -272,8 +284,21 @@ Every skill has a hand-written lesson (all five languages).
   negative: world 6, and world 7 skills `evaluate_expressions`, `simplify_like_terms`,
   `equations_negatives_fractions`. Decimal answers: world 8 `area_circle_circumference` and
   `pythagoras` (rounded cases), sent with `input: "decimal"`.
+  Worlds 9–11 (since cycle 13) never need letters either. **Every typed answer in worlds 9–11 may
+  be negative** (offer `-` for `integer`, `fraction` and `decimal`), except the world 10 rounded
+  answers (`find_side`, `find_angle`, `sine_cosine_rule`: lengths and angles, always positive,
+  but accepting `-` is harmless). Per skill: `expand_factorise`, `function_values`,
+  `simultaneous_equations`, `derivative_power_rule`, `tangent_slope`, `stationary_points` →
+  `integer`; `quadratic_equations`, `linear_functions`, `trig_ratios_right_triangle`,
+  `limits_basic`, `integral_basic` → `fraction` (digits, `/`, `-`; whole numbers and decimals
+  are accepted too, compared by value); `find_side`, `find_angle`, `sine_cosine_rule` → `decimal`
+  (digits, `.`/`,`, `-`); `special_angles` → `choice` or `integer` (a typed angle in degrees).
+  Any skill may also send `choice` questions.
   `figure` (since cycle 10; always present): a drawing to show with the question (see "Figures"
-  below), `null` for questions without one (all of worlds 1–7; every world 8 question has one).
+  below), `null` for questions without one (all of worlds 1–7; every world 8 question has one;
+  since cycle 13: every world 10 question except `special_angles` has a `triangle`; some
+  `linear_functions` questions and every `tangent_slope` question have a `graph`; all other
+  world 9 and 11 questions have `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -295,6 +320,70 @@ Every skill has a hand-written lesson (all five languages).
   Choices of "in terms of π" questions look like `16π`, `8π` (compared as text); a coefficient of
   1 is not written (`π`, never `1π`; since cycle 11). Units: `cm`,
   `m`, `cm²`, `m²`, `cm³`, `m³`; angles in degrees `130°`; `π`; `≈` (approximately).
+  **Worlds 9–11 notation** (since cycle 13). Everything of world 7 still applies (`2x`, `x^2`,
+  `3(x + 2)`, U+2212 minus, ` → ` separates what is given from what is asked, `?` = the number
+  to type). New: `(x + 3)(x − 5)` (brackets side by side multiply), `(x + 4)^2`, `x^3`, the
+  letters `y` (second unknown), `m` (slope), `b` (y-intercept), function names `f`, `g` with
+  `f(x) = …` definitions and calls `f(4)`, `f(g(2))`, the derivative prime **U+2032** `f′(x)`,
+  `f′(2)` (never an ASCII apostrophe), `θ` (an angle), `sin`, `cos`, `tan` followed by a space
+  and the angle (`sin θ`, `cos 60°`, `tan x`), `√3/2` (= (√3)/2, the root covers only the
+  number right after it), `lim x→3`, `∫_a^b (…) dx`, sets `{−5, 3}`. Shapes, skill by skill:
+  - `expand_factorise`: an identity with one `?`; the answer is the whole number that makes it
+    true, **including its sign**: `(x + 3)(x + 4) = x^2 + ?x + 12` (`7`), `(x + 3)(x − 5) = x^2 −
+    2x + ?` (`-15`), `(x + 3)(x − 5) = x^2 + ?x − 15` (`-2`), `(2x + 1)(x − 3) = 2x^2 + ?x − 3`
+    (`-5`), `(x + 4)^2 = x^2 + ?x + 16` (`8`), `x^2 + 7x + 12 = (x + 3)(x + ?)` (`4`), `x^2 − x −
+    12 = (x + 3)(x + ?)` (`-4`), `x^2 − 49 = (x + 7)(x − ?)` (`7`), `6x + 15 = ?(2x + 5)` (the
+    common factor, `3`). Choice questions show the quadratic alone (`x^2 + 5x + 6`) and the
+    choices are factorised forms (`(x + 2)(x + 3)`, `(x − 2)(x − 3)`, `(x + 1)(x + 6)`, …,
+    compared as text).
+  - `quadratic_equations`: the equation, no `?` (`x^2 − 5x + 6 = 0`, `x^2 = 49`, `(x − 3)(x + 5)
+    = 0`, `x^2 + 6x = 16`, `2x^2 − 3x − 2 = 0`). Every equation has two different rational
+    solutions; the prompt says which one to type: the **larger** or the **smaller** solution
+    (integers, or a fraction such as `-1/2` in the hardest questions). Choice questions ask for
+    both: choices are sets `{2, 3}`, `{−3, 5}`, `{−1/2, 2}` (smaller first, compared as text).
+  - `linear_functions`: the line is `y = mx + b`; asked `m = ?` (slope) or `b = ?` (y-intercept).
+    From two points: `(1, 3), (3, 7) → m = ?`, `(−2, 5), (2, −3) → b = ?`. From a graph: the
+    expression is just `m = ?` or `b = ?` and the `graph` figure shows the line with two marked
+    points (their coordinates are in the point labels). Slopes may be fractions (`2/3`, `-1/2`)
+    and negative; intercepts are whole numbers (may be negative).
+  - `function_values`: definitions, then the call: `f(x) = 3x − 2 → f(4) = ?`,
+    `f(x) = x^2 − 3x → f(−2) = ?`, composition `f(x) = 2x + 1, g(x) = x^2 − 3 → f(g(2)) = ?`
+    (definitions separated by `, `). Whole-number answers, may be negative.
+  - `simultaneous_equations`: two equations in `x` and `y` separated by `, `, then the unknown
+    asked: `x + y = 10, x − y = 4 → x = ?` or `… → y = ?`. Whole-number solutions, may be
+    negative.
+  - `trig_ratios_right_triangle`: `sin θ = ?`, `cos θ = ?`, `tan θ = ?`; the right triangle and
+    its side lengths are in the figure, `θ` marks the angle (`angles` label). Answer a fraction
+    (`3/5`; equivalent values like `6/10` or `0.6` are accepted).
+  - `find_side`: `x = ?`; the figure is a right triangle with one acute angle given (`35°`), one
+    side given and the side `x` to find. The prompt says "round to 1 decimal place".
+  - `find_angle`: `x = ?`; the right triangle has two sides given and the angle labelled `x` (in
+    degrees, rounded to 1 decimal place).
+  - `special_angles`: exact values at 30°, 45°, 60° (and 0°/90° for sin and cos in the hardest
+    questions): `sin 60° = ?` with choices `√3/2`, `1/2`, `√2/2`, `√3` (compared as text; values
+    used: `0`, `1/2`, `√2/2`, `√3/2`, `1`, `√3/3`, `√3`); or the other way round, typed in
+    degrees (`input: "integer"`): `cos x = 1/2 → x = ?` (`60`; x is always an angle between 0°
+    and 90°).
+  - `sine_cosine_rule`: `x = ?`; the figure is a triangle without a right angle; sides and angles
+    are labelled (`angles`), the unknown side or angle is labelled `x`; rounded to 1 decimal place
+    (lengths in cm, angles in degrees).
+  - `limits_basic`: `lim x→3 (x^2 − 9)/(x − 3) = ?` (a removable 0/0: factorise and cancel; `6`),
+    `lim x→2 (x^2 + 3x − 1) = ?` (plain substitution), `lim x→−1 (x^2 − 1)/(x^2 + x) = ?`. The
+    numerator and the denominator are always in brackets; answers are integers or fractions.
+  - `derivative_power_rule`: `f(x) = 4x^3 → f′(x) = ?x^2` (the coefficient, `12`),
+    `f(x) = 4x^3 → f′(x) = 12x^?` (the exponent, `2`), `f(x) = x^3 − 2x^2 + 5 → f′(2) = ?` (the
+    derivative's value, `4`).
+  - `tangent_slope`: `f(x) = x^2 − 4x + 3, x = 3 → m = ?` (the slope of the tangent at x = 3)
+    or `… → b = ?` (the y-intercept of that tangent line y = mx + b); the `graph` figure shows the
+    curve, the point and the tangent. Whole-number answers.
+  - `stationary_points`: `f(x) = x^2 − 6x + 5 → x = ?`; the prompt says whether the **minimum**
+    or the **maximum** is asked (the x-coordinate of that stationary point; cubics such as
+    `f(x) = 2x^3 − 9x^2 + 12x` have one of each). Whole-number answers.
+  - `integral_basic`: `∫_0^2 (3x^2 + 1) dx = ?` — `∫_a^b` = definite integral from the lower
+    limit `a` (after `_`) to the upper limit `b` (after `^`), both whole numbers (U+2212 for
+    negatives: `∫_−1^2`); the integrand is always in brackets, followed by ` dx`. Answers are
+    integers or fractions (`26/3`).
+  Units in world 10: lengths `cm` (in labels), angles `°`.
 - `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
   `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "diagnosis": Diagnosis | null,
    "answered": 3, "correct_count": 2}`
@@ -393,12 +482,43 @@ Every skill has a hand-written lesson (all five languages).
   | `forgot_square_root` | (since cycle 10) Pythagoras: a² + b² (or c² − a²) given without the square root |
   | `added_squares_for_leg` | (since cycle 10) Pythagoras: a shorter side found with c² + a² instead of c² − a² |
   | `forgot_dimension` | (since cycle 10) volume: only two of the three dimensions multiplied |
+  | `sum_product_confused` | (since cycle 13) expanding (x + a)(x + b): the product a·b used for the x-coefficient (or the sum a + b for the number term) |
+  | `forgot_middle_term` | (since cycle 13) (x + a)^2 expanded as x^2 + a^2: the middle term 2ax forgotten |
+  | `forgot_negative_root` | (since cycle 13) x^2 = k: only the positive square root taken (there are two solutions, ±√k) |
+  | `root_sign_flipped` | (since cycle 13) (x − a)(x + b) = 0 solved as x = −a / x = b: the solutions read with the wrong sign from the factors |
+  | `rise_run_swapped` | (since cycle 13) slope computed as change in x ÷ change in y (run over rise) |
+  | `slope_intercept_confused` | (since cycle 13) gave the slope m when the intercept b was asked, or the other way round |
+  | `intercept_sign_error` | (since cycle 13) b = y + m·x instead of b = y − m·x (line through a point; tangent line) |
+  | `composition_order` | (since cycle 13) f(g(a)) worked as g(f(a)) (inner and outer function swapped) |
+  | `solved_for_other_variable` | (since cycle 13) simultaneous equations: gave y when x was asked, or the other way round |
+  | `sin_cos_swapped` | (since cycle 13) sine and cosine mixed up (adjacent/hypotenuse for sin, the other acute angle 90° − θ, the cos value of a special angle, …) |
+  | `wrong_trig_ratio` | (since cycle 13) a wrong ratio used (e.g. tan as opposite/hypotenuse, sin with tan's sides) |
+  | `degrees_radians_confused` | (since cycle 13) the calculator was in radians (or the angle given in radians) instead of degrees |
+  | `multiply_divide_swapped` | (since cycle 13) SOHCAHTOA rearranged wrongly: side × ratio instead of side ÷ ratio, or the other way round |
+  | `cosine_rule_sign` | (since cycle 13) cosine rule with + 2bc·cos A instead of − 2bc·cos A |
+  | `sine_rule_inverted` | (since cycle 13) sine rule ratio turned upside down (a = b·sin B ÷ sin A) |
+  | `zero_over_zero` | (since cycle 13) limit: substituting gives 0/0, which was taken as 0 — factorise and cancel first |
+  | `exponent_not_reduced` | (since cycle 13) power rule: the exponent was not lowered by 1 (x^n → n·x^n) |
+  | `forgot_power_factor` | (since cycle 13) power rule: the old exponent was not multiplied in front (x^n → x^(n−1); 2ax + b = 0 solved as x = −b/a) |
+  | `constant_not_dropped` | (since cycle 13) the derivative of a constant term was kept instead of 0 |
+  | `function_not_derivative` | (since cycle 13) gave the value of f(a) instead of the derivative/slope f′(a) |
+  | `max_min_swapped` | (since cycle 13) gave the x of the maximum when the minimum was asked, or the other way round |
+  | `forgot_lower_limit` | (since cycle 13) definite integral: F(b) given without subtracting F(a) |
+  | `limits_swapped` | (since cycle 13) definite integral: F(a) − F(b) instead of F(b) − F(a) |
+  | `antiderivative_not_divided` | (since cycle 13) integrating x^n as x^(n+1) without dividing by n + 1 |
+  | `differentiated_instead` | (since cycle 13) the integrand was differentiated instead of integrated |
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
   (a negative x used as positive), `wrong_sign` (the solution with the wrong sign),
   `fraction_inverted` (4x = 6 → x = 4/6), `multiplied_base_exponent` (x^2 → 2x; a cube's
   side × 3 instead of side³), `off_by_ten` (an arithmetic slip of 10, e.g. 180 − 130 = 60).
+  Existing codes also used in worlds 9–11 (since cycle 13): `wrong_sign` (a solution, slope or
+  value with the wrong sign), `biggest_smallest_swapped` (the smaller solution of a quadratic
+  given when the larger was asked, or vice versa), `squared_negative` (f(−2) with x^2 taken as
+  −4), `ignored_sign` (f(−3) worked out as f(3)), `fraction_inverted` (a trigonometric
+  ratio upside down, `tan 30° = √3` for `√3/3`), `forgot_square_root` (cosine rule: a² given
+  instead of a).
 - **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
   `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
   width); the text to write on the drawing is in `labels`, already formatted and
@@ -419,6 +539,15 @@ Every skill has a hand-written lesson (all five languages).
     `right_angle`: `"A"`, `"B"`, `"C"` or `null` = vertex that gets a small right-angle square.
     `height: true` → dashed line from C straight down to AB (foot at (C.x, 0), always on AB),
     with a right-angle square at the foot and label `h` next to it.
+    `angles` (since cycle 13, optional, absent = none): angle labels by vertex,
+    `{"A": "35°", "C": "x"}` or `{"A": "θ"}` (keys `A`, `B`, `C`; values already formatted) → draw
+    a small arc inside the triangle at that vertex and write the text next to it. A vertex in
+    `right_angle` never has an `angles` entry. World 10 example (right angle at B, θ at A,
+    opposite side BC, adjacent AB, hypotenuse CA):
+    `{"type":"triangle","points":[[0,0],[4,0],[4,3]],"right_angle":"B","height":false,
+    "labels":{"AB":"4 cm","BC":"3 cm","CA":"5 cm"},"angles":{"A":"θ"}}`. Non-right triangles
+    (`sine_cosine_rule`) have `right_angle: null` and no 90° angle; their base angles at A and B are always below
+    90° (0 < C.x < B.x), an obtuse angle is always at C.
   - `circle` — `{"type":"circle","r":4,"highlight":"area","labels":{"r":"4 cm"}}`: circle of
     radius `r` with a dot at the centre. Exactly one of the label keys: `r` → draw a radius
     (centre to the right edge) labelled with it; `d` → draw a diameter (left edge to right edge,
@@ -450,6 +579,22 @@ Every skill has a hand-written lesson (all five languages).
     (0,h). Edge label keys in that order: `bottom` (length w), `right` (h − cut_h), `step_h`
     (cut_w, the inner horizontal edge), `step_v` (cut_h, the inner vertical edge), `top`
     (w − cut_w), `left` (h).
+  - `graph` (since cycle 13) — a coordinate grid with a curve:
+    `{"type":"graph","x_range":[-2,6],"y_range":[-2,8],"x_step":1,"y_step":2,
+    "poly":[3,-4,1],"points":[{"x":3,"y":0,"label":"(3, 0)"}],"tangent_at":3}`.
+    `x_range` = `[x_min, x_max]`, `y_range` = `[y_min, y_max]` (whole numbers; the visible window,
+    0 is always inside or on the edge of both, so both axes are visible). `x_step`/`y_step`: tick
+    (and grid line) spacing; write the tick numbers on the axes (U+2212 for negatives, `0` once at
+    the origin is enough). `poly` (optional, absent = no curve): the coefficients of
+    y = poly[0] + poly[1]·x + poly[2]·x² + poly[3]·x³ (ascending powers, 2–4 numbers, may be
+    fractional such as 0.6666666666666666): a line when it has 2 entries, a parabola with 3, a
+    cubic with 4; draw it across the window, clipped to `y_range`. `points`: dots on the grid
+    (exact coordinates, may lie on the curve), each with an optional `label` (already formatted,
+    e.g. `"(1, 3)"`; absent = dot only), written next to the dot. `tangent_at` (optional, absent
+    = no tangent): draw the tangent line to `poly` at x = `tangent_at` (through (a, poly(a)) with
+    slope poly′(a), computed by the client from `poly`), clipped to the window, in a second style
+    (e.g. dashed). The y axis points **up**. Draw to scale in both directions only if it fits;
+    otherwise x and y may use different scales.
 
 - **Rounding and tolerance** (since cycle 10). Every answer is exact unless stated here:
   - World 7: exact. Fractions are compared by value and lowest terms are **not** required
@@ -466,6 +611,16 @@ Every skill has a hand-written lesson (all five languages).
     7.211… → `"7.2"`), tolerance 0.05 (anything that rounds to 7.2 is right: 7.2, 7.21; 7.3 is
     wrong).
   - All other world 8 answers are whole numbers, exact.
+  - Worlds 9 and 11: exact (fractions compared by value, lowest terms **not** required;
+    `correct_answer` is in lowest terms: `-1/2`, `26/3`, `2/3`).
+  - World 10 `trig_ratios_right_triangle`: exact fractions by value (`6/10` = `3/5` = `0.6`).
+    `special_angles`: choices (text) or whole degrees, exact.
+  - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says
+    "round to 1 decimal place". `correct_answer` = the exact value (lengths in cm, angles in
+    degrees, the calculator in degree mode) rounded to 1 decimal place, whole results without
+    `.0` (`"5.7"`, `"35.5"`, `"30"`). **Tolerance 0.1**: any number within 0.1 of
+    `correct_answer` is right (5.6, 5.7, 5.74, 5.8 for 5.7), so pupils who rounded sin/cos/tan
+    to 2–3 decimals on the way are not punished; 5.9 is wrong.
 
 - `POST /api/sessions/{session_id}/finish` →
 ```json
@@ -534,8 +689,8 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `sessions_10`, `sessions_50`, `sessions_200` | `sessions` | `sessions` | N sessions played [sessions played] |
 | `streak_3`, `streak_7`, `streak_30` | `flame` | `streak` | a streak of N days (best ever) [current streak] |
 | `stars_10`, `stars_50`, `stars_100` | `star` | `stars` | N stars in total (sum of best stars per skill) [stars total] |
-| `world_complete_1` … `world_complete_8` | `globe` | `worlds` | ≥2 stars on every skill of world N (curriculum order; since cycle 6, was ≥1) [skills with ≥2 stars in that world] |
-| `mastery_world_1` … `mastery_world_8` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
+| `world_complete_1` … `world_complete_11` | `globe` | `worlds` | ≥2 stars on every skill of world N (curriculum order; since cycle 6, was ≥1) [skills with ≥2 stars in that world] |
+| `mastery_world_1` … `mastery_world_11` | `crown` | `mastery` | 3 stars on every skill of world N [skills with 3 stars in that world] |
 | `level_5`, `level_10`, `level_20` | `level` | `level` | reach level N [current level] |
 | `exam_passed` | `shortcut` | `exams` | (since cycle 11) pass any world's skip exam with 12/12 — title "Shortcut!" [exams passed, target 1] |
 | `first_duel` | `duel` | `duels` | (since cycle 12) play your first duel to the end (a `finished` duel in which you played) — title "Challenger" [duels played, target 1] |
