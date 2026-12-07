@@ -101,6 +101,8 @@ pub async fn start(
     let session_id = Uuid::new_v4();
     let total = questions.len() as i32;
     let mut tx = st.pool.begin().await?;
+    // Re-check the caller under a lock: an account deleted meanwhile is 401 (cycle 16).
+    lock_caller(&mut tx, user.id).await?;
     sqlx::query(
         "INSERT INTO practice_sessions (id, user_id, skill_id, total) VALUES ($1, $2, $3, $4)",
     )

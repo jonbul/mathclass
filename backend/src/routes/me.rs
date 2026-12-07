@@ -143,13 +143,16 @@ pub async fn update_me(
     let locale = req.locale.as_deref().map(patch_locale).transpose()?;
     let theme = req.theme.as_deref().map(patch_theme).transpose()?;
     if locale.is_some() || req.show_on_leaderboard.is_some() || theme.is_some() {
-        user = sqlx::query_as::<_, User>(&format!("{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"))
-            .bind(locale)
-            .bind(req.show_on_leaderboard)
-            .bind(theme)
-            .bind(user.id)
-            .fetch_one(&st.pool)
-            .await?;
+        // The row gone (account deleted while this request ran) → 401, not 500.
+        user = a::caller_row(
+            sqlx::query_as::<_, User>(&format!("{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"))
+                .bind(locale)
+                .bind(req.show_on_leaderboard)
+                .bind(theme)
+                .bind(user.id)
+                .fetch_one(&st.pool)
+                .await,
+        )?;
     }
     Ok(Json(UserEnvelope::load(&st.pool, &user).await?))
 }

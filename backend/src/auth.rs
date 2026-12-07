@@ -346,6 +346,27 @@ mod tests {
         assert_eq!(caller_row(Ok(7)).unwrap(), 7);
     }
 
+    /// Cycle 16: writes that return the caller's own updated `users` row (PATCH /me,
+    /// change-password) map a missing row (account deleted meanwhile) to 401.
+    #[test]
+    fn user_row_updates_map_a_missing_row_to_401() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/src/routes/");
+        for (file, marker) in [
+            ("me.rs", "{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"),
+            ("auth.rs", "UPDATE users SET password_hash"),
+        ] {
+            let src = std::fs::read_to_string(format!("{root}{file}")).unwrap();
+            let at = src.find(marker).unwrap_or_else(|| panic!("{file}"));
+            let before = &src[at.saturating_sub(200)..at];
+            assert!(
+                before.contains("caller_row("),
+                "{file}: not wrapped in caller_row"
+            );
+        }
+        let e = caller_row::<i64>(Err(sqlx::Error::RowNotFound)).unwrap_err();
+        assert_eq!(e.status().as_u16(), 401);
+    }
+
     /// Cycle 16: every lock/read of the caller's own `users` row goes through
     /// `lock_caller`/`caller_row` (a bare `fetch_one` turns a deleted row into a 500, a bare
     /// `execute` lock silently locks nothing). No file but this one may spell the lock.

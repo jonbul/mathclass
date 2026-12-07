@@ -188,8 +188,49 @@ impl AppError {
     }
 }
 
+/// Every foreign key that references `users` (Postgres default names `<table>_<column>_fkey`;
+/// a test parses the migrations and fails if one is missing or extra).
+pub const USER_FK_CONSTRAINTS: &[&str] = &[
+    "auth_sessions_user_id_fkey",
+    "daily_challenges_user_id_fkey",
+    "duel_answers_user_id_fkey",
+    "duel_plays_user_id_fkey",
+    "duel_reactions_user_id_fkey",
+    "duels_challenged_id_fkey",
+    "duels_challenger_id_fkey",
+    "friend_requests_from_user_id_fkey",
+    "friend_requests_to_user_id_fkey",
+    "friendships_user_a_fkey",
+    "friendships_user_b_fkey",
+    "lesson_views_user_id_fkey",
+    "mistake_fixes_user_id_fkey",
+    "practice_sessions_user_id_fkey",
+    "skill_progress_user_id_fkey",
+    "suggestions_reviewed_by_fkey",
+    "suggestions_user_id_fkey",
+    "user_badges_user_id_fkey",
+    "world_exams_user_id_fkey",
+    "world_unlocks_user_id_fkey",
+    "xp_events_user_id_fkey",
+];
+
+/// SQLSTATE `foreign_key_violation`.
+const FK_VIOLATION: &str = "23503";
+
+/// A write that references a user row that no longer exists: the account was deleted while
+/// the request ran (after its session check). That is 401 `unauthorized`, not a server error
+/// (cycle 16). Other foreign-key violations stay internal errors.
+pub fn is_deleted_user_fk(code: Option<&str>, constraint: Option<&str>) -> bool {
+    code == Some(FK_VIOLATION) && constraint.is_some_and(|c| USER_FK_CONSTRAINTS.contains(&c))
+}
+
 impl From<sqlx::Error> for AppError {
     fn from(e: sqlx::Error) -> Self {
+        if let Some(db) = e.as_database_error() {
+            if is_deleted_user_fk(db.code().as_deref(), db.constraint()) {
+                return Self::Unauthorized;
+            }
+        }
         Self::Internal(e.into())
     }
 }
@@ -358,6 +399,42 @@ pub async fn not_found_fallback() -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Cycle 16: a write racing an account deletion (FK to the deleted user) is 401; any
+    /// other foreign-key violation (or other DB error) stays 500.
+    #[test]
+    fn fk_violation_on_a_users_fk_is_unauthorized() {
+        for c in [
+            "practice_sessions_user_id_fkey",
+            "lesson_views_user_id_fkey",
+            "friend_requests_from_user_id_fkey",
+            "duels_challenger_id_fkey",
+        ] {
+            assert!(is_deleted_user_fk(Some("23503"), Some(c)), "{c}");
+        }
+        assert!(!is_deleted_user_fk(
+            Some("23503"),
+            Some("session_questions_session_id_fkey")
+        ));
+        assert!(!is_deleted_user_fk(
+            Some("23503"),
+            Some("practice_sessions_skill_id_fkey")
+        ));
+        assert!(!is_deleted_user_fk(Some("23503"), None));
+        assert!(!is_deleted_user_fk(
+            Some("23505"),
+            Some("practice_sessions_user_id_fkey")
+        ));
+        assert!(!is_deleted_user_fk(
+            None,
+            Some("practice_sessions_user_id_fkey")
+        ));
+        // Non-database errors are untouched.
+        let e: AppError = sqlx::Error::PoolTimedOut.into();
+        assert_eq!(e.status().as_u16(), 500);
+        let e: AppError = sqlx::Error::RowNotFound.into();
+        assert_eq!(e.status().as_u16(), 500);
+    }
     use axum::body::to_bytes;
 
     async fn body_json(res: Response) -> serde_json::Value {
