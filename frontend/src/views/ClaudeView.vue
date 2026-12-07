@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import {
   AGENT_NAMES,
   APPLIED_VERSION_MAX,
@@ -79,6 +79,7 @@ async function loadSuggestions() {
 
 function openReview(id: number, status: 'accepted' | 'rejected') {
   applying.value = null
+  applyError.value = null
   reviewError.value = null
   review.value = { id, status, reason: '', tried: false }
   nextTick(() => document.getElementById(`sg-reason-${id}`)?.focus())
@@ -164,6 +165,12 @@ async function sendApplied() {
     loadSuggestions()
   } catch (e) {
     applyError.value = e
+    if (e instanceof ApiError && e.code === 'suggestion_wrong_state') {
+      // the row changed under us: refresh the list and counts, close the form if it is no longer accepted
+      await loadSuggestions()
+      const row = suggestions.value?.find((s) => s.id === a.id)
+      if (!row || row.status !== 'accepted') applying.value = null
+    }
   } finally {
     applyBusy.value = false
   }
@@ -385,6 +392,7 @@ async function doControl() {
       <section aria-labelledby="sg-h" class="block sugg">
         <h2 id="sg-h">{{ t('claude.sugg.title') }}</h2>
         <ErrorAlert :error="suggError" retry @retry="loadSuggestions" />
+        <ErrorAlert v-if="!applying" :error="applyError" data-testid="apply-stale" />
         <div class="sugg-filters" role="group" :aria-label="t('claude.sugg.filter')">
           <button
             v-for="f in SUGG_FILTERS"

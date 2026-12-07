@@ -349,6 +349,42 @@ describe('status-change notice on /learn (shown once)', () => {
     r3.wrapper.unmount()
   })
 
+  it('does not auto-scroll away from a shown notice, but still scrolls when there is none', async () => {
+    vi.useFakeTimers()
+    try {
+      const world = (n: number) => ({
+        id: n, key: `w${n}`, title: { en: 'W' }, description: { en: '' }, unlocked: true,
+        skills: [{ id: n, title: { en: 'S' }, unlocked: true, stars: 0, best_time_ms: null }],
+      })
+      const curriculum = { worlds: [world(1), world(2)] }
+      const scrolls: unknown[] = []
+      Element.prototype.scrollIntoView = function () {
+        scrolls.push(1)
+      }
+      // unseen resolves late (after the 1st microtask rounds) -> must still be waited for
+      const withNotice = await mountAt('/learn', [
+        { path: '/curriculum', body: curriculum },
+        { path: '/suggestions/unseen', body: [sugg(2, 'applied')] },
+      ])
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(withNotice.wrapper.find('[data-testid="suggestion-notice"]').exists()).toBe(true)
+      expect(scrolls).toHaveLength(0)
+      withNotice.wrapper.unmount()
+      const none = await mountAt('/learn', [
+        { path: '/curriculum', body: curriculum },
+        { path: '/suggestions/unseen', body: [] },
+      ])
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(none.wrapper.find('[data-testid="suggestion-notice"]').exists()).toBe(false)
+      expect(scrolls.length).toBeGreaterThan(0)
+      none.wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('older API (404 on /suggestions/unseen) or nothing unseen → no notice, no seen call', async () => {
     for (const routes of [
       [{ path: '/curriculum', body: { worlds: [] } }],
@@ -466,6 +502,21 @@ describe('ClaudeView: Mark as applied', () => {
     await wrapper.find('.sg-applied-form').trigger('submit')
     await flushPromises()
     expect(wrapper.find('.sg-applied-form').text()).toContain('This suggestion has already changed')
+    wrapper.unmount()
+  })
+
+  it('409 also refreshes the list and counts, and closes the form when the row is no longer accepted', async () => {
+    const { wrapper, calls } = await mountAt('/claude', routes({}, 409), { is_admin: true })
+    await wrapper.find('.sugg-filter[data-filter="accepted"]').trigger('click')
+    await item(wrapper, 3).find('.sg-applied').trigger('click')
+    const before = calls.filter((c) => c.path.startsWith('/admin/suggestions?')).length
+    // meanwhile someone else applied it
+    list[1] = admin(3, 'applied', { applied_at: '2026-12-07T20:00:00Z', applied_version: 'zz' })
+    await wrapper.find('.sg-applied-form').trigger('submit')
+    await flushPromises()
+    expect(calls.filter((c) => c.path.startsWith('/admin/suggestions?')).length).toBe(before + 1)
+    expect(wrapper.find('.sg-applied-form').exists()).toBe(false)
+    expect(wrapper.text()).toContain('This suggestion has already changed')
     wrapper.unmount()
   })
 

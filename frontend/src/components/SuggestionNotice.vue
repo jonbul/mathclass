@@ -12,7 +12,7 @@ import { dismissedNotices as dismissed, noticeKey, suggestionNotice } from '@/ut
  * the endpoint, or any load error, simply shows nothing.
  */
 const { t } = useI18n()
-
+const emit = defineEmits<{ (e: 'settled', shown: boolean): void }>()
 
 const unseen = ref<Suggestion[]>([])
 const notice = computed(() => suggestionNotice(unseen.value.filter((s) => !dismissed.has(noticeKey(s)))))
@@ -23,9 +23,14 @@ async function load() {
   ctrl = new AbortController()
   try {
     unseen.value = await api.unseenSuggestions({ signal: ctrl.signal })
-  } catch {
+  } catch (e) {
+    if (e_isAbort(e)) return
     unseen.value = []
   }
+  emit('settled', notice.value != null)
+}
+function e_isAbort(e: unknown) {
+  return e instanceof DOMException && e.name === 'AbortError'
 }
 onMounted(load)
 onBeforeUnmount(() => ctrl?.abort())
