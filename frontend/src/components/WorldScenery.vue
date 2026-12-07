@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { MAP, type MapScene } from '@/utils/worlds'
-import { gearPath, protractorTicks, RULER, rulerMarks, sceneLayout, slicePath, type Decor } from '@/utils/scenery'
+import { gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, slicePath, type Decor } from '@/utils/scenery'
 
 /**
  * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
@@ -15,11 +15,12 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor'])
+const NO_FLIP = new Set(['tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
   balance: 1.2, bench: 1.15, crane: 1.2, blocks: 1.2, setsquare: 1.2, protractor: 1.2,
+  tower: 1.2, parabola: 1.15, lineroad: 1.15, lighthouse: 1.25, shadowpole: 1.15, cliff: 1.15, orbit: 1.15, dome: 1.2, telescope: 1.2,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -51,6 +52,11 @@ const ruler = computed(() => rulerMarks(L.value.seaY, L.value.height))
 const GEAR = gearPath(8, 14, 10)
 const GEAR_SMALL = gearPath(6, 9, 6.5)
 const PROT_TICKS = protractorTicks(22)
+/** Function city roads: graphs of y = x² and y = x (cycle 13); observatory orbit and comet curve. */
+const ROAD_PARABOLA = roadGraph('parabola', 44, 32)
+const ROAD_LINE = roadGraph('line', 44, 32)
+const ORBIT = orbitPath(26, 11)
+const COMET = 'M -26 18 Q -2 14 22 -14'
 const waveLine = computed(() => {
   const s = L.value.seaY
   if (s == null) return ''
@@ -423,6 +429,125 @@ const waveLine = computed(() => {
         <path d="M0 12 L15 -4" class="ln k-c" stroke-width="2" />
         <circle cx="0" cy="12" r="1.8" class="c-c" />
       </template>
+      <!-- function city (algebra II): towers, roads drawn as graphs, f(x) signs, cars, street lamps -->
+      <template v-else-if="d.kind === 'tower'">
+        <ellipse cx="0" cy="18" rx="24" ry="3.5" class="c-shadow" />
+        <rect x="-17" y="-28" width="19" height="46" rx="1.5" class="c-a" />
+        <rect x="2" y="-10" width="17" height="28" rx="1.5" class="c-b" />
+        <rect x="-19" y="-31" width="23" height="4" rx="1" class="c-f" />
+        <path d="M-13 -22 h4 v5 h-4z M-6 -22 h4 v5 h-4z M-13 -12 h4 v5 h-4z M-6 -12 h4 v5 h-4z M-13 -2 h4 v5 h-4z M-6 -2 h4 v5 h-4z M6 -4 h4 v4 h-4z M12 -4 h4 v4 h-4z M6 5 h4 v4 h-4z M12 5 h4 v4 h-4z" class="c-d lit" />
+      </template>
+      <template v-else-if="d.kind === 'parabola' || d.kind === 'lineroad'">
+        <path d="M-30 16 H30 M0 22 V-24" class="ln k-f" stroke-width="1.5" />
+        <path d="M27 13 l4 3 -4 3 M-3 -21 l3 -4 3 4" class="ln k-f" stroke-width="1.5" />
+        <path :d="d.kind === 'parabola' ? ROAD_PARABOLA : ROAD_LINE" class="ln k-e" stroke-width="7" />
+        <path :d="d.kind === 'parabola' ? ROAD_PARABOLA : ROAD_LINE" class="ln k-d" stroke-width="1.4" stroke-dasharray="3 3" />
+      </template>
+      <template v-else-if="d.kind === 'fsign'">
+        <rect x="-1.5" y="-6" width="3" height="24" class="c-f" />
+        <rect x="-17" y="-24" width="34" height="18" rx="4" class="c-c" />
+        <rect x="-15" y="-22" width="30" height="14" rx="3" class="ln k-w" stroke-width="1" />
+        <text x="0" y="-11.5" class="txt t-sign">{{ ['f(x)', 'g(x)', 'y = x²'][d.v % 3] }}</text>
+      </template>
+      <g v-else-if="d.kind === 'car'" class="bob">
+        <path d="M-20 6 v-7 q0 -3 3 -3 h6 l6 -7 h12 l6 7 h4 q3 0 3 3 v7z" class="c-c" />
+        <path d="M-9 -4 l4 -5 h5 v5z M3 -4 v-5 h5 l4 5z" class="c-w o6" />
+        <circle cx="-11" cy="7" r="4.5" class="c-k" />
+        <circle cx="12" cy="7" r="4.5" class="c-k" />
+        <circle cx="18" cy="0" r="1.8" class="c-d lit" />
+      </g>
+      <template v-else-if="d.kind === 'streetlamp'">
+        <path d="M-6 18 h12 M0 18 V-18 q0 -6 8 -6" class="ln k-f" stroke-width="2.5" />
+        <circle cx="10" cy="-19" r="11" class="glow-halo night-only" />
+        <path d="M4 -24 h10 l-2 5 h-6z" class="c-f" />
+        <circle cx="9" cy="-18" r="2.5" class="c-d lit" />
+      </template>
+      <!-- lighthouse coast (trigonometry): beam angles, a pole and its shadow, boats and gulls -->
+      <template v-else-if="d.kind === 'lighthouse'">
+        <path d="M-24 18 q8 -5 16 0 t16 0 t16 0" class="ln k-foam" stroke-width="2" />
+        <path d="M-1 -24 L34 -38 L34 -12 Z" class="c-d beam" />
+        <path d="M14 -30.5 A 15 15 0 0 1 14 -17.7" class="ln k-f" stroke-width="1.3" />
+        <text x="21" y="-21" class="txt t-sm t-it">θ</text>
+        <path d="M-9 16 L-6 -18 H4 L7 16z" class="c-w" />
+        <path d="M-8.2 6 h14.4 l-0.6 -7 h-13.2z M-7 -8 h12 l-0.5 -6 h-11z" class="c-c" />
+        <rect x="-7" y="-27" width="12" height="9" class="c-d lit" />
+        <path d="M-9 -27 h16 l-8 -8z" class="c-f" />
+        <rect x="-10" y="15" width="18" height="4" class="c-e" />
+      </template>
+      <g v-else-if="d.kind === 'sailboat'" class="bob">
+        <path d="M-18 4 h36 l-6 8 h-24z" class="c-f" />
+        <path d="M0 3 V-26" class="ln k-f" stroke-width="1.8" />
+        <path d="M2 -25 L18 1 H2z" class="c-w" />
+        <path d="M-2 -20 L-14 1 H-2z" class="c-c" />
+        <path d="M-24 14 q6 -3 12 0 t12 0 t12 0 t12 0" class="ln k-foam" stroke-width="1.6" />
+      </g>
+      <template v-else-if="d.kind === 'shadowpole'">
+        <!-- a pole, its shadow and the sun ray: a right triangle with the elevation angle -->
+        <path d="M-14 14 H24 L-14 -18z" class="c-shadow" />
+        <path d="M-14 14 V-18" class="ln k-f" stroke-width="3" />
+        <path d="M-14 14 H24" class="ln k-k o5" stroke-width="2.5" />
+        <path d="M-14 -18 L24 14" class="ln k-d" stroke-width="1.6" stroke-dasharray="3 3" />
+        <path d="M-14 7 h7 v7" class="ln k-f" stroke-width="1.2" />
+        <path d="M12 14 A 12 12 0 0 0 14.8 5.6" class="ln k-c" stroke-width="1.6" />
+        <text x="6" y="9" class="txt t-sm t-it">α</text>
+        <circle cx="30" cy="-20" r="6" class="c-d" />
+      </template>
+      <path v-else-if="d.kind === 'gull'" d="M-12 0 q5 -7 11 -1 q6 -6 11 1 M8 -14 q3 -4 6 0 q3 -4 6 0" class="ln k-k" stroke-width="2" />
+      <g v-else-if="d.kind === 'buoy'" class="bob">
+        <path d="M-9 8 L-6 -8 H6 L9 8z" class="c-c" />
+        <rect x="-7.5" y="-2" width="15" height="4" class="c-w" />
+        <path d="M0 -8 V-16" class="ln k-f" stroke-width="2" />
+        <circle cx="0" cy="-17" r="2.5" class="c-d lit" />
+        <path d="M-18 10 q6 -3 12 0 t12 0 t12 0" class="ln k-foam" stroke-width="1.6" />
+      </g>
+      <template v-else-if="d.kind === 'cliff'">
+        <path d="M-30 18 L-24 -6 L-12 -14 L2 -10 L14 -18 L28 -4 L32 18z" class="c-e" />
+        <path d="M-24 -6 L-12 -14 L2 -10 L14 -18 L28 -4 L24 -1 L14 -12 L2 -5 L-12 -9 L-22 -2z" class="c-a" />
+        <path d="M-12 4 l6 -4 M8 6 l7 -5" class="ln k-f o5" stroke-width="1.5" />
+        <path d="M-34 18 q6 -3 12 0 t12 0 t12 0 t12 0 t12 0 t12 0" class="ln k-foam" stroke-width="2" />
+      </template>
+      <!-- space observatory (calculus): telescopes, orbits, comet curves, domes, ringed planets -->
+      <template v-else-if="d.kind === 'telescope'">
+        <path d="M-2 0 L-12 18 M-2 0 L8 18 M-2 0 V18" class="ln k-f" stroke-width="2" />
+        <g transform="rotate(-32)">
+          <rect x="-16" y="-6" width="34" height="11" rx="2" class="c-a" />
+          <rect x="18" y="-7.5" width="5" height="14" rx="1.5" class="c-f" />
+          <rect x="-22" y="-3" width="6" height="6" rx="1" class="c-f" />
+          <path d="M-8 -6 v11 M6 -6 v11" class="ln k-w o5" stroke-width="1.5" />
+        </g>
+        <circle cx="-2" cy="0" r="2.5" class="c-d" />
+      </template>
+      <template v-else-if="d.kind === 'orbit'">
+        <g transform="rotate(-18)">
+          <path :d="ORBIT" class="ln k-f" stroke-width="1.4" stroke-dasharray="3 4" />
+          <circle cx="26" cy="0" r="5" class="c-a" />
+          <circle cx="-17" cy="9.7" r="3" class="c-c" />
+        </g>
+        <circle r="7.5" class="c-d" />
+        <circle r="11" class="glow-halo" />
+      </template>
+      <template v-else-if="d.kind === 'comet'">
+        <path :d="COMET" class="ln k-d o6" stroke-width="5" />
+        <path :d="COMET" class="ln k-w" stroke-width="1.6" />
+        <circle cx="22" cy="-14" r="5" class="c-w" />
+        <circle cx="22" cy="-14" r="8" class="glow-halo" />
+      </template>
+      <template v-else-if="d.kind === 'dome'">
+        <ellipse cx="0" cy="18" rx="26" ry="3.5" class="c-shadow" />
+        <rect x="-20" y="0" width="40" height="18" class="c-b" />
+        <path d="M-22 1 A22 22 0 0 1 22 1z" class="c-e" />
+        <path d="M-3 -20 L3 -20 L4 1 H-4z" class="c-f" />
+        <path d="M2 -14 L20 -30" class="ln k-a" stroke-width="5" />
+        <rect x="-5" y="7" width="10" height="11" rx="1" class="c-f" />
+        <path d="M-15 6 h5 v4 h-5z M10 6 h5 v4 h-5z" class="c-d lit" />
+      </template>
+      <template v-else-if="d.kind === 'planet'">
+        <circle r="13" class="c-c" />
+        <path d="M-9 -6 q9 4 18 -2 M-12 3 q12 4 23 -1" class="ln k-w o5" stroke-width="2" />
+        <ellipse rx="23" ry="6" transform="rotate(-16)" class="ln k-d" stroke-width="2.5" />
+        <path d="M-13 0 A13 13 0 0 1 13 0" transform="rotate(-16)" class="c-c" />
+      </template>
+      <path v-else-if="d.kind === 'starburst'" d="M0 -14 Q2 -2 14 0 Q2 2 0 14 Q-2 2 -14 0 Q-2 -2 0 -14z M18 -14 Q19 -10 23 -9 Q19 -8 18 -4 Q17 -8 13 -9 Q17 -10 18 -14z" class="c-d twinkle" />
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -520,6 +645,17 @@ const waveLine = computed(() => {
   font: italic 900 9px var(--font-num);
   fill: #ffffff;
 }
+.t-sign {
+  text-anchor: middle;
+  font: italic 900 9px var(--font-num);
+  fill: #ffffff;
+}
+.t-it {
+  font-style: italic;
+}
+.beam {
+  opacity: 0.45;
+}
 .t-box {
   text-anchor: middle;
   font: italic 900 15px var(--font-num);
@@ -578,6 +714,18 @@ const waveLine = computed(() => {
   --sa: #5aa9e6; --sb: #bfe0f7; --sc: #ff6b4a; --sd: #ffc226; --se: #8e9ab0; --sf: #44506a; --sg: #e6f2fc;
   --pad: #ffffff; --pad-line: #9cc6ea;
 }
+.sc-city {
+  --sa: #7a6fd0; --sb: #b9b2e6; --sc: #e0344f; --sd: #ffc226; --se: #6e6a80; --sf: #4a4560;
+  --pad: #ffffff; --pad-line: #c9c2e6;
+}
+.sc-coast {
+  --sa: #3fa45b; --sb: #e9d9a6; --sc: #e8434f; --sd: #ffc226; --se: #9aa3b5; --sf: #555a70;
+  --water: #7cc8f0; --foam: #4aa3d6; --pad: #fff3d0; --pad-line: #e3c98a;
+}
+.sc-observatory {
+  --sa: #5b5fd6; --sb: #c9cbf2; --sc: #ff7a59; --sd: #ffc226; --se: #a9add6; --sf: #44477a;
+  --pad: #ffffff; --pad-line: #b8bcf0;
+}
 .sc-generic {
   --sa: var(--w-main); --sb: var(--w-soft); --sc: var(--c-pink); --sd: var(--c-yellow); --se: #c9c3d8; --sf: #9a93b2;
   --pad: var(--w-soft); --pad-line: var(--w-main);
@@ -626,6 +774,18 @@ const waveLine = computed(() => {
   --sa: #3d7fbf; --sb: #2c4d78; --sc: #e0603f; --sd: #e0b040; --se: #8792ad; --sf: #2a3550; --sg: #13294a;
   --pad: #1e3558; --pad-line: #3d6596;
 }
+:root[data-theme='dark'] .sc-city {
+  --sa: #4b4490; --sb: #3a3566; --sc: #c8304a; --sd: #e0b040; --se: #6a6684; --sf: #9a95b8;
+  --pad: #2e2a48; --pad-line: #4c4678;
+}
+:root[data-theme='dark'] .sc-coast {
+  --sa: #2c7a4a; --sb: #5a4e34; --sc: #c8384a; --sd: #ffd95a; --se: #5d6378; --sf: #a3abc6;
+  --water: #1b4f80; --foam: rgba(150, 200, 255, 0.6); --pad: #3c3a34; --pad-line: #5e5a4a;
+}
+:root[data-theme='dark'] .sc-observatory {
+  --sa: #6a6fe0; --sb: #3a3d80; --sc: #e06a4a; --sd: #ffd95a; --se: #4a4e86; --sf: #a3a8e0;
+  --pad: #23255a; --pad-line: #4a4fa0;
+}
 :root[data-theme='dark'] .sc-generic {
   --se: #5d587e; --sf: #423d63;
 }
@@ -635,6 +795,9 @@ const waveLine = computed(() => {
 }
 :root[data-theme='dark'] .m-cloud {
   opacity: 0.4;
+}
+:root[data-theme='dark'] .beam {
+  opacity: 0.7;
 }
 :root[data-theme='dark'] .jelly {
   fill: #c9a8ff;

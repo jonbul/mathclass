@@ -1079,6 +1079,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_w78(&p, given, gv, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_w911(q, &p, given, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -2251,6 +2254,7 @@ fn world_8_constructed_cases() {
             ("h", "6 cm".into()),
             ("CA", "10 cm".into()),
         ]),
+        angles: Default::default(),
     };
     let pyth = |ab: &str, ca: &str, bc: &str| Figure::Triangle {
         points: [[0.0, 0.0], [8.0, 0.0], [0.0, 6.0]],
@@ -2258,6 +2262,7 @@ fn world_8_constructed_cases() {
         height: false,
         highlight: None,
         labels: labels([("AB", ab.into()), ("CA", ca.into()), ("BC", bc.into())]),
+        angles: Default::default(),
     };
     let angles = |kind, known: Vec<i64>, position| Figure::Angles {
         kind,
@@ -2694,5 +2699,509 @@ fn pi_term_diagnosis_matches_plain_pi() {
     .expect("diagnosis for π");
     for t in d.message.all() {
         assert!(!t.contains(" 1π"), "{t}");
+    }
+}
+
+// ------------------------------------------------------------------ worlds 9–11
+
+/// The `f(x) = …` definitions of a world 9/11 expression: name → body text.
+fn fn_defs(e: &str) -> Vec<(char, String)> {
+    let left = e.split(" → ").next().unwrap_or("");
+    left.split(", ")
+        .filter_map(|d| {
+            let (head, body) = d.split_once(" = ")?;
+            let name = head.strip_suffix("(x)")?;
+            (name.chars().count() == 1).then(|| (name.chars().next().unwrap(), body.to_string()))
+        })
+        .collect()
+}
+
+/// Independent (floating-point, text-based) re-check of every world 9–11 diagnosis claim.
+/// `None` for other worlds.
+fn plausible_w911(q: &Question, p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::diagnosis::adv::{Adv, DerivAsk, Role, Trig, Which};
+    use crate::testmath::{close, deriv, func, fval, simpson};
+    let Problem::Adv(a) = p else { return None };
+    let e = q.expression.as_str();
+    let g = fval(&given.replace('-', "−"), None);
+    let ans = fval(&q.answer.replace('-', "−"), None);
+    let is = |v: f64| g.is_some_and(|g| close(g, v, 1e-6));
+    // Rounded (world 10) answers: within the 0.1 tolerance of the claimed value rounded to
+    // 1 decimal place (so at most 0.15 from the exact value).
+    let near = |v: f64| g.is_some_and(|g| (g - v).abs() <= 0.15 + 1e-9);
+    let neg_ans = ans.is_some_and(|x| x != 0.0) && is(-ans.unwrap());
+    let rad = |d: f64| d.to_radians();
+    Some(match a {
+        Adv::Identity { lhs, .. } => {
+            let (l, r) = e.split_once(" = ")?;
+            let lf = func(lhs);
+            match code {
+                "wrong_sign" => neg_ans,
+                // The product a·b (for ?x) or the sum a + b (for the number term).
+                "sum_product_confused" => {
+                    if r.contains("?x") {
+                        is(lf(0.0))
+                    } else {
+                        is((lf(1.0) - lf(-1.0)) / 2.0)
+                    }
+                }
+                "forgot_middle_term" => is(0.0) && l.ends_with("^2"),
+                _ => false,
+            }
+        }
+        Adv::FactorChoice(_) => {
+            let f = func(e.split(" = ").next()?);
+            let Some(gf) = (0..3)
+                .map(|k| fval(&given.replace('-', "−"), Some(k as f64)))
+                .collect::<Option<Vec<_>>>()
+            else {
+                return Some(false);
+            };
+            let same = (0..3).all(|k| close(gf[k], f(k as f64), 1e-9));
+            match code {
+                // g(x) = f(−x): every sign of the x-term flipped.
+                "wrong_sign" => !same && (0..3).all(|k| close(gf[k], f(-(k as f64)), 1e-9)),
+                // Same number term, different x-term.
+                "sum_product_confused" => !same && close(gf[0], f(0.0), 1e-9),
+                _ => false,
+            }
+        }
+        Adv::Quadratic { which, .. } => {
+            let (l, r) = e.split_once(" = ")?;
+            let pf = |x: f64| fval(l, Some(x)).unwrap() - fval(r, Some(x)).unwrap();
+            let root = |x: f64| pf(x).abs() < 1e-6;
+            match code {
+                "biggest_smallest_swapped" => g.is_some_and(root) && !is(ans?),
+                "forgot_negative_root" => {
+                    *which == Which::Smaller && g.is_some_and(|g| root(g) && g > 0.0)
+                }
+                "root_sign_flipped" => {
+                    if *which == Which::Both {
+                        let inner = given.trim().strip_prefix('{')?.strip_suffix('}')?;
+                        let vs: Vec<f64> = inner
+                            .split(", ")
+                            .filter_map(|t| fval(&t.replace('-', "−"), None))
+                            .collect();
+                        vs.len() == 2 && vs.iter().all(|v| root(-v)) && vs.iter().any(|v| !root(*v))
+                    } else {
+                        g.is_some_and(|g| root(-g) && !root(g))
+                    }
+                }
+                _ => false,
+            }
+        }
+        Adv::Line { p1, p2, ask_b } => {
+            let (x1, y1, x2, y2) = (p1.0 as f64, p1.1 as f64, p2.0 as f64, p2.1 as f64);
+            let m = (y2 - y1) / (x2 - x1);
+            let b = y1 - m * x1;
+            // The answer must be the line through both points.
+            assert!(close(if *ask_b { b } else { m }, ans?, 1e-9), "{e}");
+            match code {
+                "slope_intercept_confused" => is(if *ask_b { m } else { b }),
+                "intercept_sign_error" => *ask_b && (is(y1 + m * x1) || is(y2 + m * x2)),
+                "rise_run_swapped" => !ask_b && is((x2 - x1) / (y2 - y1)),
+                "wrong_sign" => !ask_b && is(-m),
+                _ => false,
+            }
+        }
+        Adv::FnValue { .. } => {
+            let defs = fn_defs(e);
+            let call = e.split(" → ").nth(1)?.strip_suffix(" = ?")?;
+            let names: Vec<char> = call.chars().filter(|c| c.is_ascii_lowercase()).collect();
+            let arg = fval(
+                call.trim_start_matches(|c: char| c.is_ascii_lowercase() || c == '(')
+                    .trim_end_matches(')'),
+                None,
+            )?;
+            let body = |n: char| defs.iter().find(|d| d.0 == n).map(|d| d.1.clone()).unwrap();
+            let run = |order: &[char]| order.iter().rev().fold(arg, |v, n| func(&body(*n))(v));
+            assert!(close(run(&names), ans?, 1e-9), "{e}");
+            match code {
+                "composition_order" => {
+                    let rev: Vec<char> = names.iter().rev().copied().collect();
+                    names.len() == 2 && is(run(&rev))
+                }
+                // (−3)^2 taken as −9.
+                "squared_negative" => {
+                    let b = body(names[0]).replace("x^2", "(0 − x × x)");
+                    names.len() == 1 && arg < 0.0 && is(func(&b)(arg))
+                }
+                // The minus of the input dropped.
+                "ignored_sign" => names.len() == 1 && arg < 0.0 && is(func(&body(names[0]))(-arg)),
+                _ => false,
+            }
+        }
+        Adv::Simul { eqs, ask_y } => {
+            let [[a1, b1, c1], [a2, b2, c2]] = eqs.map(|r| r.map(|v| v as f64));
+            let det = a1 * b2 - a2 * b1;
+            let (x, y) = ((c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det);
+            assert!(close(a1 * x + b1 * y, c1, 1e-9) && close(a2 * x + b2 * y, c2, 1e-9));
+            match code {
+                "solved_for_other_variable" => is(if *ask_y { x } else { y }),
+                "wrong_sign" => neg_ans,
+                _ => false,
+            }
+        }
+        Adv::TrigRatio { f, opp, adj, hyp } => {
+            let (o, d, h) = (*opp as f64, *adj as f64, *hyp as f64);
+            assert!(
+                close(o * o + d * d, h * h, 1e-9),
+                "{e}: not a right triangle"
+            );
+            let right = match f {
+                Trig::Sin => o / h,
+                Trig::Cos => d / h,
+                Trig::Tan => o / d,
+            };
+            match code {
+                "fraction_inverted" => is(1.0 / right),
+                "sin_cos_swapped" => match f {
+                    Trig::Sin => is(d / h),
+                    Trig::Cos => is(o / h),
+                    Trig::Tan => false,
+                },
+                "wrong_trig_ratio" => {
+                    !is(right)
+                        && [o, d, h]
+                            .iter()
+                            .any(|x| [o, d, h].iter().any(|y| x != y && is(x / y)))
+                }
+                _ => false,
+            }
+        }
+        Adv::RightSide { deg, known, want } => {
+            // Solve the triangle from the hypotenuse, with sin/cos as given functions.
+            let solve = |s: f64, c: f64| {
+                let hyp = match known.0 {
+                    Role::Opp => known.1 as f64 / s,
+                    Role::Adj => known.1 as f64 / c,
+                    Role::Hyp => known.1 as f64,
+                };
+                match want {
+                    Role::Opp => hyp * s,
+                    Role::Adj => hyp * c,
+                    Role::Hyp => hyp,
+                }
+            };
+            let d = *deg as f64;
+            let v = solve(rad(d).sin(), rad(d).cos());
+            assert!((v - ans?).abs() <= 0.05 + 1e-9, "{e}: {v}");
+            let k = known.1 as f64;
+            match code {
+                "sin_cos_swapped" => near(solve(rad(d).cos(), rad(d).sin())),
+                "multiply_divide_swapped" => near(k * k / v),
+                "degrees_radians_confused" => near(solve(d.sin(), d.cos())),
+                _ => false,
+            }
+        }
+        Adv::RightAngle { a: s1, b: s2 } => {
+            let side = |r: Role| [s1, s2].iter().find(|s| s.0 == r).map(|s| s.1 as f64);
+            let v = match (side(Role::Opp), side(Role::Adj), side(Role::Hyp)) {
+                (Some(o), Some(d), _) => o.atan2(d),
+                (Some(o), _, Some(h)) => (o / h).asin(),
+                (_, Some(d), Some(h)) => (d / h).acos(),
+                _ => return Some(false),
+            }
+            .to_degrees();
+            assert!((v - ans?).abs() <= 0.05 + 1e-9, "{e}: {v}");
+            let r = s1.1 as f64 / s2.1 as f64;
+            match code {
+                "sin_cos_swapped" => near(90.0 - v),
+                "degrees_radians_confused" => near(rad(v)),
+                "wrong_trig_ratio" => [r.atan(), r.asin(), r.acos()]
+                    .iter()
+                    .any(|w| near(w.to_degrees())),
+                _ => false,
+            }
+        }
+        Adv::Special { f, deg } => {
+            let d = rad(*deg as f64);
+            let (s, c, t) = (d.sin(), d.cos(), d.tan());
+            assert!(
+                ans.is_some_and(|x| close(x, [s, c, t][*f as usize], 1e-9))
+                    || q.answer.contains('√')
+            );
+            match code {
+                "fraction_inverted" => *f == Trig::Tan && is(1.0 / t),
+                "sin_cos_swapped" => match f {
+                    Trig::Sin => is(c),
+                    Trig::Cos => is(s),
+                    Trig::Tan => false,
+                },
+                _ => false,
+            }
+        }
+        Adv::SpecialInverse { f, .. } => {
+            let x = ans?;
+            code == "sin_cos_swapped" && *f != Trig::Tan && is(90.0 - x)
+        }
+        Adv::General {
+            sides,
+            angles,
+            unknown,
+        } => {
+            let (u, j, k) = (unknown.1, (unknown.1 + 1) % 3, (unknown.1 + 2) % 3);
+            let sd = |i: usize| sides[i].map(|v| v as f64);
+            let ag = |i: usize| angles[i].map(|v| v as f64);
+            let third = 180.0 - angles.iter().flatten().sum::<i64>() as f64;
+            let au = ag(u).unwrap_or(third);
+            match code {
+                "cosine_rule_sign" => match (sd(j), sd(k), ag(u)) {
+                    (Some(b), Some(c), Some(x)) => {
+                        near((b * b + c * c + 2.0 * b * c * rad(x).cos()).sqrt())
+                    }
+                    _ => false,
+                },
+                "forgot_square_root" => match (sd(j), sd(k), ag(u)) {
+                    (Some(b), Some(c), Some(x)) => near(b * b + c * c - 2.0 * b * c * rad(x).cos()),
+                    _ => false,
+                },
+                "sine_rule_inverted" => [j, k].iter().any(|o| match (sd(*o), ag(*o)) {
+                    (Some(s), Some(x)) => near(s * rad(x).sin() / rad(au).sin()),
+                    _ => false,
+                }),
+                "degrees_radians_confused" => {
+                    near(rad(ans?))
+                        || match (sd(j), sd(k), ag(u)) {
+                            (Some(b), Some(c), Some(x)) => {
+                                near((b * b + c * c - 2.0 * b * c * x.cos()).sqrt())
+                            }
+                            _ => false,
+                        }
+                        || [j, k].iter().any(|o| match (sd(*o), ag(*o)) {
+                            (Some(s), Some(x)) => near(s * au.sin() / x.sin()),
+                            _ => false,
+                        })
+                }
+                _ => false,
+            }
+        }
+        Adv::Limit { .. } => {
+            let a: f64 = fval(e.strip_prefix("lim x→")?.split(' ').next()?, None)?;
+            let rest = e
+                .split_once(' ')?
+                .1
+                .split_once(' ')?
+                .1
+                .strip_suffix(" = ?")?;
+            let den = rest.split_once(")/(").map(|(_, d)| format!("({d}"));
+            code == "zero_over_zero"
+                && is(0.0)
+                && den.is_some_and(|d| fval(&d, Some(a)).is_some_and(|v| v.abs() < 1e-9))
+        }
+        Adv::Deriv { ask, .. } => {
+            let body = e.strip_prefix("f(x) = ")?.split(" → ").next()?;
+            let f = func(body);
+            match (code, ask) {
+                ("forgot_power_factor", DerivAsk::Coef(n)) => is(ans? / (*n as f64 + 1.0)),
+                ("exponent_not_reduced", DerivAsk::Exp(_)) => is(ans? + 1.0),
+                ("exponent_not_reduced", DerivAsk::At(a)) => {
+                    let a = *a as f64;
+                    is(a * deriv(&f, a))
+                }
+                ("forgot_power_factor", DerivAsk::At(a)) => {
+                    let a = *a as f64;
+                    is(if a == 0.0 {
+                        deriv(&f, 0.0)
+                    } else {
+                        (f(a) - f(0.0)) / a
+                    })
+                }
+                ("constant_not_dropped", DerivAsk::At(a)) => {
+                    is(deriv(&f, *a as f64) + f(0.0)) && f(0.0) != 0.0
+                }
+                ("function_not_derivative", DerivAsk::At(a)) => is(f(*a as f64)),
+                _ => false,
+            }
+        }
+        Adv::Tangent { ask_b, .. } => {
+            let (left, _) = e.split_once(" → ")?;
+            let (body, at) = left.strip_prefix("f(x) = ")?.rsplit_once(", x = ")?;
+            let (f, a) = (func(body), fval(at, None)?);
+            let (m, fa) = (deriv(&f, a), f(a));
+            assert!(
+                close(if *ask_b { fa - m * a } else { m }, ans?, 1e-6),
+                "{e}"
+            );
+            match code {
+                "intercept_sign_error" => *ask_b && is(fa + m * a),
+                "slope_intercept_confused" => *ask_b && is(m),
+                "function_not_derivative" => !ask_b && is(fa),
+                "exponent_not_reduced" => !ask_b && is(a * m),
+                _ => false,
+            }
+        }
+        Adv::Stationary { f: _, max } => {
+            let body = e.strip_prefix("f(x) = ")?.split(" → ").next()?;
+            let f = func(body);
+            let x = ans?;
+            let second = deriv(&|t| deriv(&f, t), x);
+            assert!(deriv(&f, x).abs() < 1e-6 && (second < 0.0) == *max, "{e}");
+            match code {
+                "max_min_swapped" => {
+                    g.is_some_and(|g| deriv(&f, g).abs() < 1e-6 && !close(g, x, 1e-9))
+                }
+                "forgot_power_factor" => {
+                    let (a2, b1) = (
+                        (f(1.0) + f(-1.0) - 2.0 * f(0.0)) / 2.0,
+                        (f(1.0) - f(-1.0)) / 2.0,
+                    );
+                    is(-b1 / a2)
+                }
+                "wrong_sign" => neg_ans,
+                _ => false,
+            }
+        }
+        Adv::Integral { .. } => {
+            let rest = e.strip_prefix("∫_")?;
+            let (lo, rest) = rest.split_once('^')?;
+            let (hi, rest) = rest.split_once(' ')?;
+            let body = rest.strip_suffix(" dx = ?")?;
+            let (f, a, b) = (func(body), fval(lo, None)?, fval(hi, None)?);
+            assert!(close(simpson(&f, a, b), ans?, 1e-9), "{e}");
+            match code {
+                "forgot_lower_limit" => is(simpson(&f, 0.0, b)),
+                "limits_swapped" => neg_ans,
+                "antiderivative_not_divided" => is(b * f(b) - a * f(a)),
+                "differentiated_instead" => is(deriv(&f, b) - deriv(&f, a)),
+                _ => false,
+            }
+        }
+    })
+}
+
+/// Every world 9–11 code is reachable from generated questions, and every diagnosis fired
+/// on a dense grid of wrong answers passes the independent re-check.
+#[test]
+fn worlds_9_to_11_codes_are_reachable_and_true() {
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "expand_factorise",
+            &["sum_product_confused", "forgot_middle_term", "wrong_sign"],
+        ),
+        (
+            "quadratic_equations",
+            &[
+                "forgot_negative_root",
+                "biggest_smallest_swapped",
+                "root_sign_flipped",
+            ],
+        ),
+        (
+            "linear_functions",
+            &[
+                "slope_intercept_confused",
+                "intercept_sign_error",
+                "rise_run_swapped",
+                "wrong_sign",
+            ],
+        ),
+        (
+            "function_values",
+            &["composition_order", "squared_negative", "ignored_sign"],
+        ),
+        (
+            "simultaneous_equations",
+            &["solved_for_other_variable", "wrong_sign"],
+        ),
+        (
+            "trig_ratios_right_triangle",
+            &["fraction_inverted", "sin_cos_swapped", "wrong_trig_ratio"],
+        ),
+        (
+            "find_side",
+            &[
+                "sin_cos_swapped",
+                "multiply_divide_swapped",
+                "degrees_radians_confused",
+            ],
+        ),
+        (
+            "find_angle",
+            &[
+                "sin_cos_swapped",
+                "degrees_radians_confused",
+                "wrong_trig_ratio",
+            ],
+        ),
+        ("special_angles", &["fraction_inverted", "sin_cos_swapped"]),
+        (
+            "sine_cosine_rule",
+            &[
+                "cosine_rule_sign",
+                "forgot_square_root",
+                "degrees_radians_confused",
+                "sine_rule_inverted",
+            ],
+        ),
+        ("limits_basic", &["zero_over_zero"]),
+        (
+            "derivative_power_rule",
+            &[
+                "forgot_power_factor",
+                "exponent_not_reduced",
+                "constant_not_dropped",
+                "function_not_derivative",
+            ],
+        ),
+        (
+            "tangent_slope",
+            &[
+                "intercept_sign_error",
+                "slope_intercept_confused",
+                "function_not_derivative",
+                "exponent_not_reduced",
+            ],
+        ),
+        (
+            "stationary_points",
+            &["max_min_swapped", "forgot_power_factor", "wrong_sign"],
+        ),
+        (
+            "integral_basic",
+            &[
+                "forgot_lower_limit",
+                "limits_swapped",
+                "antiderivative_not_divided",
+                "differentiated_instead",
+            ],
+        ),
+    ];
+    assert_eq!(expected.len(), crate::diagnosis::adv::KEYS.len());
+    for (key, codes) in expected {
+        let mut seen = std::collections::HashSet::new();
+        for q in sessions(key, 4) {
+            let v = view(key, &q);
+            let mut tries: Vec<String> = Vec::new();
+            if let Some(ch) = &q.choices {
+                tries.extend(ch.iter().cloned());
+            } else if q.input == Input::Decimal {
+                let a = parse_number(&q.answer)
+                    .map(|r| r.num as f64 / r.den as f64)
+                    .unwrap();
+                let top = (a * 25.0 + 60.0) as i64;
+                tries.extend((0..top).map(|k| format!("{}.{}", k / 10, k % 10)));
+            } else {
+                tries.extend((-120..=120).map(|k: i64| k.to_string()));
+                for d in 2..=6 {
+                    tries.extend((-40..=40).map(|k| format!("{k}/{d}")));
+                }
+            }
+            for g in tries {
+                if let Some(d) = diagnose(&v, &g) {
+                    assert!(
+                        plausible(key, &q, &g, &d),
+                        "{key}: {:?} answered {g:?} → {d:?}",
+                        q.expression
+                    );
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
+                    seen.insert(d.code);
+                }
+            }
+        }
+        for c in *codes {
+            assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
+        }
     }
 }

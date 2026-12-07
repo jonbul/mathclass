@@ -25,19 +25,25 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   XP/stars/streak/sessions/users writes). `src/routes/duels.rs` wires them up (reusing the session
   answer checker/review), closes due duels lazily per user, awards `first_duel`/`duel_wins_*` to
   both players when a duel finishes. Unfriending (`routes/friends.rs`) cancels the pair's open duels.
-- `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world8.rs` (world 8 examples carry a figure); tests
-  check every example with the answer checker and every step's arithmetic with the exact evaluator.
+- `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world11.rs` (world 8 and 10 examples carry a figure, two world 9/11 lessons a
+  graph); tests check every example with the answer checker and every step's arithmetic with the
+  exact evaluator (worlds 9–11: the floating-point evaluator in `src/testmath.rs`).
 - `src/diagnosis/` – wrong-answer diagnosis: `eval.rs` (exact evaluator of the practice notation),
   `problem.rs` (parses a stored question back into a problem + solves it), per-world candidate
   heuristics in `numbers.rs` / `fractions.rs` / `percent.rs` / `integers.rs` / `world7.rs` /
   `world8.rs`; `algebra.rs` (linear expressions in x, substitution, solving) and `geometry.rs`
   (documented rounding/tolerance: circles `3.14·k` to 1 dp, rounded square roots); `CODES` lists
-  every code. World 8 problems are read from the stored `figure`. Computed on the fly (no DB column), so old answers get a diagnosis in the review too.
+  every code. World 8 problems are read from the stored `figure`. Worlds 9–11 (cycle 13): `adv.rs`
+  (parses and solves algebra II / trigonometry / calculus questions, world 10 from the triangle
+  figure, rounded answers with tolerance 0.1), `poly.rs` (exact polynomials: parse, print,
+  derivative, antiderivative), candidates in `world9.rs` / `world10.rs` / `world11.rs`. Computed on the fly (no DB column), so old answers get a diagnosis in the review too.
 - `src/curriculum.rs` – worlds/skills content (en/es/eu/ca/gl) + idempotent upsert-by-key seeding.
 - `src/generators.rs` – question generator per skill key (difficulty ramps within a session),
-  shared helpers; worlds 4–8 live in `src/generators/world{4,…,8}.rs`. Questions may carry a
+  shared helpers; worlds 4–11 live in `src/generators/world{4,…,11}.rs`. Questions may carry a
   `figure` (`src/figure.rs`, documented in docs/API.md "Figures") and a numeric `tolerance`; both
   are stored per session question (migration `0008_question_figure.sql`).
+- `src/testmath.rs` (tests only) – floating-point evaluator, numeric derivative and Simpson
+  integral used to verify worlds 9–11 generators, lesson steps and diagnosis claims independently.
 - `src/answer.rs` – answer parsing (ints, decimals `.`/`,`, fractions, negatives, ratios `a:b`),
   comparison and `check_answer_tol` (per-question `input` type + `lowest_terms` flag + optional
   tolerance `|given − answer| ≤ tolerance`).

@@ -150,7 +150,7 @@ function skillAria(s: Skill): string {
       >
         <WorldBanner :scene="scenes[wi]" />
         <header class="world-head" :data-icon="themes[wi].icon">
-          <div class="world-badge" :class="{ 'badge-long': themes[wi].icon.length > 2 }" aria-hidden="true">
+          <div class="world-badge" :class="{ 'badge-long': themes[wi].icon.length > 2, 'badge-xl': themes[wi].icon.length > 3 }" aria-hidden="true">
             {{ themes[wi].icon }}
           </div>
           <div class="world-text">
@@ -371,6 +371,27 @@ function skillAria(s: Skill): string {
   --w-soft: #fff3d6;
   --w-dark: #7d4a00;
 }
+.theme-crimson {
+  --w-main: #e0344f;
+  --w-node: #c8243f;
+  --w-shadow: #7f1023;
+  --w-soft: #ffe3e8;
+  --w-dark: #9c1830;
+}
+.theme-cyan {
+  --w-main: #0aa2c8;
+  --w-node: #0a7f9e;
+  --w-shadow: #054e62;
+  --w-soft: #dcf4fb;
+  --w-dark: #065c73;
+}
+.theme-indigo {
+  --w-main: #4a4fd8;
+  --w-node: #3d42c2;
+  --w-shadow: #23267a;
+  --w-soft: #e6e7ff;
+  --w-dark: #2c3096;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -427,6 +448,27 @@ function skillAria(s: Skill): string {
   --w-shadow: #5a3500;
   --w-soft: #3a2c0e;
   --w-dark: #ffd27a;
+}
+:root[data-theme='dark'] .theme-crimson {
+  --w-main: #ff5c75;
+  --w-node: #b81f39;
+  --w-shadow: #5e0a18;
+  --w-soft: #3d1520;
+  --w-dark: #ffadba;
+}
+:root[data-theme='dark'] .theme-cyan {
+  --w-main: #2cc6eb;
+  --w-node: #0a7590;
+  --w-shadow: #043b4a;
+  --w-soft: #0e3340;
+  --w-dark: #8fe3f7;
+}
+:root[data-theme='dark'] .theme-indigo {
+  --w-main: #858aff;
+  --w-node: #3d42c2;
+  --w-shadow: #1c1f66;
+  --w-soft: #22244f;
+  --w-dark: #c2c4ff;
 }
 
 /*
@@ -496,6 +538,27 @@ function skillAria(s: Skill): string {
   --path-dot: #3d7fbf;
   --path-dash: 14 6;
 }
+.scene-city {
+  --g1: #f4f2f9;
+  --g2: #e7e4f0;
+  --path-bg: #cfcadc;
+  --path-dot: #f2b705;
+  --path-dash: 14 10;
+}
+.scene-coast {
+  --g1: #fdf5df;
+  --g2: #e2f3f9;
+  --path-bg: #efdcae;
+  --path-dot: #b48a4a;
+  --path-dash: 4 8;
+}
+.scene-observatory {
+  --g1: #eeecfb;
+  --g2: #dfe2f7;
+  --path-bg: #cfd2ef;
+  --path-dot: #6a5acd;
+  --path-dash: 2 10;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -546,6 +609,24 @@ function skillAria(s: Skill): string {
   --g2: #12284a;
   --path-bg: #1e3a62;
   --path-dot: #6aa8e8;
+}
+:root[data-theme='dark'] .scene-city {
+  --g1: #1c1a2c;
+  --g2: #24213a;
+  --path-bg: #3a3652;
+  --path-dot: #e0b040;
+}
+:root[data-theme='dark'] .scene-coast {
+  --g1: #13233a;
+  --g2: #172d45;
+  --path-bg: #423b2c;
+  --path-dot: #b08850;
+}
+:root[data-theme='dark'] .scene-observatory {
+  --g1: #0e0f2e;
+  --g2: #151742;
+  --path-bg: #2b2d5c;
+  --path-dot: #a99bff;
 }
 
 .world {
@@ -605,6 +686,10 @@ function skillAria(s: Skill): string {
 .world-badge.badge-long {
   font-size: 1.15rem;
   letter-spacing: -0.02em;
+}
+.world-badge.badge-xl {
+  font-size: 1rem;
+  letter-spacing: -0.04em;
 }
 .world-kicker {
   margin: 0;
@@ -713,6 +798,30 @@ function skillAria(s: Skill): string {
 :root[data-theme='dark'] .scene-builder {
   --g-tex: linear-gradient(rgba(120, 180, 255, 0.1) 1px, transparent 1px),
     linear-gradient(90deg, rgba(120, 180, 255, 0.1) 1px, transparent 1px);
+}
+/* function city: a faint coordinate grid; coast: sand ripples; observatory: tiny stars */
+.scene-city {
+  --g-tex: linear-gradient(rgba(90, 70, 160, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90, 70, 160, 0.08) 1px, transparent 1px);
+  --g-tex-size: 40px 40px, 40px 40px;
+}
+.scene-coast {
+  --g-tex: repeating-radial-gradient(ellipse at 50% 120%, rgba(180, 140, 70, 0.1) 0 2px, transparent 2px 22px);
+  --g-tex-size: 120px 60px;
+}
+.scene-observatory {
+  --g-tex: radial-gradient(circle, rgba(90, 80, 200, 0.18) 1px, transparent 1.6px);
+  --g-tex-size: 34px 30px;
+}
+:root[data-theme='dark'] .scene-city {
+  --g-tex: linear-gradient(rgba(200, 190, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200, 190, 255, 0.06) 1px, transparent 1px);
+}
+:root[data-theme='dark'] .scene-coast {
+  --g-tex: repeating-radial-gradient(ellipse at 50% 120%, rgba(150, 200, 255, 0.06) 0 2px, transparent 2px 22px);
+}
+:root[data-theme='dark'] .scene-observatory {
+  --g-tex: radial-gradient(circle, rgba(255, 250, 220, 0.35) 1px, transparent 1.6px);
 }
 :root[data-theme='dark'] .scene-meadow,
 :root[data-theme='dark'] .scene-river {

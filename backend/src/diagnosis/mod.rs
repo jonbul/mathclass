@@ -7,6 +7,7 @@
 //! is never used, and nothing is said about a correct answer, so a diagnosis is only claimed
 //! when the wrong answer is exactly what that mistake produces.
 
+pub mod adv;
 pub mod algebra;
 pub mod eval;
 mod fractions;
@@ -14,9 +15,13 @@ pub mod geometry;
 mod integers;
 mod numbers;
 mod percent;
+pub mod poly;
 pub mod problem;
+mod world10;
+mod world11;
 mod world7;
 mod world8;
+mod world9;
 
 use crate::answer::{check_answer_tol, within, Input, Ratio};
 use crate::figure::Figure;
@@ -411,6 +416,9 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     integers::candidates(p, given, &mut out);
     world7::candidates(p, given, &mut out);
     world8::candidates(p, given, &mut out);
+    world9::candidates(p, given, &mut out);
+    world10::candidates(p, given, &mut out);
+    world11::candidates(p, given, &mut out);
     out
 }
 
@@ -534,6 +542,31 @@ pub const CODES: &[&str] = &[
     "forgot_square_root",
     "added_squares_for_leg",
     "forgot_dimension",
+    "sum_product_confused",
+    "forgot_middle_term",
+    "forgot_negative_root",
+    "root_sign_flipped",
+    "rise_run_swapped",
+    "slope_intercept_confused",
+    "intercept_sign_error",
+    "composition_order",
+    "solved_for_other_variable",
+    "sin_cos_swapped",
+    "wrong_trig_ratio",
+    "degrees_radians_confused",
+    "multiply_divide_swapped",
+    "cosine_rule_sign",
+    "sine_rule_inverted",
+    "zero_over_zero",
+    "exponent_not_reduced",
+    "forgot_power_factor",
+    "constant_not_dropped",
+    "function_not_derivative",
+    "max_min_swapped",
+    "forgot_lower_limit",
+    "limits_swapped",
+    "antiderivative_not_divided",
+    "differentiated_instead",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

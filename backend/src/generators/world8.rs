@@ -228,6 +228,7 @@ fn tri_fig(
         height,
         highlight: hl,
         labels: l,
+        angles: Default::default(),
     }
 }
 

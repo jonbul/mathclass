@@ -74,13 +74,20 @@ const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'on
  */
 export const SIGNED_ALGEBRA_SKILLS: readonly string[] = ['evaluate_expressions', 'simplify_like_terms', 'equations_negatives_fractions']
 
+/** Worlds 9–11 (cycle 13): every typed answer may be negative (docs/API.md "Practice sessions"). */
+export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus']
+/** …except world 10's rounded lengths and angles, which are always positive. */
+export const UNSIGNED_SKILLS: readonly string[] = ['find_side', 'find_angle', 'sine_cosine_rule']
+
 /**
  * Could the answer be negative? World 6 (integers), the signed world-7 skills (an unknown skill of
- * world 7 too, to be safe), or a signed number in the question. Geometry (world 8) answers are
- * lengths, areas and angles: never negative, so no minus key unless the question shows one.
+ * world 7 too, to be safe), worlds 9–11 (but not world 10's rounded lengths and angles), or a
+ * signed number in the question. Geometry (world 8) answers are lengths, areas and angles: never
+ * negative, so no minus key unless the question shows one.
  */
 export function negativesPossible(worldKey: string | undefined, expression: string, skillKey?: string): boolean {
   if (worldKey === 'integers_powers') return true
+  if (worldKey && SIGNED_WORLDS.includes(worldKey) && !(skillKey && UNSIGNED_SKILLS.includes(skillKey))) return true
   if (worldKey === 'algebra_1' && (skillKey == null || SIGNED_ALGEBRA_SKILLS.includes(skillKey) || !KNOWN_ALGEBRA_SKILLS.includes(skillKey))) return true
   return /(^|[^\d\s)])\s*[−-]\d|\([−-]\d/.test(expression)
 }

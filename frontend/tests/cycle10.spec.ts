@@ -23,9 +23,9 @@ describe('worlds 7–8: themes and scenes', () => {
     expect(new Set(themes.map((t) => t.name)).size).toBe(8)
     expect(new Set(themes.map((t) => t.icon)).size).toBe(8)
     expect(new Set(keys.map(worldScene)).size).toBe(8)
-    expect(WORLD_THEMES).toHaveLength(8)
+    expect(WORLD_THEMES).toHaveLength(11)
     // still generic for anything unknown
-    expect(worldScene('world_9')).toBe('generic')
+    expect(worldScene('world_12')).toBe('generic')
   })
 
   it.each(['workshop', 'builder'] as const)('%s: deterministic layout with its own motifs', (scene) => {

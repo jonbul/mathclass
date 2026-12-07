@@ -51,6 +51,9 @@ pub enum Figure {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         highlight: Option<Highlight>,
         labels: Labels,
+        /// Angle labels by vertex (`"A"` → `"35°"`, `"θ"`, `"x"`); since cycle 13.
+        #[serde(default, skip_serializing_if = "Labels::is_empty")]
+        angles: Labels,
     },
     Circle {
         r: i64,
@@ -80,6 +83,28 @@ pub enum Figure {
         highlight: Option<Highlight>,
         labels: Labels,
     },
+    /// A coordinate grid with an optional polynomial curve, points and tangent (cycle 13).
+    Graph {
+        x_range: [i64; 2],
+        y_range: [i64; 2],
+        x_step: i64,
+        y_step: i64,
+        /// y = poly[0] + poly[1]·x + poly[2]·x² + poly[3]·x³.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        poly: Option<Vec<f64>>,
+        #[serde(default)]
+        points: Vec<GraphPoint>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tangent_at: Option<f64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphPoint {
+    pub x: f64,
+    pub y: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 /// Labels from `(key, text)` pairs.
@@ -95,7 +120,7 @@ impl Figure {
             | Figure::Circle { labels, .. }
             | Figure::Cuboid { labels, .. }
             | Figure::Lshape { labels, .. } => labels,
-            Figure::Angles { .. } => return None,
+            Figure::Angles { .. } | Figure::Graph { .. } => return None,
         };
         l.get(key).map(String::as_str)
     }
@@ -143,11 +168,14 @@ mod tests {
             height: true,
             highlight: Some(Highlight::Area),
             labels: labels([("AB", "8 cm".into()), ("h", "4 cm".into())]),
+            angles: Labels::new(),
         };
         let tv = serde_json::to_value(&t).unwrap();
         assert_eq!(tv["type"], "triangle");
         assert_eq!(tv["points"], json!([[0.0, 0.0], [8.0, 0.0], [3.0, 4.0]]));
         assert_eq!(tv["right_angle"], json!(null));
+        // Old figures do not gain the cycle 13 field.
+        assert!(tv.get("angles").is_none());
         let l = Figure::Lshape {
             w: 10,
             h: 8,
@@ -160,6 +188,63 @@ mod tests {
         assert_eq!(lv["type"], "lshape");
         assert!(lv.get("highlight").is_none());
         for f in [r, a, v, t, l] {
+            let back: Figure = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
+            assert_eq!(back, f);
+        }
+        let rt = Figure::Triangle {
+            points: [[0.0, 0.0], [4.0, 0.0], [4.0, 3.0]],
+            right_angle: Some("B".into()),
+            height: false,
+            highlight: None,
+            labels: labels([
+                ("AB", "4 cm".into()),
+                ("BC", "3 cm".into()),
+                ("CA", "5 cm".into()),
+            ]),
+            angles: labels([("A", "θ".into())]),
+        };
+        assert_eq!(
+            serde_json::to_value(&rt).unwrap(),
+            json!({"type":"triangle","points":[[0.0,0.0],[4.0,0.0],[4.0,3.0]],"right_angle":"B",
+                   "height":false,"labels":{"AB":"4 cm","BC":"3 cm","CA":"5 cm"},
+                   "angles":{"A":"θ"}})
+        );
+        let g = Figure::Graph {
+            x_range: [-2, 6],
+            y_range: [-2, 8],
+            x_step: 1,
+            y_step: 2,
+            poly: Some(vec![3.0, -4.0, 1.0]),
+            points: vec![GraphPoint {
+                x: 3.0,
+                y: 0.0,
+                label: Some("(3, 0)".into()),
+            }],
+            tangent_at: Some(3.0),
+        };
+        assert_eq!(
+            serde_json::to_value(&g).unwrap(),
+            json!({"type":"graph","x_range":[-2,6],"y_range":[-2,8],"x_step":1,"y_step":2,
+                   "poly":[3.0,-4.0,1.0],"points":[{"x":3.0,"y":0.0,"label":"(3, 0)"}],
+                   "tangent_at":3.0})
+        );
+        let bare = Figure::Graph {
+            x_range: [-1, 1],
+            y_range: [-1, 1],
+            x_step: 1,
+            y_step: 1,
+            poly: None,
+            points: vec![GraphPoint {
+                x: 0.0,
+                y: 0.0,
+                label: None,
+            }],
+            tangent_at: None,
+        };
+        let bv = serde_json::to_value(&bare).unwrap();
+        assert!(bv.get("poly").is_none() && bv.get("tangent_at").is_none());
+        assert!(bv["points"][0].get("label").is_none());
+        for f in [rt, g, bare] {
             let back: Figure = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
             assert_eq!(back, f);
         }

@@ -7,6 +7,8 @@
 //! arithmetic) for correctness.
 
 mod world1;
+mod world10;
+mod world11;
 mod world2;
 mod world3;
 mod world4;
@@ -14,6 +16,7 @@ mod world5;
 mod world6;
 mod world7;
 mod world8;
+mod world9;
 
 use crate::answer::Input;
 use crate::figure::Figure;
@@ -69,6 +72,9 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world6::LESSONS,
         world7::LESSONS,
         world8::LESSONS,
+        world9::LESSONS,
+        world10::LESSONS,
+        world11::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -157,7 +163,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 43);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 58);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -212,6 +218,12 @@ mod tests {
             .all(|c| c.is_ascii_digit() || " +−×÷=^√%()/.:,?→€■□★<>xπ≈PACV".contains(c))
     }
 
+    /// Worlds 9–11 add lower-case letters (f, g, m, b, sin, lim, dx), θ, °, ′, ∫ and _.
+    fn notation_ok_adv(s: &str) -> bool {
+        s.chars()
+            .all(|c| notation_ok(&c.to_string()) || c.is_ascii_lowercase() || "θ°′∫_{}".contains(c))
+    }
+
     /// The value of one side of a step line: plain arithmetic, or an expression in x
     /// evaluated at `x` (when known). `None` when it is not plain maths.
     fn side_value(side: &str, x: Option<i64>) -> Option<crate::answer::Ratio> {
@@ -257,7 +269,13 @@ mod tests {
     fn examples_are_correct_and_use_the_practice_notation() {
         for ls in all() {
             let ex = &ls.example;
-            assert!(notation_ok(ex.expression), "{}: {}", ls.key, ex.expression);
+            let adv = crate::diagnosis::adv::KEYS.contains(&ls.key);
+            assert!(
+                notation_ok(ex.expression) || (adv && notation_ok_adv(ex.expression)),
+                "{}: {}",
+                ls.key,
+                ex.expression
+            );
             let fig = ex.figure.map(|f| f());
             let p = problem::parse_full(ls.key, ex.expression, ex.prompt[0], fig.as_ref())
                 .unwrap_or_else(|| panic!("{}: example does not parse: {}", ls.key, ex.expression));
@@ -296,11 +314,18 @@ mod tests {
     fn step_expressions_are_true_maths() {
         let mut checked = 0;
         let mut w78 = 0;
-        let new: Vec<&str> = WORLDS[6..]
+        let new: Vec<&str> = WORLDS[6..8]
             .iter()
             .flat_map(|w| w.skills.iter().map(|s| s.key))
             .collect();
         for ls in all() {
+            if WORLDS[8..]
+                .iter()
+                .any(|w| w.skills.iter().any(|s| s.key == ls.key))
+            {
+                // Worlds 9–11: checked by `worlds_9_to_11_step_expressions_are_true`.
+                continue;
+            }
             if new.contains(&ls.key) {
                 // Worlds 7–8: x is the example's answer (equations, angles, Pythagoras), or
                 // any value for identities (like terms are checked at x = 2 and x = 5).
@@ -417,12 +442,97 @@ mod tests {
         assert_eq!(v["example"]["figure"]["labels"]["BC"], "x");
     }
 
-    /// Every world 8 lesson has a figure, worlds 1–7 none.
+    /// Every world 8 and 10 lesson has a figure (world 10 triangles with angle labels, except
+    /// special angles), plus the two graph lessons; the others none.
     #[test]
     fn world_8_lessons_have_figures() {
         for ls in all() {
-            let geometry = WORLDS[7].skills.iter().any(|s| s.key == ls.key);
-            assert_eq!(ls.example.figure.is_some(), geometry, "{}", ls.key);
+            let in_world = |i: usize| WORLDS[i].skills.iter().any(|s| s.key == ls.key);
+            let expected = in_world(7)
+                || (in_world(9) && ls.key != "special_angles")
+                || ["linear_functions", "tangent_slope"].contains(&ls.key);
+            assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
+            if let Some(f) = ls.example.figure {
+                match f() {
+                    Figure::Triangle { angles, .. } => {
+                        assert_eq!(!angles.is_empty(), in_world(9), "{}", ls.key)
+                    }
+                    Figure::Graph { .. } => assert!(in_world(8) || in_world(10), "{}", ls.key),
+                    _ => assert!(in_world(7), "{}", ls.key),
+                }
+            }
         }
+    }
+
+    /// One `a = b ≈ c` line: evaluable consecutive sides must be equal (`=`, 1e-9) or close
+    /// (`≈`, 0.05). `Some(true)` when at least one comparison was made and all hold.
+    fn line_holds(line: &str, x: Option<f64>) -> Option<bool> {
+        let mut sides: Vec<(bool, &str)> = Vec::new();
+        for (k, part) in line.split(" ≈ ").enumerate() {
+            for (j, side) in part.split(" = ").enumerate() {
+                sides.push((k > 0 && j == 0, side));
+            }
+        }
+        let mut prev: Option<f64> = None;
+        let mut approx_since = false;
+        let mut compared = false;
+        for (approx, side) in sides {
+            approx_since |= approx;
+            match crate::testmath::fval(side, x) {
+                Some(v) => {
+                    if let Some(p) = prev {
+                        let tol = if approx_since {
+                            0.05
+                        } else {
+                            1e-9 * p.abs().max(1.0)
+                        };
+                        if (v - p).abs() > tol {
+                            return Some(false);
+                        }
+                        compared = true;
+                    }
+                    prev = Some(v);
+                    approx_since = false;
+                }
+                None => {
+                    // A side that is not plain maths (m, f′(2), F(x), …) breaks the chain.
+                    prev = None;
+                    approx_since = false;
+                }
+            }
+        }
+        compared.then_some(true)
+    }
+
+    #[test]
+    fn worlds_9_to_11_step_expressions_are_true() {
+        assert_eq!(line_holds("2 + 2 = 5", None), Some(false));
+        assert_eq!(line_holds("x = 10 × sin 35° ≈ 5.7", None), Some(true));
+        let mut verified = 0;
+        for w in &WORLDS[8..] {
+            for s in w.skills {
+                let ls = find(s.key).unwrap();
+                let ans = crate::answer::parse_number(ls.example.answer)
+                    .map(|r| r.num as f64 / r.den as f64);
+                for st in ls.example.steps {
+                    let Some(e) = st.expression else { continue };
+                    assert!(!e.contains('-') && !e.contains('\''), "{}: {e:?}", ls.key);
+                    for part in e.split("; ") {
+                        // True as an identity in x (two values), or at the example's answer.
+                        let id = [1.3, 2.7]
+                            .iter()
+                            .all(|v| line_holds(part, Some(*v)) != Some(false));
+                        let at_ans = line_holds(part, ans) != Some(false);
+                        assert!(id || at_ans, "{}: false maths {part:?}", ls.key);
+                        if line_holds(part, Some(1.3)) == Some(true)
+                            || line_holds(part, ans) == Some(true)
+                        {
+                            verified += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(verified >= 20, "only {verified} world 9–11 lines verified");
     }
 }
