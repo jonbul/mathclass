@@ -140,10 +140,10 @@ pub(super) const LESSONS: &[LessonDef] = &[
                 StepDef {
                     text: [
                         "x is on top, so multiply: x ≈ 5.7 cm.",
-                        "x está arriba, así que multiplica: x ≈ 5.7 cm.",
-                        "x goian dago; beraz, biderkatu: x ≈ 5.7 cm.",
-                        "x és a dalt, així que multiplica: x ≈ 5.7 cm.",
-                        "x está arriba, así que multiplica: x ≈ 5.7 cm.",
+                        "x está arriba, así que multiplica: x ≈ 5,7 cm.",
+                        "x goian dago; beraz, biderkatu: x ≈ 5,7 cm.",
+                        "x és a dalt, així que multiplica: x ≈ 5,7 cm.",
+                        "x está arriba, así que multiplica: x ≈ 5,7 cm.",
                     ],
                     expression: Some("10 × sin 35° ≈ 10 × 0.5736 ≈ 5.7"),
                 },
@@ -227,10 +227,10 @@ pub(super) const LESSONS: &[LessonDef] = &[
                 StepDef {
                     text: [
                         "Inverse key, in degrees: x ≈ 35.5°.",
-                        "Tecla inversa, en grados: x ≈ 35.5°.",
-                        "Alderantzizko tekla, gradutan: x ≈ 35.5°.",
-                        "Tecla inversa, en graus: x ≈ 35.5°.",
-                        "Tecla inversa, en graos: x ≈ 35.5°.",
+                        "Tecla inversa, en grados: x ≈ 35,5°.",
+                        "Alderantzizko tekla, gradutan: x ≈ 35,5°.",
+                        "Tecla inversa, en graus: x ≈ 35,5°.",
+                        "Tecla inversa, en graos: x ≈ 35,5°.",
                     ],
                     expression: Some("tan⁻¹(5/7) ≈ 35.5"),
                 },
@@ -249,11 +249,11 @@ pub(super) const LESSONS: &[LessonDef] = &[
             "Os dous ángulos agudos dun triángulo rectángulo suman 90°: úsao para comprobar.",
         ]],
         mistakes: &[[
-            "Using the wrong ratio: with sin or cos you get the other acute angle, 90° − x.",
-            "Usar la razón equivocada: con sin o cos sale el otro ángulo agudo, 90° − x.",
-            "Arrazoi okerra erabiltzea: sin edo cos erabilita, beste angelu zorrotza ateratzen da, 90° − x.",
-            "Fer servir la raó equivocada: amb sin o cos surt l’altre angle agut, 90° − x.",
-            "Usar a razón equivocada: con sin ou cos sae o outro ángulo agudo, 90° − x.",
+            "Mixing up the opposite and adjacent sides gives the other acute angle, 90° − x.",
+            "Confundir el lado opuesto con el contiguo da el otro ángulo agudo, 90° − x.",
+            "Aurkako aldea eta ondokoa nahasteak beste angelu zorrotza ematen du, 90° − x.",
+            "Confondre el costat oposat amb l’adjacent dona l’altre angle agut, 90° − x.",
+            "Confundir o lado oposto co contiguo dá o outro ángulo agudo, 90° − x.",
         ]],
     },
     // ------------------------------------------------------------------ special_angles
@@ -312,10 +312,10 @@ pub(super) const LESSONS: &[LessonDef] = &[
                 StepDef {
                     text: [
                         "So sin 60° = √3/2 (about 0.866).",
-                        "Así que sin 60° = √3/2 (unos 0.866).",
-                        "Beraz, sin 60° = √3/2 (0.866 inguru).",
-                        "Així que sin 60° = √3/2 (uns 0.866).",
-                        "Así que sin 60° = √3/2 (uns 0.866).",
+                        "Así que sin 60° = √3/2 (unos 0,866).",
+                        "Beraz, sin 60° = √3/2 (0,866 inguru).",
+                        "Així que sin 60° = √3/2 (uns 0,866).",
+                        "Así que sin 60° = √3/2 (uns 0,866).",
                     ],
                     expression: Some("sin 60° = √3/2 ≈ 0.866"),
                 },
@@ -390,10 +390,10 @@ pub(super) const LESSONS: &[LessonDef] = &[
                 StepDef {
                     text: [
                         "Take the square root: x ≈ 6.2 cm.",
-                        "Haz la raíz cuadrada: x ≈ 6.2 cm.",
-                        "Atera erro karratua: x ≈ 6.2 cm.",
-                        "Fes l’arrel quadrada: x ≈ 6.2 cm.",
-                        "Fai a raíz cadrada: x ≈ 6.2 cm.",
+                        "Haz la raíz cuadrada: x ≈ 6,2 cm.",
+                        "Atera erro karratua: x ≈ 6,2 cm.",
+                        "Fes l’arrel quadrada: x ≈ 6,2 cm.",
+                        "Fai a raíz cadrada: x ≈ 6,2 cm.",
                     ],
                     expression: Some("√39 ≈ 6.2"),
                 },

@@ -168,7 +168,7 @@ pub(crate) struct QuestionRow {
 }
 
 /// A stored figure; rows from before cycle 10 (NULL) or anything unreadable → none.
-fn stored_figure(v: Option<SqlJson<Value>>) -> Option<Figure> {
+pub(crate) fn stored_figure(v: Option<SqlJson<Value>>) -> Option<Figure> {
     v.and_then(|j| serde_json::from_value(j.0).ok())
 }
 

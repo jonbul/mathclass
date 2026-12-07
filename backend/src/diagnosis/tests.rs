@@ -2890,7 +2890,11 @@ fn plausible_w911(q: &Question, p: &Problem, given: &str, code: &str) -> Option<
             match code {
                 "sin_cos_swapped" => near(solve(rad(d).cos(), rad(d).sin())),
                 "multiply_divide_swapped" => near(k * k / v),
-                "degrees_radians_confused" => near(solve(d.sin(), d.cos())),
+                // Radians: the calculator's value, or that value without its sign (a length).
+                "degrees_radians_confused" => {
+                    let r = solve(d.sin(), d.cos());
+                    near(r) || near(r.abs())
+                }
                 _ => false,
             }
         }
@@ -3203,5 +3207,93 @@ fn worlds_9_to_11_codes_are_reachable_and_true() {
         for c in *codes {
             assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
         }
+    }
+}
+
+/// Cycle 14 leftover: a calculator in radians usually gives a *negative* side in `find_side`
+/// (e.g. 10 × sin 35 rad ≈ −4.3); pupils type it as it is or without the sign. Both must be
+/// diagnosed as `degrees_radians_confused` (before, only positive results were).
+#[test]
+fn find_side_diagnoses_the_calculator_in_radians() {
+    use super::adv::{right_side, Adv};
+    let (mut cases, mut hits, mut negative) = (0, 0, 0);
+    for q in sessions("find_side", 60) {
+        if q.choices.is_some() {
+            continue;
+        }
+        let Some(Problem::Adv(Adv::RightSide { deg, known, want })) =
+            problem::parse_full("find_side", &q.expression, &q.prompt.en, q.figure.as_ref())
+        else {
+            panic!("unparsed {}", q.expression);
+        };
+        let rad = right_side((deg as f64).to_degrees(), (known.0, known.1 as f64), want);
+        let right: f64 = q.answer.parse().unwrap();
+        for v in [rad, rad.abs()] {
+            if !v.is_finite() || v.abs() > 10_000.0 || (v - right).abs() <= 0.15 {
+                continue;
+            }
+            let given = format!("{:.1}", v);
+            cases += 1;
+            if rad < 0.0 {
+                negative += 1;
+            }
+            match diagnose(&view("find_side", &q), &given) {
+                Some(d) if d.code == "degrees_radians_confused" => {
+                    hits += 1;
+                    assert!(d.message.en.contains(&q.answer), "{}", d.message.en);
+                }
+                other => {
+                    // Another mistake may give the same number by chance; never nothing.
+                    assert!(other.is_some(), "{} → {given}: no diagnosis", q.expression);
+                }
+            }
+        }
+    }
+    assert!(negative > 20, "{negative}");
+    assert!(hits * 10 >= cases * 9, "{hits}/{cases}");
+}
+
+/// Cycle 14 leftover: worlds 9–11 explanations (trigonometry included) never repeat an equal
+/// side (`sin θ = 4/5 = 4/5`). Earlier worlds are excluded: `6 = 6` is a real answer there
+/// (comparisons).
+#[test]
+fn explanations_never_repeat_an_equal_side() {
+    for key in crate::diagnosis::adv::KEYS {
+        for q in sessions(key, 25) {
+            if let Some(e) = &q.explanation {
+                no_repeated_equation(e);
+            }
+        }
+    }
+}
+
+/// Cycle 14 leftover: power-rule / integral explanations and diagnosis messages write symbolic
+/// powers in the forms MathText renders (`x^n`, `x^(n − 1)`, `x^(n + 1)`).
+#[test]
+fn symbolic_powers_in_explanations_render() {
+    for key in GENERATOR_KEYS {
+        for q in sessions(key, 10) {
+            for t in q.explanation.iter().flat_map(|e| e.all()) {
+                if let Err(e) = crate::testmath::symbolic_powers_ok(t) {
+                    panic!("{key}: {e} in {t:?}");
+                }
+            }
+        }
+    }
+    for key in ["derivative_power_rule", "integral_basic", "tangent_slope"] {
+        let mut checked = 0;
+        for q in sessions(key, 20) {
+            for given in ["1", "2", "7", "-3", "100", "1/2"] {
+                if let Some(d) = diagnose(&view(key, &q), given) {
+                    checked += 1;
+                    for t in d.message.all() {
+                        if let Err(e) = crate::testmath::symbolic_powers_ok(t) {
+                            panic!("{key}: {e} in {t:?}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 0, "{key}");
     }
 }

@@ -197,6 +197,12 @@ const label = computed(() => (model.value ? figureLabel(props.figure, (k, p) => 
 .lbl-tick {
   font-size: 12px;
   font-weight: 700;
+  stroke: var(--fig-plot);
+}
+/* plate behind a tick number (cycle 14): the curve never runs through a number */
+.tick-bg {
+  fill: var(--fig-plot);
+  fill-opacity: 0.9;
 }
 .lbl-axis {
   font-style: italic;

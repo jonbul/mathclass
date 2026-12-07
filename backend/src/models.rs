@@ -44,6 +44,8 @@ pub struct UserOut {
     pub incoming_friend_requests: i64,
     /// Open duels waiting for the user to act (since cycle 12).
     pub duels_waiting: i64,
+    /// Today's (Madrid day) daily challenge is not done yet (since cycle 14).
+    pub daily_challenge_pending: bool,
 }
 
 impl User {
@@ -55,7 +57,12 @@ impl User {
         )
     }
 
-    pub fn to_out(&self, incoming_friend_requests: i64, duels_waiting: i64) -> UserOut {
+    pub fn to_out(
+        &self,
+        incoming_friend_requests: i64,
+        duels_waiting: i64,
+        daily_challenge_pending: bool,
+    ) -> UserOut {
         UserOut {
             id: self.id,
             username: self.username.clone(),
@@ -73,6 +80,7 @@ impl User {
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             incoming_friend_requests,
             duels_waiting,
+            daily_challenge_pending,
         }
     }
 }
@@ -83,13 +91,23 @@ pub struct UserEnvelope {
 }
 
 impl UserEnvelope {
-    pub fn new(u: &User, incoming_friend_requests: i64, duels_waiting: i64) -> Self {
+    pub fn new(
+        u: &User,
+        incoming_friend_requests: i64,
+        duels_waiting: i64,
+        daily_challenge_pending: bool,
+    ) -> Self {
         Self {
-            user: u.to_out(incoming_friend_requests, duels_waiting),
+            user: u.to_out(
+                incoming_friend_requests,
+                duels_waiting,
+                daily_challenge_pending,
+            ),
         }
     }
 
-    /// Envelope with the user's current incoming friend request and waiting duel counts.
+    /// Envelope with the user's current incoming friend request and waiting duel counts and
+    /// whether today's daily challenge is still to do.
     pub async fn load(pool: &sqlx::PgPool, u: &User) -> Result<Self, sqlx::Error> {
         let n: i64 = sqlx::query_scalar(crate::friends::INCOMING_COUNT_SQL)
             .bind(u.id)
@@ -99,7 +117,14 @@ impl UserEnvelope {
             .bind(u.id)
             .fetch_one(pool)
             .await?;
-        Ok(Self::new(u, n, d))
+        let now = Utc::now();
+        let p: bool = sqlx::query_scalar(crate::daily::PENDING_SQL)
+            .bind(u.id)
+            .bind(crate::daily::day_of(now))
+            .bind(now)
+            .fetch_one(pool)
+            .await?;
+        Ok(Self::new(u, n, d, p))
     }
 }
 
@@ -124,13 +149,15 @@ mod tests {
             theme: "dark".into(),
             created_at: Utc::now(),
         };
-        let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2)).unwrap();
+        let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2, true)).unwrap();
+        assert_eq!(v["user"]["daily_challenge_pending"], true);
         assert_eq!(v["user"]["incoming_friend_requests"], 3);
         assert_eq!(v["user"]["duels_waiting"], 2);
         assert_eq!(v["user"]["level"], 2);
         assert_eq!(v["user"]["theme"], "dark");
         assert!(v["user"].get("password_hash").is_none());
-        let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0)).unwrap();
+        let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0, false)).unwrap();
+        assert_eq!(v["user"]["daily_challenge_pending"], false);
         assert_eq!(v["user"]["incoming_friend_requests"], 0);
         assert_eq!(v["user"]["duels_waiting"], 0);
     }

@@ -94,6 +94,14 @@ const num = computed(() => badgeNumber(props.badgeKey))
       <rect x="23" y="38" width="18" height="4.5" rx="2" />
       <circle cx="32" cy="22" r="2.6" class="accent" />
     </g>
+    <g v-else-if="art === 'calendar'" class="emblem">
+      <!-- a calendar page with a tick: one challenge a day (cycle 14) -->
+      <rect x="18" y="19" width="28" height="25" rx="4" />
+      <rect x="18" y="19" width="28" height="7" rx="3" class="accent" />
+      <rect x="23" y="15" width="3.5" height="8" rx="1.75" />
+      <rect x="37.5" y="15" width="3.5" height="8" rx="1.75" />
+      <path d="M25 35l5 4.5 9-10" class="lines" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
     <g v-else class="emblem">
       <circle cx="32" cy="31" r="12" />
       <polygon
@@ -175,6 +183,7 @@ const num = computed(() => badgeNumber(props.badgeKey))
 .art-duel .emblem .lines {
   stroke: var(--emblem);
 }
+.art-calendar { --ring: #ff8a1f; --emblem: #5b3df5; --accent: #ff4f8b; }
 .art-trophy { --ring: #ffc61a; --emblem: #d08b00; --accent: #fff4cc; }
 .locked {
   filter: grayscale(1);

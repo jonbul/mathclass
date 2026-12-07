@@ -79,6 +79,12 @@ pub enum AppError {
     /// 429: 5 open duels (extra field `limit_for`: `you` | `friend`).
     #[error("too many open duels; finish one first")]
     TooManyDuels { limit_for: String },
+    /// 409: today's daily challenge is already finished (or expired).
+    #[error("today's daily challenge is already done; come back tomorrow")]
+    DailyDone,
+    /// 409: the daily challenge's 15 minutes are over.
+    #[error("the time for this daily challenge is over")]
+    DailyExpired,
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -124,6 +130,8 @@ impl AppError {
             Self::DuelExpired => "duel_expired",
             Self::AlreadyReacted => "already_reacted",
             Self::TooManyDuels { .. } => "too_many_duels",
+            Self::DailyDone => "daily_done",
+            Self::DailyExpired => "daily_expired",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -149,7 +157,9 @@ impl AppError {
             | Self::DuelExists { .. }
             | Self::DuelWrongState(_)
             | Self::DuelExpired
-            | Self::AlreadyReacted => StatusCode::CONFLICT,
+            | Self::AlreadyReacted
+            | Self::DailyDone
+            | Self::DailyExpired => StatusCode::CONFLICT,
             Self::RateLimited
             | Self::TooManyRequests(_)
             | Self::TooManyPending(_)
@@ -523,6 +533,18 @@ mod tests {
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many_duels",
                 Some(("limit_for", "you")),
+            ),
+            (
+                AppError::DailyDone,
+                StatusCode::CONFLICT,
+                "daily_done",
+                None,
+            ),
+            (
+                AppError::DailyExpired,
+                StatusCode::CONFLICT,
+                "daily_expired",
+                None,
             ),
         ];
         for (e, status, code, extra) in cases {

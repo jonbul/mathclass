@@ -913,6 +913,16 @@ function graphModel(f: GraphFigure): FigModel {
     const b = labelBox(labels[i], 2)
     if (dots.some((o) => o[0] + 4.5 > b[0] && o[0] - 4.5 < b[2] && o[1] + 4.5 > b[1] && o[1] - 4.5 < b[3])) labels.splice(i, 1)
   }
+  // tick numbers sit on a plate in the plot colour, drawn over the grid, curve and tangent, so a
+  // number never sits unreadably on a line (cycle 14). Clipped to the plot: outside it the page
+  // background already shows.
+  for (const l of labels) {
+    if (!l.cls.includes('lbl-tick')) continue
+    const b = labelBox(l, 1.5)
+    const c = [Math.max(b[0], 0), Math.max(b[1], 0), Math.min(b[2], W), Math.min(b[3], H)]
+    if (c[2] - c[0] < 1 || c[3] - c[1] < 1) continue
+    paths.push({ d: poly([[c[0], c[1]], [c[2], c[1]], [c[2], c[3]], [c[0], c[3]]]), cls: 'tick-bg' })
+  }
   for (const d of dots) paths.push({ d: `M ${f1(d[0] - 4.5)} ${f1(d[1])} a 4.5 4.5 0 1 0 9 0 a 4.5 4.5 0 1 0 -9 0 Z`, cls: 'pt' })
   f.points.forEach((p, i) => {
     if (!p.label) return

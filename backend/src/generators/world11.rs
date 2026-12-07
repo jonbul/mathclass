@@ -192,7 +192,7 @@ fn power_rule() -> L10n {
     tr(
         "Power rule: the derivative of a·x^n is n·a·x^(n − 1), and a constant becomes 0",
         "Regla de la potencia: la derivada de a·x^n es n·a·x^(n − 1), y una constante da 0",
-        "Berreturaren erregela: a·x^n-ren deribatua n·a·x^(n − 1) da, eta konstante bat 0 bihurtzen da",
+        "Berreturaren erregela: a·x^n gaiaren deribatua n·a·x^(n − 1) da, eta konstante bat 0 bihurtzen da",
         "Regla de la potència: la derivada de a·x^n és n·a·x^(n − 1), i una constant dona 0",
         "Regra da potencia: a derivada de a·x^n é n·a·x^(n − 1), e unha constante dá 0",
     )

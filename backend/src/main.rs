@@ -6,6 +6,7 @@ mod badges;
 mod claude_state;
 mod config;
 mod curriculum;
+mod daily;
 mod db;
 mod diagnosis;
 mod duel;
