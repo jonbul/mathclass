@@ -38,12 +38,16 @@ const PATTERN = new RegExp(
     String.raw`lim\s*(?<lv>\p{L})\s?→\s?(?<la>[−-]?${NUM}|∞)`,
     // bracketed numerator over bracketed denominator: (x^2 − 9)/(x − 3)
     String.raw`(?<gn>${GROUP})\s?\/\s?(?<gd>${GROUP})`,
+    // a symbolic power over a bracket or a whole number: x^(n + 1)/(n + 1), x^n/n (cycle 14)
+    String.raw`(?<!\p{L})(?<pn>\p{L}\^(?:\([^()]*\p{L}[^()]*\)|\p{L}(?!\p{L})))\s?\/\s?(?<pd>${GROUP}|\d+(?![\d.,]))`,
     // a root over a whole number: √3/2 means (√3)/2 (the root covers only the number after it)
     String.raw`(?<![\d.,?/])(?<rn>√\d+)\/(?<rd>\d+)(?![\d?/]|[.,]\d)`,
     // square root argument
     String.raw`√\s?(?<sq>${NUM}|\?|${GROUP})`,
-    // power base and exponent (caret form); a letter base may follow a coefficient (2x^2)
-    String.raw`(?<pb>${NUM}|\?|${GROUP}|(?<!\p{L})\p{L})\^(?<pe>\([−-]?\d+\)|[−-]?\d+|\?)`,
+    // power base and exponent (caret form); a letter base may follow a coefficient (2x^2). Since
+    // cycle 14 the exponent may also be symbolic: one letter (x^n) or a bracketed expression
+    // (x^(n − 1), x^(n + 1)) — the brackets are dropped in the superscript.
+    String.raw`(?<pb>${NUM}|\?|${GROUP}|(?<!\p{L})\p{L})\^(?<pe>${GROUP}|[−-]?\d+|\?|\p{L}(?!\p{L}))`,
     // power base and exponent (Unicode superscripts)
     String.raw`(?<ub>${NUM}|\?|${GROUP})(?<ue>[${SUPERS}]+)`,
     // numerator, denominator — whole numbers only, not part of a decimal or a longer run
@@ -77,6 +81,7 @@ export function parseMath(text: string): MathToken[] {
     if (g.lo !== undefined) out.push({ type: 'int', lo: g.lo.replace('-', '−'), hi: g.hi.replace('-', '−') })
     else if (g.lv !== undefined) out.push({ type: 'lim', v: g.lv, to: g.la.replace('-', '−') })
     else if (g.gn !== undefined) out.push({ type: 'frac', num: unwrapGroup(g.gn), den: unwrapGroup(g.gd) })
+    else if (g.pn !== undefined) out.push({ type: 'frac', num: g.pn, den: unwrapGroup(g.pd) })
     else if (g.rn !== undefined) out.push({ type: 'frac', num: g.rn, den: g.rd })
     else if (g.sq !== undefined) out.push({ type: 'sqrt', arg: g.sq })
     else if (g.pb !== undefined) out.push({ type: 'pow', base: g.pb, exp: g.pe.replace(/^\((.*)\)$/, '$1').replace('-', '−') })

@@ -17,6 +17,11 @@ fn approx(code: &'static str, v: f64, msg: L10n) -> Option<Cand> {
     (v.is_finite() && v > 0.0).then(|| Cand::approx(code, round1(v), tol(), msg))
 }
 
+/// Like [`approx`] but the value may be negative: what a calculator in radians shows.
+fn approx_signed(code: &'static str, v: f64, msg: L10n) -> Option<Cand> {
+    (v.is_finite() && v != 0.0).then(|| Cand::approx(code, round1(v), tol(), msg))
+}
+
 fn radians_msg(right: &str) -> L10n {
     l5!(
         "Your calculator was in radians. Switch it to degrees (DEG): the answer is {right}.",
@@ -113,8 +118,21 @@ pub(super) fn candidates(p: &Problem, _given: &Given, out: &mut Vec<Cand>) {
                 ),
             ));
             // Radians: the same formula with the angle read in radians.
+            // In radians the result is often negative: typed as shown, or without the sign
+            // (a length).
             let rad = right_side(dg.to_degrees(), (known.0, k), *want);
-            out.extend(approx("degrees_radians_confused", rad, radians_msg(&right)));
+            out.extend(approx_signed(
+                "degrees_radians_confused",
+                rad,
+                radians_msg(&right),
+            ));
+            if rad < 0.0 {
+                out.extend(approx(
+                    "degrees_radians_confused",
+                    -rad,
+                    radians_msg(&right),
+                ));
+            }
         }
         Adv::RightAngle { a, b } => {
             let Some(v) = right_angle_from((a.0, a.1 as f64), (b.0, b.1 as f64)) else {

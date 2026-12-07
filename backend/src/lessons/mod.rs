@@ -418,6 +418,55 @@ mod tests {
         }
     }
 
+    /// Cycle 14 leftover: decimals in es/eu/ca/gl prose use the decimal comma (`35,5`).
+    /// Step *expressions* keep the documented practice notation (`35.5`), which the checker
+    /// and the client's MathText read.
+    #[test]
+    fn prose_decimals_use_the_locale_comma() {
+        for ls in all() {
+            for t in all_texts(ls) {
+                for (lang, text) in t.iter().enumerate().skip(1) {
+                    let c: Vec<char> = text.chars().collect();
+                    for w in c.windows(3) {
+                        assert!(
+                            !(w[0].is_ascii_digit() && w[1] == '.' && w[2].is_ascii_digit()),
+                            "{} [{lang}]: decimal point in prose {text:?}",
+                            ls.key
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Cycle 14 leftover: the find_angle mistake is about mixing up the sides (that is what
+    /// gives the other acute angle, 90° − x), not about "using sin or cos".
+    #[test]
+    fn find_angle_mistake_wording() {
+        let ls = find("find_angle").unwrap();
+        let m = &ls.mistakes[0];
+        assert!(m[0].contains("90° − x"), "{}", m[0]);
+        assert!(m[0].contains("sides"), "{}", m[0]);
+        assert!(!m[0].contains("with sin or cos"), "{}", m[0]);
+        for t in m.iter() {
+            assert!(t.contains("90° − x"), "{t}");
+        }
+    }
+
+    /// Cycle 14 leftover: symbolic powers in lesson prose use the forms MathText renders.
+    #[test]
+    fn symbolic_powers_in_lessons_render() {
+        for ls in all() {
+            for t in all_texts(ls) {
+                for text in t.iter() {
+                    if let Err(e) = crate::testmath::symbolic_powers_ok(text) {
+                        panic!("{}: {e} in {text:?}", ls.key);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn serializes_contract_shape() {
         let ls = find("add_within_100").unwrap();

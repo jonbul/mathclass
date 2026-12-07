@@ -48,6 +48,7 @@ export const router = createRouter({
       meta: { auth: true },
       props: (r) => ({ worldKey: String(r.params.worldKey) }),
     },
+    { path: '/daily', name: 'daily', component: () => import('@/views/DailyView.vue'), meta: { auth: true } },
     { path: '/badges', name: 'badges', component: () => import('@/views/BadgesView.vue'), meta: { auth: true } },
     {
       path: '/leaderboard',

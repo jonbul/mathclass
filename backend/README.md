@@ -25,6 +25,14 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   XP/stars/streak/sessions/users writes). `src/routes/duels.rs` wires them up (reusing the session
   answer checker/review), closes due duels lazily per user, awards `first_duel`/`duel_wins_*` to
   both players when a duel finishes. Unfriending (`routes/friends.rs`) cancels the pair's open duels.
+- `src/daily.rs` – daily challenge (cycle 14): Europe/Madrid day (`leaderboard::madrid_day`, DST-aware),
+  question mix (8 questions from unlocked skills only: 6 learning (< 3 stars, weighted to weak and
+  recently practised skills) + 2 review (3 stars), difficulty from the stars, new players world 1
+  only), 15 min limit, reward (30 XP, +20 with ≥7/8, once per day), daily streak, status, and
+  every SQL statement (a test checks none touches stars/best times/practice streak/sessions; the
+  only `users` write is `xp`). `src/routes/daily.rs` wires them up like world exams (user row
+  lock, lazy close of expired challenges, review reusing the session code); XP goes to `users.xp`
+  and `xp_events` (leaderboards). Badges `daily_3/7/30` (`badges.rs`). `User.daily_challenge_pending`.
 - `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world11.rs` (world 8 and 10 examples carry a figure, two world 9/11 lessons a
   graph); tests check every example with the answer checker and every step's arithmetic with the
   exact evaluator (worlds 9–11: the floating-point evaluator in `src/testmath.rs`).
@@ -73,7 +81,8 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `0009` adds `world_exams` (partial unique index: one unfinished exam per user), `exam_questions`
   (with `skill_id`) and `world_unlocks` (user, world); `0010` adds `duels` (partial unique index:
   one open duel per pair), `duel_questions` (shared by both players), `duel_plays`, `duel_answers`
-  and `duel_reactions` (closed enum CHECK).
+  and `duel_reactions` (closed enum CHECK); `0011` adds `daily_challenges` (unique per user and
+  Madrid day), `daily_questions` and the nullable, unique `xp_events.daily_challenge_id`.
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`

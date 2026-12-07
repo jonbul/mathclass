@@ -22,6 +22,7 @@ import {
 import WorldScenery from '@/components/WorldScenery.vue'
 import WorldBanner from '@/components/WorldBanner.vue'
 import ExamCard from '@/components/ExamCard.vue'
+import DailyCard from '@/components/DailyCard.vue'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
@@ -126,6 +127,8 @@ function skillAria(s: Skill): string {
       <h1>{{ auth.user ? t('learn.greeting', { name: auth.user.username }) : t('learn.title') }}</h1>
       <p class="intro">{{ t('learn.intro') }}</p>
     </header>
+
+    <DailyCard />
 
     <div class="toast-wrap" aria-live="polite">
       <Transition name="toast">

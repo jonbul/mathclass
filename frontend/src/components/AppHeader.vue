@@ -7,6 +7,7 @@ import { useCurriculumStore } from '@/stores/curriculum'
 import { useBadgesStore } from '@/stores/badges'
 import LangSwitcher from './LangSwitcher.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
+import { dailyPending } from '@/utils/daily'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -37,8 +38,12 @@ const incoming = computed(() => Math.max(0, auth.user?.incoming_friend_requests 
 const duelsWaiting = computed(() => Math.max(0, auth.user?.duels_waiting ?? 0))
 /** The Friends tab badge counts both. */
 const friendsBadge = computed(() => incoming.value + duelsWaiting.value)
+/** Today's daily challenge is not done yet: a dot on the Learn tab (cycle 14). */
+const dailyDot = computed(() => dailyPending(auth.user))
 const activeExtra = (key: string) =>
-  (key === 'profile' && route.name === 'badges') || (key === 'friends' && (route.name === 'duels' || route.name === 'duel'))
+  (key === 'profile' && route.name === 'badges') ||
+  (key === 'friends' && (route.name === 'duels' || route.name === 'duel')) ||
+  (key === 'learn' && route.name === 'daily')
 
 // Keep the incoming-requests badge fresh: re-read the session when the tab becomes visible again
 // (at most once a minute).
@@ -106,6 +111,9 @@ async function logout() {
             </g>
           </svg>
           <span class="nav-text">{{ t(`nav.${it.key}`) }}</span>
+          <span v-if="it.key === 'learn' && dailyDot" class="nav-dot" data-testid="daily-dot">
+            <span class="sr-only">{{ t('nav.dailyPending') }}</span>
+          </span>
           <span v-if="it.key === 'friends' && friendsBadge > 0" class="nav-count" data-testid="friend-requests-badge">
             <span aria-hidden="true">{{ friendsBadge > 99 ? '99+' : friendsBadge }}</span>
             <span v-if="incoming > 0" class="sr-only">{{ t('nav.friendRequests', { n: incoming }, incoming) }}</span>
@@ -236,6 +244,26 @@ async function logout() {
   place-items: center;
   line-height: 1;
 }
+.nav-dot {
+  position: absolute;
+  top: 0.3rem;
+  left: calc(50% + 7px);
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: #ff8a1f;
+  box-shadow: 0 0 0 2px var(--c-nav-bg);
+  animation: nav-dot-pulse 2s ease-in-out infinite;
+}
+@keyframes nav-dot-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
 .right {
   margin-left: auto;
   display: flex;
@@ -316,6 +344,13 @@ async function logout() {
   }
   .nav-count {
     position: static;
+  }
+  .nav-dot {
+    position: static;
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
   }
 }
 @media (min-width: 760px) and (max-width: 1000px) {

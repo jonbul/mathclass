@@ -4,6 +4,7 @@ mod auth;
 mod badges;
 mod claude;
 mod curriculum;
+mod daily;
 mod duels;
 mod exams;
 mod friends;
@@ -71,6 +72,11 @@ pub fn router(state: AppState) -> Router {
         .route("/sessions/{session_id}/review", get(sessions::review))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))
+        .route("/daily-challenge", get(daily::status))
+        .route("/daily-challenge/start", post(daily::start))
+        .route("/daily-challenge/{id}/answer", post(daily::answer))
+        .route("/daily-challenge/{id}/finish", post(daily::finish))
+        .route("/daily-challenge/{id}/review", get(daily::review))
         .route("/worlds/{world_key}/exam", get(exams::status))
         .route("/worlds/{world_key}/exam/start", post(exams::start))
         .route("/exams/{exam_id}/answer", post(exams::answer))
@@ -283,6 +289,45 @@ mod tests {
         }
         let req = Request::get("/api/users?q=a").body(Body::empty()).unwrap();
         assert_eq!(send(req).await.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn daily_challenge_endpoints_require_auth() {
+        let id = "00000000-0000-0000-0000-000000000000";
+        for (method, uri) in [
+            ("GET", "/api/daily-challenge".to_string()),
+            ("POST", "/api/daily-challenge/start".to_string()),
+            ("POST", format!("/api/daily-challenge/{id}/answer")),
+            ("POST", format!("/api/daily-challenge/{id}/finish")),
+            ("GET", format!("/api/daily-challenge/{id}/review")),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(&uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"question_id":"x","answer":"1"}"#))
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        // Start is POST only; there is no way to pick another day or delete a challenge.
+        for (method, uri) in [
+            ("GET", "/api/daily-challenge/start".to_string()),
+            ("DELETE", "/api/daily-challenge".to_string()),
+            ("POST", "/api/daily-challenge".to_string()),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(&uri)
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(
+                send(req).await.0,
+                StatusCode::METHOD_NOT_ALLOWED,
+                "{method} {uri}"
+            );
+        }
     }
 
     #[tokio::test]

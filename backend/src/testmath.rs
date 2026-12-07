@@ -1,6 +1,49 @@
 //! Test-only floating-point maths, independent of the exact parsers in `diagnosis`: used to
 //! re-check generators, lesson steps and diagnosis claims for worlds 9–11.
 
+/// Symbolic powers in prose must use the forms the client's MathText renders (docs/API.md
+/// "Symbolic powers in text"): a one-letter base not glued to a word, then `^n` (one letter,
+/// not followed by a letter, `-` or `(`) or `^(n − 1)` / `^(n + 1)` (U+2212 minus, spaces).
+/// Numeric powers (`x^2`, `2^3`, `x^(−1)`) are not checked here. `Err` names the first bad one.
+pub fn symbolic_powers_ok(t: &str) -> Result<(), String> {
+    let c: Vec<char> = t.chars().collect();
+    for (i, ch) in c.iter().enumerate() {
+        if *ch != '^' {
+            continue;
+        }
+        let next = c.get(i + 1).copied();
+        let symbolic = match next {
+            Some(n) if n.is_alphabetic() => true,
+            Some('(') => c[i + 2..]
+                .iter()
+                .take_while(|x| **x != ')')
+                .any(|x| x.is_alphabetic()),
+            _ => false,
+        };
+        if !symbolic {
+            continue;
+        }
+        let ctx: String = c[i.saturating_sub(6)..(i + 12).min(c.len())]
+            .iter()
+            .collect();
+        let base_ok = i >= 1 && c[i - 1].is_alphabetic() && (i < 2 || !c[i - 2].is_alphabetic());
+        if !base_ok {
+            return Err(format!("base of {ctx:?}"));
+        }
+        let rest: String = c[i + 1..].iter().collect();
+        let exp_ok = if rest.starts_with('(') {
+            rest.starts_with("(n − 1)") || rest.starts_with("(n + 1)")
+        } else {
+            let after = c.get(i + 2).copied();
+            !after.is_some_and(|a| a.is_alphanumeric() || a == '-' || a == '(' || a == '^')
+        };
+        if !exp_ok {
+            return Err(format!("exponent of {ctx:?}"));
+        }
+    }
+    Ok(())
+}
+
 /// A small floating-point evaluator for the worlds 9–11 step lines (independent of the
 /// exact parsers): numbers, `x`, `+ − × ÷ /`, `^`, brackets, juxtaposition, `√n`,
 /// `sin/cos/tan 35°`, `tan⁻¹(…)`. `None` for anything else (letters such as m, b, f(…)).
@@ -172,5 +215,28 @@ mod tests {
         assert!(close(simpson(&|x| 3.0 * x * x + 1.0, 0.0, 2.0), 10.0, 1e-9));
         assert!(close(deriv(&|x| x * x * x, 2.0), 12.0, 1e-6));
         assert_eq!(fval("m", None), None);
+    }
+}
+
+#[test]
+fn symbolic_power_forms() {
+    for ok in [
+        "a·x^n becomes n·a·x^(n − 1).",
+        "x^n → x^(n + 1) ÷ (n + 1); k → kx",
+        "(x^n)",
+        "x^2 + 2^3, x^(−1)",
+        "x^n",
+    ] {
+        assert_eq!(symbolic_powers_ok(ok), Ok(()), "{ok}");
+    }
+    for bad in [
+        "a·x^n-ren deribatua",
+        "ax^n",
+        "x^(n-1)",
+        "x^(n−1)",
+        "x^nm",
+        "x^k(2)",
+    ] {
+        assert!(symbolic_powers_ok(bad).is_err(), "{bad}");
     }
 }

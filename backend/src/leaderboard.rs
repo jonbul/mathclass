@@ -80,16 +80,21 @@ pub fn madrid_offset(t: DateTime<Utc>) -> FixedOffset {
 
 /// Madrid local midnight of `day` as a UTC instant. Clock changes happen on Sundays at
 /// 02:00/03:00 local, never near midnight, so the offset two hours earlier is the right one.
-fn madrid_midnight(day: NaiveDate) -> DateTime<Utc> {
+pub fn madrid_midnight(day: NaiveDate) -> DateTime<Utc> {
     let naive = day.and_hms_opt(0, 0, 0).expect("valid time");
     let guess = Utc.from_utc_datetime(&naive) - Duration::hours(2);
     let off = madrid_offset(guess).local_minus_utc() as i64;
     Utc.from_utc_datetime(&naive) - Duration::seconds(off)
 }
 
+/// The Europe/Madrid calendar day containing `now` (daily challenge, cycle 14).
+pub fn madrid_day(now: DateTime<Utc>) -> NaiveDate {
+    now.with_timezone(&madrid_offset(now)).date_naive()
+}
+
 /// The ISO week containing `now`: [Monday 00:00, next Monday 00:00) Europe/Madrid, as UTC.
 pub fn week_bounds(now: DateTime<Utc>) -> (DateTime<Utc>, DateTime<Utc>) {
-    let local_day = now.with_timezone(&madrid_offset(now)).date_naive();
+    let local_day = madrid_day(now);
     let monday = local_day - Duration::days(local_day.weekday().num_days_from_monday() as i64);
     (
         madrid_midnight(monday),

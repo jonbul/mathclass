@@ -135,8 +135,9 @@ pub async fn register(
     Ok(with_cookie(
         StatusCode::CREATED,
         a::session_cookie(&token, st.config.cookie_secure),
-        // A brand-new account can't have received friend requests yet.
-        UserEnvelope::new(&user, 0, 0),
+        // A brand-new account has no friend requests or duels yet and today's daily challenge
+        // is still to do.
+        UserEnvelope::new(&user, 0, 0, true),
     ))
 }
 

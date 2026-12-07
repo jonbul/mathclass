@@ -36,6 +36,8 @@ export type ErrorCode =
   | 'duel_expired' // cycle 12: answer past the play deadline (409)
   | 'already_reacted' // cycle 12: one reaction per player (409)
   | 'too_many_duels' // cycle 12: 5 open duels (429, + limit_for)
+  | 'daily_done' // cycle 14: today's daily challenge is already finished (409)
+  | 'daily_expired' // cycle 14: answer past the daily challenge's expires_at (409)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -57,6 +59,8 @@ export interface User {
   theme?: ThemePref
   /** Open duels waiting for the user to act (cycle 12, for the nav badge). Older APIs omit it. */
   duels_waiting?: number
+  /** Today's (Madrid day) daily challenge is not done yet (cycle 14, for the nav dot). Older APIs omit it. */
+  daily_challenge_pending?: boolean
 }
 
 export interface Health {
@@ -562,4 +566,80 @@ export interface DuelReview {
   answered: number
   correct_count: number
   questions: DuelReviewQuestion[]
+}
+
+// ---- Daily challenge (cycle 14, docs/API.md "Daily challenge") ----
+export type DailyState = 'new' | 'in_progress' | 'done'
+
+export interface DailyStreak {
+  current: number
+  best: number
+}
+
+/** `GET /daily-challenge`: today's state. */
+export interface DailyStatus {
+  day: string
+  state: DailyState
+  challenge_id: string | null
+  total: number
+  time_limit_minutes: number
+  started_at: string | null
+  expires_at: string | null
+  answered: number
+  correct_count: number
+  completed: boolean
+  expired: boolean
+  xp_gained: number | null
+  /** Next Madrid midnight: when a new challenge becomes available. */
+  next_challenge_at: string
+  streak: DailyStreak
+  xp_complete: number
+  xp_bonus: number
+  bonus_threshold: number
+}
+
+export interface DailyQuestion extends Question {
+  skill_id?: number
+}
+
+/** `POST /daily-challenge/start`: today's challenge (new or resumed). */
+export interface DailySession {
+  challenge_id: string
+  day: string
+  total: number
+  resumed: boolean
+  started_at: string
+  expires_at: string
+  questions: DailyQuestion[]
+}
+
+export interface DailyFinishResult {
+  challenge_id: string
+  day: string
+  correct_count: number
+  total: number
+  completed: boolean
+  expired: boolean
+  xp_gained: number
+  total_xp: number
+  level: number
+  level_up: boolean
+  streak: DailyStreak
+  new_badges?: Badge[]
+  duration_ms?: number
+}
+
+export interface DailyReview {
+  challenge_id: string
+  day: string
+  finished: boolean
+  completed: boolean
+  expired: boolean
+  total: number
+  answered: number
+  correct_count: number
+  xp_gained: number | null
+  started_at: string
+  expires_at: string
+  questions: (ReviewQuestion & { skill_id?: number })[]
 }

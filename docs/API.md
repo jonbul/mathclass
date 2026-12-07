@@ -13,6 +13,7 @@ Error codes: `validation_error` (400), `invalid_credentials` (401), `unauthorize
 Duels (since cycle 12): `not_friends` (403), `duel_skill_locked` (409, extra field `locked_for`),
 `duel_exists` (409, extra field `duel_id`), `duel_wrong_state` (409), `duel_expired` (409),
 `already_reacted` (409), `too_many_duels` (429, extra field `limit_for`) — see "Duels".
+Daily challenge (since cycle 14): `daily_done` (409), `daily_expired` (409) — see "Daily challenge".
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
 carry extra fields next to `error`/`message` (documented per code); clients must ignore unknown
 fields.
@@ -55,8 +56,12 @@ Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", 
 {"id": 1, "username": "ana", "email": "a@b.c", "is_admin": false,
  "must_change_password": false, "locale": "eu", "xp": 120, "level": 2,
  "streak_days": 3, "show_on_leaderboard": true, "theme": "system",
- "created_at": "RFC3339", "incoming_friend_requests": 2, "duels_waiting": 1}
+ "created_at": "RFC3339", "incoming_friend_requests": 2, "duels_waiting": 1,
+ "daily_challenge_pending": true}
 ```
+`daily_challenge_pending` (since cycle 14): `true` while today's (Europe/Madrid day) daily
+challenge is not done — not started or in progress — for the header/nav dot; present in every
+`{user}` response (see "Daily challenge").
 `duels_waiting` (since cycle 12): number of open duels waiting for the user to act (a challenge
 to answer, or a duel to play/resume; see `Duel.action` in "Duels") — for the Friends tab badge;
 present in every `{user}` response.
@@ -265,6 +270,15 @@ Every skill has a hand-written lesson (all five languages).
   `linear_functions` and `tangent_slope` examples a `graph`; the other world 9 and 11 lessons have
   `null`.
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
+- Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
+  follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
+  of decimals there are separated by `;`). Every **expression** (`example.expression`, step
+  `expression`) and `answer` keep the practice notation with `.` in all languages (the answer
+  checker and MathText read it; answers may be typed with `.` or `,`).
+- Symbolic powers in prose (lessons, explanations, diagnosis messages; since cycle 14) only use
+  `x^n`, `x^(n − 1)` and `x^(n + 1)` (one-letter base not glued to a word, U+2212 minus inside the
+  brackets; e.g. `a·x^n becomes n·a·x^(n − 1)`, `x^n → x^(n + 1) ÷ (n + 1)`): render the exponent
+  as a superscript (brackets dropped).
 
 ## Practice sessions
 - `POST /api/skills/{skill_id}/sessions` (auth, skill must be unlocked else 403 `forbidden`) →
@@ -695,12 +709,14 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `exam_passed` | `shortcut` | `exams` | (since cycle 11) pass any world's skip exam with 12/12 — title "Shortcut!" [exams passed, target 1] |
 | `first_duel` | `duel` | `duels` | (since cycle 12) play your first duel to the end (a `finished` duel in which you played) — title "Challenger" [duels played, target 1] |
 | `duel_wins_5`, `duel_wins_25` | `trophy` | `duels` | (since cycle 12) win N duels (forfeit wins count) — titles "Duelist", "Champion" [duels won] |
+| `daily_3`, `daily_7`, `daily_30` | `calendar` | `daily` | (since cycle 14) a daily-challenge streak of N Madrid days (best ever) — titles "On a roll", "Week warrior", "Monthly master" [current daily streak] |
 
 Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`,
-`shortcut` (since cycle 11), `duel`, `trophy` (since cycle 12) (the frontend draws them; the same
+`shortcut` (since cycle 11), `duel`, `trophy` (since cycle 12), `calendar` (since cycle 14) (the frontend draws them; the same
 icon may appear with different numbers/colours). Categories: `sessions`, `streak`, `stars`,
-`worlds`, `mastery`, `level`, `exams` (since cycle 11), `duels` (since cycle 12). Exams and duels
-never count for the session, star, world or mastery badges. New badges may be appended later;
+`worlds`, `mastery`, `level`, `exams` (since cycle 11), `duels` (since cycle 12), `daily` (since
+cycle 14). Exams, duels and daily challenges never count for the session, star, world or mastery
+badges (daily-challenge XP does count for the level badges). New badges may be appended later;
 clients must tolerate unknown keys/icons/categories.
 
 ## Leaderboards
@@ -724,7 +740,8 @@ and `scope` to `global` when omitted; any other value of either → 400 `validat
   with more XP), so it is also present when the caller is hidden or outside the top 50. `null`
   when the caller has 0 XP in the period or is an admin.
 - XP history: every finish records an XP event (amount = `xp_gained`, time = finish time); existing
-  finished sessions were backfilled from `practice_sessions` (idempotent).
+  finished sessions were backfilled from `practice_sessions` (idempotent). Since cycle 14 a
+  completed daily challenge records one too (once per challenge), so its XP counts here.
 - Only username, level and numbers of other users are exposed (no ids, no emails).
 - `scope` (since cycle 8) echoes the scope. `scope=friends`: the same shape, but the candidates are
   the caller **and** their friends only, and **everyone** in that circle is listed — friends and the
@@ -971,6 +988,117 @@ Concurrency: creating a duel locks both user rows (id order) and a unique index 
 duel per pair, so two crossed challenges end in exactly one duel (the other gets `duel_exists`).
 Actions on a duel lock its row; unfriending locks both users and cancels the pair's open duels in
 the same transaction.
+
+## Daily challenge (since cycle 14)
+One challenge per player per **day**, where a day is a Europe/Madrid calendar day (midnight to
+midnight local time, DST-aware: the same rule as the weekly leaderboard; a day is 23 h on the last
+Sunday of March and 25 h on the last Sunday of October). The day is written `YYYY-MM-DD`.
+
+Rules:
+- **8 questions**, mixed from skills the player has **unlocked** (the curriculum unlock rule;
+  never a locked skill), made by the same generators, answer checker, tolerance and figures as
+  practice. Generated **once**, at the first `start` of the day, and stored: resuming or reloading
+  always gives the same questions in the same order.
+- Mix (server-side, documented for QA): skills with < 3 stars are *learning* skills, 3-star skills
+  are *review* skills. When the player has both: 6 learning + 2 review questions; otherwise all 8
+  from the kind they have. Learning skills are drawn (distinct skills first; when there are fewer
+  skills than questions they repeat as evenly as possible) with weight
+  `1 + 2·(3 − stars)` plus 4 when the skill was practised in the last 7 days, so weak and recently
+  practised skills come up most; review skills are drawn evenly. Difficulty follows the stars on
+  the question's skill (positions inside a 10-question practice session, 0 = easiest):
+  0 stars → 0–3, 1 star → 2–5, 2 stars → 4–7, 3 stars → 6–9. A **brand-new player** (no practised
+  skill and no passed exam) only gets world 1 questions. Questions are shuffled.
+- **15-minute limit** from `start` (`expires_at`). Answers after it → 409 `daily_expired`. An
+  expired challenge is closed automatically (with the answers given in time) the next time the
+  user loads the daily status or calls `start`/`finish`; `finish` on it returns 200 with
+  `expired: true`.
+- **No lesson, hint, explanation or diagnosis during play** (answer responses carry `null`); the
+  review shows explanations and diagnoses after the challenge is finished.
+- A challenge belongs to the day it was **started**: one started at 23:55 can still be played
+  until 00:10, and counts for the day before; the new day's challenge can already be started.
+- **Completed** = finished (by `finish` or by expiry) with **≥ 1 answered** question. Unanswered
+  questions count as wrong. A challenge finished with 0 answers is done for the day but not
+  completed (no XP, no streak day).
+- **Reward (once per day, no farming):** completing gives **30 XP**, plus **20 XP** more when
+  `correct_count ≥ 7` (out of 8), so 0, 30 or 50 XP. The XP is added to the user's `xp` (level)
+  and recorded as an XP event at the finish time, so it **counts in the weekly and all-time
+  leaderboards** like practice XP. It never changes skill stars, best scores, best times, the
+  practice streak (`streak_days`), `sessions_played`, or any session/star/world badge.
+- **Daily streak**: consecutive Madrid days with a completed challenge (separate from the practice
+  `streak_days`). `current` counts back from today, or from yesterday while today's challenge is
+  not completed yet; a missed day resets it to 0. `best` is the longest run ever.
+- Daily badges: `daily_3` "On a roll", `daily_7` "Week warrior", `daily_30` "Monthly master"
+  (best daily streak ≥ 3 / 7 / 30; see Badges).
+- Admins may play like anyone (they never appear on leaderboards anyway).
+- Concurrency: a unique `(user, day)` row plus the user row lock make a double `start` return the
+  same challenge, and a double `finish` give XP exactly once (the second gets 400).
+
+`User.daily_challenge_pending` (bool, every `{user}` response): `true` while today's challenge is
+not done (not started yet, or in progress) — for the header/nav dot. `false` once today's
+challenge is finished (or expired).
+
+`DailyStatus` = `GET /api/daily-challenge` (auth) → today's state:
+```json
+{"day": "2026-12-07", "state": "new" | "in_progress" | "done",
+ "challenge_id": "uuid" | null, "total": 8, "time_limit_minutes": 15,
+ "started_at": "RFC3339" | null, "expires_at": "RFC3339" | null,
+ "answered": 0, "correct_count": 0,
+ "completed": false, "expired": false, "xp_gained": null,
+ "next_challenge_at": "2026-12-08T00:00:00+01:00",
+ "streak": {"current": 4, "best": 9},
+ "xp_complete": 30, "xp_bonus": 20, "bonus_threshold": 7}
+```
+- `state`: `new` (no challenge today: call `start`), `in_progress` (started, time left: resume
+  with `start` or `GET …/review`; countdown to `expires_at`), `done` (finished or expired).
+- `challenge_id`, `started_at`, `expires_at` are `null` for `new`. `answered` /
+  `correct_count`: so far (`in_progress`) or final (`done`); `0` for `new`.
+- `completed`, `expired`, `xp_gained`: final values when `done` (`xp_gained` 0, 30 or 50);
+  `false`/`false`/`null` otherwise.
+- `next_challenge_at`: next Madrid midnight (when a new challenge becomes available), Madrid
+  offset like the leaderboard's `week_end` — the countdown target.
+- `streak`: the daily-challenge streak (see Rules).
+
+Endpoints (all auth; `CurrentUser` rules as usual):
+- `GET /api/daily-challenge` → `DailyStatus` (closes an expired challenge first).
+- `POST /api/daily-challenge/start` (no body) → 200
+```json
+{"challenge_id": "uuid", "day": "2026-12-07", "total": 8, "resumed": false,
+ "started_at": "RFC3339", "expires_at": "RFC3339",
+ "questions": [{"id": "uuid", "index": 0, "skill_id": 7, "kind": "numeric" | "choice",
+   "input": "integer", "prompt": L10n, "expression": "47 + 38 = ?",
+   "choices": ["10","12"] | null, "figure": Figure | null}]}
+```
+  Creates today's challenge, or returns today's running one unchanged (`resumed: true`, same ids,
+  same questions, same `expires_at`; use `GET …/review` to see which are already answered).
+  Today's challenge already finished or expired → 409 `daily_done`.
+- `POST /api/daily-challenge/{id}/answer` `{question_id, answer}` → same shape and validation as
+  the practice answer: `{"correct", "correct_answer", "explanation": null, "diagnosis": null,
+  "answered", "correct_count"}` (`explanation`/`diagnosis` always `null`). Unknown/other user's/
+  malformed challenge or question id → 404 `not_found`; finished challenge → 400
+  `validation_error`; question already answered → 400 `validation_error`; past `expires_at` → 409
+  `daily_expired`.
+- `POST /api/daily-challenge/{id}/finish` (no body) →
+```json
+{"challenge_id": "uuid", "day": "2026-12-07", "correct_count": 7, "total": 8,
+ "completed": true, "expired": false, "xp_gained": 50, "total_xp": 1250, "level": 4,
+ "level_up": false, "streak": {"current": 5, "best": 9},
+ "new_badges": [Badge], "duration_ms": 312000}
+```
+  `duration_ms`: server clock, start to finish (capped at `expires_at`). No `stars`,
+  `new_record`, `unlocked_skill_ids` or `streak_days` (practice streak) fields. `new_badges`:
+  daily badges and any level badge the XP reached. Unknown/other user's → 404 `not_found`;
+  already finished → 400 `validation_error`.
+- `GET /api/daily-challenge/{id}/review` (owner only, else 404) →
+```json
+{"challenge_id": "uuid", "day": "2026-12-07", "finished": true, "completed": true,
+ "expired": false, "total": 8, "answered": 8, "correct_count": 7, "xp_gained": 50,
+ "started_at": "RFC3339", "expires_at": "RFC3339",
+ "questions": [ReviewQuestion + {"skill_id": 7}]}
+```
+  Same rules as the exam review: while running, answered questions show `your_answer`, `correct`,
+  `correct_answer`; unanswered ones have `correct_answer: null`; `explanation` and `diagnosis`
+  are `null` for all. After finishing, everything is shown with diagnoses. `xp_gained` is `null`
+  while running.
 
 ## Suggestions
 Private feedback from a user to the admins (not chat: never visible to other users).

@@ -7,6 +7,10 @@ import type {
   Control,
   ControlAction,
   Curriculum,
+  DailyFinishResult,
+  DailyReview,
+  DailySession,
+  DailyStatus,
   Duel,
   DuelFinishResult,
   DuelList,
@@ -67,6 +71,8 @@ const KNOWN_CODES: ErrorCode[] = [
   'duel_expired',
   'already_reacted',
   'too_many_duels',
+  'daily_done',
+  'daily_expired',
   'network',
 ]
 
@@ -227,6 +233,17 @@ export const api = {
     get<ExamReview>(`/exams/${encodeURIComponent(examId)}/review`).then((r) => ({
       ...r,
       questions: list<ExamReview['questions'][number]>(r, 'questions'),
+    })),
+  // daily challenge (cycle 14)
+  dailyStatus: () => get<DailyStatus>('/daily-challenge'),
+  startDaily: () => post<DailySession>('/daily-challenge/start'),
+  dailyAnswer: (id: string, b: { question_id: string; answer: string }) =>
+    post<AnswerResult>(`/daily-challenge/${encodeURIComponent(id)}/answer`, b),
+  dailyFinish: (id: string) => post<DailyFinishResult>(`/daily-challenge/${encodeURIComponent(id)}/finish`),
+  dailyReview: (id: string) =>
+    get<DailyReview>(`/daily-challenge/${encodeURIComponent(id)}/review`).then((r) => ({
+      ...r,
+      questions: list<DailyReview['questions'][number]>(r, 'questions'),
     })),
   stats: () => get<Stats>('/me/stats'),
   badges: () => get<BadgesResponse>('/badges').then((r) => r.badges ?? []),

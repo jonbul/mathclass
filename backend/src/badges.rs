@@ -36,6 +36,8 @@ pub enum Metric {
     DuelsPlayed,
     /// Duels won (forfeit wins included).
     DuelWins,
+    /// Daily-challenge streak in Madrid days: best ever for awarding, current for progress.
+    DailyStreak,
 }
 
 #[derive(Debug)]
@@ -69,6 +71,10 @@ pub struct Facts {
     pub duels_played: i64,
     /// Duels won (`duel_wins_<n>`).
     pub duel_wins: i64,
+    /// Longest daily-challenge streak ever (`daily_<n>`).
+    pub daily_best_streak: i64,
+    /// Current daily-challenge streak (progress of `daily_<n>`).
+    pub daily_current_streak: i64,
 }
 
 impl Facts {
@@ -91,6 +97,7 @@ impl Facts {
             Metric::ExamsPassed => self.exams_passed,
             Metric::DuelsPlayed => self.duels_played,
             Metric::DuelWins => self.duel_wins,
+            Metric::DailyStreak => self.daily_best_streak.max(self.daily_current_streak),
         }
     }
 
@@ -98,6 +105,7 @@ impl Facts {
     fn progress_value(&self, m: Metric, target: i64) -> i64 {
         match m {
             Metric::Streak => self.current_streak,
+            Metric::DailyStreak => self.daily_current_streak,
             _ => self.earned_value(m, target),
         }
     }
@@ -477,6 +485,48 @@ fn build_catalogue() -> Vec<BadgeDef> {
             ),
         ));
     }
+    for (n, en, es, eu, ca, gl) in [
+        (
+            3i64,
+            "On a roll",
+            "¡En racha!",
+            "Bolada onean",
+            "En ratxa",
+            "En racha",
+        ),
+        (
+            7,
+            "Week warrior",
+            "Guerrero de la semana",
+            "Asteko gudaria",
+            "Guerrer de la setmana",
+            "Guerreiro da semana",
+        ),
+        (
+            30,
+            "Monthly master",
+            "Maestro del mes",
+            "Hilabeteko maisua",
+            "Mestre del mes",
+            "Mestre do mes",
+        ),
+    ] {
+        v.push(def(
+            format!("daily_{n}"),
+            "calendar",
+            "daily",
+            Metric::DailyStreak,
+            n,
+            L10n::new(en, es, eu, ca, gl),
+            t(
+                format!("Complete the daily challenge {n} days in a row."),
+                format!("Completa el reto diario {n} días seguidos."),
+                format!("Osatu eguneko erronka {n} egunez jarraian."),
+                format!("Completa el repte diari {n} dies seguits."),
+                format!("Completa o reto diario {n} días seguidos."),
+            ),
+        ));
+    }
     v
 }
 
@@ -591,8 +641,14 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         .bind(user_id)
         .fetch_one(&mut *conn)
         .await?;
+    let daily_days: Vec<NaiveDate> = sqlx::query_scalar(crate::daily::STREAK_DAYS_SQL)
+        .bind(user_id)
+        .fetch_all(&mut *conn)
+        .await?;
+    let now = Utc::now();
+    let daily = crate::daily::streak(&daily_days, crate::daily::day_of(now));
     let world = |key: &str| worlds.iter().find(|w| w.0 == key);
-    let today = Utc::now().date_naive();
+    let today = now.date_naive();
     Ok(Facts {
         sessions_played,
         best_correct,
@@ -612,6 +668,8 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         exams_passed,
         duels_played,
         duel_wins,
+        daily_best_streak: daily.best,
+        daily_current_streak: daily.current,
     })
 }
 
@@ -724,15 +782,15 @@ mod tests {
         ] {
             assert!(keys.contains(&k), "{k}");
         }
-        assert_eq!(c.len(), 18 + 2 * WORLDS.len());
+        assert_eq!(c.len(), 21 + 2 * WORLDS.len());
         let unique: HashSet<&str> = keys.iter().copied().collect();
         assert_eq!(unique.len(), keys.len());
         let icons = [
             "play", "target", "sessions", "flame", "star", "globe", "crown", "level", "shortcut",
-            "duel", "trophy",
+            "duel", "trophy", "calendar",
         ];
         let cats = [
-            "sessions", "streak", "stars", "worlds", "mastery", "level", "exams", "duels",
+            "sessions", "streak", "stars", "worlds", "mastery", "level", "exams", "duels", "daily",
         ];
         for d in c {
             assert!(icons.contains(&d.icon), "{}", d.key);
@@ -748,6 +806,60 @@ mod tests {
         }
         assert!(find("streak_7").is_some());
         assert!(find("nope").is_none());
+    }
+
+    #[test]
+    fn daily_badges_follow_the_daily_streak_only() {
+        let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
+        assert_eq!(&keys[keys.len() - 3..], ["daily_3", "daily_7", "daily_30"]);
+        for (k, n, en) in [
+            ("daily_3", 3, "On a roll"),
+            ("daily_7", 7, "Week warrior"),
+            ("daily_30", 30, "Monthly master"),
+        ] {
+            let b = find(k).unwrap();
+            assert_eq!((b.icon, b.category, b.target), ("calendar", "daily", n));
+            assert_eq!(b.metric, Metric::DailyStreak);
+            assert_eq!(b.title.en, en);
+            assert!(b.description.en.contains("daily challenge"), "{k}");
+        }
+        // Practice, exams and duels never give daily badges ...
+        let mut f = facts();
+        f.sessions_played = 300;
+        f.best_streak = 40;
+        f.current_streak = 40;
+        f.exams_passed = 3;
+        f.duel_wins = 30;
+        f.duels_played = 30;
+        assert!(!earned_keys(&f).iter().any(|k| k.starts_with("daily_")));
+        // ... and the daily streak gives nothing else.
+        let mut g = facts();
+        g.daily_best_streak = 30;
+        assert_eq!(
+            earned_keys(&g),
+            ["daily_3", "daily_7", "daily_30"].map(String::from)
+        );
+        // Best ever awards, the current streak is the progress.
+        let mut h = facts();
+        h.daily_best_streak = 7;
+        h.daily_current_streak = 2;
+        assert_eq!(earned_keys(&h), ["daily_3", "daily_7"].map(String::from));
+        let d30 = find("daily_30").unwrap();
+        assert_eq!(
+            d30.progress(&h),
+            Progress {
+                current: 2,
+                target: 30
+            }
+        );
+        // A current streak counts too (before it is the best one stored).
+        let mut i = facts();
+        i.daily_current_streak = 3;
+        assert_eq!(earned_keys(&i), ["daily_3".to_string()]);
+        assert!(!find("daily_3").unwrap().is_earned(&facts()));
+        // Badge facts read the completed days of the daily challenge.
+        let sql = crate::daily::STREAK_DAYS_SQL;
+        assert!(sql.contains("completed"), "{sql}");
     }
 
     #[test]
@@ -795,10 +907,10 @@ mod tests {
         assert_eq!(d5.title.en, "Duelist");
         let d25 = find("duel_wins_25").unwrap();
         assert_eq!((d25.target, d25.title.en.as_str()), (25, "Champion"));
-        // Catalogue order: duel badges come last, in this order.
+        // Catalogue order: duel badges come right before the daily badges, in this order.
         let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
         assert_eq!(
-            &keys[keys.len() - 3..],
+            &keys[keys.len() - 6..keys.len() - 3],
             ["first_duel", "duel_wins_5", "duel_wins_25"]
         );
         // Practice and exams never give duel badges ...

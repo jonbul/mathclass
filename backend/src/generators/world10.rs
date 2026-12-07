@@ -187,7 +187,13 @@ pub(super) fn trig_ratios_right_triangle<R: Rng + ?Sized>(
         ],
         "θ",
     );
-    let line = format!("{} θ = {}/{} = {}", f.name(), val(top), val(bot), rs(ans));
+    // `sin θ = 6/10 = 3/5`, but never `sin θ = 4/5 = 4/5` (already in lowest terms).
+    let raw = format!("{}/{}", val(top), val(bot));
+    let line = if raw == rs(ans) {
+        format!("{} θ = {raw}", f.name())
+    } else {
+        format!("{} θ = {raw} = {}", f.name(), rs(ans))
+    };
     let expl = sentences(&[super::join(&rule(f, "θ"), ": ", &L10n::same(line))]);
     let swapped = match f {
         Trig::Sin => r(adj, h),
