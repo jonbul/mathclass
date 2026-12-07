@@ -17,6 +17,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useBadgesStore } from '@/stores/badges'
 import { useL10n } from '@/composables/useL10n'
+import { announce, feedbackAnnouncement, questionAnnouncement, resultsAnnouncement, useTimeMilestones } from '@/composables/useAnnouncer'
 import { negativesPossible } from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
 import { formatDateTime, formatDuration } from '@/utils/format'
@@ -43,6 +44,7 @@ const props = defineProps<{ worldKey: string }>()
 
 const { t } = useI18n()
 const { l, locale } = useL10n()
+const tt = (k: string, p?: Record<string, unknown>) => t(k, p ?? {})
 const router = useRouter()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
@@ -94,6 +96,8 @@ const skillOf = computed(() => (question.value?.skill_id != null ? curriculum.fi
 const negatives = computed(() => negativesPossible(props.worldKey, question.value?.expression ?? '', skillOf.value?.key))
 
 const timeLeft = computed(() => msUntil(exam.value?.expires_at, now.value))
+// Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
+useTimeMilestones(timeLeft, computed(() => phase.value === 'question'), (ms) => t(ms >= 5 * 60_000 ? 'a11y.timeLeft5' : 'a11y.timeLeft1'))
 const urgent = computed(() => timeLeft.value <= URGENT_MS)
 const cooldownLeft = computed(() => msUntil(retryAt.value, now.value))
 const minutes = computed(() => status.value?.time_limit_minutes || 30)
@@ -278,6 +282,7 @@ async function submit(answer: string) {
     const r = await api.examAnswer(exam.value.exam_id, { question_id: q.id, answer: value })
     feedback.value = r
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
+    announce(feedbackAnnouncement(tt, locale.value, r))
     answers.value = [
       ...answers.value,
       {
@@ -318,6 +323,7 @@ function next() {
   idx.value = after >= 0 ? after : n
   resetQuestion()
   focusQuestion()
+  announce(questionAnnouncement(tt, idx.value + 1, total.value))
 }
 
 async function finish() {
@@ -332,6 +338,7 @@ async function finish() {
     retryAt.value = r.passed ? null : r.retry_at
     phase.value = 'results'
     loadReview(id)
+    announce(resultsAnnouncement(tt, { correct: r.correct_count, total: r.total }))
     if (r.new_badges?.length) {
       badgesStore.award(r.new_badges)
       badgesOpen.value = true
@@ -568,7 +575,7 @@ onBeforeUnmount(() => {
       <ErrorAlert :error="actionError" class="mt" />
 
       <!-- Right / wrong only: no correct answer, explanation, "Why?" or XP until the end -->
-      <div class="feedback-slot" aria-live="assertive">
+      <div class="feedback-slot">
         <div v-if="feedback" class="feedback" :class="feedback.correct ? 'fb-ok' : 'fb-bad'" data-testid="exam-feedback">
           <div class="fb-text">
             <p class="fb-title">

@@ -129,28 +129,29 @@ export function prettyMinus(text: string): string {
 export type Translate = (key: string, params: Record<string, string>) => string
 
 /** Screen-reader wording of a text ("3/4 + 1" → "3 over 4 + 1"), via the `math.*` messages. */
-export function spokenMath(text: string, t: Translate): string {
+export function spokenMath(text: string, t: Translate, plain: (s: string) => string = (s) => s): string {
   return parseMath(text)
-    .map((tk) => spokenToken(tk, t))
+    .map((tk) => spokenToken(tk, t, plain))
     .join('')
 }
 
-export function spokenToken(tk: MathToken, t: Translate): string {
+/** Spoken form of one token; `plain` rewrites the plain-text parts (cycle 20: operator words). */
+export function spokenToken(tk: MathToken, t: Translate, plain: (s: string) => string = (s) => s): string {
   switch (tk.type) {
     case 'text':
-      return tk.text
+      return plain(tk.text)
     case 'frac':
-      return t('math.over', { a: spokenMath(tk.num, t), b: spokenMath(tk.den, t) })
+      return t('math.over', { a: spokenMath(tk.num, t, plain), b: spokenMath(tk.den, t, plain) })
     case 'pow':
-      return t('math.power', { base: spokenMath(tk.base, t), exp: tk.exp })
+      return t('math.power', { base: spokenMath(tk.base, t, plain), exp: plain(tk.exp).trim() })
     case 'sqrt':
-      return t('math.sqrt', { x: spokenMath(tk.arg.replace(/^\((.*)\)$/, '$1'), t) })
+      return t('math.sqrt', { x: spokenMath(tk.arg.replace(/^\((.*)\)$/, '$1'), t, plain) })
     case 'bar':
       return t(tk.shaded === 1 ? 'math.barOne' : 'math.bar', { n: String(tk.total), k: String(tk.shaded) })
     case 'lim':
-      return t('math.limit', { v: tk.v, a: tk.to })
+      return t('math.limit', { v: tk.v, a: plain(tk.to).trim() })
     case 'int':
-      return t('math.integral', { a: tk.lo, b: tk.hi })
+      return t('math.integral', { a: plain(tk.lo).trim(), b: plain(tk.hi).trim() })
     case 'fn':
       return t(`math.${tk.name}`, {})
     case 'prime':

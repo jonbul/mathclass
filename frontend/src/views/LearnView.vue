@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { prefersReducedMotion } from '@/utils/motion'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -73,7 +74,7 @@ function scrollToWorld(): boolean {
   const el = document.getElementById(`world-${worlds.value[i].id}`)
   const section = el?.closest<HTMLElement>('.world')
   if (!el || !section) return false
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduce = prefersReducedMotion()
   // just below the sticky header (the world badge rises ~2.4rem above the section)
   const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0
   const top = section.getBoundingClientRect().top + window.scrollY - header - 48
@@ -94,7 +95,7 @@ function scrollToNext() {
   if (id == null) return
   const el = document.querySelector<HTMLElement>(`.node[data-skill-id="${id}"]`)
   if (!el) return
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduce = prefersReducedMotion()
   const r = el.getBoundingClientRect()
   const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0
   const visible = r.top >= header + 8 && r.bottom <= window.innerHeight - 80
@@ -143,6 +144,11 @@ function skillAria(s: Skill): string {
   const stars = t('learn.stars', { n: s.stars })
   if (s.best_time_ms == null) return `${l(s.title)} — ${stars}`
   return `${l(s.title)} — ${stars}, ${t('learn.bestTime', { time: t('time.spoken', durationParts(s.best_time_ms)) })}`
+}
+/** A map node's name starts with what it shows (its number, "Play"), so voice control users can say it (WCAG 2.5.3). */
+function nodeAria(s: Skill, si: number): string {
+  const play = s.unlocked && s.id === nextSkillId.value ? `${t('learn.play')}: ` : ''
+  return `${si + 1}. ${play}${skillAria(s)}`
 }
 </script>
 
@@ -235,10 +241,9 @@ function skillAria(s: Skill): string {
                   class="node"
                   :class="{ next: s.id === nextSkillId, mastered: s.stars >= 3 }"
                   :data-skill-id="s.id"
-                  :aria-label="skillAria(s)"
+                  :aria-label="nodeAria(s, si)"
                 >
-                  <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>
-                  <span v-if="s.id === nextSkillId" class="next-tag" aria-hidden="true">{{ t('learn.play') }}</span>
+                  <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>{{ ' ' }}<span v-if="s.id === nextSkillId" class="next-tag" aria-hidden="true">{{ t('learn.play') }}</span>
                 </RouterLink>
                 <RouterLink
                   v-if="s.unlocked"
@@ -263,7 +268,7 @@ function skillAria(s: Skill): string {
                   type="button"
                   class="node node-locked"
                   :data-skill-id="s.id"
-                  :aria-label="skillAria(s)"
+                  :aria-label="nodeAria(s, si)"
                   @click="showLocked(lockedKind(w))"
                 >
                   <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">

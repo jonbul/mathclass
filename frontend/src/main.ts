@@ -6,11 +6,13 @@ import { i18n, currentLocale } from './i18n'
 import { onApiError } from './api/client'
 import { useAuthStore } from './stores/auth'
 import { initTheme } from './utils/theme'
+import { watchReducedMotion } from './utils/motion'
 import { initServiceWorker } from './pwa/register'
 import { listenForInstall } from './pwa/install'
 import './styles/main.css'
 
 initTheme()
+watchReducedMotion()
 // Before mounting: the browser may offer installation right away.
 listenForInstall()
 

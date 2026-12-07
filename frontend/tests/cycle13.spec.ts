@@ -387,7 +387,8 @@ describe('graph and angle descriptions (aria-label)', () => {
     const svg = w.find('svg')
     expect(w.find('figure').attributes('data-type')).toBe('graph')
     expect(svg.attributes('role')).toBe('img')
-    expect(svg.attributes('aria-label')).toContain('parábola y = x² − 4x + 3')
+    // cycle 20: the function is spoken as words (utils/speech describeFigure)
+    expect(svg.attributes('aria-label')).toContain('parábola y = x elevado a 2 menos 4x más 3')
     for (const t of w.findAll('text')) expect(t.attributes('aria-hidden')).toBe('true')
     expect(w.html()).not.toContain('style=')
     for (const c of ['plot', 'grid', 'axis', 'arrow', 'tick', 'curve', 'tangent', 'pt']) expect(w.find(`path.${c}`).exists(), c).toBe(true)
@@ -509,7 +510,7 @@ describe('worlds 9–11 notation', () => {
 
     const i = mount(MathText, { props: { text: '∫_−1^2 (3x^2 + 1) dx = ?' }, global: { plugins: [i18n] } })
     const int = i.find('.m-int')
-    expect(int.attributes('aria-label')).toBe('integral from −1 to 2 of')
+    expect(int.attributes('aria-label')).toBe('integral from minus 1 to 2 of')
     expect(int.find('.m-int-hi').text()).toBe('2')
     expect(int.find('.m-int-lo').text()).toBe('−1')
     expect(i.text()).toContain('dx = ?')

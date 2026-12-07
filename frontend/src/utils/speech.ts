@@ -1,0 +1,144 @@
+/**
+ * Spoken text for screen readers (cycle 20): maths read aloud and figure descriptions, in any of
+ * the five UI languages, independent of the component tree (used by live announcements too).
+ *
+ *  - `speakMath("3/4 × 2 ≤ π", "en")` → "3 over 4 times 2 is less than or equal to pi"
+ *  - `describeFigure(figure, "es")` → the figure's text alternative in Spanish (rect, triangle with
+ *    legs / hypotenuse, circle, angles, cuboid, L-shape, graph).
+ */
+import type { Locale } from '@/api/types'
+import { i18n } from '@/i18n'
+import { figureLabel, toFigure, type TriangleFigure, type Translate as FigTranslate } from '@/utils/figure'
+import { localizeDecimals, parseMath, prettyMinus, spokenToken } from '@/utils/math'
+
+type Params = Record<string, string | number>
+/** A translator bound to one locale (not the UI one), for text built outside components. */
+export function tFor(locale: Locale): (key: string, params?: Params) => string {
+  const t = i18n.global.t as unknown as (k: string, p: Params, o: { locale: Locale }) => string
+  return (key, params) => t(key, params ?? {}, { locale })
+}
+
+// ---------------------------------------------------------------- operators
+/** Symbol → `math.*` message. Everything a screen reader may skip or read in the wrong language. */
+export const SYMBOL_WORDS: Record<string, string> = {
+  '×': 'times',
+  '·': 'times',
+  '⋅': 'times',
+  '÷': 'dividedBy',
+  '−': 'minus',
+  '+': 'plus',
+  '=': 'equals',
+  '≠': 'notEqual',
+  '≈': 'approx',
+  '<': 'less',
+  '>': 'greater',
+  '≤': 'lessEq',
+  '≥': 'greaterEq',
+  '±': 'plusMinus',
+  'π': 'pi',
+  '∞': 'infinity',
+  '→': 'then',
+  '°': 'degrees',
+}
+/**
+ * The symbols that get their own labelled span in the page (MathTokens). `+ = < > °` are read
+ * correctly by every screen reader in every language, so they stay plain text there (fewer
+ * stops while reading); `speakMath` still turns them into words.
+ */
+export const LABELLED_SYMBOLS = new Set(['×', '·', '⋅', '÷', '−', '±', '≤', '≥', '≠', '≈', 'π', '∞', '→'])
+
+const SYMBOL_RE = new RegExp(`[${Object.keys(SYMBOL_WORDS).join('').replace(/[-\\\]^]/g, '\\$&')}]`, 'g')
+
+/** Plain text with every operator symbol spoken as a word. A hyphen counts only as a minus sign. */
+const SUPER_DIGITS: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '−' }
+
+export function speakSymbols(text: string, t: (key: string, params?: Params) => string): string {
+  return text
+    .replace(/(\p{L})([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/gu, (_m, base: string, sup: string) =>
+      t('math.power', { base, exp: [...sup].map((c) => SUPER_DIGITS[c]).join('').replace('−', `${t('math.minus')} `) }),
+    )
+    .replace(/(^|[\s(=])-(?=[\s\d(])/g, '$1−')
+    .replace(SYMBOL_RE, (c) => ` ${t(`math.${SYMBOL_WORDS[c]}`)} `)
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/\s+([,.;:])/g, '$1')
+}
+
+export interface SymbolSegment {
+  text: string
+  /** Spoken word for a labelled symbol; absent for ordinary text. */
+  word?: string
+}
+
+/** Split text into ordinary runs and labelled symbols (for `<span role="img" aria-label>`). */
+export function symbolSegments(text: string, t: (key: string, params?: Params) => string): SymbolSegment[] {
+  const out: SymbolSegment[] = []
+  let buf = ''
+  for (const c of text) {
+    if (LABELLED_SYMBOLS.has(c)) {
+      if (buf) out.push({ text: buf })
+      buf = ''
+      out.push({ text: c, word: t(`math.${SYMBOL_WORDS[c]}`) })
+    } else buf += c
+  }
+  if (buf) out.push({ text: buf })
+  return out
+}
+
+/** A maths expression (or a sentence with maths in it) as words, in `locale`. */
+export function speakMath(expr: string, locale: Locale): string {
+  const t = tFor(locale)
+  const plain = (s: string) => speakSymbols(s, t)
+  const text = prettyMinus(localizeDecimals(expr ?? '', locale))
+  return parseMath(text)
+    .map((tk) => spokenToken(tk, (k, p) => t(k, p), plain))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .trim()
+}
+
+// ---------------------------------------------------------------- figures
+const isUnknownLabel = (s: string) => /^\s*(\?|\p{L})\s*$/u.test(s)
+/** Legs touching the right-angle vertex, then the hypotenuse opposite it. */
+const RIGHT_SIDES: Record<'A' | 'B' | 'C', ['AB' | 'BC' | 'CA', 'AB' | 'BC' | 'CA', 'AB' | 'BC' | 'CA']> = {
+  A: ['AB', 'CA', 'BC'],
+  B: ['AB', 'BC', 'CA'],
+  C: ['BC', 'CA', 'AB'],
+}
+
+function rightTriangleSentence(f: TriangleFigure, t: (key: string, params?: Params) => string, locale: Locale): string {
+  const [a, b, c] = RIGHT_SIDES[f.right_angle!]
+  const val = (side: 'AB' | 'BC' | 'CA') => {
+    const s = f.labels?.[side]
+    if (!s) return side
+    return isUnknownLabel(s) ? t('figure.unknownValue', { v: s }) : speakMath(s, locale)
+  }
+  return t('figure.legsHyp', { a: val(a), b: val(b), c: val(c) })
+}
+
+/** Message keys whose parameters are already spoken text (never re-parsed as maths). */
+const PROSE_KEYS = new Set(['figure.label'])
+
+/**
+ * Text alternative of a question figure in `locale` ('' for a missing or broken figure): the
+ * shape, its labelled measures and marks; a right triangle also names its legs and hypotenuse
+ * ("… The legs are 3 cm and 4 cm; the hypotenuse is marked ?"). Measures and functions are
+ * spoken as words ("130°" → "130 degrees", "x² − 4x" → "x to the power of 2 minus 4x"); only the
+ * values are read as maths, never the sentence around them.
+ */
+export function describeFigure(raw: unknown, locale: Locale): string {
+  const t = tFor(locale)
+  const spokenT: FigTranslate = (key, params) => {
+    if (!params || PROSE_KEYS.has(key)) return t(key, params)
+    const out: Params = {}
+    for (const [k, v] of Object.entries(params)) out[k] = typeof v === 'string' && k !== 'side' && k !== 'p' ? speakMath(v, locale) : v
+    return t(key, out)
+  }
+  const base = figureLabel(raw, spokenT, locale)
+  const f = toFigure(raw)
+  if (!base || !f) return ''
+  return f.type === 'triangle' && f.right_angle ? `${base} ${rightTriangleSentence(f, t, locale)}` : base
+}

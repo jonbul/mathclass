@@ -1,18 +1,33 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { spokenToken, type MathToken } from '@/utils/math'
+import { speakSymbols, symbolSegments } from '@/utils/speech'
 import MathText from './MathText.vue'
 
-/** The tokens of one MathText group (cycle 17 split): text, fractions, powers, roots… Styles live in MathText.vue. */
+/**
+ * The tokens of one MathText group (cycle 17 split): text, fractions, powers, roots… Styles live in
+ * MathText.vue. Operator symbols in plain text (×, ÷, −, ≤, π…) are labelled spans too (cycle 20),
+ * so screen readers say "times" in the UI language instead of skipping them.
+ */
 defineProps<{ tokens: MathToken[] }>()
 const { t } = useI18n()
-const label = (tk: MathToken) => spokenToken(tk, (k, p) => t(k, p))
+const tr = (k: string, p?: Record<string, string | number>) => t(k, p ?? {})
+const label = (tk: MathToken) =>
+  spokenToken(tk, (k, p) => t(k, p), (s) => speakSymbols(s, tr))
+    .replace(/\s+/g, ' ')
+    .trim()
+const segments = (text: string) => symbolSegments(text, tr)
 const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
 </script>
 
 <template>
   <template v-for="(tk, i) in tokens" :key="i">
-    <template v-if="tk.type === 'text'">{{ tk.text }}</template>
+    <template v-if="tk.type === 'text'"
+      ><template v-for="(sg, si) in segments(tk.text)" :key="si"
+        ><span v-if="sg.word" class="m-sym" role="img" :aria-label="sg.word">{{ sg.text }}</span
+        ><template v-else>{{ sg.text }}</template></template
+      ></template
+    >
     <span v-else-if="tk.type === 'frac'" class="m-frac" role="img" :aria-label="label(tk)"
       ><span class="m-num"><MathText :text="tk.num" /></span><span class="m-den"><MathText :text="tk.den" /></span></span
     >

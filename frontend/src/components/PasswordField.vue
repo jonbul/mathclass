@@ -9,6 +9,8 @@ defineProps<{
   error?: string
   required?: boolean
   minlength?: number
+  /** id of a form-level message about this field (e.g. "wrong password"), linked with aria-describedby. */
+  describedBy?: string
 }>()
 const model = defineModel<string>({ required: true })
 const { t } = useI18n()
@@ -29,7 +31,7 @@ const id = useId()
         :required="required"
         :minlength="minlength"
         :aria-invalid="error ? 'true' : undefined"
-        :aria-describedby="hint || error ? `${id}-desc` : undefined"
+        :aria-describedby="[hint || error ? `${id}-desc` : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined"
         autocapitalize="off"
         spellcheck="false"
       />

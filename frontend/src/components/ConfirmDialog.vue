@@ -1,27 +1,23 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useModalDialog } from '@/composables/useModalDialog'
 
 const props = defineProps<{ open: boolean; title: string; message: string; confirmLabel?: string; danger?: boolean }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const { t } = useI18n()
 const dlg = ref<HTMLDialogElement | null>(null)
 const cancelBtn = ref<HTMLButtonElement | null>(null)
+// Focus stays inside while open and returns to the button that opened it (cycle 20).
+const modal = useModalDialog(dlg, { onEscape: () => emit('cancel') })
 
 watch(
   () => props.open,
   async (open) => {
     await nextTick()
-    const d = dlg.value
-    if (!d) return
-    if (open && !d.open) {
-      if (typeof d.showModal === 'function') d.showModal()
-      else d.setAttribute('open', '')
-      cancelBtn.value?.focus()
-    } else if (!open && d.open) {
-      if (typeof d.close === 'function') d.close()
-      else d.removeAttribute('open')
-    }
+    if (open) {
+      if (modal.open()) cancelBtn.value?.focus()
+    } else modal.close()
   },
   { immediate: true },
 )

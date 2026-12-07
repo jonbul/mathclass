@@ -121,7 +121,8 @@ describe('MathText component', () => {
   it('renders a power of a parenthesised negative number', () => {
     const w = render('(−2)^3')
     expect(w.find('.m-base').text()).toBe('(−2)')
-    expect(w.find('.m-pow').attributes('aria-label')).toBe('(−2) to the power of 3')
+    // cycle 20: the minus sign is spoken as a word
+    expect(w.find('.m-pow').attributes('aria-label')).toBe('(minus 2) to the power of 3')
     w.unmount()
   })
 
@@ -160,7 +161,8 @@ describe('MathText component', () => {
 
   it('plain text stays plain text', () => {
     const w = render('7 × 8 = ?')
-    expect(w.findAll('[role="img"]')).toHaveLength(0)
+    // cycle 20: only the × gets a spoken label ("times"); the text itself is unchanged
+    expect(w.findAll('[role="img"]').map((x) => x.attributes('aria-label'))).toEqual(['times'])
     expect(w.text()).toBe('7 × 8 = ?')
     w.unmount()
   })

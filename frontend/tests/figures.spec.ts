@@ -12,6 +12,7 @@ import { normalizeLesson } from '@/stores/lessons'
 import { useAuthStore } from '@/stores/auth'
 import { negativesPossible } from '@/utils/answer'
 import { parseMath } from '@/utils/math'
+import { describeFigure } from '@/utils/speech'
 import FigureView from '@/components/FigureView.vue'
 import LessonContent from '@/components/LessonContent.vue'
 import PracticeView from '@/views/PracticeView.vue'
@@ -407,7 +408,8 @@ describe('FigureView', () => {
     expect(fig.attributes('data-type')).toBe(f.type)
     const svg = w.find('svg')
     expect(svg.attributes('role')).toBe('img')
-    expect(svg.attributes('aria-label')).toBe(figureLabel(f, (k, p) => i18n.global.t(k, p ?? {})))
+    // cycle 20: the text alternative is describeFigure (figureLabel + legs / hypotenuse of right triangles)
+    expect(svg.attributes('aria-label')).toBe(describeFigure(f, 'en'))
     expect(svg.attributes('viewBox')).toBe(figureModel(f)!.viewBox)
     expect(w.findAll('path').length).toBe(figureModel(f)!.paths.length)
     const texts = w.findAll('text')

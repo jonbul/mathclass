@@ -331,7 +331,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   font-size: 2.2rem;
   font-weight: 900;
   color: var(--c-ink);
-  border: 3px solid var(--c-line);
+  border: 3px solid var(--c-field-line);
   border-radius: 18px;
   background: var(--c-surface-2);
   caret-color: var(--c-primary);

@@ -45,6 +45,7 @@
   --c-muted: #6e6890;
   --c-line: #e4e0f5;
   --c-line-strong: #cbc4ee;
+  --c-field-line: #857eab;
   --c-bg: #f6f4ff;
   --c-card: #ffffff;
   --c-surface-2: #f8f7fc;
@@ -115,6 +116,7 @@
   --c-muted: #aaa4d6;
   --c-line: #37316a;
   --c-line-strong: #4d4690;
+  --c-field-line: #736cae;
   --c-bg: #121027;
   --c-card: #1d1a3b;
   --c-surface-2: #252148;
@@ -353,7 +355,8 @@ a {
   width: 100%;
   min-height: 50px;
   padding: 0.7rem 0.9rem;
-  border: 2px solid var(--c-line);
+  /* 3:1 against the field and the card (WCAG 1.4.11): the border is what shows it is a field */
+  border: 2px solid var(--c-field-line);
   border-radius: 14px;
   background: var(--c-input);
   font: inherit;
@@ -361,7 +364,7 @@ a {
   transition: border-color 0.15s ease;
 }
 .input:hover {
-  border-color: var(--c-line-strong);
+  border-color: var(--c-ink-soft);
 }
 .input:focus-visible,
 .input:focus {

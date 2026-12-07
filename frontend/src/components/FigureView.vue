@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
-import { figureLabel, figureModel } from '@/utils/figure'
+import { figureModel } from '@/utils/figure'
+import { describeFigure } from '@/utils/speech'
 
 /**
  * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid, L-shape or (cycle 13)
@@ -16,10 +17,11 @@ const props = withDefaults(defineProps<{ figure?: unknown; locale?: Locale; size
   locale: undefined,
   size: 'md',
 })
-const { t, locale: uiLocale } = useI18n()
+const { locale: uiLocale } = useI18n()
 const loc = computed(() => props.locale ?? (uiLocale.value as Locale))
 const model = computed(() => figureModel(props.figure, loc.value))
-const label = computed(() => (model.value ? figureLabel(props.figure, (k, p) => t(k, p ?? {}), loc.value) : ''))
+/** Text alternative in the figure's language (cycle 20: utils/speech `describeFigure`). */
+const label = computed(() => (model.value ? describeFigure(props.figure, loc.value) : ''))
 </script>
 
 <template>

@@ -48,7 +48,7 @@ async function submit() {
       <h1>{{ t('auth.loginTitle') }}</h1>
       <p class="subtitle">{{ t('auth.loginSubtitle') }}</p>
       <form class="form" novalidate @submit.prevent="submit">
-        <ErrorAlert :error="error" />
+        <ErrorAlert id="login-error" :error="error" />
         <div class="field">
           <label for="login">{{ t('auth.loginField') }}</label>
           <input
@@ -57,12 +57,20 @@ async function submit() {
             class="input"
             type="text"
             autocomplete="username"
+            :aria-invalid="error ? 'true' : undefined"
+            :aria-describedby="error ? 'login-error' : undefined"
             autocapitalize="off"
             spellcheck="false"
             required
           />
         </div>
-        <PasswordField v-model="password" :label="t('auth.password')" autocomplete="current-password" required />
+        <PasswordField
+          v-model="password"
+          :label="t('auth.password')"
+          autocomplete="current-password"
+          required
+          :described-by="error ? 'login-error' : undefined"
+        />
         <button class="btn btn-lg btn-block" type="submit" :disabled="busy || !login.trim() || !password">
           {{ busy ? t('common.loading') : t('auth.loginSubmit') }}
         </button>

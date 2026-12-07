@@ -69,6 +69,22 @@ const auth = useAuthStore()
         </RouterLink>
       </p>
     </section>
+
+    <!-- Accessibility statement (cycle 20): short, true to what the app does. -->
+    <section id="accessibility" aria-labelledby="pv-a11y" data-testid="a11y-statement">
+      <h2 id="pv-a11y">{{ t('privacy.a11yTitle') }}</h2>
+      <p>{{ t('privacy.a11yIntro') }}</p>
+      <ul>
+        <li>{{ t('privacy.a11yKeyboard') }}</li>
+        <li>{{ t('privacy.a11yReader') }}</li>
+        <li>{{ t('privacy.a11yMotion') }}</li>
+        <li>{{ t('privacy.a11yZoom') }}</li>
+      </ul>
+      <p class="a11y-contact">
+        <template v-if="auth.isLoggedIn"><RouterLink to="/suggestions">{{ t('privacy.a11yContact') }}</RouterLink></template>
+        <template v-else>{{ t('privacy.a11yContact') }}</template>
+      </p>
+    </section>
   </article>
 </template>
 
@@ -94,6 +110,9 @@ ul {
   padding-left: 1.3rem;
   display: grid;
   gap: 0.35rem;
+}
+.a11y-contact {
+  margin-top: 0.75rem;
 }
 .go:empty {
   display: none;
