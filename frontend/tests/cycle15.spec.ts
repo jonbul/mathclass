@@ -437,6 +437,35 @@ describe('Privacy note', () => {
     expect(read('../index.html')).not.toMatch(/(src|href)="https?:/)
   })
 
+  it('is honest about leaderboards and duels (all languages)', () => {
+    const board: Array<[unknown, RegExp]> = [
+      [en, /friends still see you/i],
+      [es, /amistades te seguirán viendo/i],
+      [eu, /lagunek ikusten jarraituko zaituzte/i],
+      [ca, /amistats et continuaran veient/i],
+      [gl, /amizades seguirán vendo/i],
+    ]
+    const duel: Array<[unknown, RegExp]> = [
+      [en, /your time and which questions you got right or wrong/i],
+      [es, /tu tiempo y qué preguntas acertaste o fallaste/i],
+      [eu, /zure denbora eta zein galdera asmatu edo huts egin/i],
+      [ca, /el teu temps i quines preguntes has encertat o fallat/i],
+      [gl, /o teu tempo e que preguntas acertaches ou fallaches/i],
+    ]
+    for (const [loc, re] of board) {
+      const p = (loc as typeof en).privacy
+      expect(p.seeBoard).toMatch(re)
+    }
+    for (const [loc, re] of duel) {
+      const p = (loc as typeof en).privacy
+      expect(p.seeFriends).toMatch(re)
+      expect(p.seeFriends).toContain('✓/✗')
+    }
+    expect(ca.privacy.seeFriends).not.toContain("'")
+    expect(ca.profile.showOnLeaderboardHint).toContain('amistats et continuaran veient')
+    expect(en.profile.showOnLeaderboardHint).toMatch(/friends still see you/)
+  })
+
   it('goodbye page: heading focused, links home and to sign up', async () => {
     const { wrapper } = await mountAt(GoodbyeView, '/goodbye', null)
     expect(wrapper.get('h1').text()).toBe('Goodbye!')
