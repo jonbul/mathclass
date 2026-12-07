@@ -38,6 +38,20 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   only `users` write is `xp`). `src/routes/daily.rs` wires them up like world exams (user row
   lock, lazy close of expired challenges, review reusing the session code); XP goes to `users.xp`
   and `xp_events` (leaderboards). Badges `daily_3/7/30` (`badges.rs`). `User.daily_challenge_pending`.
+- `src/mistakes.rs` – "Fix my mistakes" (cycle 16): pure rules (topics = skill + diagnosis code
+  of the player's own wrong answers in the last 30 days from practice/mistakes sessions,
+  finished exams, finished duel plays and finished daily challenges; unlocked skills only;
+  ordering; the "fixed" rule = 2 correct in a row in mistakes sessions after the last
+  occurrence, recorded once per occurrence in `mistake_fixes`; session plan of 10 fresh
+  questions within ±1 of the failed position, preferring questions where the code is possible
+  via `diagnosis::possible_codes`; reward 2 XP per correct) and every SQL statement;
+  `mistakes/labels.rs` = short 5-language label per diagnosis code (a test checks all codes).
+  `src/routes/mistakes.rs` = `GET /api/mistakes`, `POST /api/mistakes/start` and the topic
+  bookkeeping that `routes/sessions.rs` calls when answering/finishing a `kind = 'mistakes'`
+  session (user row locked). Mistakes sessions never count for skill progress/unlocks, best
+  times, `sessions_played`, session badges or the daily "recently practised" weighting
+  (queries filter `kind = 'practice'`); they count for the streak, XP and badge
+  `mistakes_fixed_10`.
 - `src/lessons/` – one hand-written lesson per skill (5 languages), `world1.rs`…`world11.rs` (world 8 and 10 examples carry a figure, two world 9/11 lessons a
   graph); tests check every example with the answer checker and every step's arithmetic with the
   exact evaluator (worlds 9–11: the floating-point evaluator in `src/testmath.rs`).
@@ -87,7 +101,10 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   (with `skill_id`) and `world_unlocks` (user, world); `0010` adds `duels` (partial unique index:
   one open duel per pair), `duel_questions` (shared by both players), `duel_plays`, `duel_answers`
   and `duel_reactions` (closed enum CHECK); `0011` adds `daily_challenges` (unique per user and
-  Madrid day), `daily_questions` and the nullable, unique `xp_events.daily_challenge_id`.
+  Madrid day), `daily_questions` and the nullable, unique `xp_events.daily_challenge_id`;
+  `0012` adds `practice_sessions.kind` (`practice` default | `mistakes`),
+  `session_questions.skill_id` / `topic_code` / `difficulty` (mistakes questions) and
+  `mistake_fixes` (unique per user, skill, code, last occurrence).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`
@@ -110,5 +127,9 @@ Clippy: same command with `sh -c "rustup component add clippy && cargo clippy --
 - Rate limits (in-memory, per process): login 10/min per IP+login, register 10/min per IP,
   change-password 10/min per user, friend request creation 30/hour per user (every call counts),
   account deletion 5/15 min per user, data export 10/10 min per user.
+- The caller's own `users` row is only locked/read through `auth::lock_caller` /
+  `auth::caller_row` (a test scans the sources): a request racing an account deletion gets
+  401, never 500 (cycle 16). The export closes due duels, expired exams and daily challenges
+  before reading.
 - Explanations and diagnosis messages are serialized with `l10n::ser_locale_decimals*`:
   decimal comma (and `; ` list separators) in es/eu/ca/gl, applied on output (cycle 15).

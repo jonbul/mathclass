@@ -243,6 +243,7 @@ fn migrations_parse_every_foreign_key() {
         "friend_requests",
         "friendships",
         "lesson_views",
+        "mistake_fixes",
         "practice_sessions",
         "skill_progress",
         "suggestions",
@@ -398,10 +399,8 @@ fn deletion_statements_shape() {
             "{s}"
         );
     }
-    assert_eq!(
-        LOCK_USER_SQL,
-        "SELECT id FROM users WHERE id = $1 FOR UPDATE"
-    );
+    assert_eq!(LOCK_USER_SQL, crate::auth::LOCK_CALLER_SQL);
+    assert!(LOCK_USER_SQL.ends_with("WHERE id = $1 FOR UPDATE"));
 }
 
 // ------------------------------------------------------------------ checks

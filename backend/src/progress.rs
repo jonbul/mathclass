@@ -105,13 +105,14 @@ pub async fn load_curriculum<'e>(
     Ok(Curriculum { worlds, skills })
 }
 
-/// Per-skill progress rows plus skills with a finished session but no row (stars 0).
+/// Per-skill progress rows plus skills with a finished practice session but no row (stars 0).
+/// "Fix my mistakes" sessions never make a skill "practised" (cycle 16).
 const PROGRESS_SQL: &str = "SELECT skill_id, stars, best_score, best_time_ms
      FROM skill_progress WHERE user_id = $1
      UNION ALL
      SELECT DISTINCT s.skill_id, 0::SMALLINT, 0, NULL::BIGINT
      FROM practice_sessions s
-     WHERE s.user_id = $1 AND s.finished_at IS NOT NULL
+     WHERE s.user_id = $1 AND s.finished_at IS NOT NULL AND s.kind = 'practice'
        AND NOT EXISTS (SELECT 1 FROM skill_progress sp
                        WHERE sp.user_id = $1 AND sp.skill_id = s.skill_id)";
 
@@ -123,7 +124,7 @@ pub const BEST_TIME_BACKFILL_SQL: &str = "UPDATE skill_progress sp
      FROM (SELECT user_id, skill_id,
                   MIN(GREATEST(0, (EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000)::BIGINT)) AS ms
            FROM practice_sessions
-           WHERE finished_at IS NOT NULL AND stars >= 1
+           WHERE finished_at IS NOT NULL AND stars >= 1 AND kind = 'practice'
            GROUP BY user_id, skill_id) b
      WHERE sp.user_id = b.user_id AND sp.skill_id = b.skill_id
        AND (sp.best_time_ms IS NULL OR sp.best_time_ms > b.ms)";
@@ -182,6 +183,14 @@ mod tests {
 
     fn norm(s: &str) -> String {
         s.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// Cycle 16: a "Fix my mistakes" session never makes a skill practised (it could carry a
+    /// skill that is locked by the time it finishes) nor sets a best time.
+    #[test]
+    fn mistakes_sessions_are_not_practice_progress() {
+        assert!(norm(PROGRESS_SQL).contains("AND s.kind = 'practice'"));
+        assert!(norm(BEST_TIME_BACKFILL_SQL).contains("AND kind = 'practice'"));
     }
 
     #[test]

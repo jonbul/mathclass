@@ -12,6 +12,7 @@ mod health;
 mod leaderboard;
 mod lessons;
 mod me;
+mod mistakes;
 mod sessions;
 mod suggestions;
 
@@ -73,6 +74,8 @@ pub fn router(state: AppState) -> Router {
         .route("/sessions/{session_id}/review", get(sessions::review))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))
+        .route("/mistakes", get(mistakes::list))
+        .route("/mistakes/start", post(mistakes::start))
         .route("/daily-challenge", get(daily::status))
         .route("/daily-challenge/start", post(daily::start))
         .route("/daily-challenge/{id}/answer", post(daily::answer))

@@ -583,37 +583,32 @@ impl LinEq {
             } else {
                 (self.left_text(), self.right_text())
             };
-            let lv = algebra::value_at(&l, x).map(rs);
-            let rv = algebra::value_at(&r, x).map(rs);
-            if let (Some(lv), Some(rv), Some(ls)) = (lv, rv, algebra::substitute(&l, x)) {
-                let rs_ = if r.contains('x') {
-                    format!("{} = {rv}", algebra::substitute(&r, x).unwrap_or_default())
-                } else {
-                    rv.clone()
-                };
-                let e = format!("{ls} = {lv} and {rs_}");
-                let e_es = format!("{ls} = {lv} y {rs_}");
-                let e_eu = format!("{ls} = {lv} eta {rs_}");
-                let e_ca = format!("{ls} = {lv} i {rs_}");
-                let e_gl = format!("{ls} = {lv} e {rs_}");
-                if r.contains('x') {
-                    steps.push(tr(
-                        format!("Check: {e}"),
-                        format!("Comprobación: {e_es}"),
-                        format!("Egiaztapena: {e_eu}"),
-                        format!("Comprovació: {e_ca}"),
-                        format!("Comprobación: {e_gl}"),
-                    ));
-                } else {
-                    let e = format!("{ls} = {lv}");
-                    steps.push(tr(
-                        format!("Check: {e}"),
-                        format!("Comprobación: {e}"),
-                        format!("Egiaztapena: {e}"),
-                        format!("Comprovació: {e}"),
-                        format!("Comprobación: {e}"),
-                    ));
+            // Substitute only into the side(s) with x: a number side would only give a
+            // tautology like "22 = 22" (cycle 16).
+            let sub = |side: &str| -> Option<String> {
+                if !side.contains('x') {
+                    return None;
                 }
+                let v = algebra::value_at(side, x).map(rs)?;
+                Some(format!("{} = {v}", algebra::substitute(side, x)?))
+            };
+            let checks: Vec<String> = [sub(&l), sub(&r)].into_iter().flatten().collect();
+            match checks.as_slice() {
+                [one] => steps.push(tr(
+                    format!("Check: {one}"),
+                    format!("Comprobación: {one}"),
+                    format!("Egiaztapena: {one}"),
+                    format!("Comprovació: {one}"),
+                    format!("Comprobación: {one}"),
+                )),
+                [a, b] => steps.push(tr(
+                    format!("Check: {a} and {b}"),
+                    format!("Comprobación: {a} y {b}"),
+                    format!("Egiaztapena: {a} eta {b}"),
+                    format!("Comprovació: {a} i {b}"),
+                    format!("Comprobación: {a} e {b}"),
+                )),
+                _ => {}
             }
         }
         if steps.is_empty() {
@@ -858,6 +853,41 @@ impl LinEq {
 mod tests {
     use super::*;
 
+    /// Cycle 16: no explanation of any generated equation checks a bare number against
+    /// itself ("Check: 22 = 22 and …").
+    #[test]
+    fn equation_checks_are_never_tautologies() {
+        use rand::{rngs::StdRng, SeedableRng};
+        let mut rng = StdRng::seed_from_u64(16);
+        for key in [
+            "one_step_equations",
+            "two_step_equations",
+            "equations_negatives_fractions",
+        ] {
+            for _ in 0..300 {
+                for i in 0..10 {
+                    let q = crate::generators::generate_at(key, &mut rng, i, 10).unwrap();
+                    let Some(ex) = q.explanation else { continue };
+                    for text in ex.all() {
+                        let Some((_, check)) = text.rsplit_once(": ") else {
+                            continue;
+                        };
+                        for part in check.split([' ']).collect::<Vec<_>>().windows(3) {
+                            if part[1] == "=" && part[0] == part[2] {
+                                let n = part[0];
+                                let bare = n.chars().all(|c| c.is_ascii_digit() || c == '\u{2212}');
+                                assert!(
+                                    !bare || !text.contains(&format!(": {n} = {n}")),
+                                    "{key}: {text}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn helpers_write_terms() {
         assert_eq!(
@@ -889,6 +919,11 @@ mod tests {
             ..plain(1, 6, 15)
         };
         assert_eq!(e.text(), "15 = x + 6");
+        // Cycle 16: the check substitutes into the x side only (no "15 = 15" tautology).
+        let ex = e.explanation();
+        assert!(ex.en.ends_with("Check: 9 + 6 = 15"), "{}", ex.en);
+        assert!(!ex.en.contains("15 = 15"), "{}", ex.en);
+        assert!(ex.es.ends_with("Comprobación: 9 + 6 = 15"), "{}", ex.es);
         let e = plain(5, 2, 0).with_rhs_x(2, -3);
         assert_eq!(e.text(), "5x + 2 = 2x − 7");
         assert!(e

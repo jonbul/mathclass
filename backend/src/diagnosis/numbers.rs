@@ -593,25 +593,39 @@ pub(super) fn candidates(key: &str, p: &Problem, given: &Given, out: &mut Vec<Ca
                 ),
             };
             let (den, des, deu, dca, dgl) = (did[0], did[1], did[2], did[3], did[4]);
+            // 10 − ? = 5: the working and the check are the same equation (10 − 5 = 5); say
+            // it once (cycle 16).
+            let same = right == check;
             if wrong >= 0 {
                 out.push(Cand::int(
                     "wrong_operation",
                     wrong,
-                    l5!(
-                        "{den} ({wchain}). To find the missing number: {right}. Check: {check}.",
-                        "{des} ({wchain}). Para encontrar el número que falta: {right}. Comprueba: {check}.",
-                        "{deu} ({wchain}). Falta den zenbakia aurkitzeko: {right}. Egiaztatu: {check}.",
-                        "{dca} ({wchain}). Per trobar el nombre que falta: {right}. Comprova-ho: {check}.",
-                        "{dgl} ({wchain}). Para atopar o número que falta: {right}. Compróbao: {check}.",
-                    ),
+                    if same {
+                        l5!(
+                            "{den} ({wchain}). To find the missing number: {right}.",
+                            "{des} ({wchain}). Para encontrar el número que falta: {right}.",
+                            "{deu} ({wchain}). Falta den zenbakia aurkitzeko: {right}.",
+                            "{dca} ({wchain}). Per trobar el nombre que falta: {right}.",
+                            "{dgl} ({wchain}). Para atopar o número que falta: {right}.",
+                        )
+                    } else {
+                        l5!(
+                            "{den} ({wchain}). To find the missing number: {right}. Check: {check}.",
+                            "{des} ({wchain}). Para encontrar el número que falta: {right}. Comprueba: {check}.",
+                            "{deu} ({wchain}). Falta den zenbakia aurkitzeko: {right}. Egiaztatu: {check}.",
+                            "{dca} ({wchain}). Per trobar el nombre que falta: {right}. Comprova-ho: {check}.",
+                            "{dgl} ({wchain}). Para atopar o número que falta: {right}. Compróbao: {check}.",
+                        )
+                    },
                 ));
             }
+            let chain = if same {
+                right.clone()
+            } else {
+                format!("{right}; {check}")
+            };
             for d in [1, -1] {
-                out.push(Cand::int(
-                    "off_by_one",
-                    ans + d,
-                    off_by_one(&format!("{right}; {check}")),
-                ));
+                out.push(Cand::int("off_by_one", ans + d, off_by_one(&chain)));
             }
         }
         P::Mul(a, b) => {

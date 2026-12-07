@@ -281,6 +281,16 @@ pub const FIND_USER_SQL: &str = "SELECT id, username FROM users WHERE lower(user
 /// requests) and the caller's pending-limit check.
 pub const LOCK_PAIR_SQL: &str = "SELECT id FROM users WHERE id IN ($1, $2) ORDER BY id FOR UPDATE";
 
+/// After [`LOCK_PAIR_SQL`]: the caller's own row missing (account deleted while the request
+/// ran) → 401 `unauthorized` (cycle 16), not a foreign-key failure (500) later on.
+pub fn check_caller_locked(locked: &[i64], caller: i64) -> crate::error::AppResult<()> {
+    if locked.contains(&caller) {
+        Ok(())
+    } else {
+        Err(crate::error::AppError::Unauthorized)
+    }
+}
+
 /// `PairState` for caller $1 and target $2 (`incoming_request` = their request to me).
 pub const PAIR_STATE_SQL: &str = "SELECT
        EXISTS (SELECT 1 FROM friendships
@@ -537,6 +547,11 @@ mod tests {
         assert!(FRIENDS_SQL.contains("f.user_a = $1 OR f.user_b = $1"));
         // Both user rows are locked in a fixed order (no deadlock between crossed requests).
         assert!(LOCK_PAIR_SQL.contains("ORDER BY id FOR UPDATE"));
+        // Cycle 16: the caller's own row gone (account deleted meanwhile) → 401.
+        assert!(check_caller_locked(&[3, 7], 7).is_ok());
+        let e = check_caller_locked(&[3], 7).unwrap_err();
+        assert_eq!(e.status().as_u16(), 401);
+        assert!(check_caller_locked(&[], 7).is_err());
     }
 
     #[test]

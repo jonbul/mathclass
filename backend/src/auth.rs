@@ -208,6 +208,35 @@ impl FromRequestParts<AppState> for AdminUser {
     }
 }
 
+// ------------------------------------------------------------------ caller's row
+
+/// The one statement that locks the caller's own `users` row (writes that touch the user's
+/// XP/streak/badges, or must not race an account deletion). Every handler goes through
+/// [`lock_caller`] / [`caller_row`], so a row deleted meanwhile is 401, never 500.
+pub const LOCK_CALLER_SQL: &str = "SELECT id FROM users WHERE id = $1 FOR UPDATE";
+
+/// A query on the caller's own `users` row: the row being gone (account deleted while the
+/// request ran, after the session check) is 401 `unauthorized`, not an internal error.
+pub fn caller_row<T>(r: Result<T, sqlx::Error>) -> AppResult<T> {
+    match r {
+        Ok(v) => Ok(v),
+        Err(sqlx::Error::RowNotFound) => Err(AppError::Unauthorized),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Locks the caller's `users` row (`FOR UPDATE`) inside the current transaction; a missing row
+/// (deleted concurrently) → 401.
+pub async fn lock_caller(conn: &mut sqlx::PgConnection, user_id: i64) -> AppResult<()> {
+    caller_row(
+        sqlx::query_scalar::<_, i64>(LOCK_CALLER_SQL)
+            .bind(user_id)
+            .fetch_one(conn)
+            .await,
+    )?;
+    Ok(())
+}
+
 /// Admin-only gate (403 `forbidden` for everybody else).
 pub fn require_admin(user: User) -> Result<AdminUser, AppError> {
     if !user.is_admin {
@@ -304,6 +333,66 @@ impl RateLimiter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Cycle 16: the caller's row deleted while the request runs → 401, not 500.
+    #[test]
+    fn missing_caller_row_is_unauthorized() {
+        let e = caller_row::<i64>(Err(sqlx::Error::RowNotFound)).unwrap_err();
+        assert!(matches!(e, AppError::Unauthorized));
+        assert_eq!(e.status().as_u16(), 401);
+        assert_eq!(e.code(), "unauthorized");
+        let e = caller_row::<i64>(Err(sqlx::Error::PoolTimedOut)).unwrap_err();
+        assert_eq!(e.status().as_u16(), 500);
+        assert_eq!(caller_row(Ok(7)).unwrap(), 7);
+    }
+
+    /// Cycle 16: every lock/read of the caller's own `users` row goes through
+    /// `lock_caller`/`caller_row` (a bare `fetch_one` turns a deleted row into a 500, a bare
+    /// `execute` lock silently locks nothing). No file but this one may spell the lock.
+    #[test]
+    fn the_callers_row_is_only_locked_here() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        walk(
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+            &mut files,
+        );
+        assert!(files.len() > 20);
+        for f in files {
+            let name = f.to_string_lossy().to_string();
+            if name.ends_with("/src/auth.rs") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&f).unwrap();
+            let flat = src.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(
+                !flat.contains("FROM users WHERE id = $1 FOR UPDATE"),
+                "{name} locks the user row itself"
+            );
+            for bad in [
+                "query(LOCK_USER_SQL)",
+                "query(daily::LOCK_USER_SQL)",
+                "query(account::LOCK_USER_SQL)",
+                "query(LOCK_CALLER_SQL)",
+            ] {
+                if name.ends_with("/src/account.rs") && bad == "query(LOCK_USER_SQL)" {
+                    // Account deletion maps a missing row to 401 itself (fetch_optional).
+                    assert!(flat.contains("if locked.is_none() { // Deleted concurrently"));
+                    continue;
+                }
+                assert!(!flat.contains(bad), "{name}: {bad}");
+            }
+        }
+    }
 
     #[test]
     fn admin_gate() {

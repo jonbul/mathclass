@@ -23,6 +23,7 @@ import WorldScenery from '@/components/WorldScenery.vue'
 import WorldBanner from '@/components/WorldBanner.vue'
 import ExamCard from '@/components/ExamCard.vue'
 import DailyCard from '@/components/DailyCard.vue'
+import MistakesCard from '@/components/MistakesCard.vue'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
@@ -129,6 +130,7 @@ function skillAria(s: Skill): string {
     </header>
 
     <DailyCard />
+    <MistakesCard />
 
     <div class="toast-wrap" aria-live="polite">
       <Transition name="toast">

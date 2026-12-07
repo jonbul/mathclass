@@ -38,6 +38,8 @@ pub enum Metric {
     DuelWins,
     /// Daily-challenge streak in Madrid days: best ever for awarding, current for progress.
     DailyStreak,
+    /// Distinct "Fix my mistakes" topics fixed (cycle 16).
+    MistakesFixed,
 }
 
 #[derive(Debug)]
@@ -75,6 +77,8 @@ pub struct Facts {
     pub daily_best_streak: i64,
     /// Current daily-challenge streak (progress of `daily_<n>`).
     pub daily_current_streak: i64,
+    /// Distinct mistake topics fixed (`mistakes_fixed_10`).
+    pub mistakes_fixed: i64,
 }
 
 impl Facts {
@@ -98,6 +102,7 @@ impl Facts {
             Metric::DuelsPlayed => self.duels_played,
             Metric::DuelWins => self.duel_wins,
             Metric::DailyStreak => self.daily_best_streak.max(self.daily_current_streak),
+            Metric::MistakesFixed => self.mistakes_fixed,
         }
     }
 
@@ -527,6 +532,27 @@ fn build_catalogue() -> Vec<BadgeDef> {
             ),
         ));
     }
+    v.push(def(
+        "mistakes_fixed_10",
+        "bug",
+        "mistakes",
+        Metric::MistakesFixed,
+        10,
+        L10n::new(
+            "Bug fixer",
+            "Cazaerrores",
+            "Akats-ehiztaria",
+            "Caçaerrors",
+            "Cazaerros",
+        ),
+        L10n::new(
+            "Fix 10 different kinds of mistakes in mistakes practice.",
+            "Corrige 10 tipos de errores distintos practicando tus errores.",
+            "Zuzendu 10 akats mota desberdin zure akatsak landuz.",
+            "Corregeix 10 tipus d’errors diferents practicant els teus errors.",
+            "Corrixe 10 tipos de erros distintos practicando os teus erros.",
+        ),
+    ));
     v
 }
 
@@ -557,16 +583,18 @@ pub fn find(key: &str) -> Option<&'static BadgeDef> {
 
 // ------------------------------------------------------------------ DB
 
-/// Counted (≥1 answer) finished sessions: count, best correct count, perfect (3-star) count.
+/// Counted (≥1 answer) finished practice sessions: count, best correct count, perfect (3-star)
+/// count. "Fix my mistakes" sessions don't count for the session badges (cycle 16).
 const SESSION_FACTS_SQL: &str = "SELECT COUNT(*),
             COALESCE(MAX(correct_count), 0)::BIGINT,
             COUNT(*) FILTER (WHERE stars = 3)
      FROM practice_sessions s
-     WHERE s.user_id = $1 AND s.finished_at IS NOT NULL
+     WHERE s.user_id = $1 AND s.finished_at IS NOT NULL AND s.kind = 'practice'
        AND EXISTS (SELECT 1 FROM session_questions q
                    WHERE q.session_id = s.id AND q.user_answer IS NOT NULL)";
 
-/// Distinct UTC days with a counted finished session (same day rule as the streak).
+/// Distinct UTC days with a counted finished session (same day rule as the streak; mistakes
+/// sessions count, they are practice).
 const ACTIVE_DAYS_SQL: &str = "SELECT DISTINCT (s.finished_at AT TIME ZONE 'UTC')::date
      FROM practice_sessions s
      WHERE s.user_id = $1 AND s.finished_at IS NOT NULL
@@ -645,6 +673,10 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         .bind(user_id)
         .fetch_all(&mut *conn)
         .await?;
+    let mistakes_fixed: i64 = sqlx::query_scalar(crate::mistakes::FIXED_TOTAL_SQL)
+        .bind(user_id)
+        .fetch_one(&mut *conn)
+        .await?;
     let now = Utc::now();
     let daily = crate::daily::streak(&daily_days, crate::daily::day_of(now));
     let world = |key: &str| worlds.iter().find(|w| w.0 == key);
@@ -670,6 +702,7 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         duel_wins,
         daily_best_streak: daily.best,
         daily_current_streak: daily.current,
+        mistakes_fixed,
     })
 }
 
@@ -756,6 +789,52 @@ mod tests {
             .collect()
     }
 
+    /// Cycle 16: "Bug fixer" — 10 distinct mistake topics fixed.
+    #[test]
+    fn bug_fixer_badge() {
+        let def = find("mistakes_fixed_10").unwrap();
+        assert_eq!(
+            (def.icon, def.category, def.target),
+            ("bug", "mistakes", 10)
+        );
+        assert_eq!(def.title.en, "Bug fixer");
+        assert_eq!(def.title.es, "Cazaerrores");
+        let mut f = facts();
+        f.mistakes_fixed = 9;
+        assert!(!def.is_earned(&f));
+        assert_eq!(
+            def.progress(&f),
+            Progress {
+                current: 9,
+                target: 10
+            }
+        );
+        assert!(!earned_keys(&f).contains(&"mistakes_fixed_10".to_string()));
+        f.mistakes_fixed = 10;
+        assert!(def.is_earned(&f));
+        assert!(earned_keys(&f).contains(&"mistakes_fixed_10".to_string()));
+        // Last in the catalogue (appended).
+        assert_eq!(catalogue().last().unwrap().key, "mistakes_fixed_10");
+        // Counted from distinct fixed topics.
+        let sql = crate::mistakes::FIXED_TOTAL_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(sql.contains("DISTINCT skill_id, code"), "{sql}");
+    }
+
+    /// Cycle 16: mistakes sessions count for the streak (active days) but not for the session
+    /// badges.
+    #[test]
+    fn mistakes_sessions_and_session_badges() {
+        let s = SESSION_FACTS_SQL
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(s.contains("s.kind = 'practice'"), "{s}");
+        assert!(!ACTIVE_DAYS_SQL.contains("kind"));
+    }
+
     #[test]
     fn catalogue_shape() {
         let c = catalogue();
@@ -782,15 +861,16 @@ mod tests {
         ] {
             assert!(keys.contains(&k), "{k}");
         }
-        assert_eq!(c.len(), 21 + 2 * WORLDS.len());
+        assert_eq!(c.len(), 22 + 2 * WORLDS.len());
         let unique: HashSet<&str> = keys.iter().copied().collect();
         assert_eq!(unique.len(), keys.len());
         let icons = [
             "play", "target", "sessions", "flame", "star", "globe", "crown", "level", "shortcut",
-            "duel", "trophy", "calendar",
+            "duel", "trophy", "calendar", "bug",
         ];
         let cats = [
             "sessions", "streak", "stars", "worlds", "mastery", "level", "exams", "duels", "daily",
+            "mistakes",
         ];
         for d in c {
             assert!(icons.contains(&d.icon), "{}", d.key);
@@ -811,7 +891,11 @@ mod tests {
     #[test]
     fn daily_badges_follow_the_daily_streak_only() {
         let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
-        assert_eq!(&keys[keys.len() - 3..], ["daily_3", "daily_7", "daily_30"]);
+        // The daily badges, then (cycle 16) the mistakes badge.
+        assert_eq!(
+            &keys[keys.len() - 4..keys.len() - 1],
+            ["daily_3", "daily_7", "daily_30"]
+        );
         for (k, n, en) in [
             ("daily_3", 3, "On a roll"),
             ("daily_7", 7, "Week warrior"),
@@ -910,7 +994,7 @@ mod tests {
         // Catalogue order: duel badges come right before the daily badges, in this order.
         let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
         assert_eq!(
-            &keys[keys.len() - 6..keys.len() - 3],
+            &keys[keys.len() - 7..keys.len() - 4],
             ["first_duel", "duel_wins_5", "duel_wins_25"]
         );
         // Practice and exams never give duel badges ...

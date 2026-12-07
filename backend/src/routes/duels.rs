@@ -333,11 +333,12 @@ async fn create_duel(
     let cur = load_curriculum(&st.pool).await?;
 
     let mut tx = st.pool.begin().await?;
-    sqlx::query(fr::LOCK_PAIR_SQL)
+    let locked: Vec<i64> = sqlx::query_scalar(fr::LOCK_PAIR_SQL)
         .bind(me)
         .bind(friend_id)
         .fetch_all(&mut *tx)
         .await?;
+    fr::check_caller_locked(&locked, me)?;
     let friends = are_friends(&mut tx, me, friend_id).await?;
     let skill = cur.skills.iter().find(|s| s.id == skill_id);
     let mut ctx = duel::CreateCtx {

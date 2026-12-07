@@ -474,7 +474,12 @@ pub(super) fn percent_change<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -
         } else {
             format!("{a} {MINUS} {b} = {c}")
         };
-        let ratio = format!("{c}/{a} = {p}/100");
+        // When a = 100 the fraction already is p/100: don't write "50/100 = 50/100".
+        let ratio = if a == 100 {
+            format!("{c}/{a}")
+        } else {
+            format!("{c}/{a} = {p}/100")
+        };
         let expl = tr(
             format!("It changed by {diff} euros; {ratio}, so {}", ps.en),
             format!("Ha cambiado {diff} euros; {ratio}, así que es un {}", ps.es),

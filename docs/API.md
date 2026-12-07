@@ -15,6 +15,9 @@ Duels (since cycle 12): `not_friends` (403), `duel_skill_locked` (409, extra fie
 `already_reacted` (409), `too_many_duels` (429, extra field `limit_for`) — see "Duels".
 Daily challenge (since cycle 14): `daily_done` (409), `daily_expired` (409) — see "Daily challenge".
 Your data (since cycle 15): `admin_cannot_delete` (403), `confirm_mismatch` (400) — see "Your data".
+Mistakes practice (since cycle 16): `no_mistakes` (409) — see "Mistakes practice".
+Since cycle 16, a request whose account is deleted while it runs (it passed the session check
+just before the deletion committed) gets 401 `unauthorized`, never 500.
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
 carry extra fields next to `error`/`message` (documented per code); clients must ignore unknown
 fields.
@@ -77,7 +80,8 @@ While `must_change_password` is true, every endpoint except `auth/me`, `auth/log
 `auth/change-password`, `health` returns 403 `password_change_required`.
 
 Level formula: `level = floor(sqrt(xp / 100)) + 1`.
-Streak: days in a row (UTC) with at least one finished session that has ≥1 answered question.
+Streak: days in a row (UTC) with at least one finished session that has ≥1 answered question
+(practice or, since cycle 16, "Fix my mistakes" sessions).
 
 ## Your data (since cycle 15)
 - `DELETE /api/me` (auth) `{password, confirm}` → **204** (no body) + cookie cleared
@@ -121,7 +125,9 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
  "sessions": {"total": 12, "finished": 10, "answered": 95, "correct": 80,
    "list": [{"skill_key": "add_within_100", "started_at": "RFC3339",
      "finished_at": "RFC3339" | null, "total": 10, "correct_count": 9 | null,
-     "stars": 3 | null, "xp_gained": 30 | null}]},
+     "stars": 3 | null, "xp_gained": 30 | null, "kind": "practice" | "mistakes"}]},
+ "mistakes_fixed": [{"skill_key": "add_within_100", "code": "forgot_carry" | null,
+   "fixed_at": "RFC3339"}],
  "xp_history": [{"amount": 30, "source": "practice" | "daily" | "other", "created_at": "RFC3339"}],
  "friends": [{"username": "bea", "since": "RFC3339"}],
  "friend_requests": {"sent": [{"username": "carl", "created_at": "RFC3339"}],
@@ -147,6 +153,12 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
   `opponent_play` are `null` unless `status` is `finished`. `opponent_play` never has
   timestamps or answers; the opponent's reaction is not exported. `suggestions` never names the
   reviewer. `friends`/`friend_requests` carry usernames only.
+  Since cycle 16: `sessions.list[].kind` (`"mistakes"` for "Fix my mistakes" sessions, whose
+  `skill_key` is the skill of the session's first topic; `sessions.total/finished/answered/correct`
+  count both kinds), and `mistakes_fixed` (every topic fix, oldest first; see "Mistakes
+  practice"). Before collecting the data the export closes the caller's due duels, expired world
+  exams and expired daily challenges (exactly like opening those pages would), so their
+  `status`/`finished_at`/`expired`/`xp_gained` are final, never "still running" past the deadline.
 
 ## Curriculum
 `GET /api/curriculum` (auth) →
@@ -733,12 +745,15 @@ Every skill has a hand-written lesson (all five languages).
   Skill keeps the best stars/score. Finishing twice → 400.
   Finishing with 0 answered questions → `stars` 0, `xp_gained` 0; the session is marked finished
   but doesn't count for `sessions_played`, the streak or skill progress.
+  `kind` (since cycle 16, always present): `"practice"`, or `"mistakes"` for a "Fix my mistakes"
+  session (other rules and the extra `topics_fixed` field: see "Mistakes practice"). The start
+  response (`POST /api/skills/{id}/sessions`) and the review also carry `kind` since cycle 16.
 
 - `GET /api/sessions/{session_id}/review` (auth, owner only: another user's session, an unknown
   or a malformed id → 404 `not_found`, exactly like answer/finish) → all questions of the session:
 ```json
-{"session_id": "uuid", "skill_id": 8, "finished": true, "total": 10, "answered": 10,
- "correct_count": 8,
+{"session_id": "uuid", "kind": "practice", "skill_id": 8, "finished": true, "total": 10,
+ "answered": 10, "correct_count": 8,
  "questions": [{"id": "uuid", "index": 0, "kind": "numeric", "input": "integer",
    "prompt": L10n, "expression": "47 + 38 = ?", "choices": null, "figure": Figure | null,
    "your_answer": "75", "correct_answer": "85", "correct": false,
@@ -751,9 +766,120 @@ Every skill has a hand-written lesson (all five languages).
   unanswered questions have `correct_answer: null` and `explanation: null` (no peeking); after
   `finish` everything is shown. Works for any session of the caller (finished or not).
 
+## Mistakes practice (since cycle 16)
+"Fix my mistakes": a practice mode built from the player's **own** recent wrong answers.
+
+**Topics.** A *topic* is one skill plus one diagnosis code (the `Diagnosis.code` of "Practice
+sessions"), or the skill with `code: null` for wrong answers no heuristic explains ("other
+mistakes on this skill"). Its *occurrences* are the caller's wrong answers of the last
+**30 days** (`answered_at ≥ now − 30 days`) whose question is on that skill and whose diagnosis
+(computed on the fly by the same heuristics as the review) has that code. Sources:
+- practice sessions — both kinds, `practice` and `mistakes` (answers count at once);
+- world exams — finished exams only (answers during a running exam are hidden);
+- duels — the caller's own answers, once the caller's play is finished;
+- daily challenges — finished challenges only.
+Only answered questions count (an unanswered question is never a mistake); other players'
+answers never count (a duel's shared questions count only through the caller's own answers).
+At most the 500 most recent wrong answers are looked at. Topics on skills that are currently
+**locked** for the player (e.g. from a failed skip exam) are not listed until the skill unlocks.
+
+**Fixed.** A topic's `fixed_progress` counts the answers, in **mistakes sessions**, to questions
+generated *for that topic* that were answered **after its last occurrence** (`last_seen`): it is
+the number of correct answers in a row at the end of that sequence (any wrong answer to such a
+question resets it to 0). When it reaches **2** (`fixed_target`) the topic is **fixed**: the fix
+is recorded for good (it counts for the badge and appears in the session's `topics_fixed`) and the
+topic leaves the list. A correct answer to that skill in normal practice, an exam, a duel or a
+daily challenge does not count. A topic comes back (with `fixed_progress: 0`) only if the player
+gets it wrong again **after** the fix — a new occurrence anywhere, including a mistakes session;
+older occurrences never reopen it.
+
+**Order.** Open (not fixed) topics are ordered: topics seen in the last 7 days first; then by
+`count` (more occurrences first), then `last_seen` (more recent first), then curriculum order of
+the skill, then `code` (`null` last). The first **8** are *the* mistake topics.
+
+`MistakeTopic`:
+```json
+{"skill_id": 12, "skill_key": "add_within_100", "world_key": "addition_subtraction",
+ "skill_title": L10n, "code": "forgot_carry" | null, "label": L10n, "count": 3,
+ "last_seen": "RFC3339", "fixed_progress": 1, "fixed_target": 2}
+```
+`label`: a short localized name of the mistake (≤ ~40 characters, e.g. "Forgot to carry", "Olvidar
+llevar"); for `code: null` it is "Other mistakes" (show it with `skill_title`). Every code of the
+diagnosis table has a label; unknown codes (newer server) still come with a label.
+
+Endpoints (all auth; `CurrentUser` rules as usual):
+- `GET /api/mistakes` →
+```json
+{"topics": [MistakeTopic], "open_count": 5, "fixed_total": 3, "window_days": 30,
+ "max_topics": 8, "session_size": 10, "fixed_target": 2}
+```
+  `topics`: the open topics in the order above, at most 8 (empty list = nothing to fix: the
+  celebration state). `open_count`: all open topics (may exceed 8). `fixed_total`: distinct
+  topics (skill + code) the player has ever fixed (the badge counter).
+- `POST /api/mistakes/start` (no body) → 200
+```json
+{"session_id": "uuid", "kind": "mistakes", "skill_id": 12, "total": 10,
+ "topics": [MistakeTopic],
+ "questions": [{"id": "uuid", "index": 0, "kind": "numeric" | "choice", "input": "integer",
+   "prompt": L10n, "expression": "47 + 38 = ?", "choices": null, "figure": Figure | null,
+   "skill_id": 12, "topic": {"skill_id": 12, "code": "forgot_carry" | null}}]}
+```
+  No open topic → 409 `no_mistakes`. Creates a new session of `kind: "mistakes"` with **10 new
+  questions** (`total` 10) over the session's topics (= the current top 8, `topics`): question
+  `i` belongs to topic `i mod k` (k = number of topics), so they are interleaved and the first
+  topics get the extra questions (one topic → 10 questions on it). Every question is **freshly
+  generated** by the topic skill's normal generator (same checker, tolerance, figures as
+  practice), never a stored question again: a question equal (same expression, figure and
+  prompt) to one of the topic's recent wrong questions or to another question of the session is
+  regenerated (best effort, up to 40 tries). Difficulty: near the failed one — a generator
+  position (0 = easiest … 9 = hardest, as in a 10-question practice session) within ±1 of the
+  topic's most recent occurrence's position (clamped to 0–9; the three positions are tried in
+  random order). The failed position is: the question's
+  index (scaled to 10 questions) in practice sessions and duels; the stored position in mistakes
+  sessions; 6 for world exams (they use positions 4–9); for daily challenges the middle of the
+  range used for the player's current stars on the skill (0 → 1, 1 → 3, 2 → 5, 3 → 7). When the
+  topic has a code, the server prefers questions where **that mistake is possible** (best
+  effort: up to 24 fresh candidates at those positions are generated and the first one whose
+  own diagnosis candidates include the code wins — for choice questions, one of the wrong
+  choices must be diagnosed with it; if none does, e.g. because no near position of that skill
+  can show the mistake, the first fresh question is used). Questions carry their
+  `skill_id` (for the lesson/Why? of that skill) and their `topic`. Starting again while
+  another mistakes session is open is allowed (each start is a new session, like practice). The
+  session's top-level `skill_id` is the first topic's skill (for old clients; prefer the
+  per-question `skill_id`).
+- Then the **normal session endpoints** with the returned `session_id`:
+  - `POST /api/sessions/{id}/answer` — same request, validation and response as practice
+    (normal checker; `explanation` and `diagnosis` are given, it is learning, not a test),
+    plus, only in mistakes sessions:
+    `"topic": {"skill_id": 12, "code": "forgot_carry" | null, "fixed_progress": 1,
+    "fixed_target": 2, "fixed": false, "just_fixed": false}` — the question's topic after this
+    answer (`fixed`: the topic is fixed now; `just_fixed`: this answer fixed it). A wrong answer
+    with the topic's own code is a new occurrence (progress back to 0).
+  - `GET /api/sessions/{id}/review` — same shape with `"kind": "mistakes"`; each question also
+    has `"topic": {"skill_id", "code"}` (only in mistakes sessions).
+  - `POST /api/sessions/{id}/finish` — same shape (`kind: "mistakes"`), plus
+    `"topics_fixed": [{"skill_id": 12, "skill_key": "add_within_100", "skill_title": L10n,
+    "code": "forgot_carry" | null, "label": L10n}]` = topics fixed by answers of this session
+    (in fix order; `[]` if none).
+- **Rewards** (like practice replays of mastered skills): **2 XP per correct answer**, no 3-star
+  bonus; `stars` is always 0, there are no best times (`new_record: false`), no skill progress,
+  no unlocks (`unlocked_skill_ids: []`). It **counts for the practice streak** (`streak_days`,
+  streak badges) and its XP for the level, the level badges and the leaderboards (as practice
+  XP). It does not count for `sessions_played`, the session badges (`first_session`,
+  `perfect_session`, `sessions_N`), stars or world badges, `accuracy`, best times, the daily
+  challenge's "recently practised" weighting, or the unlock rule.
+- **No farming** (same rules as practice): a mistakes session finished with 0 answers gives 0
+  XP and no streak day; finishing twice → 400 (`validation_error`); each question can be
+  answered once; finish and every mistakes answer lock the user row, a fix is recorded at most
+  once per topic occurrence (unique), so concurrent answers/finishes never double count XP,
+  streak days or fixes.
+- Badge `mistakes_fixed_10` "Bug fixer": 10 distinct topics fixed (see Badges).
+
 ## Stats
 `GET /api/me/stats` → `{"xp", "level", "streak_days", "stars_total", "skills_completed",
 "sessions_played", "accuracy"}` (accuracy 0..1 over all answered questions).
+Since cycle 16, `sessions_played` and `accuracy` count practice sessions only (not "Fix my
+mistakes" sessions).
 
 ## Badges
 `GET /api/badges` (auth) → `{"badges": [Badge]}` — the whole catalogue, in a fixed display order,
@@ -787,12 +913,14 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `first_duel` | `duel` | `duels` | (since cycle 12) play your first duel to the end (a `finished` duel in which you played) — title "Challenger" [duels played, target 1] |
 | `duel_wins_5`, `duel_wins_25` | `trophy` | `duels` | (since cycle 12) win N duels (forfeit wins count) — titles "Duelist", "Champion" [duels won] |
 | `daily_3`, `daily_7`, `daily_30` | `calendar` | `daily` | (since cycle 14) a daily-challenge streak of N Madrid days (best ever) — titles "On a roll", "Week warrior", "Monthly master" [current daily streak] |
+| `mistakes_fixed_10` | `bug` | `mistakes` | (since cycle 16) fix 10 distinct mistake topics in "Fix my mistakes" — title "Bug fixer" [distinct topics fixed, `fixed_total` of `GET /api/mistakes`]; awarded by the next session finish (any session kind, also duels/daily) or at startup |
 
 Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`,
-`shortcut` (since cycle 11), `duel`, `trophy` (since cycle 12), `calendar` (since cycle 14) (the frontend draws them; the same
+`shortcut` (since cycle 11), `duel`, `trophy` (since cycle 12), `calendar` (since cycle 14), `bug` (since cycle 16) (the frontend draws them; the same
 icon may appear with different numbers/colours). Categories: `sessions`, `streak`, `stars`,
 `worlds`, `mastery`, `level`, `exams` (since cycle 11), `duels` (since cycle 12), `daily` (since
-cycle 14). Exams, duels and daily challenges never count for the session, star, world or mastery
+cycle 14), `mistakes` (since cycle 16). "Fix my mistakes" sessions count for the streak and level
+badges only (plus `mistakes_fixed_10`). Exams, duels and daily challenges never count for the session, star, world or mastery
 badges (daily-challenge XP does count for the level badges). New badges may be appended later;
 clients must tolerate unknown keys/icons/categories.
 

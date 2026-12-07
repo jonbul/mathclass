@@ -30,10 +30,13 @@ pub async fn create(
     let mut tx = st.pool.begin().await?;
     // Lock the user row (and read the current locale): serializes concurrent submissions so the
     // pending limit can't be exceeded.
-    let locale: String = sqlx::query_scalar("SELECT locale FROM users WHERE id = $1 FOR UPDATE")
-        .bind(user.id)
-        .fetch_one(&mut *tx)
-        .await?;
+    crate::auth::lock_caller(&mut tx, user.id).await?;
+    let locale: String = crate::auth::caller_row(
+        sqlx::query_scalar("SELECT locale FROM users WHERE id = $1")
+            .bind(user.id)
+            .fetch_one(&mut *tx)
+            .await,
+    )?;
     let pending: i64 = sqlx::query_scalar(sg::PENDING_COUNT_SQL)
         .bind(user.id)
         .fetch_one(&mut *tx)
