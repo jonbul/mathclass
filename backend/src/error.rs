@@ -88,6 +88,10 @@ pub enum AppError {
     /// 409: no open mistake topic to practise (since cycle 16).
     #[error("there are no mistakes to fix right now")]
     NoMistakes,
+    /// 409: the suggestion's status doesn't allow this (since cycle 19: only `accepted` can
+    /// become `applied`; `applied` is final).
+    #[error("{0}")]
+    SuggestionWrongState(String),
     /// 403: the admin account can't be deleted (since cycle 15).
     #[error("the admin account cannot be deleted")]
     AdminCannotDelete,
@@ -142,6 +146,7 @@ impl AppError {
             Self::DailyDone => "daily_done",
             Self::DailyExpired => "daily_expired",
             Self::NoMistakes => "no_mistakes",
+            Self::SuggestionWrongState(_) => "suggestion_wrong_state",
             Self::AdminCannotDelete => "admin_cannot_delete",
             Self::ConfirmMismatch => "confirm_mismatch",
             Self::MethodNotAllowed => "method_not_allowed",
@@ -175,7 +180,8 @@ impl AppError {
             | Self::AlreadyReacted
             | Self::DailyDone
             | Self::DailyExpired
-            | Self::NoMistakes => StatusCode::CONFLICT,
+            | Self::NoMistakes
+            | Self::SuggestionWrongState(_) => StatusCode::CONFLICT,
             Self::RateLimited
             | Self::TooManyRequests(_)
             | Self::TooManyPending(_)

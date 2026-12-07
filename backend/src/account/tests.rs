@@ -512,6 +512,9 @@ fn export_queries_read_only_the_callers_rows() {
     }
     // The suggestions export never names the reviewer.
     assert!(!EXPORT_SUGGESTIONS_SQL.contains("reviewed_by"));
+    // Cycle 19: the applied fields are exported; the internal seen marker is not.
+    assert!(EXPORT_SUGGESTIONS_SQL.contains("applied_at, applied_version"));
+    assert!(!EXPORT_SUGGESTIONS_SQL.contains("author_seen_status"));
     // Only the caller's own reaction.
     assert!(EXPORT_DUELS_SQL.contains("r.duel_id = d.id AND r.user_id = $1"));
     // The opponent's play is blanked in SQL too until the duel is finished.
@@ -604,4 +607,31 @@ fn user_fk_constraint_list_matches_the_migrations() {
         .collect();
     listed.sort();
     assert_eq!(listed, from_migrations);
+}
+
+/// Cycle 19: each exported suggestion carries `applied_at` / `applied_version`.
+#[test]
+fn export_suggestion_has_the_applied_fields() {
+    let t = DateTime::parse_from_rfc3339("2026-12-07T09:30:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let s = Suggestion {
+        text: "More fraction games".into(),
+        locale: "es".into(),
+        status: "applied".into(),
+        reason: None,
+        created_at: t,
+        reviewed_at: Some(t),
+        applied_at: Some(t),
+        applied_version: Some("a1b2c3d".into()),
+    };
+    let v = serde_json::to_value(&s).unwrap();
+    assert_eq!(v["status"], "applied");
+    assert_eq!(v["applied_version"], "a1b2c3d");
+    assert!(v["applied_at"]
+        .as_str()
+        .unwrap()
+        .starts_with("2026-12-07T09:30:00"));
+    assert_eq!(v.as_object().unwrap().len(), 8);
+    assert!(v.get("author_seen_status").is_none());
 }

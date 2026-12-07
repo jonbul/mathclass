@@ -24,6 +24,7 @@ import WorldBanner from '@/components/WorldBanner.vue'
 import ExamCard from '@/components/ExamCard.vue'
 import DailyCard from '@/components/DailyCard.vue'
 import MistakesCard from '@/components/MistakesCard.vue'
+import SuggestionNotice from '@/components/SuggestionNotice.vue'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
@@ -35,9 +36,32 @@ const route = useRoute()
 const hint = ref('')
 let hintTimer: ReturnType<typeof setTimeout> | undefined
 
+/**
+ * The status-change notice sits at the top of the page: auto-scrolling to the next lesson would push
+ * it off-screen before the author sees it. So wait (briefly) for the unseen request to settle and
+ * skip the auto-scroll when a notice is shown.
+ */
+const NOTICE_WAIT_MS = 2500
+let noticeShown = false
+let settleNotice: (shown: boolean) => void = () => undefined
+const noticeSettled = new Promise<boolean>((resolve) => {
+  settleNotice = (shown) => {
+    noticeShown = shown
+    resolve(shown)
+  }
+})
+function onNoticeSettled(shown: boolean) {
+  settleNotice(shown)
+}
+function waitForNotice(): Promise<boolean> {
+  if (!auth.user) return Promise.resolve(false)
+  return Promise.race([noticeSettled, new Promise<boolean>((r) => setTimeout(() => r(false), NOTICE_WAIT_MS))])
+}
+
 onMounted(async () => {
   await store.load(true)
   await nextTick()
+  if ((await waitForNotice()) || noticeShown) return
   if (!scrollToWorld()) scrollToNext()
 })
 
@@ -129,6 +153,7 @@ function skillAria(s: Skill): string {
       <p class="intro">{{ t('learn.intro') }}</p>
     </header>
 
+    <SuggestionNotice v-if="auth.user" @settled="onNoticeSettled" />
     <DailyCard />
     <MistakesCard />
 

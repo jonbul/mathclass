@@ -41,6 +41,7 @@ export type ErrorCode =
   | 'admin_cannot_delete' // cycle 15: DELETE /me by the admin (403)
   | 'confirm_mismatch' // cycle 15: DELETE /me `confirm` is not the username (400)
   | 'no_mistakes' // cycle 16: POST /mistakes/start with no open topic (409)
+  | 'suggestion_wrong_state' // cycle 19: review/mark applied in the wrong state (409)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -376,8 +377,11 @@ export interface FinishResult {
 }
 
 // ---- Suggestions (one-way user → team; never shown to other users) ----
-export type SuggestionStatus = 'pending' | 'accepted' | 'rejected'
-export const SUGGESTION_STATUSES: SuggestionStatus[] = ['pending', 'accepted', 'rejected']
+export type SuggestionStatus = 'pending' | 'accepted' | 'rejected' | 'applied'
+/** `applied` since cycle 19 (only an accepted suggestion becomes applied; final). */
+export const SUGGESTION_STATUSES: SuggestionStatus[] = ['pending', 'accepted', 'rejected', 'applied']
+/** Max length of `version` for POST /admin/suggestions/{id}/applied. */
+export const APPLIED_VERSION_MAX = 40
 export const SUGGESTION_MIN = 10
 export const SUGGESTION_MAX = 1000
 export const SUGGESTION_MAX_PENDING = 5
@@ -389,6 +393,9 @@ export interface Suggestion {
   reason: string | null
   created_at: string
   reviewed_at: string | null
+  /** Since cycle 19 (absent on older APIs): set only when `status` is `applied`. */
+  applied_at?: string | null
+  applied_version?: string | null
 }
 
 export interface AdminSuggestion extends Suggestion {

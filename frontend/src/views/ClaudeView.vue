@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import {
   AGENT_NAMES,
+  APPLIED_VERSION_MAX,
   SUGGESTION_STATUSES,
   type AdminSuggestion,
   type ClaudeStatus,
@@ -11,8 +12,17 @@ import {
   type Plan,
   type PlanStatus,
   type SuggestionFilter,
+  type SuggestionStatus,
 } from '@/api/types'
-import { canSubmitReview, effectiveCounts, sortSuggestions, suggestionStatus } from '@/utils/suggestions'
+import {
+  appliedVersionProblem,
+  canMarkApplied,
+  canReview,
+  canSubmitReview,
+  effectiveCounts,
+  sortSuggestions,
+  suggestionStatus,
+} from '@/utils/suggestions'
 import SuggestionChip from '@/components/SuggestionChip.vue'
 import { useL10n } from '@/composables/useL10n'
 import { formatDateTime, formatTime } from '@/utils/format'
@@ -41,7 +51,7 @@ const suggError = ref<unknown>(null)
 const suggFilter = ref<SuggestionFilter>('pending')
 const SUGG_FILTERS: SuggestionFilter[] = [...SUGGESTION_STATUSES, 'all']
 /** Server `counts` (unfiltered, uncapped); null = older API → count the list. */
-const serverCounts = ref<Partial<Record<'pending' | 'accepted' | 'rejected', number>> | null>(null)
+const serverCounts = ref<Partial<Record<SuggestionStatus, number>> | null>(null)
 const suggCounts = computed(() => effectiveCounts(serverCounts.value, suggestions.value ?? []))
 const suggShown = computed(() =>
   (suggestions.value ?? []).filter((s) => suggFilter.value === 'all' || suggestionStatus(s) === suggFilter.value),
@@ -68,6 +78,8 @@ async function loadSuggestions() {
 }
 
 function openReview(id: number, status: 'accepted' | 'rejected') {
+  applying.value = null
+  applyError.value = null
   reviewError.value = null
   review.value = { id, status, reason: '', tried: false }
   nextTick(() => document.getElementById(`sg-reason-${id}`)?.focus())
@@ -99,6 +111,68 @@ async function sendReview() {
     reviewError.value = e
   } finally {
     reviewBusy.value = false
+  }
+}
+
+// ---- Mark as applied (cycle 19; POST /api/admin/suggestions/{id}/applied) ----
+/** The open "mark as applied" form: which suggestion and the optional version. */
+const applying = ref<{ id: number; version: string; tried: boolean } | null>(null)
+const applyBusy = ref(false)
+const applyError = ref<unknown>(null)
+/** The running build's version (GET /health): the default the server uses when left empty. */
+const currentVersion = ref<string | null>(null)
+const applyProblem = computed(() => (applying.value ? appliedVersionProblem(applying.value.version) : null))
+
+function openApplied(id: number) {
+  review.value = null
+  applyError.value = null
+  applying.value = { id, version: '', tried: false }
+  if (currentVersion.value == null)
+    api
+      .health()
+      .then((h) => (currentVersion.value = typeof h?.version === 'string' ? h.version : null))
+      .catch(() => undefined)
+  nextTick(() => document.getElementById(`sg-version-${id}`)?.focus())
+}
+
+async function sendApplied() {
+  const a = applying.value
+  if (!a || applyBusy.value) return
+  a.tried = true
+  if (applyProblem.value) {
+    document.getElementById(`sg-version-${a.id}`)?.focus()
+    return
+  }
+  applyBusy.value = true
+  applyError.value = null
+  try {
+    const version = a.version.trim()
+    const updated = await api.markSuggestionApplied(a.id, version || undefined)
+    if (suggestions.value) {
+      suggestions.value = suggestions.value.map((s) =>
+        s.id === a.id
+          ? {
+              ...s,
+              applied_at: new Date().toISOString(),
+              applied_version: version || currentVersion.value,
+              ...(updated && typeof updated === 'object' && 'id' in updated ? updated : {}),
+              status: 'applied',
+            }
+          : s,
+      )
+    }
+    applying.value = null
+    loadSuggestions()
+  } catch (e) {
+    applyError.value = e
+    if (e instanceof ApiError && e.code === 'suggestion_wrong_state') {
+      // the row changed under us: refresh the list and counts, close the form if it is no longer accepted
+      await loadSuggestions()
+      const row = suggestions.value?.find((s) => s.id === a.id)
+      if (!row || row.status !== 'accepted') applying.value = null
+    }
+  } finally {
+    applyBusy.value = false
   }
 }
 
@@ -318,6 +392,7 @@ async function doControl() {
       <section aria-labelledby="sg-h" class="block sugg">
         <h2 id="sg-h">{{ t('claude.sugg.title') }}</h2>
         <ErrorAlert :error="suggError" retry @retry="loadSuggestions" />
+        <ErrorAlert v-if="!applying" :error="applyError" data-testid="apply-stale" />
         <div class="sugg-filters" role="group" :aria-label="t('claude.sugg.filter')">
           <button
             v-for="f in SUGG_FILTERS"
@@ -349,7 +424,44 @@ async function doControl() {
             <p v-if="sg.reviewed_at" class="muted small">
               {{ t('suggestions.reviewedOn', { date: formatDateTime(sg.reviewed_at, locale) }) }}
             </p>
-            <form v-if="review && review.id === sg.id" class="sugg-form" novalidate @submit.prevent="sendReview">
+            <p v-if="suggestionStatus(sg) === 'applied' && (sg.applied_at || sg.applied_version)" class="sugg-applied small">
+              <template v-if="sg.applied_at">{{ t('suggestions.appliedOn', { date: formatDateTime(sg.applied_at, locale) }) }}</template>
+              <template v-if="sg.applied_at && sg.applied_version"> · </template>
+              <template v-if="sg.applied_version">{{ t('suggestions.inVersion', { version: sg.applied_version }) }}</template>
+            </p>
+            <form v-if="applying && applying.id === sg.id" class="sugg-form sg-applied-form" novalidate @submit.prevent="sendApplied">
+              <label :for="`sg-version-${sg.id}`" class="sugg-label">{{ t('claude.sugg.versionLabel') }}</label>
+              <input
+                :id="`sg-version-${sg.id}`"
+                v-model="applying.version"
+                class="input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                :maxlength="APPLIED_VERSION_MAX * 2"
+                :placeholder="currentVersion ?? ''"
+                :aria-invalid="applying.tried && applyProblem ? 'true' : 'false'"
+                :aria-describedby="`sg-vhint-${sg.id} sg-verr-${sg.id}`"
+              />
+              <p :id="`sg-vhint-${sg.id}`" class="muted small">
+                {{ currentVersion ? t('claude.sugg.versionHint', { version: currentVersion }) : t('claude.sugg.versionHintNoCurrent') }}
+              </p>
+              <p :id="`sg-verr-${sg.id}`" class="sugg-err" aria-live="polite">
+                <template v-if="applying.tried && applyProblem">
+                  {{ applyProblem === 'tooLong' ? t('claude.sugg.versionTooLong', { max: APPLIED_VERSION_MAX }) : t('errors.validation_error') }}
+                </template>
+              </p>
+              <ErrorAlert :error="applyError" />
+              <div class="sugg-actions">
+                <button type="button" class="btn btn-ghost" :disabled="applyBusy" @click="applying = null">
+                  {{ t('common.cancel') }}
+                </button>
+                <button type="submit" class="btn sg-applied-confirm" :disabled="applyBusy">
+                  ✓ {{ t('claude.sugg.confirmApplied') }}
+                </button>
+              </div>
+            </form>
+            <form v-else-if="review && review.id === sg.id" class="sugg-form" novalidate @submit.prevent="sendReview">
               <label :for="`sg-reason-${sg.id}`" class="sugg-label">
                 {{ review.status === 'rejected' ? t('claude.sugg.reasonLabel') : t('claude.sugg.noteLabel') }}
               </label>
@@ -383,9 +495,17 @@ async function doControl() {
                 </button>
               </div>
             </form>
-            <div v-else class="sugg-actions">
+            <div v-else-if="suggestionStatus(sg) !== 'applied'" class="sugg-actions">
               <button
-                v-if="suggestionStatus(sg) !== 'rejected'"
+                v-if="canMarkApplied(sg)"
+                type="button"
+                class="btn btn-sm sg-applied"
+                @click="openApplied(sg.id)"
+              >
+                🎉 {{ t('claude.sugg.markApplied') }}
+              </button>
+              <button
+                v-if="canReview(sg, 'rejected')"
                 type="button"
                 class="btn btn-ghost btn-sm sg-reject"
                 @click="openReview(sg.id, 'rejected')"
@@ -393,7 +513,7 @@ async function doControl() {
                 ✗ {{ t('claude.sugg.reject') }}
               </button>
               <button
-                v-if="suggestionStatus(sg) !== 'accepted'"
+                v-if="canReview(sg, 'accepted')"
                 type="button"
                 class="btn btn-green btn-sm sg-accept"
                 @click="openReview(sg.id, 'accepted')"
@@ -501,6 +621,19 @@ async function doControl() {
   background: var(--c-surface-2);
   border-radius: 10px;
   padding: 0.5rem 0.7rem;
+}
+.sugg-applied {
+  margin: 0;
+  justify-self: start;
+  padding: 0.3rem 0.7rem;
+  border-radius: 10px;
+  background: var(--c-teal-soft);
+  color: var(--c-teal-ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.sugg-form p.muted {
+  margin: 0;
 }
 .sugg-form {
   display: grid;

@@ -78,6 +78,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'admin_cannot_delete',
   'confirm_mismatch',
   'no_mistakes',
+  'suggestion_wrong_state',
   'network',
 ]
 
@@ -362,6 +363,11 @@ export const api = {
   createSuggestion: (text: string) =>
     post<unknown>('/suggestions', { text }).then((r) => one<Suggestion>(r, 'suggestion')),
   mySuggestions: () => get<unknown>('/suggestions/mine').then((r) => list<Suggestion>(r, 'suggestions')),
+  /** Cycle 19: own suggestions whose status change the author hasn't seen yet. */
+  unseenSuggestions: (o?: { signal?: AbortSignal }) =>
+    get<unknown>('/suggestions/unseen', o).then((r) => list<Suggestion>(r, 'suggestions')),
+  markSuggestionsSeen: (ids: number[]) =>
+    post<{ marked?: number } | null>('/suggestions/seen', { ids }).then((r) => (typeof r?.marked === 'number' ? r.marked : 0)),
 
   // admin
   adminSuggestions: (status: SuggestionFilter = 'all', o?: { signal?: AbortSignal }) =>
@@ -377,6 +383,11 @@ export const api = {
     }),
   reviewSuggestion: (id: number, b: SuggestionReview) =>
     patch<unknown>(`/admin/suggestions/${id}`, b).then((r) => one<AdminSuggestion>(r, 'suggestion')),
+  /** Cycle 19: accepted → applied (`version` omitted → the server's running version). */
+  markSuggestionApplied: (id: number, version?: string) =>
+    post<unknown>(`/admin/suggestions/${id}/applied`, version ? { version } : {}).then((r) =>
+      one<AdminSuggestion>(r, 'suggestion'),
+    ),
   claudeStatus: (o?: { signal?: AbortSignal }) => get<ClaudeStatus>('/claude/status', o),
   claudeControl: (action: ControlAction) =>
     post<{ control: Control }>('/claude/control', { action }).then((r) => r.control),

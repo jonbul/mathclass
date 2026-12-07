@@ -149,7 +149,7 @@ describe('suggestion helpers', () => {
       { id: 2, status: 'pending', created_at: '2026-12-03T00:00:00Z' },
       { id: 3, status: 'rejected', created_at: '2026-12-03T00:00:00Z' },
     ]
-    expect(countByStatus(list)).toEqual({ pending: 1, accepted: 1, rejected: 1 })
+    expect(countByStatus(list)).toEqual({ pending: 1, accepted: 1, rejected: 1, applied: 0 })
     expect(sortSuggestions(list).map((s) => s.id)).toEqual([3, 2, 1])
   })
   it('rejecting needs a reason, accepting does not', () => {
@@ -510,7 +510,7 @@ describe('ClaudeView: suggestions review', () => {
   it('shows counts per status, pending first, and filters', async () => {
     const { wrapper } = await mountAt('/claude', routes(), { is_admin: true })
     const counts = Object.fromEntries(wrapper.findAll('.sugg-filter').map((b) => [b.attributes('data-filter'), b.find('.pill').text()]))
-    expect(counts).toEqual({ pending: '2', accepted: '1', rejected: '0', all: '3' })
+    expect(counts).toEqual({ pending: '2', accepted: '1', rejected: '0', applied: '0', all: '3' })
     expect(wrapper.findAll('.sugg-item').map((i) => i.attributes('data-id'))).toEqual(['3', '2'])
     expect(wrapper.find('.sugg-item').text()).toContain('user3 · EU')
     await wrapper.find('[data-filter="all"]').trigger('click')

@@ -16,7 +16,12 @@ pub const ADMIN_LIMIT: i64 = 500;
 pub const TOO_MANY_PENDING: &str =
     "you already have 5 pending suggestions; wait until they are reviewed";
 
-pub const STATUSES: [&str; 3] = ["pending", "accepted", "rejected"];
+/// Rows returned by `GET /api/suggestions/unseen`; also the most ids per `POST .../seen`.
+pub const UNSEEN_LIMIT: usize = 100;
+/// Longest `applied_version` (since cycle 19).
+pub const VERSION_MAX_CHARS: usize = 40;
+
+pub const STATUSES: [&str; 4] = ["pending", "accepted", "rejected", "applied"];
 
 /// Allowed characters: anything except control characters other than newline / CR / tab.
 fn has_bad_control(s: &str) -> bool {
@@ -63,7 +68,7 @@ pub fn parse_filter(q: Option<&str>) -> Result<Filter, &'static str> {
             .iter()
             .find(|v| **v == s)
             .map(|v| Filter::Status(v))
-            .ok_or("status must be pending, accepted, rejected or all"),
+            .ok_or("status must be pending, accepted, rejected, applied or all"),
     }
 }
 
@@ -110,6 +115,42 @@ pub fn validate_review(status: &str, reason: Option<&str>) -> Result<Review, Str
     })
 }
 
+// ------------------------------------------------------------------ applied (cycle 19)
+
+/// The version to store when marking a suggestion applied: `version` trimmed, or the running
+/// build's version (cut to 40 characters) when omitted/empty. At most 40 characters, no control
+/// characters.
+pub fn validate_version(version: Option<&str>, running: &str) -> Result<String, String> {
+    match version.map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(running.trim().chars().take(VERSION_MAX_CHARS).collect()),
+        Some(v) if v.chars().count() > VERSION_MAX_CHARS => Err(format!(
+            "version must be at most {VERSION_MAX_CHARS} characters long"
+        )),
+        Some(v) if v.chars().any(char::is_control) => {
+            Err("version contains invalid characters".into())
+        }
+        Some(v) => Ok(v.to_string()),
+    }
+}
+
+/// Why a suggestion in `status` can't be marked applied (only `accepted` can).
+pub fn not_appliable_message(status: &str) -> String {
+    match status {
+        "applied" => "this suggestion is already applied".into(),
+        s => format!("only an accepted suggestion can be marked applied (it is {s})"),
+    }
+}
+
+pub const APPLIED_IS_FINAL: &str = "an applied suggestion can't be reviewed again";
+
+/// `ids` of `POST /api/suggestions/seen`: at most 100.
+pub fn validate_seen_ids(ids: &[i64]) -> Result<(), String> {
+    if ids.len() > UNSEEN_LIMIT {
+        return Err(format!("ids must have at most {UNSEEN_LIMIT} entries"));
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------------ rows / API shapes
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -120,6 +161,8 @@ pub struct Row {
     pub reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub reviewed_at: Option<DateTime<Utc>>,
+    pub applied_at: Option<DateTime<Utc>>,
+    pub applied_version: Option<String>,
     pub username: String,
     pub locale: String,
 }
@@ -137,6 +180,8 @@ pub struct SuggestionOut {
     pub reason: Option<String>,
     pub created_at: String,
     pub reviewed_at: Option<String>,
+    pub applied_at: Option<String>,
+    pub applied_version: Option<String>,
 }
 
 /// `AdminSuggestion`: `Suggestion` + author username + locale.
@@ -157,6 +202,8 @@ impl Row {
             reason: self.reason.clone(),
             created_at: rfc3339(self.created_at),
             reviewed_at: self.reviewed_at.map(rfc3339),
+            applied_at: self.applied_at.map(rfc3339),
+            applied_version: self.applied_version.clone(),
         }
     }
 
@@ -174,6 +221,7 @@ pub struct Counts {
     pub pending: i64,
     pub accepted: i64,
     pub rejected: i64,
+    pub applied: i64,
 }
 
 impl Counts {
@@ -184,6 +232,7 @@ impl Counts {
                 "pending" => c.pending += n,
                 "accepted" => c.accepted += n,
                 "rejected" => c.rejected += n,
+                "applied" => c.applied += n,
                 _ => {}
             }
         }
@@ -192,7 +241,7 @@ impl Counts {
 }
 
 const SELECT: &str = "SELECT s.id, s.text, s.status, s.reason, s.created_at, s.reviewed_at,
-            u.username, s.locale
+            s.applied_at, s.applied_version, u.username, s.locale
      FROM suggestions s JOIN users u ON u.id = s.user_id";
 
 pub fn insert_sql() -> String {
@@ -221,13 +270,41 @@ pub fn admin_list_sql() -> String {
     )
 }
 
+/// The caller's own suggestions whose status changed since the author last saw it.
+pub fn unseen_sql() -> String {
+    format!(
+        "{SELECT} WHERE s.user_id = $1 AND s.status <> 'pending'
+           AND s.author_seen_status IS DISTINCT FROM s.status
+         ORDER BY COALESCE(s.applied_at, s.reviewed_at, s.created_at) DESC, s.id DESC
+         LIMIT {UNSEEN_LIMIT}"
+    )
+}
+
+/// `$1` = caller, `$2` = ids: marks the current status seen (only the caller's own rows).
+pub const SEEN_SQL: &str = "UPDATE suggestions SET author_seen_status = status
+     WHERE user_id = $1 AND id = ANY($2) AND status <> 'pending'
+       AND author_seen_status IS DISTINCT FROM status";
+
+pub const STATUS_OF_SQL: &str = "SELECT status FROM suggestions WHERE id = $1";
+
+/// Only `accepted` → `applied` (atomic: a concurrent second call updates nothing).
+pub fn applied_sql() -> String {
+    format!(
+        "WITH s AS (UPDATE suggestions SET status = 'applied', applied_at = now(),
+                        applied_version = $2
+                     WHERE id = $1 AND status = 'accepted' RETURNING *)
+         {}",
+        SELECT.replace("FROM suggestions s", "FROM s")
+    )
+}
+
 pub const COUNTS_SQL: &str = "SELECT status, COUNT(*) FROM suggestions GROUP BY status";
 
 pub fn review_sql() -> String {
     format!(
         "WITH s AS (UPDATE suggestions SET status = $2, reason = $3, reviewed_at = now(),
                         reviewed_by = $4
-                     WHERE id = $1 RETURNING *)
+                     WHERE id = $1 AND status <> 'applied' RETURNING *)
          {}",
         SELECT.replace("FROM suggestions s", "FROM s")
     )
@@ -353,13 +430,17 @@ mod tests {
             Counts {
                 pending: 3,
                 accepted: 0,
-                rejected: 2
+                rejected: 2,
+                applied: 0
             }
         );
         assert_eq!(
             serde_json::to_value(c).unwrap(),
-            serde_json::json!({"pending": 3, "accepted": 0, "rejected": 2})
+            serde_json::json!({"pending": 3, "accepted": 0, "rejected": 2, "applied": 0})
         );
+        // Applied is counted on its own, never as accepted.
+        let c = Counts::from_rows(&[("accepted".into(), 4), ("applied".into(), 7)]);
+        assert_eq!((c.accepted, c.applied), (4, 7));
     }
 
     fn row() -> Row {
@@ -372,6 +453,8 @@ mod tests {
                 .unwrap()
                 .with_timezone(&Utc),
             reviewed_at: None,
+            applied_at: None,
+            applied_version: None,
             username: "ana".into(),
             locale: "eu".into(),
         }
@@ -384,7 +467,7 @@ mod tests {
             v,
             serde_json::json!({"id": 7, "text": "More fraction games", "status": "rejected",
                 "reason": "Already there", "created_at": "2026-12-01T10:00:00Z",
-                "reviewed_at": null})
+                "reviewed_at": null, "applied_at": null, "applied_version": null})
         );
         // The author's view never exposes the username / locale.
         assert!(v.get("username").is_none());
@@ -393,7 +476,7 @@ mod tests {
         assert_eq!(a["locale"], "eu");
         assert_eq!(a["id"], 7);
         assert!(a["reviewed_at"].is_null());
-        assert_eq!(a.as_object().unwrap().len(), 8);
+        assert_eq!(a.as_object().unwrap().len(), 10);
     }
 
     #[test]
@@ -409,7 +492,170 @@ mod tests {
         assert!(ins.contains("FROM s JOIN users u"), "{ins}");
         let rev = norm(review_sql());
         assert!(rev.contains("reviewed_at = now()"));
-        assert!(rev.contains("WHERE id = $1 RETURNING *"));
+        assert!(rev.contains("WHERE id = $1 AND status <> 'applied' RETURNING *"));
         assert!(rev.contains("FROM s JOIN users u"));
+    }
+
+    // ------------------------------------------------------------- cycle 19: applied
+
+    fn norm(s: &str) -> String {
+        s.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn applied_is_a_status_and_a_filter() {
+        assert!(STATUSES.contains(&"applied"));
+        assert_eq!(parse_filter(Some("applied")), Ok(Filter::Status("applied")));
+        assert_eq!(
+            parse_filter(Some("nope")).unwrap_err(),
+            "status must be pending, accepted, rejected, applied or all"
+        );
+        // A review can never set `applied` (only the dedicated endpoint does).
+        assert_eq!(
+            validate_review("applied", Some("x")).unwrap_err(),
+            "status must be accepted or rejected"
+        );
+    }
+
+    #[test]
+    fn version_validation() {
+        // Omitted / null / blank → the running build's version.
+        assert_eq!(validate_version(None, "a1b2c3d").unwrap(), "a1b2c3d");
+        assert_eq!(validate_version(Some(""), "a1b2c3d").unwrap(), "a1b2c3d");
+        assert_eq!(validate_version(Some("   "), "dev").unwrap(), "dev");
+        // A very long running version is cut to 40 characters.
+        let long = "x".repeat(60);
+        assert_eq!(validate_version(None, &long).unwrap().chars().count(), 40);
+        // Given versions are trimmed, ≤ 40 characters (Unicode), no control characters.
+        assert_eq!(
+            validate_version(Some("  v1.2 (abc1234)  "), "dev").unwrap(),
+            "v1.2 (abc1234)"
+        );
+        assert!(validate_version(Some(&"a".repeat(40)), "dev").is_ok());
+        assert!(validate_version(Some(&"é".repeat(40)), "dev").is_ok());
+        assert_eq!(
+            validate_version(Some(&"a".repeat(41)), "dev").unwrap_err(),
+            "version must be at most 40 characters long"
+        );
+        assert_eq!(
+            validate_version(Some("v1\n2"), "dev").unwrap_err(),
+            "version contains invalid characters"
+        );
+        assert!(validate_version(Some("v1\0"), "dev").is_err());
+    }
+
+    #[test]
+    fn only_accepted_becomes_applied() {
+        let sql = norm(&applied_sql());
+        assert!(
+            sql.contains("WHERE id = $1 AND status = 'accepted' RETURNING *"),
+            "{sql}"
+        );
+        assert!(sql.contains("status = 'applied', applied_at = now(), applied_version = $2"));
+        assert!(sql.contains("FROM s JOIN users u"));
+        // The refusal messages for every non-accepted status (pending, rejected, applied).
+        assert_eq!(
+            not_appliable_message("pending"),
+            "only an accepted suggestion can be marked applied (it is pending)"
+        );
+        assert_eq!(
+            not_appliable_message("rejected"),
+            "only an accepted suggestion can be marked applied (it is rejected)"
+        );
+        assert_eq!(
+            not_appliable_message("applied"),
+            "this suggestion is already applied"
+        );
+        // Applied is final: a review never touches an applied row.
+        assert!(norm(&review_sql()).contains("status <> 'applied'"));
+        assert_eq!(
+            norm(STATUS_OF_SQL),
+            "SELECT status FROM suggestions WHERE id = $1"
+        );
+    }
+
+    #[test]
+    fn applied_output_shape() {
+        let mut r = row();
+        r.status = "applied".into();
+        r.applied_at = Some(
+            DateTime::parse_from_rfc3339("2026-12-07T09:30:00Z")
+                .unwrap()
+                .with_timezone(&Utc),
+        );
+        r.applied_version = Some("a1b2c3d".into());
+        let v = serde_json::to_value(r.to_out()).unwrap();
+        assert_eq!(v["status"], "applied");
+        assert_eq!(v["applied_at"], "2026-12-07T09:30:00Z");
+        assert_eq!(v["applied_version"], "a1b2c3d");
+        let a = serde_json::to_value(r.to_admin_out()).unwrap();
+        assert_eq!(a["applied_version"], "a1b2c3d");
+    }
+
+    #[test]
+    fn unseen_and_seen_are_per_user() {
+        let unseen = norm(&unseen_sql());
+        assert!(unseen.contains("WHERE s.user_id = $1"), "{unseen}");
+        assert!(unseen.contains("s.status <> 'pending'"));
+        assert!(unseen.contains("s.author_seen_status IS DISTINCT FROM s.status"));
+        assert!(unseen.contains("LIMIT 100"));
+        let seen = norm(SEEN_SQL);
+        assert!(seen.contains("SET author_seen_status = status"));
+        assert!(
+            seen.contains("WHERE user_id = $1 AND id = ANY($2)"),
+            "{seen}"
+        );
+        assert!(seen.contains("status <> 'pending'"));
+        // Neither query can reach another user's rows: `$1` is always the caller.
+        assert_eq!(unseen.matches("$1").count(), 1);
+        assert!(!unseen.contains("$2"));
+    }
+
+    #[test]
+    fn seen_ids_limit() {
+        assert!(validate_seen_ids(&[]).is_ok());
+        assert!(validate_seen_ids(&[1; 100]).is_ok());
+        assert_eq!(
+            validate_seen_ids(&[1; 101]).unwrap_err(),
+            "ids must have at most 100 entries"
+        );
+    }
+
+    /// The cycle-19 migration only widens the CHECK and adds columns: no row is deleted and no
+    /// existing column (status, text, reason, timestamps) is rewritten.
+    #[test]
+    fn migration_0013_keeps_existing_rows() {
+        let raw = include_str!("../migrations/0013_suggestion_applied.sql");
+        let sql: String = raw
+            .lines()
+            .map(|l| l.split("--").next().unwrap())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let sql = norm(&sql);
+        assert!(!sql.contains("DELETE"), "{sql}");
+        assert!(!sql.contains("DROP COLUMN"));
+        assert!(!sql.contains("DROP TABLE"));
+        assert!(!sql.contains("TRUNCATE"));
+        assert!(sql.contains("CHECK (status IN ('pending', 'accepted', 'rejected', 'applied'))"));
+        for col in [
+            "applied_at TIMESTAMPTZ",
+            "applied_version TEXT",
+            "author_seen_status TEXT",
+        ] {
+            assert!(
+                sql.contains(&format!("ADD COLUMN IF NOT EXISTS {col}")),
+                "{col}"
+            );
+        }
+        // The only UPDATE writes the new column, never `status`.
+        let updates: Vec<&str> = sql.split("UPDATE").skip(1).collect();
+        assert_eq!(updates.len(), 1);
+        assert!(updates[0]
+            .trim_start()
+            .starts_with("suggestions SET author_seen_status = status WHERE"));
+        // Every status value of 0004 is still allowed.
+        for s in ["pending", "accepted", "rejected"] {
+            assert!(sql.contains(&format!("'{s}'")));
+        }
     }
 }

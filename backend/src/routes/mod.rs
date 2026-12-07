@@ -88,8 +88,14 @@ pub fn router(state: AppState) -> Router {
         .route("/exams/{exam_id}/review", get(exams::review))
         .route("/suggestions", post(suggestions::create))
         .route("/suggestions/mine", get(suggestions::mine))
+        .route("/suggestions/unseen", get(suggestions::unseen))
+        .route("/suggestions/seen", post(suggestions::seen))
         .route("/admin/suggestions", get(suggestions::admin_list))
         .route("/admin/suggestions/{id}", patch(suggestions::admin_review))
+        .route(
+            "/admin/suggestions/{id}/applied",
+            post(suggestions::admin_applied),
+        )
         .route("/claude/status", get(claude::status))
         .route("/claude/control", post(claude::control))
         .fallback(not_found_fallback)
@@ -200,6 +206,9 @@ mod tests {
             ("GET", "/api/suggestions/mine"),
             ("GET", "/api/admin/suggestions?status=pending"),
             ("PATCH", "/api/admin/suggestions/1"),
+            ("GET", "/api/suggestions/unseen"),
+            ("POST", "/api/suggestions/seen"),
+            ("POST", "/api/admin/suggestions/1/applied"),
         ] {
             let req = Request::builder()
                 .method(method)
@@ -216,6 +225,24 @@ mod tests {
             .body(Body::empty())
             .unwrap();
         assert_eq!(send(req).await.0, StatusCode::METHOD_NOT_ALLOWED);
+        // Cycle 19: the applied/seen writes are POST only, unseen is GET only.
+        for (method, uri) in [
+            ("GET", "/api/admin/suggestions/1/applied"),
+            ("PATCH", "/api/admin/suggestions/1/applied"),
+            ("GET", "/api/suggestions/seen"),
+            ("POST", "/api/suggestions/unseen"),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(
+                send(req).await.0,
+                StatusCode::METHOD_NOT_ALLOWED,
+                "{method} {uri}"
+            );
+        }
     }
 
     #[tokio::test]

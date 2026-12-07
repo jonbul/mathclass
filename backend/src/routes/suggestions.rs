@@ -116,21 +116,142 @@ pub async fn admin_review(
     Path(id): Path<String>,
     ApiJson(req): ApiJson<ReviewReq>,
 ) -> AppResult<Json<AdminSuggestionEnvelope>> {
-    let id: i64 = id
-        .trim()
-        .parse()
-        .map_err(|_| AppError::not_found("suggestion not found"))?;
+    let id = parse_id(&id)?;
     let review =
         sg::validate_review(&req.status, req.reason.as_deref()).map_err(AppError::validation)?;
-    let row: Row = sqlx::query_as(&sg::review_sql())
+    let row: Option<Row> = sqlx::query_as(&sg::review_sql())
         .bind(id)
         .bind(review.status)
         .bind(&review.reason)
         .bind(admin.id)
         .fetch_optional(&st.pool)
-        .await?
-        .ok_or_else(|| AppError::not_found("suggestion not found"))?;
+        .await?;
+    let Some(row) = row else {
+        // Unknown id → 404; an existing row was skipped because it is applied (final) → 409.
+        return Err(match status_of(&st, id).await? {
+            None => AppError::not_found("suggestion not found"),
+            Some(_) => AppError::SuggestionWrongState(sg::APPLIED_IS_FINAL.into()),
+        });
+    };
     Ok(Json(AdminSuggestionEnvelope {
         suggestion: row.to_admin_out(),
     }))
+}
+
+fn parse_id(id: &str) -> AppResult<i64> {
+    id.trim()
+        .parse()
+        .map_err(|_| AppError::not_found("suggestion not found"))
+}
+
+async fn status_of(st: &AppState, id: i64) -> AppResult<Option<String>> {
+    Ok(sqlx::query_scalar(sg::STATUS_OF_SQL)
+        .bind(id)
+        .fetch_optional(&st.pool)
+        .await?)
+}
+
+#[derive(Deserialize)]
+pub struct AppliedReq {
+    #[serde(default)]
+    version: Option<String>,
+}
+
+/// `POST /api/admin/suggestions/{id}/applied`: `accepted` → `applied` (final). Anything else →
+/// 409 `suggestion_wrong_state`, so a repeated call changes nothing.
+pub async fn admin_applied(
+    State(st): State<AppState>,
+    AdminUser(_): AdminUser,
+    Path(id): Path<String>,
+    ApiJson(req): ApiJson<AppliedReq>,
+) -> AppResult<Json<AdminSuggestionEnvelope>> {
+    let id = parse_id(&id)?;
+    let version = sg::validate_version(req.version.as_deref(), &st.config.app_version)
+        .map_err(AppError::validation)?;
+    let row: Option<Row> = sqlx::query_as(&sg::applied_sql())
+        .bind(id)
+        .bind(&version)
+        .fetch_optional(&st.pool)
+        .await?;
+    let Some(row) = row else {
+        return Err(match status_of(&st, id).await? {
+            None => AppError::not_found("suggestion not found"),
+            Some(status) => AppError::SuggestionWrongState(sg::not_appliable_message(&status)),
+        });
+    };
+    Ok(Json(AdminSuggestionEnvelope {
+        suggestion: row.to_admin_out(),
+    }))
+}
+
+/// `GET /api/suggestions/unseen`: the caller's own status changes not seen yet.
+pub async fn unseen(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> AppResult<Json<Vec<SuggestionOut>>> {
+    let rows: Vec<Row> = sqlx::query_as(&sg::unseen_sql())
+        .bind(user.id)
+        .fetch_all(&st.pool)
+        .await?;
+    Ok(Json(rows.iter().map(Row::to_out).collect()))
+}
+
+#[derive(Deserialize)]
+pub struct SeenReq {
+    ids: Vec<i64>,
+}
+
+#[derive(Serialize)]
+pub struct SeenOut {
+    marked: u64,
+}
+
+/// `POST /api/suggestions/seen`: marks the current status of the caller's own `ids` as seen.
+pub async fn seen(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    ApiJson(req): ApiJson<SeenReq>,
+) -> AppResult<Json<SeenOut>> {
+    sg::validate_seen_ids(&req.ids).map_err(AppError::validation)?;
+    if req.ids.is_empty() {
+        return Ok(Json(SeenOut { marked: 0 }));
+    }
+    let marked = sqlx::query(sg::SEEN_SQL)
+        .bind(user.id)
+        .bind(&req.ids)
+        .execute(&st.pool)
+        .await?
+        .rows_affected();
+    Ok(Json(SeenOut { marked }))
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every `admin_*` handler takes the `AdminUser` extractor (401 anonymous, 403 for players,
+    /// see `auth::require_admin`); the author endpoints take `CurrentUser` (own rows only).
+    #[test]
+    fn admin_handlers_are_admin_only() {
+        let src = include_str!("suggestions.rs");
+        let src = &src[..src.find("#[cfg(test)]").unwrap()];
+        let handler = |name: &str| {
+            let start = src
+                .find(&format!("pub async fn {name}("))
+                .unwrap_or_else(|| panic!("{name} missing"));
+            let rest = &src[start..];
+            rest[..rest.find(") ->").unwrap()].to_string()
+        };
+        for name in ["admin_list", "admin_review", "admin_applied"] {
+            assert!(handler(name).contains("AdminUser("), "{name}");
+        }
+        for name in ["create", "mine", "unseen", "seen"] {
+            let h = handler(name);
+            assert!(h.contains("CurrentUser(user)"), "{name}");
+            assert!(
+                !h.contains("Path("),
+                "{name} must not take another user's id"
+            );
+        }
+        // The applied write needs a JSON body (same CSRF rule as the other admin writes).
+        assert!(handler("admin_applied").contains("ApiJson("));
+    }
 }
