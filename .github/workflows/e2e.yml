@@ -60,6 +60,9 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
       - run: npm ci
       - run: npx tsc --noEmit
+      # every spec must also load under the runner's own Node (native TS stripping on Node ≥ 22.18):
+      # no parameter properties / enums / namespaces, type-only imports marked `type`
+      - run: npx playwright test --list
       - run: npx playwright test --project unit
         env: { E2E_REPORT_DIR: reports }
       - uses: actions/upload-artifact@v4
@@ -96,27 +99,25 @@ jobs:
         run: |
           gunzip -c images.tar.gz | docker load
           APP_VERSION="${GITHUB_SHA::7}" e2e/ci/up.sh "$COMPOSE_PROJECT" "$WEB_PORT"
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
-      - name: install e2e dependencies and ${{ matrix.browser }}
-        working-directory: e2e
+      # Node + browsers come from the Playwright image (same as ops/e2e.sh): no apt installs on the
+      # runner and no Node native TypeScript stripping surprises.
+      - name: pull the Playwright image and install e2e dependencies
         run: |
-          npm ci
-          npx playwright install --with-deps ${{ matrix.browser }}
+          docker pull -q mcr.microsoft.com/playwright:v1.49.0-jammy
+          e2e/ci/pw.sh npm ci --no-audit --no-fund
       - name: seed this job's users
         run: |
-          RUN_DIR=$(cd e2e && node seed/plan.mjs --run-id "$(node -e "console.log((Date.now()/1000|0).toString(36).slice(-4)+Math.random().toString(36).slice(2,4))")")
-          echo "E2E_RUN_DIR=$RUN_DIR" >> "$GITHUB_ENV"
-          e2e/seed/apply.sh "$RUN_DIR/seed.sql" compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml \
+          RUN_ID=$(e2e/ci/pw.sh node -e "console.log((Date.now()/1000|0).toString(36).slice(-4)+Math.random().toString(36).slice(2,4))")
+          e2e/ci/pw.sh node seed/plan.mjs --run-id "$RUN_ID"
+          echo "E2E_RUN_DIR=/e2e/.run/$RUN_ID" >> "$GITHUB_ENV"
+          e2e/seed/apply.sh "e2e/.run/$RUN_ID/seed.sql" compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml \
             -f e2e/ci/docker-compose.ci.yml --env-file "e2e/.ci/$COMPOSE_PROJECT/ci.env"
       - name: run ${{ matrix.name }}
-        working-directory: e2e
-        run: npx playwright test ${{ matrix.args }}
+        run: e2e/ci/pw.sh npx playwright test ${{ matrix.args }}
       - name: job summary
         if: always()
-        working-directory: e2e
         run: |
-          node ci/summary.mjs --title "e2e ${{ matrix.name }}" --json reports/results.json --env reports/env.json >> "$GITHUB_STEP_SUMMARY" || true
+          e2e/ci/pw.sh node ci/summary.mjs --title "e2e ${{ matrix.name }}" --json reports/results.json --env reports/env.json >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "results-${{ matrix.name }}", path: e2e/reports/results.json, retention-days: 7 }
@@ -151,26 +152,26 @@ jobs:
         run: |
           gunzip -c images.tar.gz | docker load
           e2e/ci/up.sh "$COMPOSE_PROJECT" "$WEB_PORT"
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
       - name: seed load users
         run: |
-          (cd e2e && npm ci)
-          RUN_DIR=$(cd e2e && node seed/plan.mjs)
-          echo "E2E_RUN_DIR=$RUN_DIR" >> "$GITHUB_ENV"
-          e2e/seed/apply.sh "$RUN_DIR/seed.sql" compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml \
+          docker pull -q mcr.microsoft.com/playwright:v1.49.0-jammy
+          e2e/ci/pw.sh npm ci --no-audit --no-fund
+          RUN_ID=$(e2e/ci/pw.sh node seed/plan.mjs | tail -1 | xargs basename)
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+          e2e/seed/apply.sh "e2e/.run/$RUN_ID/seed.sql" compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml \
             -f e2e/ci/docker-compose.ci.yml --env-file "e2e/.ci/$COMPOSE_PROJECT/ci.env"
       - name: k6 (grafana/k6)
         run: |
           if [ ! -f e2e/load/run.js ]; then echo "e2e/load/run.js missing" >&2; exit 1; fi
-          mkdir -p e2e/load/results && chmod 777 e2e/load/results
-          docker run --rm --network host \
+          mkdir -p e2e/load/results
+          # same uid as the planner, so k6 can read the run's users.json (mode 0600)
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
             -e BASE_URL -e USERS_FILE=/run/users.json -e LOGIN_EVERY=1 -e K6_INSECURE_SKIP_TLS_VERIFY=true \
-            -v "$PWD/e2e/load:/load" -v "$E2E_RUN_DIR/users.json:/run/users.json:ro" -w /load \
+            -v "$PWD/e2e/load:/load" -v "$PWD/e2e/.run/$RUN_ID/users.json:/run/users.json:ro" -w /load \
             grafana/k6:0.55.0 run --summary-export /load/results/summary.json /load/run.js
       - name: job summary
         if: always()
-        run: node e2e/ci/summary.mjs --title "e2e load" --k6 e2e/load/results/summary.json >> "$GITHUB_STEP_SUMMARY" || true
+        run: e2e/ci/pw.sh node ci/summary.mjs --title "e2e load" --k6 load/results/summary.json >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: results-load, path: e2e/load/results/summary.json, retention-days: 7 }

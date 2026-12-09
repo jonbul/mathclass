@@ -8,7 +8,7 @@
 // mismatch in the @deep suite. Unit tests: tests/deep/solver.unit.spec.ts.
 
 import {
-  Env,
+  type Env,
   Poly,
   Q,
   SolverError,

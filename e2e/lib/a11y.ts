@@ -13,7 +13,12 @@ export class AxeAudit {
   failing: AxeFinding[] = []
   other: AxeFinding[] = []
 
-  constructor(private page: Page, private info: TestInfo) {}
+  private page: Page
+  private info: TestInfo
+  constructor(page: Page, info: TestInfo) {
+    this.page = page
+    this.info = info
+  }
 
   async scan(state: string) {
     // let transitions (page, feedback, dialogs) finish so colours are final

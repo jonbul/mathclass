@@ -23,7 +23,9 @@ export class QuestionFeed {
   private pos = 0
   private pending: Promise<void>[] = []
 
-  constructor(private page: Page) {
+  private page: Page
+  constructor(page: Page) {
+    this.page = page
     page.on('response', (r) => this.pending.push(this.onResponse(r)))
   }
 

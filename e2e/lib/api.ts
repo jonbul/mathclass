@@ -6,7 +6,10 @@ import type { RunUser } from './users'
 export const BASE_URL: string = baseUrlFromEnv()
 
 export class Api {
-  constructor(public ctx: APIRequestContext) {}
+  ctx: APIRequestContext
+  constructor(ctx: APIRequestContext) {
+    this.ctx = ctx
+  }
 
   static async as(user: Pick<RunUser, 'token'> | null): Promise<Api> {
     const ctx = await request.newContext({
