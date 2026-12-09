@@ -211,6 +211,7 @@ fn info(id: i32, world: usize, stars: i16, last: Option<DateTime<Utc>>) -> Skill
         world_index: world,
         stars,
         last_practised: last,
+        exam_world: false,
     }
 }
 
@@ -231,6 +232,7 @@ fn curriculum_infos(stars: &HashMap<i32, i16>) -> Vec<SkillInfo> {
                 world_index: wi,
                 stars: stars.get(&id).copied().unwrap_or(0),
                 last_practised: None,
+                exam_world: false,
             });
         }
     }
@@ -247,7 +249,8 @@ fn pool_has_only_unlocked_skills_and_world_one_for_new_players() {
     ];
     let unlocked = HashSet::from([1, 2, 3]);
     let p = pool(&skills, &unlocked, false);
-    assert_eq!(p.iter().map(|s| s.id).collect::<Vec<_>>(), [1, 2, 3]);
+    // Skill 3 is unlocked but not started (0 stars, never practised): not in the pool (#10).
+    assert_eq!(p.iter().map(|s| s.id).collect::<Vec<_>>(), [1, 2]);
     // New player: world 1 only (even if something else were unlocked).
     let p = pool(&skills, &unlocked, true);
     assert_eq!(p.iter().map(|s| s.id).collect::<Vec<_>>(), [1, 2]);
@@ -727,4 +730,31 @@ fn recently_practised_is_practice_only() {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(s.contains("AND kind = 'practice'"), "{s}");
+}
+
+#[test]
+fn unlocked_but_unstarted_skills_never_come_up() {
+    // Suggestion #10: the next skill is unlocked but the player hasn't started it.
+    let t = now() - Duration::days(2);
+    let skills = vec![
+        info(1, 0, 2, Some(t)),
+        info(2, 0, 0, Some(t)), // practised, no stars yet: studied
+        info(3, 0, 0, None),    // unlocked, never practised: not studied
+        info(4, 1, 0, None),
+    ];
+    let unlocked = HashSet::from([1, 2, 3, 4]);
+    let p = pool(&skills, &unlocked, false);
+    assert_eq!(p.iter().map(|s| s.id).collect::<Vec<_>>(), [1, 2]);
+    // With real generators: only the two studied skills appear in the questions.
+    let mut real = curriculum_infos(&HashMap::from([(1, 2)]));
+    real[1].last_practised = Some(t);
+    let p = pool(&real, &HashSet::from([1, 2, 3]), false);
+    for seed in 0..100u64 {
+        let qs = generate(&p, now(), &mut StdRng::seed_from_u64(seed)).unwrap();
+        assert!(qs.iter().all(|(id, _)| *id == 1 || *id == 2));
+    }
+    // Nothing studied yet: fall back to what is unlocked.
+    let fresh = vec![info(1, 0, 0, None), info(2, 0, 0, None)];
+    let p = pool(&fresh, &HashSet::from([1]), true);
+    assert_eq!(p.iter().map(|s| s.id).collect::<Vec<_>>(), [1]);
 }

@@ -109,17 +109,30 @@ pub struct SkillInfo {
     pub stars: i16,
     /// Last finished practice session on this skill.
     pub last_practised: Option<DateTime<Utc>>,
+    /// Its world was opened by a passed exam: counts as studied for the daily challenge.
+    pub exam_world: bool,
 }
 
-/// Skills the challenge may use: unlocked ones only; a brand-new player (nothing practised, no
-/// exam passed) only world 1. Keeps the given (curriculum) order.
+/// Skills the challenge may use: unlocked skills the player has already studied (practised at
+/// least once, earned stars on, or in a world opened by a passed exam), so a skill that is unlocked but not started yet never comes up
+/// (suggestion #10). If nothing has been studied yet, fall back to the unlocked skills (a
+/// brand-new player: world 1 only). Keeps the given (curriculum) order.
 pub fn pool(skills: &[SkillInfo], unlocked: &HashSet<i32>, new_player: bool) -> Vec<SkillInfo> {
-    skills
+    let available: Vec<&SkillInfo> = skills
         .iter()
         .filter(|s| unlocked.contains(&s.id))
         .filter(|s| !new_player || s.world_index == 0)
-        .cloned()
-        .collect()
+        .collect();
+    let studied: Vec<SkillInfo> = available
+        .iter()
+        .filter(|s| s.stars > 0 || s.last_practised.is_some() || s.exam_world)
+        .map(|s| (*s).clone())
+        .collect();
+    if studied.is_empty() {
+        available.into_iter().cloned().collect()
+    } else {
+        studied
+    }
 }
 
 /// Draw weight of a learning skill: weak and recently practised skills come up most.
