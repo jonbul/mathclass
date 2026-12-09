@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useBadgesStore } from '@/stores/badges'
 import { useL10n } from '@/composables/useL10n'
+import { announce, feedbackAnnouncement, questionAnnouncement, resultsAnnouncement, useTimeMilestones } from '@/composables/useAnnouncer'
 import { negativesPossible } from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
 import { formatDuration } from '@/utils/format'
@@ -45,6 +46,7 @@ import StreakFlame from '@/components/StreakFlame.vue'
  */
 const { t } = useI18n()
 const { l, locale } = useL10n()
+const tt = (k: string, p?: Record<string, unknown>) => t(k, p ?? {})
 const router = useRouter()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
@@ -104,6 +106,8 @@ const isChoice = computed(() => question.value?.kind === 'choice' && choices.val
 const skillInfo = computed(() => (question.value?.skill_id != null ? curriculum.findSkill(question.value.skill_id) : null))
 const negatives = computed(() => negativesPossible(skillInfo.value?.world?.key ?? '', question.value?.expression ?? '', skillInfo.value?.skill?.key))
 const timeLeft = computed(() => msUntil(session.value?.expires_at, now.value))
+// Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
+useTimeMilestones(timeLeft, computed(() => phase.value === 'question'), (ms) => t(ms >= 5 * 60_000 ? 'a11y.timeLeft5' : 'a11y.timeLeft1'))
 const urgent = computed(() => timeLeft.value <= URGENT_MS)
 const nextIn = computed(() => nextChallengeAt(status.value, new Date(now.value)).getTime() - now.value)
 const streakNow = computed(() => status.value?.streak?.current ?? 0)
@@ -229,6 +233,7 @@ async function submit(answer: string) {
     const r = await api.dailyAnswer(session.value.challenge_id, { question_id: q.id, answer: value })
     feedback.value = r
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
+    announce(feedbackAnnouncement(tt, locale.value, r))
     answers.value = [
       ...answers.value,
       {
@@ -266,6 +271,17 @@ function next() {
   feedback.value = null
   actionError.value = null
   focusQuestion()
+  announce(
+    questionAnnouncement(
+      tt,
+      idx.value + 1,
+      total.value,
+      // typed questions put focus in the answer box: the announcement also reads the question
+      question.value && question.value.kind !== 'choice'
+        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+        : null,
+    ),
+  )
 }
 
 async function finish() {
@@ -296,6 +312,7 @@ async function finish() {
     }
     phase.value = 'results'
     loadReview(id)
+    announce(resultsAnnouncement(tt, { correct: r.correct_count, total: r.total, xp: r.xp_gained ?? 0 }))
     if (r.new_badges?.length) {
       badgesStore.award(r.new_badges)
       badgesOpen.value = true
@@ -458,7 +475,7 @@ onBeforeUnmount(() => clearInterval(clock))
       <ErrorAlert :error="actionError" class="mt" />
 
       <!-- Right / wrong only: no lesson, "Why?" or hint until the end -->
-      <div class="feedback-slot" aria-live="assertive">
+      <div class="feedback-slot">
         <div v-if="feedback" class="feedback" :class="feedback.correct ? 'fb-ok' : 'fb-bad'" data-testid="daily-feedback">
           <div class="fb-text">
             <p class="fb-title">

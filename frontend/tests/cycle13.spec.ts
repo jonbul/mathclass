@@ -348,10 +348,12 @@ describe('graph and angle descriptions (aria-label)', () => {
   it('describes the window, the curve, the points and the tangent (English)', () => {
     applyLocale('en')
     expect(figureLabel(DOC_GRAPH, tr)).toBe(
-      'Coordinate graph: x from −2 to 6, y from −2 to 8, parabola y = x² − 4x + 3, marked points (3, 0), tangent at x = 3 (dashed line).',
+      'Coordinate graph: x from −2 to 6, y from −2 to 8, a parabola, marked points (3, 0), tangent at x = 3 (dashed line).',
     )
-    expect(figureLabel(LINE_2PTS, tr)).toBe('Coordinate graph: x from −5 to 5, y from −6 to 6, straight line y = 2/3x + 1, marked points (−3, −1), (3, 3).')
-    expect(figureLabel(CUBIC, tr)).toContain('cubic curve y = 2x³ − 9x² + 12x')
+    // cycle 20 audit: never the equation (it would give away the slope / intercept)
+    expect(figureLabel(LINE_2PTS, tr)).toBe('Coordinate graph: x from −5 to 5, y from −6 to 6, a straight line, marked points (−3, −1), (3, 3).')
+    expect(figureLabel(CUBIC, tr)).toContain('a cubic curve')
+    expect(figureLabel(CUBIC, tr)).not.toContain('9x²')
     expect(figureLabel({ type: 'graph', x_range: [-1, 1], y_range: [-1, 1], points: [{ x: 0.5, y: 1 }] }, tr)).toContain('marked points (0.5, 1)')
     expect(figureLabel(TRIG_DOC, tr)).toBe('Right-angled triangle: side AB 4 cm, side BC 3 cm, side CA 5 cm, right angle at B, angle A θ.')
     expect(figureLabel(SINE_RULE, tr)).toContain('angle A 55°, angle B 33°')
@@ -361,7 +363,8 @@ describe('graph and angle descriptions (aria-label)', () => {
     applyLocale(loc)
     const g = figureLabel({ ...DOC_GRAPH, points: [{ x: 1.5, y: -0.75, label: '(1.5, −0.75)' }] }, tr, loc)
     expect(g).not.toMatch(/figure\./)
-    expect(g).toContain('x² − 4x + 3')
+    // cycle 20 audit: never the equation
+    expect(g).not.toContain('x² − 4x + 3')
     if (loc !== 'en') expect(g).not.toContain('Coordinate graph')
     expect(g).toContain(loc === 'en' ? '(1.5, −0.75)' : '(1,5; −0,75)')
     const tri = figureLabel(SINE_RULE, tr, loc)
@@ -387,7 +390,8 @@ describe('graph and angle descriptions (aria-label)', () => {
     const svg = w.find('svg')
     expect(w.find('figure').attributes('data-type')).toBe('graph')
     expect(svg.attributes('role')).toBe('img')
-    expect(svg.attributes('aria-label')).toContain('parábola y = x² − 4x + 3')
+    // cycle 20: the function is spoken as words (utils/speech describeFigure)
+    expect(svg.attributes('aria-label')).toContain('una parábola')
     for (const t of w.findAll('text')) expect(t.attributes('aria-hidden')).toBe('true')
     expect(w.html()).not.toContain('style=')
     for (const c of ['plot', 'grid', 'axis', 'arrow', 'tick', 'curve', 'tangent', 'pt']) expect(w.find(`path.${c}`).exists(), c).toBe(true)
@@ -478,7 +482,7 @@ describe('worlds 9–11 notation', () => {
   })
 
   it.each([
-    ['en', 'limit as x approaches 3 of x to the power of 2 − 9 over x − 3 = ?', 'integral from 0 to 2 of (3x to the power of 2 + 1) dx', 'sine 60° = square root of 3 over 2', 'f prime(x)'],
+    ['en', 'limit as x approaches 3 of the fraction with numerator x squared − 9 and denominator x − 3, = ?', 'integral from 0 to 2 of (3 x squared + 1) dx', 'sine 60° = square root of 3, over 2', 'f prime(x)'],
     ['es', 'límite cuando x tiende a 3 de', 'integral de 0 a 2 de', 'seno 60°', 'f prima(x)'],
     ['eu', 'limitea, x 3 baliora hurbiltzean:', 'integrala, 0 eta 2 artean:', 'sinua 60°', 'f prima(x)'],
     ['ca', 'límit quan x tendeix a 3 de', 'integral de 0 a 2 de', 'sinus 60°', 'f prima(x)'],
@@ -509,7 +513,7 @@ describe('worlds 9–11 notation', () => {
 
     const i = mount(MathText, { props: { text: '∫_−1^2 (3x^2 + 1) dx = ?' }, global: { plugins: [i18n] } })
     const int = i.find('.m-int')
-    expect(int.attributes('aria-label')).toBe('integral from −1 to 2 of')
+    expect(int.attributes('aria-label')).toBe('integral from minus 1 to 2 of')
     expect(int.find('.m-int-hi').text()).toBe('2')
     expect(int.find('.m-int-lo').text()).toBe('−1')
     expect(i.text()).toContain('dx = ?')
@@ -519,7 +523,7 @@ describe('worlds 9–11 notation', () => {
     expect(s.find('.m-fn').attributes('aria-label')).toBe('sine')
     expect(s.find('.m-fn').text()).toBe('sin')
     expect(s.find('.m-frac .m-num .m-sqrt').exists()).toBe(true)
-    expect(s.find('.m-frac').attributes('aria-label')).toBe('square root of 3 over 2')
+    expect(s.find('.m-frac').attributes('aria-label')).toBe('square root of 3, over 2')
     s.unmount()
 
     const p = mount(MathText, { props: { text: 'f′(2) = ?' }, global: { plugins: [i18n] } })

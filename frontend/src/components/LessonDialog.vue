@@ -5,6 +5,7 @@ import type { Lesson } from '@/api/types'
 import { useLessonsStore } from '@/stores/lessons'
 import { errorKey } from '@/utils/errors'
 import LessonContent from './LessonContent.vue'
+import { useModalDialog } from '@/composables/useModalDialog'
 
 /**
  * The lesson as a modal over the practice screen: the session stays mounted underneath, so the
@@ -20,7 +21,7 @@ const dlg = ref<HTMLDialogElement | null>(null)
 const lesson = ref<Lesson | null>(null)
 const loading = ref(false)
 const error = ref<unknown>(null)
-let opener: HTMLElement | null = null
+const modal = useModalDialog(dlg, { fallbackFocus: () => props.fallbackFocus, onEscape: () => emit('close') })
 
 async function load() {
   if (lesson.value?.skill_id === props.skillId) return
@@ -48,22 +49,12 @@ watch(
   () => props.open,
   async (open) => {
     await nextTick()
-    const d = dlg.value
-    if (!d) return
-    if (open && !d.open) {
-      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      if (typeof d.showModal === 'function') d.showModal()
-      else d.setAttribute('open', '')
+    if (open) {
+      if (!modal.open()) return
       focusTitle()
       await load()
       focusTitle()
-    } else if (!open && d.open) {
-      if (typeof d.close === 'function') d.close()
-      else d.removeAttribute('open')
-      const target = opener && opener.isConnected && opener !== document.body ? opener : props.fallbackFocus
-      target?.focus?.({ preventScroll: true })
-      opener = null
-    }
+    } else modal.close()
   },
   { immediate: true },
 )

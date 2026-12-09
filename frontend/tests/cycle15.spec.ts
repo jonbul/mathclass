@@ -376,6 +376,7 @@ describe('Privacy note', () => {
       'Who sees what',
       'Cookies and your device',
       'Your data, your choice',
+      'Accessibility',
     ])
     expect(wrapper.text()).toContain('No ads.')
     expect(wrapper.text()).toContain('No chat')

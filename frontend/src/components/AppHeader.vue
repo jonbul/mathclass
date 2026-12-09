@@ -299,8 +299,15 @@ async function logout() {
   background: rgba(255, 255, 255, 0.15);
 }
 @media (max-width: 420px) {
+  /* hidden on phones but still the link's name (cycle 20) */
   .brand-name {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 }
 @media (max-width: 759px) {

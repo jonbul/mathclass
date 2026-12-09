@@ -1,0 +1,131 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`describeFigure: every figure type in every language > ca: anglesPoint 1`] = `"Angles al voltant d’un punt: angles coneguts 120 graus, 95 graus, 80 graus, angle desconegut x."`;
+
+exports[`describeFigure: every figure type in every language > ca: anglesStraight 1`] = `"Angles sobre una línia recta: angles coneguts 130 graus, angle desconegut x."`;
+
+exports[`describeFigure: every figure type in every language > ca: anglesTriangle 1`] = `"Angles d’un triangle: angle A 50 graus, angle B 70 graus, angle C x."`;
+
+exports[`describeFigure: every figure type in every language > ca: anglesVertical 1`] = `"Dues rectes que es tallen: un angle de 40 graus, x és l’angle oposat pel vèrtex."`;
+
+exports[`describeFigure: every figure type in every language > ca: circle 1`] = `"Cercle: radi 2,5 cm."`;
+
+exports[`describeFigure: every figure type in every language > ca: cube 1`] = `"Cub: aresta 3 cm."`;
+
+exports[`describeFigure: every figure type in every language > ca: cuboid 1`] = `"Ortoedre: llargada 4 cm, fondària 3 cm, altura 2 cm."`;
+
+exports[`describeFigure: every figure type in every language > ca: graph 1`] = `"Gràfica en eixos de coordenades: x de menys 2 a 6, y de menys 2 a 8, una paràbola, punts marcats (3, 0), tangent a x = 3 (línia discontínua)."`;
+
+exports[`describeFigure: every figure type in every language > ca: lshape 1`] = `"Figura en forma de L: costat inferior 10 m, costat dret 5 m, costat superior 6 m, costat esquerre 8 m."`;
+
+exports[`describeFigure: every figure type in every language > ca: rect 1`] = `"Rectangle: base 8,5 cm, altura 5 cm. El contorn està destacat."`;
+
+exports[`describeFigure: every figure type in every language > ca: rightTriangle 1`] = `"Triangle rectangle: costat AB 3 cm, costat BC 4 cm, costat CA ?, angle recte a B. Els catets són 3 cm i 4 cm; la hipotenusa és la incògnita ?."`;
+
+exports[`describeFigure: every figure type in every language > ca: square 1`] = `"Quadrat: costat 6 m. L’interior està ombrejat."`;
+
+exports[`describeFigure: every figure type in every language > ca: triangle 1`] = `"Triangle: costat AB 8 cm, altura 4 cm (línia discontínua)."`;
+
+exports[`describeFigure: every figure type in every language > en: anglesPoint 1`] = `"Angles around a point: known angles 120 degrees, 95 degrees, 80 degrees, unknown angle x."`;
+
+exports[`describeFigure: every figure type in every language > en: anglesStraight 1`] = `"Angles on a straight line: known angles 130 degrees, unknown angle x."`;
+
+exports[`describeFigure: every figure type in every language > en: anglesTriangle 1`] = `"Angles in a triangle: angle A 50 degrees, angle B 70 degrees, angle C x."`;
+
+exports[`describeFigure: every figure type in every language > en: anglesVertical 1`] = `"Two crossing straight lines: one angle 40 degrees, x is the vertically opposite angle."`;
+
+exports[`describeFigure: every figure type in every language > en: circle 1`] = `"Circle: radius 2.5 cm."`;
+
+exports[`describeFigure: every figure type in every language > en: cube 1`] = `"Cube: edge 3 cm."`;
+
+exports[`describeFigure: every figure type in every language > en: cuboid 1`] = `"Cuboid: length 4 cm, depth 3 cm, height 2 cm."`;
+
+exports[`describeFigure: every figure type in every language > en: graph 1`] = `"Coordinate graph: x from minus 2 to 6, y from minus 2 to 8, a parabola, marked points (3, 0), tangent at x = 3 (dashed line)."`;
+
+exports[`describeFigure: every figure type in every language > en: lshape 1`] = `"L-shape: bottom 10 m, right side 5 m, top 6 m, left side 8 m."`;
+
+exports[`describeFigure: every figure type in every language > en: rect 1`] = `"Rectangle: width 8.5 cm, height 5 cm. The outline is highlighted."`;
+
+exports[`describeFigure: every figure type in every language > en: rightTriangle 1`] = `"Right-angled triangle: side AB 3 cm, side BC 4 cm, side CA ?, right angle at B. The legs are 3 cm and 4 cm; the hypotenuse is marked ?."`;
+
+exports[`describeFigure: every figure type in every language > en: square 1`] = `"Square: side 6 m. The inside is shaded."`;
+
+exports[`describeFigure: every figure type in every language > en: triangle 1`] = `"Triangle: side AB 8 cm, height 4 cm (dashed line)."`;
+
+exports[`describeFigure: every figure type in every language > es: anglesPoint 1`] = `"Ángulos alrededor de un punto: ángulos conocidos 120 grados, 95 grados, 80 grados, ángulo desconocido x."`;
+
+exports[`describeFigure: every figure type in every language > es: anglesStraight 1`] = `"Ángulos sobre una línea recta: ángulos conocidos 130 grados, ángulo desconocido x."`;
+
+exports[`describeFigure: every figure type in every language > es: anglesTriangle 1`] = `"Ángulos de un triángulo: ángulo A 50 grados, ángulo B 70 grados, ángulo C x."`;
+
+exports[`describeFigure: every figure type in every language > es: anglesVertical 1`] = `"Dos rectas que se cortan: un ángulo de 40 grados, x es el ángulo opuesto por el vértice."`;
+
+exports[`describeFigure: every figure type in every language > es: circle 1`] = `"Círculo: radio 2,5 cm."`;
+
+exports[`describeFigure: every figure type in every language > es: cube 1`] = `"Cubo: arista 3 cm."`;
+
+exports[`describeFigure: every figure type in every language > es: cuboid 1`] = `"Ortoedro: largo 4 cm, fondo 3 cm, altura 2 cm."`;
+
+exports[`describeFigure: every figure type in every language > es: graph 1`] = `"Gráfica en ejes de coordenadas: x de menos 2 a 6, y de menos 2 a 8, una parábola, puntos marcados (3, 0), tangente en x = 3 (línea discontinua)."`;
+
+exports[`describeFigure: every figure type in every language > es: lshape 1`] = `"Figura en forma de L: lado inferior 10 m, lado derecho 5 m, lado superior 6 m, lado izquierdo 8 m."`;
+
+exports[`describeFigure: every figure type in every language > es: rect 1`] = `"Rectángulo: base 8,5 cm, altura 5 cm. El contorno está resaltado."`;
+
+exports[`describeFigure: every figure type in every language > es: rightTriangle 1`] = `"Triángulo rectángulo: lado AB 3 cm, lado BC 4 cm, lado CA ?, ángulo recto en B. Los catetos son 3 cm y 4 cm; la hipotenusa es la incógnita ?."`;
+
+exports[`describeFigure: every figure type in every language > es: square 1`] = `"Cuadrado: lado 6 m. El interior está sombreado."`;
+
+exports[`describeFigure: every figure type in every language > es: triangle 1`] = `"Triángulo: lado AB 8 cm, altura 4 cm (línea discontinua)."`;
+
+exports[`describeFigure: every figure type in every language > eu: anglesPoint 1`] = `"Puntu baten inguruko angeluak: angelu ezagunak: 120 gradu, 95 gradu, 80 gradu, angelu ezezaguna: x."`;
+
+exports[`describeFigure: every figure type in every language > eu: anglesStraight 1`] = `"Lerro zuzen baten gaineko angeluak: angelu ezagunak: 130 gradu, angelu ezezaguna: x."`;
+
+exports[`describeFigure: every figure type in every language > eu: anglesTriangle 1`] = `"Triangelu baten angeluak: A angelua 50 gradu, B angelua 70 gradu, C angelua x."`;
+
+exports[`describeFigure: every figure type in every language > eu: anglesVertical 1`] = `"Ebakitzen diren bi zuzen: 40 graduko angelu bat, x erpinez aurkako angelua da."`;
+
+exports[`describeFigure: every figure type in every language > eu: circle 1`] = `"Zirkulua: erradioa 2,5 cm."`;
+
+exports[`describeFigure: every figure type in every language > eu: cube 1`] = `"Kuboa: ertza 3 cm."`;
+
+exports[`describeFigure: every figure type in every language > eu: cuboid 1`] = `"Ortoedroa: luzera 4 cm, sakonera 3 cm, altuera 2 cm."`;
+
+exports[`describeFigure: every figure type in every language > eu: graph 1`] = `"Grafikoa koordenatu-ardatzetan: x ken 2 eta 6 artean, y ken 2 eta 8 artean, parabola bat, markatutako puntuak (3, 0), tangentea x = 3 puntuan (marra etena)."`;
+
+exports[`describeFigure: every figure type in every language > eu: lshape 1`] = `"L itxurako irudia: beheko aldea 10 m, eskuineko aldea 5 m, goiko aldea 6 m, ezkerreko aldea 8 m."`;
+
+exports[`describeFigure: every figure type in every language > eu: rect 1`] = `"Laukizuzena: oinarria 8,5 cm, altuera 5 cm. Ingerada nabarmenduta dago."`;
+
+exports[`describeFigure: every figure type in every language > eu: rightTriangle 1`] = `"Triangelu angeluzuzena: AB aldea 3 cm, BC aldea 4 cm, CA aldea ?, angelu zuzena B erpinean. Katetoak 3 cm eta 4 cm dira; hipotenusa ? ezezaguna da."`;
+
+exports[`describeFigure: every figure type in every language > eu: square 1`] = `"Karratua: aldea 6 m. Barrualdea itzalduta dago."`;
+
+exports[`describeFigure: every figure type in every language > eu: triangle 1`] = `"Triangelua: AB aldea 8 cm, altuera 4 cm (lerro etena)."`;
+
+exports[`describeFigure: every figure type in every language > gl: anglesPoint 1`] = `"Ángulos arredor dun punto: ángulos coñecidos 120 graos, 95 graos, 80 graos, ángulo descoñecido x."`;
+
+exports[`describeFigure: every figure type in every language > gl: anglesStraight 1`] = `"Ángulos sobre unha liña recta: ángulos coñecidos 130 graos, ángulo descoñecido x."`;
+
+exports[`describeFigure: every figure type in every language > gl: anglesTriangle 1`] = `"Ángulos dun triángulo: ángulo A 50 graos, ángulo B 70 graos, ángulo C x."`;
+
+exports[`describeFigure: every figure type in every language > gl: anglesVertical 1`] = `"Dúas rectas que se cortan: un ángulo de 40 graos, x é o ángulo oposto polo vértice."`;
+
+exports[`describeFigure: every figure type in every language > gl: circle 1`] = `"Círculo: raio 2,5 cm."`;
+
+exports[`describeFigure: every figure type in every language > gl: cube 1`] = `"Cubo: aresta 3 cm."`;
+
+exports[`describeFigure: every figure type in every language > gl: cuboid 1`] = `"Ortoedro: longo 4 cm, fondo 3 cm, altura 2 cm."`;
+
+exports[`describeFigure: every figure type in every language > gl: graph 1`] = `"Gráfica en eixes de coordenadas: x de menos 2 a 6, y de menos 2 a 8, unha parábola, puntos marcados (3, 0), tanxente en x = 3 (liña descontinua)."`;
+
+exports[`describeFigure: every figure type in every language > gl: lshape 1`] = `"Figura en forma de L: lado inferior 10 m, lado dereito 5 m, lado superior 6 m, lado esquerdo 8 m."`;
+
+exports[`describeFigure: every figure type in every language > gl: rect 1`] = `"Rectángulo: base 8,5 cm, altura 5 cm. O contorno está resaltado."`;
+
+exports[`describeFigure: every figure type in every language > gl: rightTriangle 1`] = `"Triángulo rectángulo: lado AB 3 cm, lado BC 4 cm, lado CA ?, ángulo recto en B. Os catetos son 3 cm e 4 cm; a hipotenusa é a incógnita ?."`;
+
+exports[`describeFigure: every figure type in every language > gl: square 1`] = `"Cadrado: lado 6 m. O interior está sombreado."`;
+
+exports[`describeFigure: every figure type in every language > gl: triangle 1`] = `"Triángulo: lado AB 8 cm, altura 4 cm (liña descontinua)."`;

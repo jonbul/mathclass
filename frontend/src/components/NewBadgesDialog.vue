@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { Badge } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import BadgeIcon from './BadgeIcon.vue'
+import { useModalDialog } from '@/composables/useModalDialog'
 
 /**
  * Celebrates badges awarded by a session: a modal <dialog> (focus moves to it, Esc / button close
@@ -17,28 +18,18 @@ const { t } = useI18n()
 const { l } = useL10n()
 const dlg = ref<HTMLDialogElement | null>(null)
 const closeBtn = ref<HTMLButtonElement | null>(null)
-let opener: HTMLElement | null = null
+const modal = useModalDialog(dlg, { fallbackFocus: () => props.fallbackFocus, onEscape: () => emit('close') })
 
 watch(
   () => props.open && props.badges.length > 0,
   async (show) => {
     await nextTick()
-    const d = dlg.value
-    if (!d) return
-    if (show && !d.open) {
-      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      if (typeof d.showModal === 'function') d.showModal()
-      else d.setAttribute('open', '')
+    if (show) {
+      if (!modal.open()) return
       // Focusing the button at the bottom would scroll a long list down: keep the top in view.
       closeBtn.value?.focus({ preventScroll: true })
-      d.scrollTop = 0
-    } else if (!show && d.open) {
-      if (typeof d.close === 'function') d.close()
-      else d.removeAttribute('open')
-      const target = opener && opener.isConnected && opener !== document.body ? opener : props.fallbackFocus
-      target?.focus?.({ preventScroll: true })
-      opener = null
-    }
+      if (dlg.value) dlg.value.scrollTop = 0
+    } else modal.close()
   },
   { immediate: true },
 )

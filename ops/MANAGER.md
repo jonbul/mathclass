@@ -38,13 +38,18 @@ Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). 
 5. **Release** (`state deploying`): commit on the branch, merge `--no-ff` into main, push,
    `ops/deploy.sh release`, verify https://localhost:10000/api/health shows the new commit.
    `history ...`, `plan-set <id> done`, `task-clear`, delete the branch.
+   If the plan came from suggestion(s) (`sugg-<id>-…`, or bugs reported as suggestions), mark them
+   applied in the release DB: `update suggestions set status='applied', applied_at=now(),
+   applied_version='<short sha>' where id in (…) and status='accepted'` (authors get a one-time notice).
 6. Back to 0.
 
 Models (owner-approved, saves usage limits): Backend/Frontend feature work → Opus. **Tester →
-Sonnet** (`model: "sonnet"`) for every QA round, EXCEPT every 5th cycle (cycle number divisible by 5:
-15, 20, 25…), whose first QA round runs on **Opus** as a deep audit of the cycle AND a full-app
-regression (maths re-solving, anti-farming, privacy, concurrency). Small fixes (QA minors, wording,
-layout) → Sonnet. Keep agent reports concise.
+Sonnet ALWAYS** (`model: "sonnet"`), every QA round, no Opus audits (owner, 2026-12-09). Keep the
+periodic deep regression every 5th cycle (maths re-solving, anti-farming, privacy, concurrency), but run
+it on Sonnet. Small fixes (QA minors, wording, layout) → Sonnet. Keep agent reports concise.
+
+Content updates (owner): whenever a cycle adds a world or skills, players must be notified (one-time
+notice on Learn + 'New' badge on the map) via the content-updates list.
 
 Rules: never commit secrets (`.state/`, `*.env`). Never add chat/messaging between users.
 DB migrations are additive only (release data must survive). Release only rebuilds after QA PASS.

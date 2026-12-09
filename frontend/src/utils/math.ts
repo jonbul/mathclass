@@ -129,28 +129,53 @@ export function prettyMinus(text: string): string {
 export type Translate = (key: string, params: Record<string, string>) => string
 
 /** Screen-reader wording of a text ("3/4 + 1" → "3 over 4 + 1"), via the `math.*` messages. */
-export function spokenMath(text: string, t: Translate): string {
-  return parseMath(text)
-    .map((tk) => spokenToken(tk, t))
-    .join('')
+export function spokenMath(text: string, t: Translate, plain: (s: string) => string = (s) => s): string {
+  return joinSpoken(parseMath(text).map((tk) => spokenToken(tk, t, plain)))
 }
 
-export function spokenToken(tk: MathToken, t: Translate): string {
+/** Join spoken pieces, keeping a space between a number and a word ("2" + "x squared"). */
+export function joinSpoken(parts: string[]): string {
+  let out = ''
+  for (const p of parts) {
+    if (out && p && /[\p{L}\p{N}]$/u.test(out) && /^[\p{L}\p{N}]/u.test(p)) out += ' '
+    out += p
+  }
+  return out
+}
+
+/** More than one term ("x^2 − 4", "x + 3"): spoken with explicit grouping (cycle 20 audit). */
+export function isCompound(part: string): boolean {
+  return /\S\s*[+\-−×÷·]\s*\S/.test(part.replace(/^\s*[−-]/, ''))
+}
+
+/** Spoken form of one token; `plain` rewrites the plain-text parts (cycle 20: operator words). */
+export function spokenToken(tk: MathToken, t: Translate, plain: (s: string) => string = (s) => s): string {
   switch (tk.type) {
     case 'text':
-      return tk.text
-    case 'frac':
-      return t('math.over', { a: spokenMath(tk.num, t), b: spokenMath(tk.den, t) })
-    case 'pow':
-      return t('math.power', { base: spokenMath(tk.base, t), exp: tk.exp })
+      return plain(tk.text)
+    case 'frac': {
+      const a = spokenMath(tk.num, t, plain).trim()
+      const b = spokenMath(tk.den, t, plain).trim()
+      // "(x^2 − 4)/(x − 2)": say where the numerator and the denominator start and end
+      if (isCompound(tk.num) || isCompound(tk.den)) return t('math.fraction', { a, b })
+      // "√3/2": the root covers only the 3 — "square root of 3, over 2"
+      return t('math.over', { a: /^√/.test(tk.num.trim()) ? `${a},` : a, b })
+    }
+    case 'pow': {
+      const base = spokenMath(tk.base, t, plain)
+      const exp = plain(tk.exp).trim()
+      if (exp === '2') return t('math.squared', { base })
+      if (exp === '3') return t('math.cubed', { base })
+      return t('math.power', { base, exp })
+    }
     case 'sqrt':
-      return t('math.sqrt', { x: spokenMath(tk.arg.replace(/^\((.*)\)$/, '$1'), t) })
+      return t('math.sqrt', { x: spokenMath(tk.arg.replace(/^\((.*)\)$/, '$1'), t, plain) })
     case 'bar':
       return t(tk.shaded === 1 ? 'math.barOne' : 'math.bar', { n: String(tk.total), k: String(tk.shaded) })
     case 'lim':
-      return t('math.limit', { v: tk.v, a: tk.to })
+      return t('math.limit', { v: tk.v, a: plain(tk.to).trim() })
     case 'int':
-      return t('math.integral', { a: tk.lo, b: tk.hi })
+      return t('math.integral', { a: plain(tk.lo).trim(), b: plain(tk.hi).trim() })
     case 'fn':
       return t(`math.${tk.name}`, {})
     case 'prime':

@@ -91,6 +91,11 @@ const auth = useAuthStore()
 .b4 { left: 62%; top: 52%; width: 54px; height: 54px; font-size: 1.8rem; background: var(--c-orange); animation-delay: 1.2s; }
 .b5 { left: 76%; top: 14%; width: 84px; height: 84px; font-size: 2.2rem; background: var(--c-green); animation-delay: 1.6s; }
 .b6 { left: 12%; top: 70%; width: 48px; height: 48px; font-size: 1.6rem; background: var(--c-yellow); color: var(--c-on-yellow); animation-delay: 2s; }
+/* dark numerals on the bright bubbles: ≥ 3:1 for large text in both themes (cycle 20) */
+.b2,
+.b3,
+.b4,
+.b5 { color: var(--c-on-yellow); }
 .features {
   display: grid;
   gap: 1rem;

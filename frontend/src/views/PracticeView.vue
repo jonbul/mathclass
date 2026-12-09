@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { prefersReducedMotion } from '@/utils/motion'
+import { announce, feedbackAnnouncement, questionAnnouncement, resultsAnnouncement } from '@/composables/useAnnouncer'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -58,6 +60,7 @@ const isMistakes = computed(() => props.mode === 'mistakes')
 
 const { t } = useI18n()
 const { l, locale } = useL10n()
+const tt = (k: string, p?: Record<string, unknown>) => t(k, p ?? {})
 const router = useRouter()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
@@ -281,6 +284,9 @@ async function submit(answer: string) {
     ]
     if (r.correct) praiseKey.value = `p${Math.floor(Math.random() * 5)}`
     else doShake()
+    announce(
+      feedbackAnnouncement(tt, locale.value, r, r.correct ? { praise: t(`practice.praise.${praiseKey.value}`), xp: answerXp.value } : {}),
+    )
     await nextTick()
     nextBtn.value?.focus()
   } catch (e) {
@@ -300,6 +306,17 @@ function next() {
   idx.value++
   resetQuestion()
   focusQuestion()
+  announce(
+    questionAnnouncement(
+      tt,
+      idx.value + 1,
+      total.value,
+      // typed questions put focus in the answer box: the announcement also reads the question
+      question.value && question.value.kind !== 'choice'
+        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+        : null,
+    ),
+  )
 }
 
 async function finish() {
@@ -313,6 +330,13 @@ async function finish() {
     phase.value = 'results'
     loadReview(session.value.session_id)
     animateXp(r.xp_gained)
+    // The results title gets focus (read by itself); the live region adds score, stars and XP.
+    announce(
+      isMistakes.value
+        ? resultsAnnouncement(tt, { xp: r.xp_gained })
+        : resultsAnnouncement(tt, { correct: r.correct_count, total: r.total, stars: r.stars, xp: r.xp_gained }),
+    )
+    if (!r.new_badges?.length) nextTick(() => resTitleEl.value?.focus({ preventScroll: true }))
     if (r.new_badges?.length) {
       badgesStore.award(r.new_badges)
       badgesOpen.value = true
@@ -354,7 +378,7 @@ function closeLesson() {
 let raf = 0
 function animateXp(target: number) {
   cancelAnimationFrame(raf)
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduce = prefersReducedMotion()
   if (reduce || target <= 0) {
     xpShown.value = target
     return
@@ -605,9 +629,9 @@ onBeforeUnmount(() => {
         class="qcard card"
         :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
       >
-        <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
+        <h1 id="answer-prompt" ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
         <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-        <p class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
+        <p id="answer-expr" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
         <!-- Multiple choice -->
         <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
@@ -644,7 +668,7 @@ onBeforeUnmount(() => {
             maxlength="24"
             :placeholder="'?'"
             :readonly="!!feedback || submitting"
-            :aria-describedby="'answer-hint'"
+            :aria-describedby="'answer-prompt answer-expr answer-hint'"
             @input="onInput"
           />
           <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
@@ -682,7 +706,7 @@ onBeforeUnmount(() => {
       <ErrorAlert :error="actionError" class="mt" />
 
       <!-- Feedback -->
-      <div class="feedback-slot" aria-live="assertive">
+      <div class="feedback-slot">
         <Transition name="fb">
           <div
             v-if="feedback"
@@ -1225,7 +1249,7 @@ onBeforeUnmount(() => {
   font-size: 2.2rem;
   font-weight: 900;
   color: var(--c-ink);
-  border: 3px solid var(--c-line);
+  border: 3px solid var(--c-field-line);
   border-radius: 18px;
   background: var(--c-surface-2);
   caret-color: var(--c-primary);

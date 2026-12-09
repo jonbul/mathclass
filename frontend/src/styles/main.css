@@ -45,6 +45,7 @@
   --c-muted: #6e6890;
   --c-line: #e4e0f5;
   --c-line-strong: #cbc4ee;
+  --c-field-line: #857eab;
   --c-bg: #f6f4ff;
   --c-card: #ffffff;
   --c-surface-2: #f8f7fc;
@@ -53,6 +54,9 @@
   --c-locked: #b9b5cc;
   --c-locked-soft: #e7e5ef;
   --c-locked-ink: #6b6684;
+  /* locked world badge: white glyph needs >= 4.5:1 (axe color-contrast) */
+  --c-locked-badge: #6b6684;
+  --c-locked-badge-shadow: #4a4660;
   --c-star-empty: #e6e2f3;
   --c-star-empty-line: #cfc9e6;
   --c-dots: rgba(91, 61, 245, 0.09);
@@ -67,7 +71,11 @@
   --radius-sm: 12px;
   --shadow: 0 2px 0 rgba(var(--shadow-rgb), 0.06), 0 8px 24px rgba(var(--shadow-rgb), 0.08);
   --shadow-pop: 0 4px 0 rgba(var(--shadow-rgb), 0.12);
-  --focus: 0 0 0 3px var(--c-card), 0 0 0 6px var(--c-ink);
+  /* Focus ring (cycle 20 fix): an outline in --c-focus, drawn by the global :focus-visible rule
+     below. Components may still use var(--focus) in a box-shadow; it is transparent now, so the
+     outline is the only ring and no component box-shadow can hide it. */
+  --c-focus: var(--c-ink);
+  --focus: 0 0 0 0 transparent;
 
   --font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', 'Segoe UI', system-ui, -apple-system, Roboto,
     'Helvetica Neue', Arial, sans-serif;
@@ -115,6 +123,7 @@
   --c-muted: #aaa4d6;
   --c-line: #37316a;
   --c-line-strong: #4d4690;
+  --c-field-line: #736cae;
   --c-bg: #121027;
   --c-card: #1d1a3b;
   --c-surface-2: #252148;
@@ -123,6 +132,8 @@
   --c-locked: #5c5788;
   --c-locked-soft: #2a2650;
   --c-locked-ink: #b4aee0;
+  --c-locked-badge: #5c5788;
+  --c-locked-badge-shadow: #b4aee0;
   --c-star-empty: #3a3566;
   --c-star-empty-line: #4d4785;
   --c-dots: rgba(170, 150, 255, 0.07);
@@ -196,10 +207,33 @@ a {
   font-weight: 700;
 }
 
+/*
+ * Visible focus ring for EVERY focusable element (WCAG 2.4.7 / 2.4.11 / 1.4.11). An outline never
+ * competes with the box-shadows that buttons, choices and map nodes use for depth, and
+ * !important wins over component rules that reset the outline. ≥ 3:1 against what surrounds it:
+ * ink on the page and cards, white on the header (tests/cycle20-fixes.spec.ts).
+ */
 :focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-  border-radius: 8px;
+  outline: 3px solid var(--c-focus) !important;
+  outline-offset: 2px !important;
+}
+.header {
+  --c-focus: var(--c-on-header);
+}
+.header .nav,
+.header .lang-menu,
+.header .theme-menu {
+  --c-focus: var(--c-ink);
+}
+@media (min-width: 760px) {
+  .header .nav {
+    --c-focus: var(--c-on-header);
+  }
+}
+/* items inside a menu (its box clips outside rings) get the ring inside */
+.lang-item:focus-visible,
+.theme-item:focus-visible {
+  outline-offset: -3px !important;
 }
 
 .skip-link {
@@ -353,7 +387,8 @@ a {
   width: 100%;
   min-height: 50px;
   padding: 0.7rem 0.9rem;
-  border: 2px solid var(--c-line);
+  /* 3:1 against the field and the card (WCAG 1.4.11): the border is what shows it is a field */
+  border: 2px solid var(--c-field-line);
   border-radius: 14px;
   background: var(--c-input);
   font: inherit;
@@ -361,7 +396,7 @@ a {
   transition: border-color 0.15s ease;
 }
 .input:hover {
-  border-color: var(--c-line-strong);
+  border-color: var(--c-ink-soft);
 }
 .input:focus-visible,
 .input:focus {

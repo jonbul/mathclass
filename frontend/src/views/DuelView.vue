@@ -7,6 +7,7 @@ import type { AnswerResult, Badge, Duel, DuelPlay, DuelReaction, DuelReviewQuest
 import { useAuthStore } from '@/stores/auth'
 import { useBadgesStore } from '@/stores/badges'
 import { useL10n } from '@/composables/useL10n'
+import { announce, feedbackAnnouncement, questionAnnouncement, resultsAnnouncement, useTimeMilestones } from '@/composables/useAnnouncer'
 import { negativesPossible } from '@/utils/answer'
 import { formatDuration } from '@/utils/format'
 import { URGENT_MS, countdownParts, formatCountdown, msUntil } from '@/utils/exam'
@@ -40,6 +41,7 @@ const props = defineProps<{ id: string }>()
 
 const { t } = useI18n()
 const { l, locale } = useL10n()
+const tt = (k: string, p?: Record<string, unknown>) => t(k, p ?? {})
 const router = useRouter()
 const auth = useAuthStore()
 const badgesStore = useBadgesStore()
@@ -76,6 +78,8 @@ const isLast = computed(() => outcomes.value.every((o, i) => o !== null || i ===
 const isChoice = computed(() => question.value?.kind === 'choice' && (question.value?.choices?.length ?? 0) > 0)
 const negatives = computed(() => negativesPossible(duel.value?.skill.world_key, question.value?.expression ?? '', duel.value?.skill.key))
 const timeLeft = computed(() => msUntil(play.value?.deadline, now.value))
+// Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
+useTimeMilestones(timeLeft, computed(() => phase.value === 'question'), (ms) => t(ms >= 5 * 60_000 ? 'a11y.timeLeft5' : 'a11y.timeLeft1'))
 const urgent = computed(() => timeLeft.value <= URGENT_MS)
 const expiresLeft = computed(() => msUntil(duel.value?.expires_at, now.value))
 const kind = computed(() => (duel.value ? resultKind(duel.value) : 'none'))
@@ -121,6 +125,13 @@ async function load() {
     }
     phase.value = 'overview'
     if (d.me.state === 'finished') loadReview()
+    // Arriving here (e.g. "Accept" on /duels removed the button that had focus): focus the
+    // duel's heading and announce it, so keyboard and screen reader users know where they are.
+    focusTitle()
+    nextTick(() => {
+      const heading = titleEl.value?.textContent?.trim()
+      if (heading) announce(heading)
+    })
   } catch (e) {
     loadError.value = e
     phase.value = 'error'
@@ -242,6 +253,7 @@ async function submit(value: string) {
     const r = await api.duelAnswer(props.id, { question_id: q.id, answer: value })
     feedback.value = r
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
+    announce(feedbackAnnouncement(tt, locale.value, r))
     await nextTick()
     nextBtn.value?.focus({ preventScroll: true })
   } catch (e) {
@@ -264,6 +276,17 @@ function next() {
   feedback.value = null
   actionError.value = null
   focusQuestion()
+  announce(
+    questionAnnouncement(
+      tt,
+      idx.value + 1,
+      total.value,
+      // typed questions put focus in the answer box: the announcement also reads the question
+      question.value && question.value.kind !== 'choice'
+        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+        : null,
+    ),
+  )
 }
 
 async function finish() {
@@ -276,6 +299,7 @@ async function finish() {
     play.value = null
     phase.value = 'overview'
     loadReview()
+    announce(resultsAnnouncement(tt, { correct: r.correct_count, total: r.total }))
     if (r.new_badges?.length) {
       newBadges.value = r.new_badges
       badgesStore.award(r.new_badges)
@@ -445,7 +469,7 @@ onBeforeUnmount(() => clearInterval(clock))
       <ErrorAlert :error="actionError" class="mt" />
 
       <!-- Right / wrong only: no correct answer, "Why?" or XP until the end -->
-      <div class="feedback-slot" aria-live="assertive">
+      <div class="feedback-slot">
         <div v-if="feedback" class="feedback" :class="feedback.correct ? 'fb-ok' : 'fb-bad'" data-testid="duel-feedback">
           <p class="fb-title">
             <span class="fb-icon" aria-hidden="true">{{ feedback.correct ? '✓' : '✗' }}</span>
@@ -1082,7 +1106,6 @@ onBeforeUnmount(() => clearInterval(clock))
 }
 .of {
   font-size: 0.5em;
-  opacity: 0.8;
 }
 .side-time {
   font-weight: 800;

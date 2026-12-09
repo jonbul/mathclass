@@ -1084,7 +1084,10 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       parts.push(t('figure.graphWindow', { x0: n(f.x_range[0]), x1: n(f.x_range[1]), y0: n(f.y_range[0]), y1: n(f.y_range[1]) }))
       if (f.poly) {
         const kind = polyDegree(f.poly)
-        parts.push(t(kind <= 1 ? 'figure.graphLine' : kind === 2 ? 'figure.graphParabola' : 'figure.graphCubic', { f: v(polyText(f.poly)) }))
+        // The kind of curve only, never its equation: graph questions ask for the slope, the
+        // intercept or a value read off the curve, and sighted learners do not see the equation
+        // either (cycle 20 audit). The question text carries the function when it is given.
+        parts.push(t(kind <= 1 ? 'figure.graphLine' : kind === 2 ? 'figure.graphParabola' : 'figure.graphCubic'))
       }
       if (f.points.length)
         parts.push(t('figure.graphPoints', { list: f.points.map((p) => localizePoint(p.label ?? `(${tickText(p.x)}, ${tickText(p.y)})`, locale)).join(', ') }))

@@ -6,6 +6,7 @@ import type { Duel, DuelSkill } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { duelErrorKey } from '@/utils/duels'
+import { useModalDialog } from '@/composables/useModalDialog'
 
 /**
  * "Challenge <friend>" (cycle 12): pick a skill both can open — exactly the list the API returns,
@@ -26,6 +27,7 @@ const loadErrorKey = ref<string | null>(null)
 const chosen = ref<DuelSkill | null>(null)
 const sending = ref(false)
 const sendErrorKey = ref<string | null>(null)
+const modal = useModalDialog(dlg, { onEscape: () => emit('close') })
 
 /** The API's skills grouped by world (curriculum order is kept). */
 const groups = computed(() => {
@@ -63,21 +65,24 @@ watch(
   () => props.friend,
   async (f) => {
     await nextTick()
-    const d = dlg.value
     if (f) {
       load(f)
-      if (d && !d.open) {
-        if (typeof d.showModal === 'function') d.showModal()
-        else d.setAttribute('open', '')
-      }
+      modal.open()
       titleEl.value?.focus()
-    } else if (d?.open) {
-      if (typeof d.close === 'function') d.close()
-      else d.removeAttribute('open')
-    }
+    } else modal.close()
   },
   { immediate: true },
 )
+
+// Step changes remove the focused button: move focus to the heading (step 2) or the first skill (back).
+watch(chosen, async (c, prev) => {
+  await nextTick()
+  if (c) titleEl.value?.focus()
+  else if (prev) {
+    const sel = `[data-skill="${prev.id}"]`
+    ;(dlg.value?.querySelector<HTMLElement>(sel) ?? titleEl.value)?.focus()
+  }
+})
 
 async function send() {
   if (!props.friend || !chosen.value || sending.value) return
