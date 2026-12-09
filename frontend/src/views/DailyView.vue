@@ -35,7 +35,7 @@ import MathText from '@/components/MathText.vue'
 import FigureView from '@/components/FigureView.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import AnswerView from '@/components/AnswerView.vue'
-import { enrichReview, instructionKey, interactiveKind, speakInteractiveAnswer } from '@/utils/interactive'
+import { enrichReview, instructionKey, interactiveKind } from '@/utils/interactive'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import StreakFlame from '@/components/StreakFlame.vue'
@@ -239,7 +239,7 @@ async function submit(answer: string) {
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
     announce(
       feedbackAnnouncement(tt, locale.value, r, {
-        spokenAnswer: interactiveKind(q) && r.correct_answer ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt) : undefined,
+        hideAnswer: true,
       }),
     )
     answers.value = [

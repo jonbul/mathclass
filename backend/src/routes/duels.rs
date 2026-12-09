@@ -665,15 +665,10 @@ pub async fn start(
 }
 
 /// Duel answers never carry an explanation or a diagnosis.
-fn duel_answer_out(
-    correct: bool,
-    correct_answer: String,
-    answered: i64,
-    correct_count: i64,
-) -> AnswerOut {
+fn duel_answer_out(correct: bool, answered: i64, correct_count: i64) -> AnswerOut {
     AnswerOut {
         correct,
-        correct_answer,
+        correct_answer: None,
         explanation: None,
         diagnosis: None,
         answered,
@@ -742,12 +737,7 @@ pub async fn answer(
         .bind(user.id)
         .fetch_one(&mut *conn)
         .await?;
-    Ok(Json(duel_answer_out(
-        correct,
-        q.answer,
-        answered,
-        correct_count,
-    )))
+    Ok(Json(duel_answer_out(correct, answered, correct_count)))
 }
 
 #[derive(Serialize)]
@@ -969,9 +959,9 @@ mod tests {
 
     #[test]
     fn duel_answers_have_no_hints() {
-        let v = serde_json::to_value(duel_answer_out(false, "85".into(), 3, 2)).unwrap();
+        let v = serde_json::to_value(duel_answer_out(false, 3, 2)).unwrap();
         assert!(v["explanation"].is_null() && v["diagnosis"].is_null());
-        assert_eq!(v["correct_answer"], "85");
+        assert!(v["correct_answer"].is_null());
         assert_eq!(v.as_object().unwrap().len(), 6);
     }
 
@@ -1127,11 +1117,18 @@ mod tests {
         let m = row("match", &["7 × 8", "6 × 9", "54", "56"], "1,0");
         assert_eq!(check_stored(&m, "1,0").unwrap(), (true, None));
         assert_eq!(check_stored(&m, "0,1").unwrap(), (false, None));
-        for bad in ["1", "1.0", "1,1", "1,0,2", "x"] {
+        for bad in ["", "1", "1.0", "1,1", "1,0,2", "x"] {
             let e = check_stored(&m, bad).unwrap_err();
             assert_eq!(e.code(), "invalid_answer", "{bad}");
             assert_eq!(e.status(), axum::http::StatusCode::BAD_REQUEST);
         }
+        // Empty (after trimming) is the same 400 as for the other kinds of malformed answer,
+        // but stays a `validation_error` for a plain question.
+        let plain = row("numeric", &[], "85");
+        assert_eq!(
+            check_stored(&plain, "").unwrap_err().code(),
+            "validation_error"
+        );
         let n = row("number_line", &["0", "1", "1/4", "0", "1"], "3/4");
         assert_eq!(check_stored(&n, "0.75").unwrap(), (true, None));
         assert_eq!(check_stored(&n, "1/4").unwrap(), (false, None));

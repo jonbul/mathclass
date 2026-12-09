@@ -311,7 +311,8 @@ export interface Diagnosis {
 
 export interface AnswerResult {
   correct: boolean
-  correct_answer: string
+  /** null in exam / daily / duel (the answers are only revealed in the end-of-run review). */
+  correct_answer: string | null
   explanation: L10n | null
   answered: number
   correct_count: number

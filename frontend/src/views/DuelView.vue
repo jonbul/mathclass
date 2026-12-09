@@ -31,7 +31,7 @@ import FigureView from '@/components/FigureView.vue'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import AnswerView from '@/components/AnswerView.vue'
-import { enrichReview, instructionKey, interactiveKind, speakInteractiveAnswer } from '@/utils/interactive'
+import { enrichReview, instructionKey, interactiveKind } from '@/utils/interactive'
 
 /**
  * One friend duel (cycle 12, docs/API.md "Duels"): the challenge to answer, "your turn" with the
@@ -259,7 +259,7 @@ async function submit(value: string) {
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
     announce(
       feedbackAnnouncement(tt, locale.value, r, {
-        spokenAnswer: interactiveKind(q) && r.correct_answer ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt) : undefined,
+        hideAnswer: true,
       }),
     )
     await nextTick()

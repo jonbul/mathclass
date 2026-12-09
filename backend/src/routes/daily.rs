@@ -349,15 +349,10 @@ pub async fn start(
 // ------------------------------------------------------------------ answer
 
 /// Daily answers never carry an explanation or a diagnosis (no hints during play).
-fn daily_answer_out(
-    correct: bool,
-    correct_answer: String,
-    answered: i64,
-    correct_count: i64,
-) -> AnswerOut {
+fn daily_answer_out(correct: bool, answered: i64, correct_count: i64) -> AnswerOut {
     AnswerOut {
         correct,
-        correct_answer,
+        correct_answer: None,
         explanation: None,
         diagnosis: None,
         answered,
@@ -423,12 +418,7 @@ pub async fn answer(
         });
     }
     let (answered, correct_count) = counts(&mut conn, id).await?;
-    Ok(Json(daily_answer_out(
-        correct,
-        q.answer,
-        answered,
-        correct_count,
-    )))
+    Ok(Json(daily_answer_out(correct, answered, correct_count)))
 }
 
 // ------------------------------------------------------------------ finish

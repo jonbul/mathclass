@@ -378,6 +378,38 @@ export interface ExprLayout {
   lines: ExprLine[]
   /** Width of the widest line (stacked: widest left side + widest right side), in character cells. */
   width: number
+  /** Counting objects (a row of ★ / emoji): rows of tidy groups (5 each, two groups = 10 per row). */
+  counting?: string[][]
+}
+
+/** A glyph used as a counting object: stars, dots, hearts, any emoji / pictograph. */
+const COUNT_GLYPH = /^(?:[\u2605\u2606\u25CF\u25CB\u2665\u2764]|\p{Extended_Pictographic})\uFE0F?$/u
+const COUNT_GROUP = 5
+const COUNT_ROW = 2
+
+/**
+ * Counting objects: an expression made only of one repeated glyph (stars, apples…) and spaces,
+ * at least six of them. Returns rows of groups — the author's own groups (split on spaces) or
+ * chunks of 5 — two groups (10 objects) per row, so a child counts without scrolling.
+ * null for everything else (normal maths expressions).
+ */
+export function countingRows(text: string): string[][] | null {
+  const glyphs = Array.from(text.replace(/\s+/g, ''))
+  if (glyphs.length < 6 || !glyphs.every((g) => COUNT_GLYPH.test(g) || g === '\uFE0F')) return null
+  const objs: string[] = []
+  for (const g of glyphs) {
+    if (g === '\uFE0F') objs[objs.length - 1] += g
+    else objs.push(g)
+  }
+  if (new Set(objs).size !== 1 || objs.length < 6) return null
+  const spaced = text.trim().split(/\s+/)
+  const groups =
+    spaced.length > 1 && spaced.every((x) => Array.from(x).length <= COUNT_GROUP * 2)
+      ? spaced
+      : Array.from({ length: Math.ceil(objs.length / COUNT_GROUP) }, (_, i) => objs.slice(i * COUNT_GROUP, (i + 1) * COUNT_GROUP).join(''))
+  const rows: string[][] = []
+  for (let i = 0; i < groups.length; i += COUNT_ROW) rows.push(groups.slice(i, i + COUNT_ROW))
+  return rows
 }
 
 /** Split at a separator outside brackets / braces. */
@@ -405,6 +437,8 @@ function splitTop(text: string, sep: string): string[] {
  * side when there is room and stack when there isn't; everything else one unit.
  */
 export function layoutExpression(text: string): ExprLayout {
+  const counting = countingRows(text)
+  if (counting) return { stacked: false, lines: [{ text }], width: 6, counting }
   const arrow = splitTop(text, ' → ')
   const given = arrow[0]
   const asked = arrow.length > 1 ? arrow.slice(1).join(' → ') : null

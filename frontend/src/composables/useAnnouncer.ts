@@ -83,9 +83,11 @@ export function feedbackAnnouncement(
   t: T,
   locale: Locale,
   r: { correct: boolean; correct_answer?: string | null },
-  extra: { praise?: string; xp?: number; spokenAnswer?: string } = {},
+  extra: { praise?: string; xp?: number; spokenAnswer?: string; hideAnswer?: boolean } = {},
 ): string {
   if (r.correct) return sentences([extra.praise || t('practice.correct'), extra.xp ? t('results.xpGained', { xp: extra.xp }) : null])
+  // exam / daily / duel never reveal the answer (also not aloud): right or wrong only
+  if (extra.hideAnswer) return sentences([t('practice.incorrect')])
   // interactive questions (cycle 21) pass their arrangement already in words
   const answer = extra.spokenAnswer || (r.correct_answer ? speakAnswer(r.correct_answer, locale) : '')
   return sentences([t('practice.incorrect'), answer ? t('practice.correctAnswer', { answer }) : null])

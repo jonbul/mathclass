@@ -17,7 +17,7 @@ import MathText from '@/components/MathText.vue'
  */
 const props = defineProps<{
   data: OrderData
-  feedback: { correct: boolean; correct_answer: string } | null
+  feedback: { correct: boolean; correct_answer: string | null } | null
   submitting: boolean
   given?: string | null
   idBase?: string

@@ -14,7 +14,7 @@ import NumberLineInput from '@/components/NumberLineInput.vue'
  */
 const props = withDefaults(defineProps<{
   question: InteractiveLike
-  feedback: { correct: boolean; correct_answer: string } | null
+  feedback: { correct: boolean; correct_answer: string | null } | null
   submitting: boolean
   given?: string | null
   idBase?: string

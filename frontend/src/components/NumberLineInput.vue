@@ -17,7 +17,7 @@ import NumberLineTrack from '@/components/NumberLineTrack.vue'
  */
 const props = defineProps<{
   data: NumberLineData
-  feedback: { correct: boolean; correct_answer: string } | null
+  feedback: { correct: boolean; correct_answer: string | null } | null
   submitting: boolean
   /** The answer already given (resumed screens): shown with the feedback. */
   given?: string | null

@@ -145,7 +145,24 @@ impl SessionRules {
         mut gen: impl FnMut(usize) -> Option<Question>,
     ) -> Option<Question> {
         let seq = attempt_positions(&[position], n);
-        let q = pick_best(seq.len(), BOTH_RULES, |i| gen(seq[i]), |q| self.score(q))?;
+        // The first candidate fixes whether this position is interactive (cycle 21: positions
+        // 2, 6, … of an eligible skill always are): a widened attempt at another position must
+        // not swap an interactive question for a plain one (or the other way round).
+        let wants = std::cell::Cell::new(None);
+        let q = pick_best(
+            seq.len(),
+            BOTH_RULES,
+            |i| gen(seq[i]),
+            |q| {
+                let inter = interactive::is_interactive(q.kind.as_str());
+                let first = wants.get().unwrap_or(inter);
+                wants.set(Some(first));
+                if first != inter {
+                    return 0;
+                }
+                self.score(q)
+            },
+        )?;
         self.accept(&q);
         Some(q)
     }

@@ -283,8 +283,10 @@ Endpoints (all auth; `CurrentUser` rules as usual):
   `{"error": "exam_cooldown", "message": "you can retry this exam at …", "retry_at": "2026-12-07T10:15:00Z"}`.
 - `POST /api/exams/{exam_id}/answer` `{question_id, answer}` → same shape and validation as the
   practice answer:
-  `{"correct": false, "correct_answer": "85", "explanation": null, "diagnosis": null,
-   "answered": 3, "correct_count": 2}` — `explanation` and `diagnosis` are **always `null`** here.
+  `{"correct": false, "correct_answer": null, "explanation": null, "diagnosis": null,
+   "answered": 3, "correct_count": 2}` — `correct_answer`, `explanation` and `diagnosis` are
+  **always `null`** here (since cycle 21 QA: the answers are only revealed by the review; `correct`
+  still tells right from wrong).
   Unknown/other user's/malformed exam or question id → 404 `not_found`; finished exam → 400
   `validation_error`; question already answered → 400 `validation_error`; past `expires_at` → 409
   `exam_expired`.
@@ -548,7 +550,7 @@ Every skill has a hand-written lesson (all five languages).
     is always a tick and never a printed label.
   - **Malformed answers** → 400 `invalid_answer` (new code), the question is **not** consumed
     (no XP, no mistake recorded, it can still be answered): match/order — not a comma-separated
-    list of whole numbers, wrong count, an index repeated or out of range; number_line — not a
+    list of whole numbers, wrong count, an index repeated or out of range, an empty answer `""`; number_line — not a
     number, outside `min`…`max` or not exactly on a tick. (Malformed answers to the other kinds
     keep returning `validation_error`, unchanged.) A well-formed but wrong arrangement is simply
     wrong. These answers are never read as decimals (`"1,0"` is the list 1, 0, not 1.0).
@@ -556,7 +558,9 @@ Every skill has a hand-written lesson (all five languages).
     `"3/4"`), so the UI can show the correct arrangement; `your_answer` is the answer as sent
     (trimmed). `explanation` (when the session kind shows one) lists the correct pairs / order /
     value in maths notation in all 5 languages; `diagnosis` is always `null` for these kinds.
-    As for every question, the correct answer is only sent after answering (or after finishing).
+    As for every question, the correct answer is only sent after answering (or after finishing);
+    in exam, daily and duel runs the per-answer response has `correct_answer: null` for every kind
+    and the review shows it.
   - **Where** (skill → interactive kinds): `count_to_20`, `before_after`, `fraction_of_shape`,
     `add_sub_integers` → number_line; `decimals_fractions` → order or number_line;
     `compare_numbers`, `place_value`, `compare_fractions`, `compare_integers`, `powers`,
@@ -1243,8 +1247,9 @@ Endpoints:
   challenged player while `active`; else 409 `duel_wrong_state` (also when your play is already
   finished).
 - `POST /api/duels/{id}/answer` `{question_id, answer}` → same shape and validation as the
-  practice answer, with `explanation` and `diagnosis` **always `null`**:
-  `{"correct": false, "correct_answer": "85", "explanation": null, "diagnosis": null,
+  practice answer, with `correct_answer`, `explanation` and `diagnosis` **always `null`** (the
+  answers are only revealed by the review):
+  `{"correct": false, "correct_answer": null, "explanation": null, "diagnosis": null,
    "answered": 3, "correct_count": 2}`. Play not started or already finished → 409
   `duel_wrong_state`; past the play `deadline` → 409 `duel_expired`; unknown/malformed question
   id → 404 `not_found`; question already answered → 400 `validation_error`.
@@ -1369,8 +1374,9 @@ Endpoints (all auth; `CurrentUser` rules as usual):
   same questions, same `expires_at`; use `GET …/review` to see which are already answered).
   Today's challenge already finished or expired → 409 `daily_done`.
 - `POST /api/daily-challenge/{id}/answer` `{question_id, answer}` → same shape and validation as
-  the practice answer: `{"correct", "correct_answer", "explanation": null, "diagnosis": null,
-  "answered", "correct_count"}` (`explanation`/`diagnosis` always `null`). Unknown/other user's/
+  the practice answer: `{"correct", "correct_answer": null, "explanation": null, "diagnosis": null,
+  "answered", "correct_count"}` (`correct_answer`/`explanation`/`diagnosis` always `null`; the
+  answers are only revealed by the review). Unknown/other user's/
   malformed challenge or question id → 404 `not_found`; finished challenge → 400
   `validation_error`; question already answered → 400 `validation_error`; past `expires_at` → 409
   `daily_expired`.

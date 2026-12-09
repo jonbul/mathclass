@@ -407,24 +407,14 @@ pub async fn answer(
         .bind(exam_id)
         .fetch_one(&mut *conn)
         .await?;
-    Ok(Json(exam_answer_out(
-        correct,
-        q.answer,
-        answered,
-        correct_count,
-    )))
+    Ok(Json(exam_answer_out(correct, answered, correct_count)))
 }
 
 /// Exam answers never carry an explanation or a diagnosis.
-fn exam_answer_out(
-    correct: bool,
-    correct_answer: String,
-    answered: i64,
-    correct_count: i64,
-) -> AnswerOut {
+fn exam_answer_out(correct: bool, answered: i64, correct_count: i64) -> AnswerOut {
     AnswerOut {
         correct,
-        correct_answer,
+        correct_answer: None,
         explanation: None,
         diagnosis: None,
         answered,
@@ -821,9 +811,9 @@ mod tests {
 
     #[test]
     fn exam_answers_have_no_hints() {
-        let v = serde_json::to_value(exam_answer_out(false, "85".into(), 3, 2)).unwrap();
+        let v = serde_json::to_value(exam_answer_out(false, 3, 2)).unwrap();
         assert_eq!(v["correct"], false);
-        assert_eq!(v["correct_answer"], "85");
+        assert!(v["correct_answer"].is_null());
         assert!(v["explanation"].is_null() && v["diagnosis"].is_null());
         assert_eq!(v.as_object().unwrap().len(), 6);
     }

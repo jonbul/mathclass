@@ -1450,7 +1450,7 @@ pub(super) fn derivative_power_rule<R: Rng + ?Sized>(rng: &mut R, i: usize, n: u
         rng,
         size(t, 3, 4),
         |r| -> (i64, u32) {
-            let c = if t == 0 { 1 } else { r.gen_range(1..=9) };
+            let c = r.gen_range(1..=if t == 0 { 3 } else { 9 });
             (c, r.gen_range(2..=if t == 2 { 6 } else { 4 }))
         },
         |&(c, e)| (c * e as i64, e),
