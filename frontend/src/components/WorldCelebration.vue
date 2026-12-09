@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { reducedMotion } from '@/utils/motion'
+import { CELEBRATION_STYLE, rewardFor } from '@/utils/rewards'
+import RewardIcon from '@/components/RewardIcon.vue'
+
+/**
+ * A small celebration on the results screen, themed by world (cycle 21): the world's reward icons
+ * rise (drops, shells, cupcakes), fall (flowers, apples, bricks), spin (coins, gears, planets) or
+ * twinkle (stars, gems, bolts) once inside the results card. Decorative only; not rendered at all
+ * under prefers-reduced-motion.
+ */
+const props = withDefaults(defineProps<{ world?: string | null; count?: number }>(), { world: null, count: 12 })
+const kind = computed(() => rewardFor(props.world))
+const style = computed(() => CELEBRATION_STYLE[kind.value])
+const pieces = computed(() =>
+  Array.from({ length: props.count }, (_, i) => ({
+    left: 4 + ((i * 37) % 92),
+    top: 8 + ((i * 53) % 70),
+    delay: ((i * 29) % 90) / 100,
+    size: 16 + ((i * 7) % 3) * 6,
+  })),
+)
+</script>
+
+<template>
+  <div v-if="!reducedMotion" class="world-cele" :class="`cele-${style}`" aria-hidden="true" data-testid="world-celebration" :data-reward="kind">
+    <span
+      v-for="(p, i) in pieces"
+      :key="i"
+      class="piece"
+      :style="{ left: `${p.left}%`, top: `${p.top}%`, animationDelay: `${p.delay}s` }"
+    >
+      <RewardIcon :kind="kind" :size="p.size" />
+    </span>
+  </div>
+</template>
+
+<style scoped>
+.world-cele {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: -1;
+}
+.piece {
+  position: absolute;
+  opacity: 0;
+  animation-duration: 1.8s;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+.cele-rise .piece {
+  animation-name: cele-rise;
+}
+.cele-fall .piece {
+  animation-name: cele-fall;
+}
+.cele-spin .piece {
+  animation-name: cele-spin;
+}
+.cele-twinkle .piece {
+  animation-name: cele-twinkle;
+}
+@keyframes cele-rise {
+  0% { opacity: 0; transform: translateY(40px) scale(0.6); }
+  25% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-60px) scale(1); }
+}
+@keyframes cele-fall {
+  0% { opacity: 0; transform: translateY(-50px) rotate(-30deg); }
+  25% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(60px) rotate(40deg); }
+}
+@keyframes cele-spin {
+  0% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: scale(1.1) rotate(360deg); }
+}
+@keyframes cele-twinkle {
+  0% { opacity: 0; transform: scale(0.2); }
+  40% { opacity: 1; transform: scale(1.2); }
+  70% { opacity: 0.7; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-cele {
+    display: none;
+  }
+}
+</style>

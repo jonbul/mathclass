@@ -200,9 +200,96 @@ pub fn func(text: &str) -> impl Fn(f64) -> f64 + '_ {
     move |x| fval(text, Some(x)).unwrap_or_else(|| panic!("cannot evaluate {text:?}"))
 }
 
+// ------------------------------------------------------------------ interactive kinds (cycle 21)
+
+/// Value of a display item in the practice notation (`3/4`, `0.75`, `2^5`, `√30`, `√3/2`,
+/// `sin 30°`, `25%`, `−5`, ASCII `-5`), independent of the exact parsers.
+pub fn item_value(s: &str) -> Option<f64> {
+    let s = s.trim().replace('-', "−");
+    match s.strip_suffix('%') {
+        Some(p) => fval(p, None).map(|v| v / 100.0),
+        None => fval(&s, None),
+    }
+}
+
+/// The solution of an order question from the items' values: indices smallest first (`desc`:
+/// largest first). `None` if two values tie (the order would not be unique).
+pub fn solve_order(values: &[f64], desc: bool) -> Option<Vec<usize>> {
+    let mut idx: Vec<usize> = (0..values.len()).collect();
+    idx.sort_by(|a, b| values[*a].total_cmp(&values[*b]));
+    if idx
+        .windows(2)
+        .any(|w| close(values[w[0]], values[w[1]], 1e-9))
+    {
+        return None;
+    }
+    if desc {
+        idx.reverse();
+    }
+    Some(idx)
+}
+
+/// The solution of a match question from keys (the value each left item has, the value each
+/// right item has): for each left index, the only right index with the same key. `None` if a
+/// left item has no partner or more than one (the matching would not be unique).
+pub fn solve_match(left: &[f64], right: &[f64]) -> Option<Vec<usize>> {
+    let mut out = Vec::with_capacity(left.len());
+    for l in left {
+        let hits: Vec<usize> = (0..right.len())
+            .filter(|&j| close(*l, right[j], 1e-9))
+            .collect();
+        if hits.len() != 1 {
+            return None;
+        }
+        out.push(hits[0]);
+    }
+    let mut seen = out.clone();
+    seen.sort_unstable();
+    seen.dedup();
+    (seen.len() == right.len() && out.len() == right.len()).then_some(out)
+}
+
+/// The tick index of `v` on a line from `min` in steps of `step` with `ticks` ticks.
+pub fn tick_of(min: f64, step: f64, ticks: usize, v: f64) -> Option<usize> {
+    let k = (v - min) / step;
+    let r = k.round();
+    (close(k, r, 1e-9) && r >= 0.0 && (r as usize) < ticks).then_some(r as usize)
+}
+
+/// Solves a one-step (linear) equation `lhs = rhs` in x numerically.
+pub fn solve_linear(eq: &str) -> Option<f64> {
+    let (l, r) = eq.split_once(" = ")?;
+    let g = |x: f64| Some(fval(l, Some(x))? - fval(r, Some(x))?);
+    let (g0, g1) = (g(0.0)?, g(1.0)?);
+    let slope = g1 - g0;
+    (slope.abs() > 1e-12).then(|| -g0 / slope)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interactive_solvers() {
+        assert_eq!(item_value("25%"), Some(0.25));
+        assert_eq!(item_value("-3"), Some(-3.0));
+        assert!(close(item_value("√3/2").unwrap(), 3f64.sqrt() / 2.0, 1e-12));
+        assert!(close(item_value("sin 30°").unwrap(), 0.5, 1e-12));
+        assert_eq!(item_value("2^5"), Some(32.0));
+        assert_eq!(solve_order(&[3.0, 1.0, 2.0], false), Some(vec![1, 2, 0]));
+        assert_eq!(solve_order(&[3.0, 1.0, 2.0], true), Some(vec![0, 2, 1]));
+        assert_eq!(solve_order(&[1.0, 1.0, 2.0], false), None);
+        assert_eq!(
+            solve_match(&[1.0, 2.0, 3.0], &[3.0, 1.0, 2.0]),
+            Some(vec![1, 2, 0])
+        );
+        assert_eq!(solve_match(&[1.0, 2.0], &[1.0, 1.0]), None);
+        assert_eq!(tick_of(-10.0, 1.0, 21, 2.0), Some(12));
+        assert_eq!(tick_of(0.0, 0.25, 5, 0.6), None);
+        assert_eq!(solve_linear("x/4 = 5"), Some(20.0));
+        assert_eq!(solve_linear("3x = 21"), Some(7.0));
+        assert_eq!(solve_linear("x − 4 = 9"), Some(13.0));
+    }
 
     #[test]
     fn evaluator_basics() {

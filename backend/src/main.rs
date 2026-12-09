@@ -17,6 +17,7 @@ mod figure;
 mod friends;
 mod game;
 mod generators;
+mod interactive;
 mod l10n;
 mod leaderboard;
 mod lessons;

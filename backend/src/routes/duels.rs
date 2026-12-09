@@ -589,10 +589,14 @@ pub struct DuelQuestionOut {
     expression: String,
     choices: Option<Vec<String>>,
     figure: Option<Figure>,
+    /// `match` / `order` / `number_line` (cycle 21), only for that kind.
+    #[serde(flatten)]
+    interactive: crate::interactive::InteractiveOut,
 }
 
 impl From<DuelQuestionRow> for DuelQuestionOut {
     fn from(r: DuelQuestionRow) -> Self {
+        let (choices, interactive) = crate::interactive::payload(&r.kind, r.choices.map(|c| c.0));
         Self {
             id: r.id,
             index: r.idx,
@@ -600,8 +604,9 @@ impl From<DuelQuestionRow> for DuelQuestionOut {
             input: r.input,
             prompt: r.prompt.0,
             expression: r.expression,
-            choices: r.choices.map(|c| c.0),
+            choices,
             figure: r.figure.and_then(|f| serde_json::from_value(f.0).ok()),
+            interactive,
         }
     }
 }
@@ -1033,6 +1038,115 @@ mod tests {
         ))
         .unwrap();
         assert!(v["correct_answer"].is_null());
+    }
+
+    fn strings(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// Cycle 21: interactive questions send their structured field, never the encoded
+    /// `choices` nor the answer.
+    #[test]
+    fn interactive_question_shape() {
+        let out: DuelQuestionOut = DuelQuestionRow {
+            id: Uuid::nil(),
+            idx: 1,
+            kind: "match".into(),
+            input: "match".into(),
+            prompt: SqlJson(L10n::same("Match")),
+            expression: String::new(),
+            choices: Some(SqlJson(strings(&["7 × 8", "6 × 9", "54", "56"]))),
+            figure: None,
+        }
+        .into();
+        let v = serde_json::to_value(out).unwrap();
+        assert!(v["choices"].is_null());
+        assert_eq!(
+            v["match"],
+            serde_json::json!({"left": ["7 × 8", "6 × 9"], "right": ["54", "56"]})
+        );
+        assert!(v.get("order").is_none() && v.get("number_line").is_none());
+        assert!(v.get("answer").is_none());
+        assert_eq!(v.as_object().unwrap().len(), 9);
+    }
+
+    fn order_review_row(user_answer: Option<&str>, correct: Option<bool>) -> DuelReviewRow {
+        let mut r = review_row(user_answer, correct);
+        r.q.kind = "order".into();
+        r.q.input = Some("order".into());
+        r.q.expression = String::new();
+        r.q.choices = Some(SqlJson(strings(&["asc", "5", "−2", "3"])));
+        r.q.answer = "1,2,0".into();
+        r
+    }
+
+    #[test]
+    fn interactive_review() {
+        // Unanswered while playing: the items, no answer.
+        let v = serde_json::to_value(duel_review_question(
+            "compare_integers",
+            false,
+            false,
+            order_review_row(None, None),
+        ))
+        .unwrap();
+        assert!(v["correct_answer"].is_null() && v["choices"].is_null());
+        assert_eq!(v["order"]["direction"], "asc");
+        assert_eq!(v["order"]["items"], serde_json::json!(["5", "−2", "3"]));
+        // Answered wrong: the arrangement in the same encoding, no diagnosis.
+        let v = serde_json::to_value(duel_review_question(
+            "compare_integers",
+            true,
+            true,
+            order_review_row(Some("2,1,0"), Some(false)),
+        ))
+        .unwrap();
+        assert_eq!(v["correct_answer"], "1,2,0");
+        assert_eq!(v["your_answer"], "2,1,0");
+        assert!(v["diagnosis"].is_null());
+    }
+
+    /// Cycle 21: the shared answer checker dispatches on the kind first; malformed answers
+    /// are 400 `invalid_answer` (nothing is stored: the handlers check before writing).
+    #[test]
+    fn interactive_answers_are_checked_before_any_number_parsing() {
+        let row = |kind: &str, choices: &[&str], answer: &str| QuestionRow {
+            skill_key: "times_tables".into(),
+            prompt: SqlJson(L10n::same("Match")),
+            expression: String::new(),
+            kind: kind.into(),
+            choices: Some(SqlJson(strings(choices))),
+            answer: answer.into(),
+            explanation: None,
+            user_answer: None,
+            input: Some(kind.into()),
+            lowest_terms: false,
+            figure: None,
+            tolerance: None,
+        };
+        let m = row("match", &["7 × 8", "6 × 9", "54", "56"], "1,0");
+        assert_eq!(check_stored(&m, "1,0").unwrap(), (true, None));
+        assert_eq!(check_stored(&m, "0,1").unwrap(), (false, None));
+        for bad in ["1", "1.0", "1,1", "1,0,2", "x"] {
+            let e = check_stored(&m, bad).unwrap_err();
+            assert_eq!(e.code(), "invalid_answer", "{bad}");
+            assert_eq!(e.status(), axum::http::StatusCode::BAD_REQUEST);
+        }
+        let n = row("number_line", &["0", "1", "1/4", "0", "1"], "3/4");
+        assert_eq!(check_stored(&n, "0.75").unwrap(), (true, None));
+        assert_eq!(check_stored(&n, "1/4").unwrap(), (false, None));
+        assert_eq!(
+            check_stored(&n, "0.7").unwrap_err().code(),
+            "invalid_answer"
+        );
+        // Old kinds keep `validation_error`.
+        let mut c = row("numeric", &[], "5");
+        c.choices = None;
+        c.input = Some("integer".into());
+        assert_eq!(
+            check_stored(&c, "five").unwrap_err().code(),
+            "validation_error"
+        );
     }
 
     #[test]

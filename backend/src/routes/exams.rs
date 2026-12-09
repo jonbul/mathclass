@@ -209,6 +209,9 @@ pub struct ExamQuestionOut {
     expression: String,
     choices: Option<Vec<String>>,
     figure: Option<Figure>,
+    /// `match` / `order` / `number_line` (cycle 21), only for that kind.
+    #[serde(flatten)]
+    interactive: crate::interactive::InteractiveOut,
 }
 
 #[derive(Serialize)]
@@ -289,6 +292,7 @@ pub async fn start(
             .bind(q.tolerance.as_deref())
             .execute(&mut *tx)
             .await?;
+        let (choices, interactive) = crate::interactive::payload(q.kind.as_str(), q.choices);
         out.push(ExamQuestionOut {
             id: qid,
             index: i as i32,
@@ -297,8 +301,9 @@ pub async fn start(
             input: q.input.as_str(),
             prompt: q.prompt,
             expression: q.expression,
-            choices: q.choices,
+            choices,
             figure: q.figure,
+            interactive,
         });
     }
     tx.commit().await?;

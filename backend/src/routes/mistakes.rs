@@ -64,7 +64,13 @@ fn to_mistake(r: SourceRow, skill_key: &str, stars: i16) -> Mistake {
         key: TopicKey::new(r.skill_id, code),
         at: r.answered_at,
         position: mk::failed_position(&r.source, r.idx, r.total, r.difficulty, stars),
-        fingerprint: mk::fingerprint(&r.expression, &r.prompt.0.en, fig_json.as_deref()),
+        fingerprint: mk::fingerprint(
+            &r.kind,
+            &r.expression,
+            &r.prompt.0.en,
+            fig_json.as_deref(),
+            r.choices.as_ref().map(|c| c.0.as_slice()),
+        ),
     }
 }
 

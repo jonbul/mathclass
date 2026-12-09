@@ -17,6 +17,8 @@ Daily challenge (since cycle 14): `daily_done` (409), `daily_expired` (409) — 
 Your data (since cycle 15): `admin_cannot_delete` (403), `confirm_mismatch` (400) — see "Your data".
 Mistakes practice (since cycle 16): `no_mistakes` (409) — see "Mistakes practice".
 Suggestions (since cycle 19): `suggestion_wrong_state` (409) — see "Suggestions".
+Interactive questions (since cycle 21): `invalid_answer` (400) — a malformed answer to a `match`,
+`order` or `number_line` question (the question stays unanswered) — see "Interactive questions".
 Since cycle 16, a request whose account is deleted while it runs (it passed the session check
 just before the deletion committed) gets 401 `unauthorized`, never 500.
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
@@ -383,11 +385,17 @@ Every skill has a hand-written lesson (all five languages).
 - `POST /api/skills/{skill_id}/sessions` (auth, skill must be unlocked else 403 `forbidden`) →
 ```json
 {"session_id": "uuid", "skill_id": 1, "total": 10,
- "questions": [{"id": "uuid", "index": 0, "kind": "numeric" | "choice",
-   "input": "integer" | "decimal" | "fraction" | "ratio" | "choice",
+ "questions": [{"id": "uuid", "index": 0,
+   "kind": "numeric" | "choice" | "match" | "order" | "number_line",
+   "input": "integer" | "decimal" | "fraction" | "ratio" | "choice" | "match" | "order" | "number_line",
    "prompt": L10n, "expression": "7 + 5 = ?", "choices": ["10","12","13"] | null,
-   "figure": Figure | null}]}
+   "figure": Figure | null,
+   "match": Match, "order": Order, "number_line": NumberLine}]}
 ```
+  `match` / `order` / `number_line` (since cycle 21) are present only on questions of that
+  `kind` (absent otherwise; see "Interactive questions" below). This is the **practice question
+  shape**, used everywhere a question is sent (practice, mistakes, exams, duels, daily challenge,
+  reviews).
   The server generates the questions (random, difficulty by skill) and keeps the answers.
   **Session rules (since cycle 17)**, for every session kind (practice, mistakes, exam, duel,
   daily): no question appears twice in one session (same English prompt + expression + figure)
@@ -506,6 +514,62 @@ Every skill has a hand-written lesson (all five languages).
     negatives: `∫_−1^2`); the integrand is always in brackets, followed by ` dx`. Answers are
     integers or fractions (`26/3`).
   Units in world 10: lengths `cm` (in labels), angles `°`.
+
+  **Interactive questions (since cycle 21).** Besides typing and choosing, a question can ask to
+  **match** (relate items), **order** (sort items) or **place a value on a number line**. They
+  appear in some existing skills (same maths, different answer format), in every session kind
+  (practice, mistakes, exams, duels, daily challenge) and in every review. For them
+  `kind` = `input` = `"match"` | `"order"` | `"number_line"`, `choices` is `null`, `figure` is
+  `null`, and exactly one of the fields below is present (the one named like the kind).
+  Item and label strings use the practice notation that MathText renders (`3/4`, `x^2`, `√49`,
+  `π`, `25%`, `sin 30°`, U+2212 `−5`); they never contain user text.
+  `expression` may be `""` (nothing to show besides the prompt and the widget) or carry context:
+  the definitions for a match (`x = 3`, `f(x) = 3x − 2`), or the value to place on a number line
+  (`3/4`, `−3 + 5`, `■■■□□`, `7, ?`). Answers are strings, like every other answer.
+  - `kind: "match"` — `"match": {"left": ["7 × 8", "6 × 9", "4 × 7"], "right": ["54", "28", "56"]}`:
+    3–4 items in each list (same length), `right` shuffled (never in partner order). Every left
+    item has exactly one partner on the right (no two right items have the same value).
+    **Answer**: for each left index in order, the index of its right partner, comma-separated,
+    no spaces: `"2,0,1"` (left 0 ↔ right 2, left 1 ↔ right 0, left 2 ↔ right 1). Every right
+    index used exactly once.
+  - `kind: "order"` — `"order": {"items": ["3/4", "1/2", "5/6", "1/3"], "direction": "asc" | "desc"}`:
+    3–5 items, shuffled (never already sorted, either way), all values distinct (no ties). The
+    prompt says what to do ("Order from smallest to largest" for `asc`, "… largest to smallest"
+    for `desc`). **Answer**: the item indices in the asked order, comma-separated, no spaces:
+    `"3,1,0,2"` (first the item that goes first).
+  - `kind: "number_line"` — `"number_line": {"min": "0", "max": "1", "step": "1/4", "labels": ["0", "1/2", "1"]}`:
+    the line from `min` to `max` with a tick at every `min + k·step` (k = 0, 1, …; `max` is
+    always a tick; at most 21 ticks). `min`, `max`, `step` and `labels` are ASCII number strings
+    (whole numbers `-2`, decimals with `.` `0.6`, fractions `a/b` `3/4`; ASCII `-` for negatives,
+    show it as `−`). `labels` = the tick values to print (always includes `min` and `max`); a
+    label names its tick **by value** (`1/2` labels the tick 2/4). **Answer**: the value of the
+    chosen tick as a number string, compared by value: `"3/4"`, `"6/8"` and `"0.75"` are the
+    same tick (`,` is accepted as the decimal separator, `-` or `−` for negatives). The target
+    is always a tick and never a printed label.
+  - **Malformed answers** → 400 `invalid_answer` (new code), the question is **not** consumed
+    (no XP, no mistake recorded, it can still be answered): match/order — not a comma-separated
+    list of whole numbers, wrong count, an index repeated or out of range; number_line — not a
+    number, outside `min`…`max` or not exactly on a tick. (Malformed answers to the other kinds
+    keep returning `validation_error`, unchanged.) A well-formed but wrong arrangement is simply
+    wrong. These answers are never read as decimals (`"1,0"` is the list 1, 0, not 1.0).
+  - **Feedback / review**: `correct_answer` uses the same encoding (`"2,0,1"`, `"3,1,0,2"`,
+    `"3/4"`), so the UI can show the correct arrangement; `your_answer` is the answer as sent
+    (trimmed). `explanation` (when the session kind shows one) lists the correct pairs / order /
+    value in maths notation in all 5 languages; `diagnosis` is always `null` for these kinds.
+    As for every question, the correct answer is only sent after answering (or after finishing).
+  - **Where** (skill → interactive kinds): `count_to_20`, `before_after`, `fraction_of_shape`,
+    `add_sub_integers` → number_line; `decimals_fractions` → order or number_line;
+    `compare_numbers`, `place_value`, `compare_fractions`, `compare_integers`, `powers`,
+    `square_roots` → order; `times_tables_2_5_10`, `times_tables`, `division_facts`,
+    `equivalent_fractions`, `percent_to_fraction_decimal`, `evaluate_expressions`,
+    `one_step_equations`, `function_values`, `special_angles`, `derivative_power_rule` → match.
+    Mix in these skills: positions 2 and 6 of a 10-question session are always interactive and
+    positions 0, 4 and 8 are interactive 1 time in 4 (about 1 question in 4; never two
+    interactive questions in a row; every 10-question session of such a skill has at least
+    one). Exams, daily challenges and mistakes sessions take questions at chosen positions, so
+    they contain interactive questions whenever such a position is drawn. Session rules apply:
+    a question's identity also includes its kind and items (in any order), and a match/order
+    answer is only ever "the same answer" as an identical match/order answer of the same kind.
 - `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
   `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "diagnosis": Diagnosis | null,
    "answered": 3, "correct_count": 2}`
@@ -515,7 +579,9 @@ Every skill has a hand-written lesson (all five languages).
   - `ratio`: must be `a:b`, else 400 `validation_error` (question not consumed);
   - `decimal`: any number without `/`, else 400;
   - `integer` / `fraction`: any number (by value), else 400;
-  - `choice`: must be one of the choices, else 400.
+  - `choice`: must be one of the choices, else 400;
+  - `match` / `order` / `number_line` (since cycle 21): see "Interactive questions" above
+    (malformed → 400 `invalid_answer`).
   Some questions carry a `tolerance` (server-side only, not sent; since cycle 10): then a number
   is correct when `|answer − correct_answer| ≤ tolerance` (exact decimal arithmetic), see
   "Rounding and tolerance" below. Without a tolerance the value must be exact.

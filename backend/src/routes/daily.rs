@@ -187,6 +187,9 @@ pub struct DailyQuestionOut {
     expression: String,
     choices: Option<Vec<String>>,
     figure: Option<Figure>,
+    /// `match` / `order` / `number_line` (cycle 21), only for that kind.
+    #[serde(flatten)]
+    interactive: crate::interactive::InteractiveOut,
 }
 
 #[derive(Debug, Serialize)]
@@ -251,16 +254,21 @@ pub async fn start(
         tx.commit().await?;
         let questions = rows
             .into_iter()
-            .map(|q| DailyQuestionOut {
-                id: q.id,
-                index: q.idx,
-                skill_id: q.skill_id,
-                kind: q.kind,
-                input: q.input,
-                prompt: q.prompt.0,
-                expression: q.expression,
-                choices: q.choices.map(|c| c.0),
-                figure: stored_figure(q.figure),
+            .map(|q| {
+                let (choices, interactive) =
+                    crate::interactive::payload(&q.kind, q.choices.map(|c| c.0));
+                DailyQuestionOut {
+                    id: q.id,
+                    index: q.idx,
+                    skill_id: q.skill_id,
+                    kind: q.kind,
+                    input: q.input,
+                    prompt: q.prompt.0,
+                    expression: q.expression,
+                    choices,
+                    figure: stored_figure(q.figure),
+                    interactive,
+                }
             })
             .collect();
         return Ok(Json(start_out(&c, true, questions)));
@@ -320,6 +328,7 @@ pub async fn start(
             .bind(q.tolerance.as_deref())
             .execute(&mut *tx)
             .await?;
+        let (choices, interactive) = crate::interactive::payload(q.kind.as_str(), q.choices);
         out.push(DailyQuestionOut {
             id: qid,
             index: i as i32,
@@ -328,8 +337,9 @@ pub async fn start(
             input: q.input.as_str().to_string(),
             prompt: q.prompt,
             expression: q.expression,
-            choices: q.choices,
+            choices,
             figure: q.figure,
+            interactive,
         });
     }
     tx.commit().await?;

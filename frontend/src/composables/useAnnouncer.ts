@@ -83,29 +83,29 @@ export function feedbackAnnouncement(
   t: T,
   locale: Locale,
   r: { correct: boolean; correct_answer?: string | null },
-  extra: { praise?: string; xp?: number } = {},
+  extra: { praise?: string; xp?: number; spokenAnswer?: string } = {},
 ): string {
   if (r.correct) return sentences([extra.praise || t('practice.correct'), extra.xp ? t('results.xpGained', { xp: extra.xp }) : null])
-  return sentences([
-    t('practice.incorrect'),
-    r.correct_answer ? t('practice.correctAnswer', { answer: speakAnswer(r.correct_answer, locale) }) : null,
-  ])
+  // interactive questions (cycle 21) pass their arrangement already in words
+  const answer = extra.spokenAnswer || (r.correct_answer ? speakAnswer(r.correct_answer, locale) : '')
+  return sentences([t('practice.incorrect'), answer ? t('practice.correctAnswer', { answer }) : null])
 }
 
 /**
  * "Question 3 of 10." — and for a typed question (focus lands in the answer box, so nothing
  * reads the question otherwise) its prompt and spoken expression: "… Work it out: 3 plus 4 equals ?"
+ * Interactive questions (cycle 21) add how to answer: "… Match each item with its partner."
  */
 export function questionAnnouncement(
   t: T,
   n: number,
   total: number,
-  question?: { prompt?: string; expression?: string; locale: Locale } | null,
+  question?: { prompt?: string; expression?: string; locale: Locale; instruction?: string } | null,
 ): string {
   const expr = question?.expression ? speakMath(question.expression, question.locale) : ''
   const prompt = question?.prompt?.trim() ?? ''
   const body = prompt && expr ? `${prompt.replace(/[.:]$/, '')}: ${expr}` : prompt || expr
-  return sentences([t('practice.progress', { n, total }), body || null])
+  return sentences([t('practice.progress', { n, total }), body || null, question?.instruction || null])
 }
 
 /** Results: title, score, stars and XP — whichever the screen has. */

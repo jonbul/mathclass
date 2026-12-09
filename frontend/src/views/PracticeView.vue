@@ -39,6 +39,10 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import MathText from '@/components/MathText.vue'
 import FigureView from '@/components/FigureView.vue'
+import InteractiveInput from '@/components/InteractiveInput.vue'
+import AnswerView from '@/components/AnswerView.vue'
+import WorldCelebration from '@/components/WorldCelebration.vue'
+import { enrichReview, instructionKey, interactiveKind, speakInteractiveAnswer } from '@/utils/interactive'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import { useBadgesStore } from '@/stores/badges'
@@ -100,6 +104,10 @@ const newBadges = computed(() => result.value?.new_badges ?? [])
 const starsBefore = ref(0)
 /** Best time on this skill when the session started (ms; null = none yet). */
 const bestBefore = ref<number | null>(null)
+/** The skill's world key, kept from the start (the curriculum is reloaded after finishing). */
+const worldAtStart = ref<string | null>(null)
+/** World of the reward icons and celebration on the results screen (cycle 21). */
+const rewardWorld = computed(() => skillInfo.value?.world.key ?? worldAtStart.value)
 /** The skill after this one, as known when the session started (for the 2-star hint). */
 const nextAtStart = ref<Skill | null | undefined>(undefined)
 const resTitleEl = ref<HTMLElement | null>(null)
@@ -147,6 +155,8 @@ const answeredCount = computed(() => outcomes.value.length)
 const correctSoFar = computed(() => outcomes.value.filter(Boolean).length)
 const choices = computed(() => question.value?.choices ?? [])
 const isChoice = computed(() => question.value?.kind === 'choice' && choices.value.length > 0)
+/** match / order / number_line (cycle 21): answered with InteractiveInput instead of the box. */
+const iKind = computed(() => interactiveKind(question.value))
 const inputType = computed(() => question.value?.input ?? null)
 const negatives = computed(() =>
   negativesPossible(skillInfo.value?.world.key, question.value?.expression ?? '', skillInfo.value?.skill.key),
@@ -205,6 +215,7 @@ async function start() {
     }
     const s = await api.startSession(props.skillId)
     const found = curriculum.findSkill(props.skillId)?.skill
+    worldAtStart.value = curriculum.findSkill(props.skillId)?.world.key ?? null
     starsBefore.value = found?.stars ?? 0
     bestBefore.value = found?.best_time_ms ?? null
     nextAtStart.value = curriculum.data ? nextSkillAfter(curriculum.data.worlds, props.skillId) : undefined
@@ -229,7 +240,7 @@ function resetQuestion() {
 
 function focusQuestion() {
   nextTick(() => {
-    if (isChoice.value) questionEl.value?.focus()
+    if (isChoice.value || iKind.value) questionEl.value?.focus()
     else inputEl.value?.focus({ preventScroll: true })
   })
 }
@@ -238,7 +249,7 @@ async function submit(answer: string) {
   const q = question.value
   if (!q || !session.value || feedback.value || submitting.value) return
   const value = answer.trim()
-  if (!isChoice.value && !isSubmittable(value)) {
+  if (!isChoice.value && !iKind.value && !isSubmittable(value)) {
     inputHint.value = t('practice.empty')
     doShake()
     inputEl.value?.focus()
@@ -275,6 +286,10 @@ async function submit(answer: string) {
         prompt: q.prompt,
         expression: q.expression,
         figure: q.figure ?? null,
+        kind: q.kind,
+        match: q.match ?? null,
+        order: q.order ?? null,
+        number_line: q.number_line ?? null,
         your_answer: value,
         correct_answer: r.correct_answer,
         correct: r.correct,
@@ -285,7 +300,14 @@ async function submit(answer: string) {
     if (r.correct) praiseKey.value = `p${Math.floor(Math.random() * 5)}`
     else doShake()
     announce(
-      feedbackAnnouncement(tt, locale.value, r, r.correct ? { praise: t(`practice.praise.${praiseKey.value}`), xp: answerXp.value } : {}),
+      feedbackAnnouncement(
+        tt,
+        locale.value,
+        r,
+        r.correct
+          ? { praise: t(`practice.praise.${praiseKey.value}`), xp: answerXp.value }
+          : { spokenAnswer: interactiveKind(q) && r.correct_answer ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt) : undefined },
+      ),
     )
     await nextTick()
     nextBtn.value?.focus()
@@ -311,10 +333,13 @@ function next() {
       tt,
       idx.value + 1,
       total.value,
-      // typed questions put focus in the answer box: the announcement also reads the question
-      question.value && question.value.kind !== 'choice'
-        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
-        : null,
+      // typed questions put focus in the answer box: the announcement also reads the question;
+      // interactive ones (focus on the question) add how to answer
+      question.value && iKind.value
+        ? { locale: locale.value, instruction: t(instructionKey(question.value)!) }
+        : question.value && question.value.kind !== 'choice'
+          ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+          : null,
     ),
   )
 }
@@ -360,7 +385,7 @@ async function loadReview(sessionId: string) {
   try {
     const r = await api.review(sessionId)
     // Keep the local record when the server sends nothing usable.
-    if (r.questions.length) review.value = r.questions
+    if (r.questions.length) review.value = enrichReview(r.questions, session.value?.questions ?? [])
   } catch {
     /* the local record of this session is shown instead */
   } finally {
@@ -439,10 +464,10 @@ function onKey(e: KeyboardEvent) {
     if (interactive) return // native behaviour (form submit / button click)
     e.preventDefault()
     if (feedback.value) next()
-    else if (!isChoice.value) submit(input.value)
+    else if (!isChoice.value && !iKind.value) submit(input.value)
     return
   }
-  if (feedback.value || tag === 'INPUT') return
+  if (feedback.value || tag === 'INPUT' || iKind.value) return
   if (isChoice.value && /^[1-9]$/.test(e.key)) {
     const c = choices.value[Number(e.key) - 1]
     if (c !== undefined) {
@@ -631,7 +656,7 @@ onBeforeUnmount(() => {
       >
         <h1 id="answer-prompt" ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
         <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-        <p id="answer-expr" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
+        <p id="answer-expr" v-if="question.expression || !iKind" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
         <!-- Multiple choice -->
         <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
@@ -648,6 +673,16 @@ onBeforeUnmount(() => {
             <span class="choice-val"><MathText :text="c" :locale="locale" display /></span>
           </button>
         </div>
+
+        <!-- Match / order / number line (cycle 21) -->
+        <InteractiveInput
+          v-else-if="iKind"
+          :question="question"
+          :feedback="feedback"
+          :submitting="submitting"
+          id-base="answer"
+          @submit="submit"
+        />
 
         <!-- Numeric -->
         <form v-else class="answer-form" novalidate @submit.prevent="submit(input)">
@@ -730,7 +765,11 @@ onBeforeUnmount(() => {
               >
                 {{ t('mistakes.oneMore') }}
               </p>
-              <p v-if="!feedback.correct" class="fb-detail">
+              <div v-if="!feedback.correct && iKind" class="fb-detail" data-testid="fb-arrangement">
+                <p class="fb-arr-title">{{ t('interactive.correctArrangement') }}</p>
+                <AnswerView :answer="feedback.correct_answer" :question="question" :locale="locale" tone="right" />
+              </div>
+              <p v-else-if="!feedback.correct" class="fb-detail">
                 <i18n-t keypath="practice.correctAnswer" tag="span" scope="global">
                   <template #answer><MathText :text="feedback.correct_answer" :locale="locale" /></template>
                 </i18n-t>
@@ -761,7 +800,7 @@ onBeforeUnmount(() => {
         </Transition>
       </div>
 
-      <p v-if="!coarse" class="kbd-hint">
+      <p v-if="!coarse && !iKind" class="kbd-hint">
         {{ isChoice ? t('practice.keyboardHintChoice', { n: choices.length }) : t('practice.keyboardHint') }}
       </p>
 
@@ -843,18 +882,18 @@ onBeforeUnmount(() => {
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
             <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>
+            <template v-if="m.expression"><p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p></template>
             <dl class="ri-answers">
               <div class="ri-yours">
                 <dt>{{ t('review.yourAnswer') }}</dt>
                 <dd :class="{ struck: !!m.your_answer }">
-                  <MathText v-if="m.your_answer" :text="m.your_answer" :locale="locale" />
+                  <AnswerView v-if="m.your_answer" :answer="m.your_answer" :question="m" :locale="locale" tone="wrong" />
                   <span v-else class="muted">{{ t('review.noAnswer') }}</span>
                 </dd>
               </div>
               <div class="ri-correct">
                 <dt>{{ t('review.correctAnswer') }}</dt>
-                <dd><MathText :text="m.correct_answer ?? '—'" :locale="locale" /></dd>
+                <dd><AnswerView :answer="m.correct_answer ?? '—'" :question="m" :locale="locale" tone="right" /></dd>
               </div>
             </dl>
             <div v-if="m.diagnosis && l(m.diagnosis.message)" class="why-box">
@@ -875,9 +914,10 @@ onBeforeUnmount(() => {
     <!-- Results -->
     <section v-else-if="phase === 'results' && result" class="results card" aria-labelledby="res-title">
       <ConfettiBurst v-if="result.level_up || result.stars >= 3 || newRecord" />
+      <WorldCelebration v-if="result.stars >= 1" :world="rewardWorld" />
       <p class="res-kicker">{{ t('results.title') }}</p>
       <h1 id="res-title" ref="resTitleEl" class="res-title" tabindex="-1">{{ resultTitle }}</h1>
-      <StarRow :stars="result.stars" :size="64" animate :delay="380" class="res-stars" />
+      <StarRow :stars="result.stars" :size="64" animate :delay="380" class="res-stars" :world="rewardWorld" />
       <p v-if="result.stars === 0" class="muted">{{ t('results.needOneStar') }}</p>
       <p v-if="unlockHint" class="unlock-hint">🔒 {{ t('results.needTwoStars') }}</p>
       <p class="res-score">{{ t('results.score', { correct: result.correct_count, total: result.total }) }}</p>
@@ -944,18 +984,18 @@ onBeforeUnmount(() => {
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
             <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>
+            <template v-if="m.expression"><p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p></template>
             <dl class="ri-answers">
               <div class="ri-yours">
                 <dt>{{ t('review.yourAnswer') }}</dt>
                 <dd :class="{ struck: !!m.your_answer }">
-                  <MathText v-if="m.your_answer" :text="m.your_answer" :locale="locale" />
+                  <AnswerView v-if="m.your_answer" :answer="m.your_answer" :question="m" :locale="locale" tone="wrong" />
                   <span v-else class="muted">{{ t('review.noAnswer') }}</span>
                 </dd>
               </div>
               <div class="ri-correct">
                 <dt>{{ t('review.correctAnswer') }}</dt>
-                <dd><MathText :text="m.correct_answer ?? '—'" :locale="locale" /></dd>
+                <dd><AnswerView :answer="m.correct_answer ?? '—'" :question="m" :locale="locale" tone="right" /></dd>
               </div>
             </dl>
             <div v-if="m.diagnosis && l(m.diagnosis.message)" class="why-box">
@@ -1510,6 +1550,8 @@ onBeforeUnmount(() => {
   font-size: 0.9rem;
 }
 .results {
+  position: relative;
+  isolation: isolate;
   text-align: center;
   padding: 2rem 1.25rem;
   animation: bounce-in 0.35s ease both;
@@ -1744,5 +1786,8 @@ onBeforeUnmount(() => {
   text-decoration: none;
   color: var(--c-ink);
   font-weight: 800;
+}
+.fb-arr-title {
+  margin: 0;
 }
 </style>

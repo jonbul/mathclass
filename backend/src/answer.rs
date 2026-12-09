@@ -127,6 +127,10 @@ pub enum Input {
     Fraction,
     Ratio,
     Choice,
+    /// Interactive kinds (cycle 21): `input` = `kind`, see `crate::interactive`.
+    Match,
+    Order,
+    NumberLine,
 }
 
 impl Input {
@@ -137,7 +141,15 @@ impl Input {
             Input::Fraction => "fraction",
             Input::Ratio => "ratio",
             Input::Choice => "choice",
+            Input::Match => "match",
+            Input::Order => "order",
+            Input::NumberLine => "number_line",
         }
+    }
+
+    /// One of the interactive kinds (cycle 21).
+    pub fn is_interactive(self) -> bool {
+        matches!(self, Input::Match | Input::Order | Input::NumberLine)
     }
 
     pub fn parse(s: &str) -> Option<Self> {
@@ -147,6 +159,9 @@ impl Input {
             "fraction" => Input::Fraction,
             "ratio" => Input::Ratio,
             "choice" => Input::Choice,
+            "match" => Input::Match,
+            "order" => Input::Order,
+            "number_line" => Input::NumberLine,
             _ => return None,
         })
     }
@@ -236,6 +251,10 @@ pub fn check_answer_tol(
     tolerance: Option<&str>,
 ) -> Result<bool, &'static str> {
     match input {
+        // Dispatched before any numeric parsing: index lists such as "1,0" are not numbers.
+        Input::Match | Input::Order | Input::NumberLine => {
+            crate::interactive::check(input.as_str(), choices, expected, given)
+        }
         Input::Choice => {
             let valid = choices.is_some_and(|c| c.iter().any(|c| answers_match(c, given)));
             if !valid {
@@ -490,5 +509,41 @@ mod tests {
             ),
             Ok(true)
         );
+    }
+
+    /// Cycle 21: interactive inputs are dispatched before any numeric parsing.
+    #[test]
+    fn interactive_inputs_dispatch_first() {
+        let m: Vec<String> = ["a", "b", "x", "y"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            check_answer(Input::Match, false, "1,0", "1,0", Some(&m)),
+            Ok(true)
+        );
+        // As a number "1,0" would equal "1.0" and "1"; as a match answer it does not.
+        assert!(check_answer(Input::Match, false, "1,0", "1", Some(&m)).is_err());
+        assert!(check_answer(Input::Match, false, "1,0", "1.0", Some(&m)).is_err());
+        let o: Vec<String> = ["asc", "5", "2"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            check_answer(Input::Order, false, "1,0", "1,0", Some(&o)),
+            Ok(true)
+        );
+        assert_eq!(
+            check_answer(Input::Order, false, "1,0", "0,1", Some(&o)),
+            Ok(false)
+        );
+        let n: Vec<String> = ["0", "1", "1/4", "0", "1"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(
+            check_answer(Input::NumberLine, false, "3/4", "0.75", Some(&n)),
+            Ok(true)
+        );
+        assert!(check_answer(Input::NumberLine, false, "3/4", "0.7", Some(&n)).is_err());
+        for i in [Input::Match, Input::Order, Input::NumberLine] {
+            assert_eq!(Input::parse(i.as_str()), Some(i));
+            assert!(i.is_interactive());
+        }
+        assert!(!Input::Choice.is_interactive());
     }
 }

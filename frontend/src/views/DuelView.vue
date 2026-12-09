@@ -30,6 +30,8 @@ import MathText from '@/components/MathText.vue'
 import FigureView from '@/components/FigureView.vue'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
+import AnswerView from '@/components/AnswerView.vue'
+import { enrichReview, instructionKey, interactiveKind, speakInteractiveAnswer } from '@/utils/interactive'
 
 /**
  * One friend duel (cycle 12, docs/API.md "Duels"): the challenge to answer, "your turn" with the
@@ -76,6 +78,8 @@ const total = computed(() => play.value?.total ?? play.value?.questions.length ?
 const answeredCount = computed(() => outcomes.value.filter((o) => o !== null).length)
 const isLast = computed(() => outcomes.value.every((o, i) => o !== null || i === idx.value))
 const isChoice = computed(() => question.value?.kind === 'choice' && (question.value?.choices?.length ?? 0) > 0)
+/** match / order / number_line (cycle 21). */
+const iKind = computed(() => interactiveKind(question.value))
 const negatives = computed(() => negativesPossible(duel.value?.skill.world_key, question.value?.expression ?? '', duel.value?.skill.key))
 const timeLeft = computed(() => msUntil(play.value?.deadline, now.value))
 // Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
@@ -141,7 +145,7 @@ async function load() {
 async function loadReview() {
   try {
     const r = await api.duelReview(props.id)
-    review.value = r.questions
+    review.value = enrichReview(r.questions, play.value?.questions ?? [])
   } catch {
     /* the summary is enough */
   }
@@ -253,7 +257,11 @@ async function submit(value: string) {
     const r = await api.duelAnswer(props.id, { question_id: q.id, answer: value })
     feedback.value = r
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
-    announce(feedbackAnnouncement(tt, locale.value, r))
+    announce(
+      feedbackAnnouncement(tt, locale.value, r, {
+        spokenAnswer: interactiveKind(q) && r.correct_answer ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt) : undefined,
+      }),
+    )
     await nextTick()
     nextBtn.value?.focus({ preventScroll: true })
   } catch (e) {
@@ -281,10 +289,13 @@ function next() {
       tt,
       idx.value + 1,
       total.value,
-      // typed questions put focus in the answer box: the announcement also reads the question
-      question.value && question.value.kind !== 'choice'
-        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
-        : null,
+      // typed questions put focus in the answer box: the announcement also reads the question;
+      // interactive ones (focus on the question) add how to answer
+      question.value && iKind.value
+        ? { locale: locale.value, instruction: t(instructionKey(question.value)!) }
+        : question.value && question.value.kind !== 'choice'
+          ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+          : null,
     ),
   )
 }
@@ -488,7 +499,7 @@ onBeforeUnmount(() => clearInterval(clock))
         </div>
       </div>
 
-      <p v-if="!coarse" class="kbd-hint">
+      <p v-if="!coarse && !iKind" class="kbd-hint">
         {{ isChoice ? t('practice.keyboardHintChoice', { n: question.choices?.length ?? 0 }) : t('practice.keyboardHint') }}
       </p>
 
@@ -712,18 +723,18 @@ onBeforeUnmount(() => clearInterval(clock))
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
             <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>
+            <template v-if="m.expression"><p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p></template>
             <dl class="ri-answers">
               <div class="ri-yours">
                 <dt>{{ t('review.yourAnswer') }}</dt>
                 <dd :class="{ struck: !!m.your_answer }">
-                  <MathText v-if="m.your_answer" :text="m.your_answer" :locale="locale" />
+                  <AnswerView v-if="m.your_answer" :answer="m.your_answer" :question="m" :locale="locale" tone="wrong" />
                   <span v-else class="no-answer">{{ t('review.noAnswer') }}</span>
                 </dd>
               </div>
               <div class="ri-correct">
                 <dt>{{ t('review.correctAnswer') }}</dt>
-                <dd><MathText :text="m.correct_answer ?? '—'" :locale="locale" /></dd>
+                <dd><AnswerView :answer="m.correct_answer ?? '—'" :question="m" :locale="locale" tone="right" /></dd>
               </div>
             </dl>
             <div v-if="m.diagnosis && l(m.diagnosis.message)" class="why-box">

@@ -7,6 +7,7 @@ use crate::{
     figure::Figure,
     game,
     generators::{self, Kind, QUESTIONS_PER_SESSION},
+    interactive::{self, InteractiveOut},
     l10n::L10n,
     mistakes::{self as mk, TopicKey},
     progress::{load_curriculum, load_progress},
@@ -40,10 +41,14 @@ pub struct QuestionOut {
     expression: String,
     choices: Option<Vec<String>>,
     figure: Option<Figure>,
+    /// `match` / `order` / `number_line` (cycle 21), only for that kind.
+    #[serde(flatten)]
+    interactive: InteractiveOut,
 }
 
 impl QuestionOut {
     pub(crate) fn new(id: Uuid, index: i32, q: generators::Question) -> Self {
+        let (choices, interactive) = interactive::payload(q.kind.as_str(), q.choices);
         Self {
             id,
             index,
@@ -51,8 +56,9 @@ impl QuestionOut {
             input: q.input.as_str(),
             prompt: q.prompt,
             expression: q.expression,
-            choices: q.choices,
+            choices,
             figure: q.figure,
+            interactive,
         }
     }
 }
@@ -223,6 +229,18 @@ pub(crate) fn given_answer(v: &Value) -> AppResult<String> {
 /// Checks an answer against a stored question: `(correct, diagnosis)`. Malformed answers →
 /// `validation_error` (the question is not consumed).
 pub(crate) fn check_stored(q: &QuestionRow, given: &str) -> AppResult<(bool, Option<Diagnosis>)> {
+    // Interactive questions (cycle 21) first, before any numeric parsing: malformed →
+    // 400 `invalid_answer`, no diagnosis.
+    if interactive::is_interactive(&q.kind) {
+        let correct = interactive::check(
+            &q.kind,
+            q.choices.as_ref().map(|c| c.0.as_slice()),
+            &q.answer,
+            given,
+        )
+        .map_err(|m| AppError::InvalidAnswer(m.to_string()))?;
+        return Ok((correct, None));
+    }
     let figure = stored_figure(q.figure.clone());
     let correct = check_answer_tol(
         question_input(&q.kind, q.input.as_deref()),
@@ -535,6 +553,9 @@ pub struct ReviewQuestionOut {
     pub(crate) expression: String,
     pub(crate) choices: Option<Vec<String>>,
     pub(crate) figure: Option<Figure>,
+    /// `match` / `order` / `number_line` (cycle 21), only for that kind.
+    #[serde(flatten)]
+    pub(crate) interactive: InteractiveOut,
     pub(crate) your_answer: Option<String>,
     pub(crate) correct_answer: Option<String>,
     pub(crate) correct: Option<bool>,
@@ -587,6 +608,7 @@ pub(crate) fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> 
         _ => None,
     };
     let show = finished || answered;
+    let (choices, interactive) = interactive::payload(&r.kind, r.choices.map(|c| c.0));
     ReviewQuestionOut {
         id: r.id,
         index: r.idx,
@@ -594,8 +616,9 @@ pub(crate) fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> 
         input: input.as_str(),
         prompt: r.prompt.0,
         expression: r.expression,
-        choices: r.choices.map(|c| c.0),
+        choices,
         figure,
+        interactive,
         your_answer: r.user_answer,
         correct_answer: show.then_some(r.answer),
         correct,
