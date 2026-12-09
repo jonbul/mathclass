@@ -234,6 +234,8 @@ pub enum Problem {
     },
     /// Worlds 9–11 (cycle 13).
     Adv(super::adv::Adv),
+    /// World 12 (cycle 24).
+    Stats(super::stats::Stats),
 }
 
 /// A correct answer.
@@ -612,6 +614,9 @@ pub fn parse_full(
 ) -> Option<Problem> {
     if super::adv::KEYS.contains(&key) {
         return super::adv::parse(key, expression, prompt_en, figure).map(Problem::Adv);
+    }
+    if super::stats::KEYS.contains(&key) {
+        return super::stats::parse(key, expression, prompt_en, figure).map(Problem::Stats);
     }
     match figure {
         Some(f) => parse_geometry(key, expression.trim(), prompt_en, f),
@@ -1193,6 +1198,7 @@ impl Problem {
             P::Volume { l, w, h } => n(l * w * h),
             P::VolumeMissing { v, p, q: k } => Some(Ans::Num(q(*v, p * k))),
             P::Adv(a) => a.answer(),
+            P::Stats(st) => st.answer(),
         }
     }
 

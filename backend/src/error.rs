@@ -204,6 +204,8 @@ impl AppError {
 /// a test parses the migrations and fails if one is missing or extra).
 pub const USER_FK_CONSTRAINTS: &[&str] = &[
     "auth_sessions_user_id_fkey",
+    "content_opened_user_id_fkey",
+    "content_update_seen_user_id_fkey",
     "daily_challenges_user_id_fkey",
     "duel_answers_user_id_fkey",
     "duel_plays_user_id_fkey",

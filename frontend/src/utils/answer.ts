@@ -82,11 +82,13 @@ export const UNSIGNED_SKILLS: readonly string[] = ['find_side', 'find_angle', 's
 /**
  * Could the answer be negative? World 6 (integers), the signed world-7 skills (an unknown skill of
  * world 7 too, to be safe), worlds 9–11 (but not world 10's rounded lengths and angles), or a
- * signed number in the question. Geometry (world 8) answers are lengths, areas and angles: never
+ * signed number in the question, or world 12's `range_spread` (cycle 24). Geometry (world 8) answers are lengths, areas and angles: never
  * negative, so no minus key unless the question shows one.
  */
 export function negativesPossible(worldKey: string | undefined, expression: string, skillKey?: string): boolean {
   if (worldKey === 'integers_powers') return true
+  // world 12 (cycle 24): a missing smallest value of a range question may be negative
+  if (skillKey === 'range_spread') return true
   if (worldKey && SIGNED_WORLDS.includes(worldKey) && !(skillKey && UNSIGNED_SKILLS.includes(skillKey))) return true
   if (worldKey === 'algebra_1' && (skillKey == null || SIGNED_ALGEBRA_SKILLS.includes(skillKey) || !KNOWN_ALGEBRA_SKILLS.includes(skillKey))) return true
   return /(^|[^\d\s)])\s*[−-]\d|\([−-]\d/.test(expression)

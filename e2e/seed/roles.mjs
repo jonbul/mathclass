@@ -18,6 +18,8 @@
 //   admin:        true                      is_admin (ONLY created when E2E_ADMIN=1, i.e. in CI)
 //   onlyWithAdmin: true                     role only exists with E2E_ADMIN=1
 //   noSession:    true                      no pre-made login session (UI login tests)
+//   registeredAt: 'YYYY-MM-DD'              backdated users.created_at (cycle 24: an account older
+//                                           than a content update gets its notice and New badges)
 
 /** Browser projects that run the @smoke suite; each gets its own users (suffix = code). */
 export const SMOKE_PROJECTS = { chromium: 'c', firefox: 'f', webkit: 'w', mobile: 'm' }
@@ -28,6 +30,8 @@ export const LOCALES = ['en', 'es', 'eu', 'ca', 'gl']
 export const A11Y_COMBOS = ['390l', '390d', '1280l', '1280d']
 
 const KIND_SKILLS = { count_to_20: 0, compare_numbers: 0, times_tables_2_5_10: 0 }
+/** World 12 skills with figures (cycle 24): bar charts / pictograms / tables and pie charts. */
+const CHART_SKILLS = { read_charts: 0, pie_charts: 0 }
 
 /** @param {{ loadUsers?: number }} [opts] */
 export function buildRoles({ loadUsers = 0 } = {}) {
@@ -68,15 +72,18 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     deleteme: { skills: { count_to_20: 1 }, lessonsSeen: true },
     pwa: {},
     worlds: { worldsDone: 3, lessonsSeen: true },
+    // cycle 24: an old account (before the world 12 release) that has world 12 unlocked
+    newcontent: { registeredAt: '2026-01-01', worldsDone: 11, lessonsSeen: true },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
-    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0 }, lessonsSeen: true }
+    // world 12 chart skills unlocked (cycle 24): the map and a chart question are checked too
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS }, lessonsSeen: true }
   }
   // @a11y
   for (const c of A11Y_COMBOS) {
     roles[`a11y_${c}`] = {
-      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2 },
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS },
       lessonsSeen: true,
       theme: c.endsWith('d') ? 'dark' : 'light',
       friendsWith: [],
@@ -87,14 +94,16 @@ export function buildRoles({ loadUsers = 0 } = {}) {
   roles.a11y_friend = { friendsWith: A11Y_COMBOS.map((c) => `a11y_${c}`) }
   // @deep (Backend agent's API suite): plain users, add more or richer roles as needed
   for (let i = 1; i <= 8; i++) roles[`deep_${i}`] = {}
-  roles.deep_all = { worldsDone: 11, lessonsSeen: true }
+  roles.deep_all = { worldsDone: 12, lessonsSeen: true }
   // @deep: daily challenge mixing every world; two friends (every skill unlocked) for duels
-  roles.deep_daily = { worldsDone: 11, lessonsSeen: true }
-  roles.deep_duel_a = { worldsDone: 11, lessonsSeen: true, friendsWith: ['deep_duel_b'] }
-  roles.deep_duel_b = { worldsDone: 11, lessonsSeen: true }
+  roles.deep_daily = { worldsDone: 12, lessonsSeen: true }
+  roles.deep_duel_a = { worldsDone: 12, lessonsSeen: true, friendsWith: ['deep_duel_b'] }
+  roles.deep_duel_b = { worldsDone: 12, lessonsSeen: true }
   // @deep: malformed answers and concurrency on every kind (isolated XP per user)
-  roles.deep_bad = { worldsDone: 11, lessonsSeen: true }
-  roles.deep_conc = { worldsDone: 11, lessonsSeen: true }
+  roles.deep_bad = { worldsDone: 12, lessonsSeen: true }
+  roles.deep_conc = { worldsDone: 12, lessonsSeen: true }
+  // @deep: content updates (cycle 24): an account older than the world 12 release
+  roles.deep_news = { registeredAt: '2026-01-01', worldsDone: 12, lessonsSeen: true }
   // @load (k6): load_1..load_N with count_to_20 unlocked, only when E2E_LOAD_USERS=N
   for (let i = 1; i <= loadUsers; i++) roles[`load_${i}`] = { skills: { count_to_20: 0 }, lessonsSeen: true }
   return roles

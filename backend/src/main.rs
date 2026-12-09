@@ -6,6 +6,7 @@ mod auth;
 mod badges;
 mod claude_state;
 mod config;
+mod content_updates;
 mod curriculum;
 mod daily;
 mod db;
@@ -50,6 +51,7 @@ async fn main() -> anyhow::Result<()> {
     let pool = db::connect(&config.database_url).await?;
     db::migrate(&pool).await?;
     curriculum::seed(&pool).await?;
+    content_updates::seed(&pool).await?;
     if let Some(admin) = &config.admin {
         db::seed_admin(&pool, admin).await?;
     }

@@ -22,6 +22,8 @@ pub struct SkillOut {
     best_score: i32,
     best_time_ms: Option<i64>,
     lesson_seen: bool,
+    /// Cycle 24: part of a content update still new for the caller.
+    is_new: bool,
 }
 
 #[derive(Serialize)]
@@ -35,6 +37,7 @@ pub struct WorldOut {
     unlocked_by_exam: bool,
     exam: ExamStatus,
     skills: Vec<SkillOut>,
+    is_new: bool,
 }
 
 #[derive(Serialize)]
@@ -56,6 +59,7 @@ pub async fn get_curriculum(
         .await?
         .into_iter()
         .collect();
+    let (new_worlds, new_skills) = crate::content_updates::load_new(&st.pool, user.id).await?;
 
     let worlds = cur
         .worlds
@@ -79,6 +83,7 @@ pub async fn get_curriculum(
                         best_score: p.best_score,
                         best_time_ms: p.best_time_ms,
                         lesson_seen: seen.contains(&s.id),
+                        is_new: new_skills.contains(s.key.as_str()),
                     }
                 })
                 .collect();
@@ -92,6 +97,7 @@ pub async fn get_curriculum(
                 unlocked_by_exam: progress.exam_worlds.contains(&w.id),
                 exam,
                 skills,
+                is_new: new_worlds.contains(w.key.as_str()),
             }
         })
         .collect();

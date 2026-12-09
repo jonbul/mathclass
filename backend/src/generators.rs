@@ -9,8 +9,11 @@ use rand::seq::SliceRandom;
 use rand::Rng;
 
 mod interactive;
+#[cfg(test)]
+mod tests_w12;
 mod world10;
 mod world11;
+pub(crate) mod world12;
 mod world4;
 mod world5;
 mod world6;
@@ -1264,6 +1267,12 @@ gen_table! {
     "tangent_slope" => world11::tangent_slope,
     "stationary_points" => world11::stationary_points,
     "integral_basic" => world11::integral_basic,
+    "mean_median_mode" => world12::mean_median_mode | interactive::stats_mean_median_mode,
+    "range_spread" => world12::range_spread,
+    "read_charts" => world12::read_charts,
+    "pie_charts" => world12::pie_charts,
+    "probability_basic" => world12::probability_basic | interactive::stats_probability_basic,
+    "combined_events" => world12::combined_events | interactive::stats_combined_events,
 }
 
 /// One question at position `i` of an `n`-question session (difficulty rises with `i`).
@@ -1373,7 +1382,8 @@ mod tests {
                                     "equations_negatives_fractions",
                                 ]
                                 .contains(key)
-                                    || crate::diagnosis::adv::KEYS.contains(key);
+                                    || crate::diagnosis::adv::KEYS.contains(key)
+                                    || *key == "range_spread";
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -2967,7 +2977,10 @@ mod tests {
                         *seen.entry(format!("{kind:?}").leak() as &str).or_insert(0) += 1;
                         v as f64
                     }
-                    Figure::Graph { .. } => unreachable!("{key}: graph"),
+                    Figure::Graph { .. }
+                    | Figure::BarChart { .. }
+                    | Figure::Table { .. }
+                    | Figure::PieChart { .. } => unreachable!("{key}: {fig:?}"),
                     Figure::Cuboid { l, w, h, .. } => {
                         let ks = ["l", "w", "h"];
                         for (k, v) in ks.iter().zip([l, w, h]) {

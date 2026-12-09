@@ -112,11 +112,15 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `0012` adds `practice_sessions.kind` (`practice` default | `mistakes`),
   `session_questions.skill_id` / `topic_code` / `difficulty` (mistakes questions) and
   `mistake_fixes` (unique per user, skill, code, last occurrence).
+  `0014` adds `content_update_releases` (update id → first server run with it),
+  `content_update_seen` and `content_opened` (per user, cascade on user delete; cycle 24).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`
 (tests fail until every skill has one) and add a generator to the
 `gen_table!` in `generators.rs`. A unit test fails if a skill has no generator. Never rename keys.
+Then append an entry to `UPDATES` in `src/content_updates.rs` (cycle 24: the "New in MathClass"
+notice and the `is_new` marks; its release time is recorded at the first startup with it).
 
 ## Tests (no local Rust needed)
 ```sh

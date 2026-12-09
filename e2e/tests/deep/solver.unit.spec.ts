@@ -15,7 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 58 skill keys of the curriculum (cycle 21). */
+/** All 64 skill keys of the curriculum (world 12 since cycle 24). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -29,6 +29,7 @@ const ALL_SKILLS = [
   'function_values', 'simultaneous_equations', 'trig_ratios_right_triangle', 'find_side', 'find_angle',
   'special_angles', 'sine_cosine_rule', 'limits_basic', 'derivative_power_rule', 'tangent_slope',
   'stationary_points', 'integral_basic',
+  'mean_median_mode', 'range_spread', 'read_charts', 'pie_charts', 'probability_basic', 'combined_events',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()

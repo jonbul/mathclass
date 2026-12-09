@@ -39,6 +39,9 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("function_values", &["match"]),
     ("special_angles", &["match"]),
     ("derivative_power_rule", &["match"]),
+    ("mean_median_mode", &["order"]),
+    ("probability_basic", &["match", "order", "number_line"]),
+    ("combined_events", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -64,6 +67,9 @@ fn variant(key: &str) -> Variant {
         "function_values" => function_values,
         "special_angles" => special_angles,
         "derivative_power_rule" => derivative_power_rule,
+        "mean_median_mode" => stats_mean_median_mode,
+        "probability_basic" => stats_probability_basic,
+        "combined_events" => stats_combined_events,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -118,6 +124,34 @@ fn every_variant_makes_its_kinds() {
     }
 }
 
+/// World 12: the counts of a bag `3 🔴, 5 🟦` (independent reading of the expression).
+fn bag_counts(e: &str) -> Vec<(String, f64)> {
+    e.split(", ")
+        .map(|p| {
+            let (k, c) = p.split_once(' ').unwrap();
+            (c.to_string(), k.parse().unwrap())
+        })
+        .collect()
+}
+
+/// World 12: the value of an emoji item (a counter of the bag in `expression`, or an
+/// experiment of coins and dice = its number of outcomes).
+fn stats_item(key: &str, q: &Question, item: &str) -> f64 {
+    if key == "combined_events" {
+        return item
+            .split(' ')
+            .map(|p| match p {
+                "🪙" => 2.0,
+                "🎲" => 6.0,
+                _ => panic!("{p:?}"),
+            })
+            .product();
+    }
+    let bag = bag_counts(q.expression.split(" → ").next().unwrap());
+    let total: f64 = bag.iter().map(|b| b.1).sum();
+    bag.iter().find(|b| b.0 == item).unwrap().1 / total
+}
+
 /// Independent value of each match item: (left values, right values, tolerance).
 fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>, f64) {
     let v = |s: &String| item_value(s).unwrap_or_else(|| panic!("{key}: cannot read {s:?}"));
@@ -135,6 +169,9 @@ fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>
             m.left.iter().map(|e| fval(e, Some(x)).unwrap()).collect()
         }
         "one_step_equations" => m.left.iter().map(|e| solve_linear(e).unwrap()).collect(),
+        "probability_basic" | "combined_events" => {
+            m.left.iter().map(|e| stats_item(key, q, e)).collect()
+        }
         "function_values" => {
             let body = q.expression.strip_prefix("f(x) = ").unwrap();
             m.left
@@ -179,6 +216,14 @@ fn line_target(key: &str, q: &Question) -> f64 {
         "fraction_of_shape" => {
             let k = e.chars().filter(|c| *c == '■').count() as f64;
             k / e.chars().count() as f64
+        }
+        "probability_basic" => {
+            let (bag, asked) = e.split_once(" → P(").unwrap();
+            let q2 = Question {
+                expression: bag.to_string(),
+                ..q.clone()
+            };
+            stats_item(key, &q2, asked.strip_suffix(')').unwrap())
         }
         _ => item_value(e).unwrap_or_else(|| panic!("{key}: cannot read {e:?}")),
     }
@@ -254,7 +299,13 @@ fn interactive_questions_are_valid_and_solved_independently() {
                 let vals: Vec<f64> = o
                     .items
                     .iter()
-                    .map(|s| item_value(s).unwrap_or_else(|| panic!("{s:?} {ctx}")))
+                    .map(|s| {
+                        if key == "probability_basic" {
+                            stats_item(key, &q, s)
+                        } else {
+                            item_value(s).unwrap_or_else(|| panic!("{s:?} {ctx}"))
+                        }
+                    })
                     .collect();
                 let desc = o.direction == "desc";
                 assert!(desc || o.direction == "asc");
@@ -263,7 +314,12 @@ fn interactive_questions_are_valid_and_solved_independently() {
                 // Not already sorted (either way).
                 assert_ne!(sol, (0..n).collect::<Vec<_>>(), "sorted {ctx}");
                 assert_ne!(sol, (0..n).rev().collect::<Vec<_>>(), "sorted {ctx}");
-                assert_eq!(q.prompt, order_prompt(desc));
+                if key == "probability_basic" {
+                    assert!(!desc);
+                    assert_eq!(q.prompt, super::world12::likely_order_prompt());
+                } else {
+                    assert_eq!(q.prompt, order_prompt(desc));
+                }
                 let mut rev = sol.clone();
                 rev.reverse();
                 let rev: Vec<String> = rev.iter().map(usize::to_string).collect();

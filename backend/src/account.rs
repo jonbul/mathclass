@@ -67,6 +67,8 @@ pub const DELETE_ACCOUNT_SQL: &[&str] = &[
     "DELETE FROM practice_sessions WHERE user_id = $1",
     "DELETE FROM skill_progress WHERE user_id = $1",
     "DELETE FROM lesson_views WHERE user_id = $1",
+    "DELETE FROM content_update_seen WHERE user_id = $1",
+    "DELETE FROM content_opened WHERE user_id = $1",
     "DELETE FROM user_badges WHERE user_id = $1",
     "UPDATE suggestions SET reviewed_by = NULL WHERE reviewed_by = $1",
     "DELETE FROM suggestions WHERE user_id = $1",
@@ -147,6 +149,27 @@ pub struct Export {
     suggestions: Vec<Suggestion>,
     /// Since cycle 16: every topic fix ("Fix my mistakes"), oldest first.
     mistakes_fixed: Vec<MistakeFix>,
+    /// Since cycle 24: notices seen and new worlds/skills opened, oldest first.
+    content_updates: ContentUpdates,
+}
+
+#[derive(Serialize)]
+struct ContentUpdates {
+    seen: Vec<UpdateSeen>,
+    opened: Vec<ContentOpened>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct UpdateSeen {
+    id: String,
+    seen_at: DateTime<Utc>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ContentOpened {
+    kind: String,
+    key: String,
+    opened_at: DateTime<Utc>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -475,6 +498,10 @@ const EXPORT_MISTAKE_FIXES_SQL: &str = "SELECT s.key AS skill_key, NULLIF(f.code
             f.fixed_at
      FROM mistake_fixes f JOIN skills s ON s.id = f.skill_id
      WHERE f.user_id = $1 ORDER BY f.fixed_at, f.id";
+const EXPORT_UPDATES_SEEN_SQL: &str = "SELECT update_id AS id, seen_at
+     FROM content_update_seen WHERE user_id = $1 ORDER BY seen_at, update_id";
+const EXPORT_OPENED_SQL: &str = "SELECT kind, key, opened_at
+     FROM content_opened WHERE user_id = $1 ORDER BY opened_at, kind, key";
 
 #[cfg(test)]
 const EXPORT_SQL: &[&str] = &[
@@ -495,6 +522,8 @@ const EXPORT_SQL: &[&str] = &[
     EXPORT_DAILY_SQL,
     EXPORT_SUGGESTIONS_SQL,
     EXPORT_MISTAKE_FIXES_SQL,
+    EXPORT_UPDATES_SEEN_SQL,
+    EXPORT_OPENED_SQL,
 ];
 
 async fn rows<T>(tx: &mut Transaction<'_, Postgres>, sql: &str, id: i64) -> AppResult<Vec<T>>
@@ -548,6 +577,10 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
         daily_challenges: rows(&mut tx, EXPORT_DAILY_SQL, id).await?,
         suggestions: rows(&mut tx, EXPORT_SUGGESTIONS_SQL, id).await?,
         mistakes_fixed: rows(&mut tx, EXPORT_MISTAKE_FIXES_SQL, id).await?,
+        content_updates: ContentUpdates {
+            seen: rows(&mut tx, EXPORT_UPDATES_SEEN_SQL, id).await?,
+            opened: rows(&mut tx, EXPORT_OPENED_SQL, id).await?,
+        },
     };
     tx.commit().await?;
     Ok(out)

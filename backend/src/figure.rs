@@ -97,6 +97,38 @@ pub enum Figure {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tangent_at: Option<f64>,
     },
+    /// A bar chart, or a pictogram when `glyph` is set (cycle 24). Values are never printed.
+    BarChart {
+        categories: Vec<String>,
+        values: Vec<i64>,
+        axis_max: i64,
+        axis_step: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        glyph: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        glyph_value: Option<i64>,
+    },
+    /// A two-column frequency table (cycle 24).
+    Table {
+        categories: Vec<String>,
+        values: Vec<i64>,
+    },
+    /// A pie chart or a spinner (cycle 24): sectors clockwise from 12 o'clock.
+    PieChart {
+        sectors: Vec<Sector>,
+        #[serde(default)]
+        spinner: bool,
+    },
+}
+
+/// One pie-chart sector: its label, its angle in whole degrees and an optional printed text
+/// (never on the asked sector).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sector {
+    pub label: String,
+    pub angle: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -120,7 +152,11 @@ impl Figure {
             | Figure::Circle { labels, .. }
             | Figure::Cuboid { labels, .. }
             | Figure::Lshape { labels, .. } => labels,
-            Figure::Angles { .. } | Figure::Graph { .. } => return None,
+            Figure::Angles { .. }
+            | Figure::Graph { .. }
+            | Figure::BarChart { .. }
+            | Figure::Table { .. }
+            | Figure::PieChart { .. } => return None,
         };
         l.get(key).map(String::as_str)
     }
@@ -253,5 +289,66 @@ mod tests {
         .unwrap();
         assert_eq!(c.label("l"), Some("6 cm"));
         assert_eq!(c.label("w"), None);
+    }
+
+    #[test]
+    fn world_12_figures_serialize_as_documented() {
+        let b = Figure::BarChart {
+            categories: vec!["🍎".into(), "🍌".into()],
+            values: vec![12, 7],
+            axis_max: 14,
+            axis_step: 2,
+            glyph: None,
+            glyph_value: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&b).unwrap(),
+            json!({"type":"bar_chart","categories":["🍎","🍌"],"values":[12,7],
+                   "axis_max":14,"axis_step":2})
+        );
+        let p = Figure::BarChart {
+            categories: vec!["🐱".into()],
+            values: vec![5],
+            axis_max: 6,
+            axis_step: 2,
+            glyph: Some("⭐".into()),
+            glyph_value: Some(2),
+        };
+        let pv = serde_json::to_value(&p).unwrap();
+        assert_eq!(pv["glyph"], "⭐");
+        assert_eq!(pv["glyph_value"], 2);
+        let t = Figure::Table {
+            categories: vec!["🚲".into()],
+            values: vec![6],
+        };
+        assert_eq!(
+            serde_json::to_value(&t).unwrap(),
+            json!({"type":"table","categories":["🚲"],"values":[6]})
+        );
+        let pie = Figure::PieChart {
+            sectors: vec![
+                Sector {
+                    label: "🚶".into(),
+                    angle: 90,
+                    text: None,
+                },
+                Sector {
+                    label: "🚌".into(),
+                    angle: 270,
+                    text: Some("75%".into()),
+                },
+            ],
+            spinner: false,
+        };
+        assert_eq!(
+            serde_json::to_value(&pie).unwrap(),
+            json!({"type":"pie_chart","sectors":[{"label":"🚶","angle":90},
+                   {"label":"🚌","angle":270,"text":"75%"}],"spinner":false})
+        );
+        for f in [b, p, t, pie] {
+            let back: Figure = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
+            assert_eq!(back, f);
+            assert_eq!(f.label("x"), None);
+        }
     }
 }

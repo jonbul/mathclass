@@ -1,6 +1,7 @@
 import type { ThemePref } from '@/utils/theme'
 import type {
   AdminSuggestion,
+  ContentUpdate,
   AnswerResult,
   BadgesResponse,
   ClaudeStatus,
@@ -365,6 +366,14 @@ export const api = {
     post<unknown>('/suggestions', { text }).then((r) => one<Suggestion>(r, 'suggestion')),
   mySuggestions: () => get<unknown>('/suggestions/mine').then((r) => list<Suggestion>(r, 'suggestions')),
   /** Cycle 19: own suggestions whose status change the author hasn't seen yet. */
+  // content updates (cycle 24): new worlds / skills the user has not been told about yet
+  unseenContentUpdates: (o?: { signal?: AbortSignal }) =>
+    get<unknown>('/content-updates/unseen', o).then((r) => list<ContentUpdate>(r, 'updates')),
+  markContentUpdatesSeen: (ids: string[]) =>
+    post<{ marked?: number } | null>('/content-updates/seen', { ids }).then((r) => (typeof r?.marked === 'number' ? r.marked : 0)),
+  /** Report new worlds / skills as opened (clears their "New" badge from the next load on). */
+  markContentOpened: (o: { world_keys?: string[]; skill_keys?: string[] }) =>
+    post<{ marked?: number } | null>('/content-updates/opened', o).then((r) => (typeof r?.marked === 'number' ? r.marked : 0)),
   unseenSuggestions: (o?: { signal?: AbortSignal }) =>
     get<unknown>('/suggestions/unseen', o).then((r) => list<Suggestion>(r, 'suggestions')),
   markSuggestionsSeen: (ids: number[]) =>

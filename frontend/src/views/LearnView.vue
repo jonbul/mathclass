@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { prefersReducedMotion } from '@/utils/motion'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
-import type { Skill, World } from '@/api/types'
+import type { ContentUpdate, Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
 import RewardIcon from '@/components/RewardIcon.vue'
 import { rewardFor } from '@/utils/rewards'
@@ -28,6 +29,8 @@ import ExamCard from '@/components/ExamCard.vue'
 import DailyCard from '@/components/DailyCard.vue'
 import MistakesCard from '@/components/MistakesCard.vue'
 import SuggestionNotice from '@/components/SuggestionNotice.vue'
+import ContentUpdateNotice from '@/components/ContentUpdateNotice.vue'
+import { pickNotice, updateTarget, type NoticeKind, type NoticeState } from '@/utils/contentUpdates'
 import { durationParts, formatDuration } from '@/utils/format'
 
 const { t } = useI18n()
@@ -40,25 +43,49 @@ const hint = ref('')
 let hintTimer: ReturnType<typeof setTimeout> | undefined
 
 /**
- * The status-change notice sits at the top of the page: auto-scrolling to the next lesson would push
- * it off-screen before the author sees it. So wait (briefly) for the unseen request to settle and
- * skip the auto-scroll when a notice is shown.
+ * Notices at the top of the page (cycle 19 suggestion status, cycle 24 "New in MathClass"):
+ * auto-scrolling to the next lesson would push them off-screen before the player sees them. So
+ * wait (briefly) for both unseen requests to settle and skip the auto-scroll when one is shown.
+ * Only one notice is on screen at a time (utils/contentUpdates `pickNotice`): the other waits.
  */
 const NOTICE_WAIT_MS = 2500
-let noticeShown = false
-let settleNotice: (shown: boolean) => void = () => undefined
-const noticeSettled = new Promise<boolean>((resolve) => {
-  settleNotice = (shown) => {
-    noticeShown = shown
-    resolve(shown)
-  }
+const noticeStates = reactive<{ suggestion: NoticeState; content: NoticeState }>({ suggestion: 'pending', content: 'pending' })
+const noticeWaited = ref(false)
+const currentNotice = ref<NoticeKind | null>(null)
+watchEffect(() => {
+  currentNotice.value = pickNotice(currentNotice.value, noticeStates.suggestion, noticeStates.content, noticeWaited.value)
 })
-function onNoticeSettled(shown: boolean) {
-  settleNotice(shown)
+let noticeShown = false
+const settled: Record<NoticeKind, (shown: boolean) => void> = { suggestion: () => undefined, content: () => undefined }
+const noticeSettled = Promise.all(
+  (['suggestion', 'content'] as const).map(
+    (k) =>
+      new Promise<boolean>((resolve) => {
+        settled[k] = (shown) => {
+          if (shown) noticeShown = true
+          noticeStates[k] = shown ? 'shown' : 'none'
+          resolve(shown)
+        }
+      }),
+  ),
+).then((all) => all.some(Boolean))
+function onNoticeSettled(kind: NoticeKind, shown: boolean) {
+  settled[kind](shown)
+}
+function onNoticeClosed(kind: NoticeKind) {
+  noticeStates[kind] = 'none'
 }
 function waitForNotice(): Promise<boolean> {
   if (!auth.user) return Promise.resolve(false)
-  return Promise.race([noticeSettled, new Promise<boolean>((r) => setTimeout(() => r(false), NOTICE_WAIT_MS))])
+  return Promise.race([
+    noticeSettled,
+    new Promise<boolean>((r) =>
+      setTimeout(() => {
+        noticeWaited.value = true
+        r(false)
+      }, NOTICE_WAIT_MS),
+    ),
+  ])
 }
 
 onMounted(async () => {
@@ -68,12 +95,36 @@ onMounted(async () => {
   if (!scrollToWorld()) scrollToNext()
 })
 
+/** "Take me there" (cycle 24): bring the new world (or its first new skill) into view and focus it. */
+function goToUpdate(u: ContentUpdate) {
+  const target = updateTarget(u, worlds.value)
+  if (!target) return
+  // the world was "opened" by going there (docs/API.md: POST /content-updates/opened); the badge
+  // stays on screen now (it marks where to look) and is gone from the next visit on
+  const w = worlds.value.find((x) => x.id === target.worldId)
+  if (u.kind === 'world' && w) api.markContentOpened({ world_keys: [w.key] }).catch(() => undefined)
+  nextTick(() => {
+    const node = target.skillId != null ? document.querySelector<HTMLElement>(`.node[data-skill-id="${target.skillId}"]`) : null
+    if (node) {
+      if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      node.focus({ preventScroll: true })
+      return
+    }
+    scrollToWorldId(target.worldId)
+  })
+}
+
 /** After passing a world's exam (`/learn?world=<key>`): bring that world's header into view. */
 function scrollToWorld(): boolean {
   const key = typeof route.query.world === 'string' ? route.query.world : ''
   const i = key ? worlds.value.findIndex((w) => w.key === key) : -1
   if (i < 0) return false
-  const el = document.getElementById(`world-${worlds.value[i].id}`)
+  return scrollToWorldId(worlds.value[i].id)
+}
+
+/** Scroll a world's header to just below the sticky header and focus its heading. */
+function scrollToWorldId(id: number): boolean {
+  const el = document.getElementById(`world-${id}`)
   const section = el?.closest<HTMLElement>('.world')
   if (!el || !section) return false
   const reduce = prefersReducedMotion()
@@ -150,7 +201,8 @@ function skillAria(s: Skill): string {
 /** A map node's name starts with what it shows (its number, "Play"), so voice control users can say it (WCAG 2.5.3). */
 function nodeAria(s: Skill, si: number): string {
   const play = s.unlocked && s.id === nextSkillId.value ? `${t('learn.play')}: ` : ''
-  return `${si + 1}. ${play}${skillAria(s)}`
+  const fresh = s.is_new ? `${t('learn.newSkill')}: ` : ''
+  return `${si + 1}. ${play}${fresh}${skillAria(s)}`
 }
 </script>
 
@@ -161,7 +213,19 @@ function nodeAria(s: Skill, si: number): string {
       <p class="intro">{{ t('learn.intro') }}</p>
     </header>
 
-    <SuggestionNotice v-if="auth.user" @settled="onNoticeSettled" />
+    <template v-if="auth.user">
+      <SuggestionNotice
+        :hold="currentNotice !== 'suggestion'"
+        @settled="onNoticeSettled('suggestion', $event)"
+        @closed="onNoticeClosed('suggestion')"
+      />
+      <ContentUpdateNotice
+        :hold="currentNotice !== 'content'"
+        @settled="onNoticeSettled('content', $event)"
+        @closed="onNoticeClosed('content')"
+        @go="goToUpdate"
+      />
+    </template>
     <DailyCard />
     <MistakesCard />
 
@@ -196,6 +260,7 @@ function nodeAria(s: Skill, si: number): string {
               {{ t('learn.world', { n: wi + 1 }) }}
               <span v-if="!w.unlocked" class="pill lock-pill">🔒 {{ t('learn.locked') }}</span>
               <span v-if="w.unlocked_by_exam" class="pill exam-pill" data-testid="exam-unlocked">🎓 {{ t('exam.unlockedPill') }}</span>
+              <span v-if="w.is_new" class="pill new-pill" data-testid="new-world" :title="t('learn.newWorld')">{{ t('learn.newPill') }}</span>
             </p>
             <h2 :id="`world-${w.id}`" tabindex="-1">{{ l(w.title) }}</h2>
             <p class="world-desc">{{ l(w.description) }}</p>
@@ -279,6 +344,7 @@ function nodeAria(s: Skill, si: number): string {
                   </svg>
                 </button>
                 <div class="node-label" aria-hidden="true">
+                  <span v-if="s.is_new" class="new-tag" data-testid="new-skill">{{ t('learn.newPill') }}</span>
                   <span class="node-title">{{ l(s.title) }}</span>
                   <span class="node-meta">
                     <StarRow :stars="s.stars" :size="18" :world="w.key" />
@@ -429,6 +495,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-soft: #e6e7ff;
   --w-dark: #2c3096;
 }
+.theme-magenta {
+  --w-main: #d63ca0;
+  --w-node: #b0257a;
+  --w-shadow: #6a0e45;
+  --w-soft: #fde4f3;
+  --w-dark: #8f1a62;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -506,6 +579,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-shadow: #1c1f66;
   --w-soft: #22244f;
   --w-dark: #c2c4ff;
+}
+:root[data-theme='dark'] .theme-magenta {
+  --w-main: #f06bc0;
+  --w-node: #a8236f;
+  --w-shadow: #560a37;
+  --w-soft: #3d1630;
+  --w-dark: #ffadd9;
 }
 
 /*
@@ -596,6 +676,13 @@ function nodeAria(s: Skill, si: number): string {
   --path-dot: #6a5acd;
   --path-dash: 2 10;
 }
+.scene-fairground {
+  --g1: #fff2f8;
+  --g2: #eaf6ff;
+  --path-bg: #f8d3e6;
+  --path-dot: #e8336f;
+  --path-dash: 8 8;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -658,6 +745,12 @@ function nodeAria(s: Skill, si: number): string {
   --g2: #172d45;
   --path-bg: #423b2c;
   --path-dot: #b08850;
+}
+:root[data-theme='dark'] .scene-fairground {
+  --g1: #1e1126;
+  --g2: #141a36;
+  --path-bg: #4a2240;
+  --path-dot: #ff7ab0;
 }
 :root[data-theme='dark'] .scene-observatory {
   --g1: #0e0f2e;
@@ -759,6 +852,22 @@ function nodeAria(s: Skill, si: number): string {
   background: var(--c-green-soft);
   color: var(--c-green-ink);
 }
+/* "New" (cycle 24): a word on a pill, never colour alone; same look on the header and the nodes */
+.new-pill,
+.new-tag {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 900;
+  background: var(--c-yellow);
+  color: var(--c-on-yellow);
+  border: 2px solid var(--c-on-yellow);
+}
+.new-tag {
+  font-size: 0.7rem;
+  line-height: 1.2;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+}
 .world-desc {
   color: var(--c-ink-soft);
   margin: 0 0 0.35rem;
@@ -849,6 +958,13 @@ function nodeAria(s: Skill, si: number): string {
 .scene-observatory {
   --g-tex: radial-gradient(circle, rgba(90, 80, 200, 0.18) 1px, transparent 1.6px);
   --g-tex-size: 34px 30px;
+}
+.scene-fairground {
+  --g-tex: repeating-linear-gradient(135deg, rgba(232, 51, 111, 0.07) 0 10px, transparent 10px 20px);
+  --g-tex-size: auto;
+}
+:root[data-theme='dark'] .scene-fairground {
+  --g-tex: repeating-linear-gradient(135deg, rgba(255, 122, 176, 0.06) 0 10px, transparent 10px 20px);
 }
 :root[data-theme='dark'] .scene-city {
   --g-tex: linear-gradient(rgba(200, 190, 255, 0.06) 1px, transparent 1px),

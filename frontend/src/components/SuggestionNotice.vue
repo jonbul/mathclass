@@ -12,7 +12,9 @@ import { dismissedNotices as dismissed, noticeKey, suggestionNotice } from '@/ut
  * the endpoint, or any load error, simply shows nothing.
  */
 const { t } = useI18n()
-const emit = defineEmits<{ (e: 'settled', shown: boolean): void }>()
+/** `hold` (cycle 24): keep it hidden while another notice is on screen (LearnView's queue). */
+const props = withDefaults(defineProps<{ hold?: boolean }>(), { hold: false })
+const emit = defineEmits<{ (e: 'settled', shown: boolean): void; (e: 'closed'): void }>()
 
 const unseen = ref<Suggestion[]>([])
 const notice = computed(() => suggestionNotice(unseen.value.filter((s) => !dismissed.has(noticeKey(s)))))
@@ -41,6 +43,7 @@ function dismiss() {
   for (const s of unseen.value) if (n.ids.includes(s.id)) dismissed.add(noticeKey(s))
   unseen.value = []
   api.markSuggestionsSeen(n.ids).catch(() => undefined)
+  emit('closed')
 }
 
 const excerpt = (text: string) => {
@@ -52,7 +55,7 @@ const ICON = { applied: '🎉', accepted: '👍', rejected: '💬' } as const
 
 <template>
   <section
-    v-if="notice"
+    v-if="notice && !props.hold"
     class="snotice card"
     :class="`sn-${notice.kind}`"
     role="status"

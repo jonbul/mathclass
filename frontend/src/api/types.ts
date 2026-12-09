@@ -86,6 +86,8 @@ export interface Skill {
   best_time_ms?: number | null
   /** The user has opened this skill's lesson (cycle 7). Absent on older APIs = treat as seen. */
   lesson_seen?: boolean
+  /** New content the player has not opened yet (cycle 24): shows a "New" badge. Absent = not new. */
+  is_new?: boolean
 }
 
 export interface World {
@@ -99,7 +101,26 @@ export interface World {
   unlocked_by_exam?: boolean
   /** Skip-exam status (cycle 11). Absent on older APIs = no exam card. */
   exam?: ExamStatus | null
+  /** A newly added world the player has not opened yet (cycle 24). Absent on older APIs = not new. */
+  is_new?: boolean
   skills: Skill[]
+}
+
+// ---- Content updates (cycle 24): "New in MathClass" notices ----
+export type ContentUpdateKind = 'world' | 'skills'
+export interface ContentUpdate {
+  /** Stable id, e.g. "2026-12-world-12" (ids grow over time; the seen state is kept per id). */
+  id: string
+  /** ISO date of the release. */
+  date: string
+  kind: ContentUpdateKind
+  /** World the new content lives in ("Take me there" scrolls to it). */
+  world_key: string | null
+  /** New skills (kind "skills"; may also list the skills of a new world). */
+  skill_keys: string[]
+  /** Already in the user's language; a full L10n object is accepted too. */
+  title: string | Partial<L10n>
+  body: string | Partial<L10n>
 }
 
 // ---- World skip exams (cycle 11) ----
@@ -226,6 +247,8 @@ export interface Question extends InteractiveFields {
   prompt: L10n
   expression: string
   choices: string[] | null
+  /** Labels to show instead of the raw choices (cycle 24; same order). See utils/choiceLabels.ts. */
+  choice_labels?: L10n[] | null
   input?: InputType | null
   /** Drawing for the question (cycle 10, world 8); null/absent = none. See utils/figure.ts. */
   figure?: Figure | null
@@ -372,6 +395,9 @@ export interface ReviewQuestion extends InteractiveFields {
   expression: string
   /** Drawing of the question (cycle 10). */
   figure?: Figure | null
+  /** Choice questions (cycle 24): the raw choices and their labels, to show answers as labels. */
+  choices?: string[] | null
+  choice_labels?: L10n[] | null
   your_answer: string | null
   /** null for unanswered questions of an unfinished session. */
   correct_answer: string | null

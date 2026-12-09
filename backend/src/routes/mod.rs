@@ -3,6 +3,7 @@
 mod auth;
 mod badges;
 mod claude;
+mod content_updates;
 mod curriculum;
 mod daily;
 mod duels;
@@ -39,6 +40,9 @@ pub fn router(state: AppState) -> Router {
         .route("/me/export", get(me::export))
         .route("/me/stats", get(me::stats))
         .route("/curriculum", get(curriculum::get_curriculum))
+        .route("/content-updates/unseen", get(content_updates::unseen))
+        .route("/content-updates/seen", post(content_updates::seen))
+        .route("/content-updates/opened", post(content_updates::opened))
         .route("/badges", get(badges::list))
         .route("/leaderboard", get(leaderboard::get_leaderboard))
         .route("/friends", get(friends::list_friends))

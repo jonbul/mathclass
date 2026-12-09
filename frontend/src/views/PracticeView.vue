@@ -38,6 +38,7 @@ import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import MathText from '@/components/MathText.vue'
+import { choiceLabel } from '@/utils/choiceLabels'
 import FigureView from '@/components/FigureView.vue'
 import InteractiveInput from '@/components/InteractiveInput.vue'
 import AnswerView from '@/components/AnswerView.vue'
@@ -64,6 +65,8 @@ const isMistakes = computed(() => props.mode === 'mistakes')
 
 const { t } = useI18n()
 const { l, locale } = useL10n()
+/** Choice labels (cycle 24): the word to show for a raw choice ("likely" → "Probable"), or null. */
+const labelOf = (c: string) => choiceLabel(question.value, c, locale.value, (k) => t(k))
 const tt = (k: string, p?: Record<string, unknown>) => t(k, p ?? {})
 const router = useRouter()
 const auth = useAuthStore()
@@ -290,6 +293,8 @@ async function submit(answer: string) {
         match: q.match ?? null,
         order: q.order ?? null,
         number_line: q.number_line ?? null,
+        choices: q.choices ?? null,
+        choice_labels: q.choice_labels ?? null,
         your_answer: value,
         correct_answer: r.correct_answer,
         correct: r.correct,
@@ -306,7 +311,12 @@ async function submit(answer: string) {
         r,
         r.correct
           ? { praise: t(`practice.praise.${praiseKey.value}`), xp: answerXp.value }
-          : { spokenAnswer: interactiveKind(q) && r.correct_answer ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt) : undefined },
+          : {
+              spokenAnswer:
+                interactiveKind(q) && r.correct_answer
+                  ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt)
+                  : (choiceLabel(q, r.correct_answer, locale.value, (k) => t(k)) ?? undefined),
+            },
       ),
     )
     await nextTick()
@@ -670,7 +680,7 @@ onBeforeUnmount(() => {
             @click="submit(c)"
           >
             <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
-            <span class="choice-val"><MathText :text="c" :locale="locale" display /></span>
+            <span class="choice-val"><span v-if="labelOf(c)" class="choice-word">{{ labelOf(c) }}</span><MathText v-else :text="c" :locale="locale" display /></span>
           </button>
         </div>
 
@@ -771,7 +781,7 @@ onBeforeUnmount(() => {
               </div>
               <p v-else-if="!feedback.correct" class="fb-detail">
                 <i18n-t keypath="practice.correctAnswer" tag="span" scope="global">
-                  <template #answer><MathText :text="feedback.correct_answer ?? ''" :locale="locale" /></template>
+                  <template #answer><AnswerView :answer="feedback.correct_answer ?? ''" :question="question" :locale="locale" /></template>
                 </i18n-t>
               </p>
               <div v-if="!feedback.correct && feedback.diagnosis && l(feedback.diagnosis.message)" class="why-box">
@@ -1218,6 +1228,14 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0.75rem;
+}
+/* a labelled choice (cycle 24): a word, not a number — normal font, smaller, wraps */
+.choice-word {
+  display: block;
+  font-family: var(--font);
+  font-size: 1.05rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .choice {
   position: relative;

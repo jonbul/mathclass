@@ -14,6 +14,10 @@ export const APP_PAGES: PageDef[] = [
   { name: 'learn', path: () => '/learn', ready: 'a.node' },
   { name: 'lesson', path: (ids) => `/lesson/${ids.count_to_20}`, ready: '.practise-now' },
   { name: 'practice', path: (ids) => `/practice/${ids.before_after}`, ready: '.qcard' },
+  // cycle 24: world 12 chart questions (every read_charts question has a bar chart / pictogram /
+  // table, every pie_charts question a pie chart)
+  { name: 'practice-bar-chart', path: (ids) => `/practice/${ids.read_charts}`, ready: '.qcard [data-testid="figure"]' },
+  { name: 'practice-pie-chart', path: (ids) => `/practice/${ids.pie_charts}`, ready: '.qcard [data-testid="figure"]' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

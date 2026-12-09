@@ -1496,5 +1496,11 @@ pub(super) fn derivative_power_rule<R: Rng + ?Sized>(rng: &mut R, i: usize, n: u
     )
 }
 
+mod world12;
+pub(super) use world12::{
+    combined_events as stats_combined_events, mean_median_mode as stats_mean_median_mode,
+    probability_basic as stats_probability_basic,
+};
+
 #[cfg(test)]
 mod tests;

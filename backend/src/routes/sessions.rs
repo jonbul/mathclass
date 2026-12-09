@@ -146,6 +146,8 @@ pub async fn start(
         out.push(QuestionOut::new(qid, i as i32, q));
     }
     tx.commit().await?;
+    // Cycle 24: starting a session opens the skill (clears its `is_new`).
+    crate::content_updates::mark_skill_opened(&st.pool, user.id, &skill.key).await?;
 
     Ok(Json(StartOut {
         session_id,

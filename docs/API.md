@@ -118,7 +118,8 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
   received, friendships (the user disappears from friends' lists), and **every duel the user
   took part in, in any state** (with its questions, answers, plays and reactions): the opponent
   keeps no "deleted player" entry — the duel vanishes from their list and their duel stats /
-  head-to-head drop it (badges already earned stay). Other users' XP, stars and badges are not
+  head-to-head drop it (badges already earned stay). Since cycle 24 also the content-update
+  state (notices seen, new worlds/skills opened). Other users' XP, stars and badges are not
   changed. Afterwards the username and the email can be registered again; the old session
   cookie returns 401.
 - `GET /api/me/export` (auth, also admin) → 200 JSON download of the caller's own data, with
@@ -165,8 +166,12 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
    "expired": false, "xp_gained": 50 | null}],
  "suggestions": [{"text": "…", "locale": "es", "status": "pending|accepted|rejected|applied",
    "reason": "…" | null, "created_at": "RFC3339", "reviewed_at": "RFC3339" | null,
-   "applied_at": "RFC3339" | null, "applied_version": "a1b2c3d" | null}]}
+   "applied_at": "RFC3339" | null, "applied_version": "a1b2c3d" | null}],
+ "content_updates": {"seen": [{"id": "2026-12-world-12", "seen_at": "RFC3339"}],
+   "opened": [{"kind": "world" | "skill", "key": "statistics", "opened_at": "RFC3339"}]}}
 ```
+  Since cycle 24: `content_updates` = the caller's content-update state (see "Content updates"):
+  the notices marked seen and the new worlds/skills opened, oldest first.
   `duels`: only the opponent's **username** is shared; `outcome` (from the caller's side) and
   `opponent_play` are `null` unless `status` is `finished`. `opponent_play` never has
   timestamps or answers; the opponent's reaction is not exported. `suggestions` never names the
@@ -186,8 +191,19 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
   "unlocked": true, "unlocked_by_exam": false, "exam": ExamStatus,
   "skills": [{"id": 1, "key": "count_to_20", "order": 1, "title": L10n, "description": L10n,
               "unlocked": true, "stars": 0, "best_score": 0, "best_time_ms": 83500,
-              "lesson_seen": false}]}]}
+              "lesson_seen": false, "is_new": false}],
+  "is_new": false}]}
 ```
+`is_new` (since cycle 24, worlds and skills, always present): `true` while the world/skill
+belongs to a content update (see "Content updates") that is still new for the caller — show a
+"New" badge (text, not colour only). Rules: the update was released after the user registered,
+less than **30 days** ago, and the player has not opened it yet. A **skill** counts as opened
+once the player opens its lesson (`GET /api/skills/{id}/lesson` or `POST …/lesson/seen`) or starts
+a practice session on it (`POST /api/skills/{id}/sessions`), or the client reports it with
+`POST /api/content-updates/opened`. A **world** counts as opened when any of its skills is opened
+or the client reports the world opened. Never goes back to `true`. Locked skills can be `is_new`
+too (the badge may be shown on a locked node). Users who registered after the release never get
+`is_new: true` for it (everything is new to them).
 `best_time_ms` (since cycle 6): the user's fastest finished session on that skill that earned
 **≥1 star** (score ≥60%), in milliseconds (server clock, `finished_at − started_at`); `null` when
 there is none yet. Sessions finished before cycle 6 were backfilled.
@@ -224,9 +240,49 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `linear_functions`, `function_values`, `simultaneous_equations`), `trigonometry` (world 10:
 `trig_ratios_right_triangle`, `find_side`, `find_angle`, `special_angles`, `sine_cosine_rule`),
 `calculus` (world 11, "Calculus intro": `limits_basic`, `derivative_power_rule`,
-`tangent_slope`, `stationary_points`, `integral_basic`). World 7 opens when every skill of
-world 6 has ≥2 stars, world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 (same
-2-star rule; every world from 2 on also has a skip exam).
+`tangent_slope`, `stationary_points`, `integral_basic`), and since cycle 24 `statistics` (world
+12, "Statistics & probability": `mean_median_mode`, `range_spread`, `read_charts`, `pie_charts`,
+`probability_basic`, `combined_events`). World 7 opens when every skill of world 6 has ≥2 stars,
+world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 (same 2-star rule;
+every world from 2 on also has a skip exam).
+
+## Content updates (since cycle 24)
+Whenever a world or skills are added, players are told once ("New in MathClass: …") and the new
+world/skills carry `is_new` in the curriculum until opened (see "Curriculum"). The list of
+updates is fixed in the server code (later cycles only append entries).
+
+`ContentUpdate`:
+```json
+{"id": "2026-12-world-12", "date": "2026-12-10", "kind": "world" | "skills",
+ "world_key": "statistics", "skill_keys": ["mean_median_mode", "range_spread", "read_charts",
+   "pie_charts", "probability_basic", "combined_events"],
+ "title": L10n, "body": L10n}
+```
+`id`: stable string (≤ 64 characters). `date`: the planned release day (`YYYY-MM-DD`, display
+only). `kind: "world"` = a whole new world (`world_key` = it, `skill_keys` = all its skills);
+`kind: "skills"` = skills added to an existing world `world_key` (only those skills get `is_new`,
+not the world). `title` e.g. "New in MathClass: World 12 — Statistics & probability", `body` one
+or two sentences. Use `world_key` with the curriculum to find the world ("Take me there").
+
+- `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, oldest first): the
+  updates released after the caller registered that the caller has not marked seen. Usually `[]`
+  or one entry. The release time is when the server first ran with that entry (users created
+  before it get the notice; a user created afterwards never sees it). There is no time limit on
+  the notice (unlike `is_new`).
+- `POST /api/content-updates/seen` (auth) `{"ids": ["2026-12-world-12"]}` → `{"marked": 1}`:
+  marks those notices seen (they never come back). `ids`: array of at most 100 strings of at most
+  64 characters (else 400 `validation_error`); unknown ids and ones already seen are ignored
+  silently (`marked` counts only new rows). Idempotent. Seeing a notice does **not** clear
+  `is_new` (opening does).
+- `POST /api/content-updates/opened` (auth) `{"world_keys"?: ["statistics"], "skill_keys"?:
+  ["read_charts"]}` → `{"marked": 2}`: reports that the player opened those worlds/skills (e.g.
+  the world section was expanded or scrolled to by "Take me there"; opening a lesson or starting a
+  session marks the skill by itself). Both fields optional (missing = `[]`), together at most 100
+  strings (else 400 `validation_error`); keys that are not part of any content update, or unknown,
+  are ignored silently. Idempotent.
+Exported in `GET /api/me/export` (`content_updates`) and deleted with the account.
+Testing note: a seeded user only gets the notice/`is_new` when its `users.created_at` is earlier
+than the release time (`content_update_releases.released_at`).
 
 ## World exams (since cycle 11)
 A skip exam lets a player unlock a whole world without practising the worlds before it. It needs a
@@ -385,7 +441,10 @@ Every skill has a hand-written lesson (all five languages).
   `sin θ = 3/5`, `x = 10 × sin 35° ≈ 5.7`, `f′(x) = 6x − 4`, `∫_0^2 (3x^2) dx = 2^3 − 0^3 = 8`).
   Figures in lessons (since cycle 13): world 10 examples (except `special_angles`: none) carry a `triangle` (with `angles`),
   `linear_functions` and `tangent_slope` examples a `graph`; the other world 9 and 11 lessons have
-  `null`.
+  `null`. Since cycle 24: the `read_charts` example has a `bar_chart`, the `pie_charts` example a
+  `pie_chart`; the other world 12 lessons have `null`. World 12 examples use the "World 12
+  notation" (data lists, emoji categories and counters, `P(…)`); step expressions are plain
+  arithmetic (`4 + 8 + 6 + 5 + 7 = 30`, `30 ÷ 5 = 6`, `3/10 + 2/10 = 5/10 = 1/2`).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
   follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
@@ -440,11 +499,32 @@ Every skill has a hand-written lesson (all five languages).
   are accepted too, compared by value); `find_side`, `find_angle`, `sine_cosine_rule` → `decimal`
   (digits, `.`/`,`, `-`); `special_angles` → `choice` or `integer` (a typed angle in degrees).
   Any skill may also send `choice` questions.
+  World 12 (since cycle 24): `mean_median_mode` → `decimal` (mean, median: digits, `.`/`,`; the
+  median of an even count may end in `.5`, a mean has at most 1 decimal place) or `integer` (mode,
+  a missing value); `range_spread`, `read_charts` → `integer` (`range_spread` lists may contain
+  negative numbers and a missing smallest value may be negative: offer `-`); `pie_charts` →
+  `fraction` (a fraction **in lowest terms**: `/`) or `integer` (a count or a percentage);
+  `probability_basic`, `combined_events` → `fraction` (in lowest terms, the default), `decimal`
+  (when the prompt says "as a decimal") or `integer` (a percentage, `… = ?%`, or a number of
+  outcomes). No world 12 answer is negative except those `range_spread` values.
+  **Choice labels (since cycle 24)**: a `choice` question may carry `"choice_labels": [L10n, …]`
+  (same length and order as `choices`): show the label in the user's language instead of the raw
+  choice string, but still **send the raw choice string** as the answer (it is also what
+  `correct_answer` / `your_answer` contain; map it back with the labels for display). Absent on all
+  other questions. Used by the likelihood choices of `probability_basic`: the choices are the keys
+  `impossible`, `unlikely`, `even_chance`, `likely`, `certain` (always all five, in this order,
+  from 0 to 1), labelled e.g. "Impossible" / "Imposible" / "Ezinezkoa" / "Impossible" / "Imposible".
+  Their meaning: probability 0, between 0 and 1/2, exactly 1/2, between 1/2 and 1, exactly 1.
+  `choice_labels` is sent everywhere questions are sent (practice, mistakes, exams, duels, daily,
+  reviews).
   `figure` (since cycle 10; always present): a drawing to show with the question (see "Figures"
   below), `null` for questions without one (all of worlds 1–7; every world 8 question has one;
   since cycle 13: every world 10 question except `special_angles` has a `triangle`; some
   `linear_functions` questions and every `tangent_slope` question have a `graph`; all other
-  world 9 and 11 questions have `null`).
+  world 9 and 11 questions have `null`; since cycle 24: every `read_charts` question has a
+  `bar_chart` or a `table`, every `pie_charts` question a `pie_chart`, and `probability_basic`
+  spinner questions a `pie_chart` with `spinner: true`; the other world 12 questions have
+  `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -530,6 +610,56 @@ Every skill has a hand-written lesson (all five languages).
     negatives: `∫_−1^2`); the integrand is always in brackets, followed by ` dx`. Answers are
     integers or fractions (`26/3`).
   Units in world 10: lengths `cm` (in labels), angles `°`.
+  **World 12 notation** (since cycle 24, "Statistics & probability"). Data lists are numbers
+  separated by `, ` (U+2212 minus for negatives). Categories of charts and counters in bags are
+  single emoji (language-neutral, no variation selector), each a different shape: chart
+  categories such as `🍎`, `🍌`, `🍇`, `🍓`, `🍊`, `🍐`, `🐱`, `🐶`, `🐰`, `🐟`, `🐦`, `🚲`, `🚌`,
+  `🚗`, `🚶`; counters `🔴` (red circle), `🟦` (blue square), `⭐` (yellow star), `💚` (green
+  heart), `🔶` (orange diamond). Experiments: `🎲` = a fair six-sided die (1–6), `🪙` = a fair coin
+  (heads or tails). `P(…)` = probability, ` → ` separates what is given from what is asked, `n` =
+  a number of things (people asked, possible outcomes). Shapes, skill by skill:
+  - `mean_median_mode`: the data list, e.g. `4, 8, 6, 5, 7` (5–9 values, not sorted); the prompt
+    asks for the **mean** (`Find the mean of the data.`), the **median** (`Find the median of the
+    data.`) or the **mode** (`Find the mode of the data.`; the data always has exactly one mode).
+    Mean: exact, a whole number or 1 decimal place; median of an even count: the mean of the two
+    middle values (may end in `.5`). Hardest level also: a list with one `?`, e.g.
+    `3, 8, ?, 5, 9`, and the prompt `The mean of these numbers is 6. What is the missing number?`
+    (whole-number answer).
+  - `range_spread`: the data list; `Find the range of the data.` (largest − smallest; lists may
+    contain negative temperatures such as `−3`). Or a list with one `?` and the prompt `The range
+    of the data is 10 and the missing number is the largest. What is the missing number?` (or
+    `… is the smallest. …`). Hardest level also a choice: `A: 4, 6, 7, 9; B: 1, 5, 8, 12; C: 5, 6,
+    6, 8` (three sets, ranges all different) with `Which set of data is the most spread out
+    (largest range)?` (or `least spread out (smallest range)`); choices `A`, `B`, `C`.
+  - `read_charts`: the figure (`bar_chart`, pictogram = `bar_chart` with `glyph`, or `table`)
+    gives a value per category; the expression is the sum to work out with the categories'
+    values: `🍎 = ?` (the value of a category), `🍎 − 🍌 = ?` (how many more), `🍎 + 🍌 = ?`,
+    `🍎 + 🍌 + 🍇 + 🍓 = ?` (a total). The prompt gives the context ("The bar chart shows the
+    favourite fruit of a class. How many pupils chose 🍎?"). Whole-number answers.
+  - `pie_charts`: the `pie_chart` figure; `🚶 = ?` → the **fraction** of the whole that sector is
+    (in lowest terms), `🚶 = ?%` → its **percentage** (type the number), `n = 40 → 🚶 = ?` → the
+    **number** of people in that sector when `n` people were asked. The asked sector never has a
+    `text`; the others may show their angle (`90°`) or percentage (`25%`), or nothing (then read
+    the drawing: halves, quarters, eighths).
+  - `probability_basic`: a bag `3 🔴, 5 🟦, 2 ⭐ → P(🟦) = ?` (take one counter without looking; 3
+    red circles, 5 blue squares, 2 stars); a spinner `P(🔴) = ?` or `P(3) = ?` (figure
+    `pie_chart` with `spinner: true`; the probability of a label = the total angle of its sectors
+    ÷ 360); a die or a coin `🎲 → P = ?` (or `🎲 → P = ?%`), `🪙 → P = ?` with the event in the prompt (English
+    forms: `getting a 4`, `an even number`, `an odd number`, `a number greater than 4`, `a number
+    less than 3`, `a multiple of 3`, `a number that is not 6`, `a 7`, `a number from 1 to 6`,
+    `heads`, `tails`). The answer is a fraction **in lowest terms** (`lowest_terms`; `5/10` is
+    wrong for `1/2`), unless the expression ends in `= ?%` (type the percentage, `25`) or the prompt
+    says "as a decimal" (`input: "decimal"`, `0.25`). Easiest level also: "How likely is it…?"
+    with the five likelihood choices (see "Choice labels"); the expression is the same as above.
+  - `combined_events`: two (or three) independent experiments: `🪙 🎲 → n = ?` (how many
+    possible outcomes; also `🎲 🎲`, `🪙 🪙`, `🪙 🪙 🪙`, `🪙 🪙 🎲`), `🪙 🎲 → P = ?` (`heads and a
+    6`, `tails and an even number`), `🎲 🎲 → P = ?` (`a 6 on both dice`, `an even number on both
+    dice`, `the same number on both dice`, `a total of 7`), `🪙 🪙 → P = ?` (`two heads`, `two
+    tails`, `one head and one tail`), `🪙 🪙 🪙 → P = ?` (`three heads`);
+    one counter `3 🔴, 5 🟦, 2 ⭐ → P = ?` with `🔴 or ⭐` in the prompt (mutually exclusive: add);
+    two counters `5 🔴, 3 🟦 → P = ?` taken **with replacement** (prompt: "put it back") or
+    **without replacement** ("without putting the first one back"), `both are 🔴`. Fractions in
+    lowest terms (`lowest_terms`), counts are whole numbers.
 
   **Interactive questions (since cycle 21).** Besides typing and choosing, a question can ask to
   **match** (relate items), **order** (sort items) or **place a value on a number line**. They
@@ -580,7 +710,15 @@ Every skill has a hand-written lesson (all five languages).
     `compare_numbers`, `place_value`, `compare_fractions`, `compare_integers`, `powers`,
     `square_roots` → order; `times_tables_2_5_10`, `times_tables`, `division_facts`,
     `equivalent_fractions`, `percent_to_fraction_decimal`, `evaluate_expressions`,
-    `one_step_equations`, `function_values`, `special_angles`, `derivative_power_rule` → match.
+    `one_step_equations`, `function_values`, `special_angles`, `derivative_power_rule` → match;
+    since cycle 24: `mean_median_mode` → order (the data values); `probability_basic` → match
+    (each counter of the bag in `expression`, e.g. `3 🔴, 5 🟦, 2 ⭐`, with its probability;
+    left items are the counters `🔴`, right items fractions in lowest terms), order (the counters
+    of the bag from least likely to most likely: `direction: "asc"`, prompt "Order from least
+    likely to most likely") or number_line (place `P(🟦)` of the bag in `expression`, e.g.
+    `3 🔴, 5 🟦, 2 ⭐ → P(🟦)`, on a 0…1 line whose step is 1 ÷ the number of counters);
+    `combined_events` → match (each experiment, e.g. `🪙 🎲`, with its number of possible
+    outcomes, e.g. `12`). World 12 interactive items may be emoji (the counters, experiments).
     Mix in these skills: positions 2 and 6 of a 10-question session are always interactive and
     positions 0, 4 and 8 are interactive 1 time in 4 (about 1 question in 4; never two
     interactive questions in a row; every 10-question session of such a skill has at least
@@ -720,6 +858,14 @@ Every skill has a hand-written lesson (all five languages).
   | `limits_swapped` | (since cycle 13) definite integral: F(a) − F(b) instead of F(b) − F(a) |
   | `antiderivative_not_divided` | (since cycle 13) integrating x^n as x^(n+1) without dividing by n + 1 |
   | `differentiated_instead` | (since cycle 13) the integrand was differentiated instead of integrated |
+  | `median_not_sorted` | (since cycle 24) median: the middle value(s) of the list as written, without sorting it first |
+  | `mean_wrong_count` | (since cycle 24) mean: the total divided by one more or one less than the number of values |
+  | `mode_median_confused` | (since cycle 24) gave the median (or the mean) when the mode was asked, or the mode when the median/mean was asked |
+  | `range_is_max` | (since cycle 24) range: gave the largest value instead of largest − smallest |
+  | `probability_as_count` | (since cycle 24) probability: gave the number of favourable outcomes instead of the fraction favourable ÷ total |
+  | `added_not_multiplied` | (since cycle 24) independent events: the probabilities (or the numbers of outcomes) were added instead of multiplied |
+  | `replacement_ignored` | (since cycle 24) without replacement worked as with replacement (the second draw still out of all counters), or the other way round |
+  | `used_angle` | (since cycle 24) pie chart: the sector's angle in degrees given instead of the count or percentage |
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
@@ -732,6 +878,10 @@ Every skill has a hand-written lesson (all five languages).
   −4), `ignored_sign` (f(−3) worked out as f(3)), `fraction_inverted` (a trigonometric
   ratio upside down, `tan 30° = √3` for `√3/3`), `forgot_square_root` (cosine rule: a² given
   instead of a).
+  Existing codes also used in world 12 (since cycle 24): `not_lowest_terms` (a probability or a
+  pie-chart fraction not simplified), `part_over_part` (favourable ÷ unfavourable instead of ÷
+  total), `fraction_inverted` (total ÷ favourable), `wrong_operation` (a chart difference added
+  instead of subtracted), `complement` (the probability of the event *not* happening).
 - **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
   `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
   width); the text to write on the drawing is in `labels`, already formatted and
@@ -808,6 +958,35 @@ Every skill has a hand-written lesson (all five languages).
     slope poly′(a), computed by the client from `poly`), clipped to the window, in a second style
     (e.g. dashed). The y axis points **up**. Draw to scale in both directions only if it fits;
     otherwise x and y may use different scales.
+  - `bar_chart` (since cycle 24) — a bar chart or a pictogram:
+    `{"type":"bar_chart","categories":["🍎","🍌","🍇","🍓"],"values":[12,7,9,4],
+    "axis_max":14,"axis_step":2}` or, as a pictogram,
+    `{"type":"bar_chart","categories":["🐱","🐶","🐰"],"values":[8,5,6],"axis_max":10,
+    "axis_step":2,"glyph":"⭐","glyph_value":2}`. `categories` (2–6 emoji) and `values` (whole
+    numbers ≥ 0, same length) in drawing order. **Bar chart** (no `glyph`): vertical bars, one per
+    category (the category written under its bar), a value axis from 0 to `axis_max` with a tick
+    and a grid line every `axis_step` (tick numbers written); every value is on a tick or exactly
+    halfway between two ticks. **Never print the values** on or above the bars: reading them
+    against the axis is the task. **Pictogram** (`glyph` present, with `glyph_value`): one row per
+    category (category first), drawing the glyph once per `glyph_value` (a value that is not a
+    multiple ends with exactly half a glyph: draw the left half); show a key "⭐ = 2" (the glyph and
+    `glyph_value`); the axis fields are still sent and can be ignored. Text descriptions for screen
+    readers must not list the values (they may name the categories, the axis and the key).
+  - `table` (since cycle 24) — a frequency table: `{"type":"table","categories":["🚲","🚌","🚗"],
+    "values":[6,11,4]}`: two columns, the category and its value (frequency), one row per category
+    in order; the column headers are the client's own ("Category"/"Frequency" in the user's
+    language). The values are printed (reading the table is the task).
+  - `pie_chart` (since cycle 24) — a pie chart (or a spinner):
+    `{"type":"pie_chart","sectors":[{"label":"🚶","angle":90},{"label":"🚌","angle":180,
+    "text":"50%"},{"label":"🚗","angle":90,"text":"90°"}],"spinner":false}`. `sectors` (2–8) in
+    order, drawn **clockwise from 12 o'clock**; `angle` = the sector's angle in whole degrees (the
+    angles add up to 360). `label`: the sector's name (an emoji, or a number `"3"` on spinners),
+    written inside or next to the sector; distinguish sectors by label and a pattern/border, not
+    colour alone. `text` (optional, absent = nothing): a printed annotation for that sector
+    (`"90°"`, `"25%"`, `"12"`) — the sector a question asks about **never** has a `text`, and text
+    descriptions must not give the asked sector's angle as a number. `spinner: true` → draw it as
+    a spinner (a pointer/arrow in the centre); spinner sectors are often equal, and several
+    sectors may share a label (P(label) = their total angle ÷ 360).
 
 - **Rounding and tolerance** (since cycle 10). Every answer is exact unless stated here:
   - World 7: exact. Fractions are compared by value and lowest terms are **not** required
@@ -828,6 +1007,10 @@ Every skill has a hand-written lesson (all five languages).
     `correct_answer` is in lowest terms: `-1/2`, `26/3`, `2/3`).
   - World 10 `trig_ratios_right_triangle`: exact fractions by value (`6/10` = `3/5` = `0.6`).
     `special_angles`: choices (text) or whole degrees, exact.
+  - World 12 (since cycle 24): exact. Probabilities and pie-chart fractions must be in lowest
+    terms when `input` is `fraction` (`lowest_terms`; `2/4` is wrong for `1/2`, a decimal is wrong
+    there too); means/medians are exact decimals (`6.4`; `6,4` accepted), percentages and counts
+    whole numbers.
   - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says
     "round to 1 decimal place". `correct_answer` = the exact value (lengths in cm, angles in
     degrees, the calculator in degree mode) rounded to 1 decimal place, whole results without
