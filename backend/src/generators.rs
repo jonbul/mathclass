@@ -1284,6 +1284,14 @@ gen_table! {
     "transformations" => extra::transformations | interactive::extra_transformations,
 }
 
+/// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
+/// es/eu/ca/gl, `12.98 €` in en). `expression`, `choices` and `answer` keep the canonical `.`;
+/// the client localizes their display.
+fn localized(mut q: Question) -> Question {
+    q.prompt = q.prompt.with_locale_decimals();
+    q
+}
+
 /// One question at position `i` of an `n`-question session (difficulty rises with `i`).
 /// `None` if the skill has no generator.
 pub fn generate_at<R: rand::RngCore>(
@@ -1292,7 +1300,7 @@ pub fn generate_at<R: rand::RngCore>(
     i: usize,
     n: usize,
 ) -> Option<Question> {
-    lookup(skill_key).map(|f| f(rng, i, n))
+    lookup(skill_key).map(|f| localized(f(rng, i, n)))
 }
 
 /// Generate `count` questions for a skill, easiest first, keeping the session rules (no
@@ -1306,7 +1314,7 @@ pub fn generate<R: rand::RngCore>(
     let f = lookup(skill_key)?;
     let mut rules = SessionRules::new();
     (0..count)
-        .map(|i| rules.next_at(i, count, |p| Some(f(rng, p, count))))
+        .map(|i| rules.next_at(i, count, |p| Some(localized(f(rng, p, count)))))
         .collect()
 }
 

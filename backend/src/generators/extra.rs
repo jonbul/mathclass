@@ -1385,11 +1385,11 @@ pub(super) fn sequences<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Que
             let val = d * nn + c;
             let r = rule(d, c);
             let prompt = l5(
-                format!("In the sequence a(n) = {r}, which term is equal to {val}? Find n."),
-                format!("En la sucesión a(n) = {r}, ¿qué término vale {val}? Halla n."),
-                format!("a(n) = {r} segidan, zein gaik balio du {val}? Aurkitu n."),
-                format!("En la successió a(n) = {r}, quin terme val {val}? Troba n."),
-                format!("Na sucesión a(n) = {r}, que termo vale {val}? Acha n."),
+                format!("For which position n is a(n) = {r} equal to {val}?"),
+                format!("¿Para qué posición n es a(n) = {r} igual a {val}?"),
+                format!("Zein posiziotarako n da a(n) = {r} berdin {val}?"),
+                format!("Per a quina posició n és a(n) = {r} igual a {val}?"),
+                format!("Para que posición n é a(n) = {r} igual a {val}?"),
             );
             let lhs = rule(d, 0);
             let mid = if c == 0 {

@@ -599,3 +599,82 @@ fn dump_cycle_26_solver_cases() {
     }
     std::fs::write(path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
 }
+
+/// Cycle 26 QA: prompts are localized prose (decimal comma in es/eu/ca/gl, point in en), while
+/// expression, choices and answer keep the canonical `.`; the image prime is U+2032 everywhere.
+#[test]
+fn prompts_use_locale_decimals_and_prime_is_u2032() {
+    let ascii_decimal = |s: &str| {
+        let c: Vec<char> = s.chars().collect();
+        (1..c.len().saturating_sub(1))
+            .any(|i| c[i] == '.' && c[i - 1].is_ascii_digit() && c[i + 1].is_ascii_digit())
+    };
+    let mut commas = 0;
+    let mut primes = 0;
+    let keys = KEYS.iter().chain(
+        [
+            "mean_median_mode",
+            "range_spread",
+            "read_charts",
+            "pie_charts",
+        ]
+        .iter(),
+    );
+    for key in keys {
+        for seed in 0..120u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            for q in generate(key, &mut rng, 10).unwrap() {
+                for (loc, t) in [
+                    ("es", &q.prompt.es),
+                    ("eu", &q.prompt.eu),
+                    ("ca", &q.prompt.ca),
+                    ("gl", &q.prompt.gl),
+                ] {
+                    assert!(!ascii_decimal(t), "{key} {loc}: {t}");
+                    if t.contains(|c: char| c.is_ascii_digit()) && t.contains(',') {
+                        commas += 1;
+                    }
+                }
+                let mut all = vec![
+                    q.prompt.en.clone(),
+                    q.prompt.es.clone(),
+                    q.expression.clone(),
+                    q.choices.clone().unwrap_or_default().join("|"),
+                ];
+                if let Some(e) = &q.explanation {
+                    all.extend(e.all().map(String::from));
+                }
+                if let Some(f) = &q.figure {
+                    all.push(serde_json::to_string(f).unwrap());
+                }
+                for t in &all {
+                    assert!(
+                        !t.contains('´')
+                            && !t.contains("A'")
+                            && !t.contains("B'")
+                            && !t.contains("C'"),
+                        "{key}: {t}"
+                    );
+                    primes += t.matches('′').count();
+                }
+            }
+        }
+    }
+    assert!(commas > 0 && primes > 0);
+}
+
+#[test]
+fn sequences_which_position_wording() {
+    let mut seen = false;
+    for seed in 0..200u64 {
+        let mut rng = StdRng::seed_from_u64(seed);
+        for q in generate("sequences", &mut rng, 10).unwrap() {
+            assert!(!q.prompt.en.contains("Find n"), "{}", q.prompt.en);
+            if q.prompt.en.starts_with("For which position n is a(n)") {
+                seen = true;
+                assert!(q.prompt.es.starts_with("¿Para qué posición n"));
+            }
+        }
+    }
+    assert!(seen);
+}

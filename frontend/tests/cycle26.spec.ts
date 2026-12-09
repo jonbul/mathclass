@@ -226,7 +226,7 @@ describe('typed answers: time, euro amounts, points', () => {
     for (const k of ['-', ',', '.', '/']) expect(keys).not.toContain(k)
     expect((keys.length + backSpan) % 3).toBe(0)
     expect(inputHintKey('time', false)).toBe('practice.hintTime')
-    expect(inputMode('time', false)).toBe('text')
+    expect(inputMode('time', false)).toBe('numeric')
     expect(sanitizeAnswer('3:05')).toBe('3:05')
   })
   it('euro amounts are decimals: the locale separator, both typed, a hint with 2 decimals', () => {

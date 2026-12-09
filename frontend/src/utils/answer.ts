@@ -134,7 +134,9 @@ export function hintExample(input: InputType | null | undefined, decimal: string
 
 /** `inputmode` for the answer box when the on-screen keypad is not shown. */
 export function inputMode(input: InputType | null | undefined, negatives: boolean): 'numeric' | 'decimal' | 'text' {
-  if (input === 'fraction' || input === 'ratio' || input === 'time' || input === 'point' || negatives) return 'text'
+  // a time `h:mm` is digits and a colon: the numeric keypad (the on-screen keypad has the ":" key)
+  if (input === 'time') return 'numeric'
+  if (input === 'fraction' || input === 'ratio' || input === 'point' || negatives) return 'text'
   if (input === 'integer') return 'numeric'
   return 'decimal'
 }

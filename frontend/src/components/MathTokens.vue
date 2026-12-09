@@ -23,6 +23,7 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
     <template v-if="tk.type === 'text'"
       ><template v-for="(sg, si) in segments(tk.text)" :key="si"
         ><span v-if="sg.word" class="m-sym" role="img" :aria-label="sg.word">{{ sg.text }}</span
+        ><span v-else-if="sg.prime" class="m-prime-glyph">{{ sg.text }}</span
         ><template v-else>{{ sg.text }}</template></template
       ></template
     >
@@ -47,7 +48,7 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
       ><span aria-hidden="true">{{ tk.name }}</span></span
     >
     <span v-else-if="tk.type === 'prime'" class="m-prime" role="img" :aria-label="label(tk)"
-      ><span aria-hidden="true">{{ tk.f }}<span class="m-prime-mark">′</span></span></span
+      ><span aria-hidden="true">{{ tk.f }}<span class="m-prime-mark m-prime-glyph">′</span></span></span
     >
     <span v-else-if="tk.type === 'sqrt'" class="m-sqrt" role="img" :aria-label="label(tk)"
       ><span class="m-rad" aria-hidden="true">√</span><span class="m-arg"><MathText :text="unwrap(tk.arg)" /></span></span

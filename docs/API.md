@@ -718,7 +718,13 @@ Every skill has a hand-written lesson (all five languages).
   number with a space (`3.5 m`, `750 ml`; no thousands separators: `2500 m`); points are
   `A(2, 3)` (a capital letter, then the coordinates) and images carry the prime **U+2032**
   (`A′`, `B′`); `a(n) = 3n + 2` is the n-th term of a sequence (`a(10)` = the 10th term). U+2212
-  minus everywhere for negatives (`(−3, 2)`, `−2n + 20`). Shapes, skill by skill:
+  minus everywhere for negatives (`(−3, 2)`, `−2n + 20`). **Localized text vs canonical
+  strings** (since cycle 26 QA): `prompt` and `explanation` are prose and already localized by the
+  server (decimal comma in `es/eu/ca/gl`, point in `en`: `cuesta 12,98 €`; this holds for every
+  skill, world 12 included); `expression`, `choices`, interactive `items` and `answer` always use
+  the canonical `.` (`12.98 €`, `3.5 m`) and the client localizes their display. The image prime
+  in figure labels, prompts, explanations and items is always U+2032 `′` (never `'` or `´`).
+  Shapes, skill by skill:
   - `money_change` (world 2): `? €` with a `coins` figure and the prompt "How much money is
     there? Write it in euros." (the total of the drawn coins/notes, e.g. `2.75`); a total
     `1.25 € + 0.80 € = ?` (2–3 prices; the prompt names the things bought); change
@@ -754,7 +760,7 @@ Every skill has a hand-written lesson (all five languages).
     (`8, 5, 2, −1, ?`); geometric sequences (each term multiplied by the same whole number, or
     divided by it with whole terms) `2, 6, 18, ?`, `80, 40, 20, ?` — a list is geometric only
     when it is not arithmetic; the n-th term `a(n) = 3n + 2 → a(10) = ?`; which term
-    `a(n) = 3n + 2 = 47 → n = ?` (a whole n ≥ 1); find the rule (choice)
+    `a(n) = 3n + 2 = 47 → n = ?` (a whole n ≥ 1; prompt "For which position n is a(n) = 3n + 2 equal to 47?"); find the rule (choice)
     `5, 8, 11, 14 → a(n) = ?` with choices like `3n + 2`, `3n + 5`, `5n + 3`, `2n + 3`
     (compared as text; forms `3n`, `3n + 2`, `4n − 1`, `−2n + 20`; coefficient 1 written `n`).
     Answers whole numbers (`input: "integer"`).

@@ -74,14 +74,23 @@ export interface SymbolSegment {
   text: string
   /** Spoken word for a labelled symbol; absent for ordinary text. */
   word?: string
+  /** A prime mark (′ ″): drawn with the prime font so it never looks like an acute accent. */
+  prime?: boolean
 }
+
+/** Prime marks: derivative / transformed-point primes. */
+export const PRIME_CHARS = /[′″]/
 
 /** Split text into ordinary runs and labelled symbols (for `<span role="img" aria-label>`). */
 export function symbolSegments(text: string, t: (key: string, params?: Params) => string): SymbolSegment[] {
   const out: SymbolSegment[] = []
   let buf = ''
   for (const c of text) {
-    if (LABELLED_SYMBOLS.has(c)) {
+    if (PRIME_CHARS.test(c)) {
+      if (buf) out.push({ text: buf })
+      buf = ''
+      out.push({ text: c, prime: true })
+    } else if (LABELLED_SYMBOLS.has(c)) {
       if (buf) out.push({ text: buf })
       buf = ''
       out.push({ text: c, word: t(`math.${SYMBOL_WORDS[c]}`) })

@@ -3,7 +3,7 @@ import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
 import { figureModel } from '@/utils/figure'
-import { describeFigure } from '@/utils/speech'
+import { describeFigure, PRIME_CHARS } from '@/utils/speech'
 
 /**
  * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid, L-shape, (cycle 13)
@@ -30,6 +30,8 @@ const partGlyphs = computed(() => model.value?.glyph?.items.filter((g) => g.frac
 /** A message in the figure's language (table headers). */
 const tl = (key: string, params: Record<string, unknown> = {}) => t(key, params, { locale: loc.value })
 /** Id of the visually hidden data table (bar charts and pictograms): the figure is described by it. */
+/** A label with a prime (A′): set in the prime font (some fallbacks draw ′ as an acute accent). */
+const hasPrime = (s: string) => PRIME_CHARS.test(s)
 const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 </script>
 
@@ -94,7 +96,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
         :y="l.y"
         :text-anchor="l.anchor"
         dominant-baseline="central"
-        :class="l.cls"
+        :class="[l.cls, { 'lbl-prime': hasPrime(l.text) }]"
         aria-hidden="true"
       >{{ l.text }}</text>
     </svg>
@@ -195,6 +197,16 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 }
 .fig-sm .fig-svg {
   max-width: min(100%, 240px);
+}
+/* a point named A′: the prime in a font that draws a real prime, not an acute accent */
+.fig-svg text.lbl-prime {
+  font-family: var(--font-prime);
+}
+/* the clock is larger on wide screens (the drawing is 170px wide): up to 260px, never wider than its box */
+.fig-md.fig-clock .fig-svg {
+  width: clamp(170px, 60vw, 260px);
+  max-width: 100%;
+  height: auto;
 }
 .fill {
   fill: var(--fig-fill);

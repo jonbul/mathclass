@@ -106,7 +106,8 @@ export function hasMath(text: string): boolean {
 /** Show decimals inside a text with the locale separator ("0.75" ↔ "0,75"). Lists like "3, 4" are left alone. */
 export function localizeDecimals(text: string, locale: Locale): string {
   const sep = decimalSeparator(locale)
-  return text.replace(/(\d)[.,](?=\d)/g, `$1${sep}`)
+  // A number is digits, one separator, digits. "3,5,7" and "1.2.3" are lists / versions, not decimals.
+  return text.replace(/(?<![\d.,])(\d+)[.,](\d+)(?![.,]\d)/g, `$1${sep}$2`)
 }
 
 /**
@@ -220,13 +221,25 @@ function classify(w: Word): 'op' | 'operand' | 'prefix' | 'suffix' | 'prose' {
 
 const depthOf = (s: string) => (s.match(/[([{]/g)?.length ?? 0) - (s.match(/[)\]}]/g)?.length ?? 0)
 
+/**
+ * Width of one character in cells (a digit of the number font = 1): a space, a point and a comma
+ * are narrow, the euro sign is wide. Measured, not guessed — cycle 26 QA saw "= ?" clipped at 390px
+ * when every character counted the same.
+ */
+export function charCells(c: string): number {
+  if (/\s/.test(c)) return 0.5
+  if (c === '.' || c === ',') return 0.5
+  if (c === '€') return 1.65
+  return 1
+}
+
 /** Width of a token list in character cells (a stacked fraction counts its wider half). */
 export function tokensWidth(tokens: MathToken[]): number {
   let w = 0
   for (const tk of tokens) {
     switch (tk.type) {
       case 'text':
-        for (const c of tk.text) w += /\s/.test(c) ? 0.5 : 1
+        for (const c of tk.text) w += charCells(c)
         break
       case 'frac':
         w += 0.8 * Math.max(textWidth(tk.num), textWidth(tk.den)) + 0.4
