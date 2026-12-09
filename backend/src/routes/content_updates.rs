@@ -20,8 +20,8 @@ pub async fn unseen(
         .fetch_all(&st.pool)
         .await?;
     Ok(Json(
-        ids.iter()
-            .filter_map(|i| cu::find(i))
+        cu::newest_first(&ids)
+            .into_iter()
             .map(|u| u.to_out())
             .collect(),
     ))

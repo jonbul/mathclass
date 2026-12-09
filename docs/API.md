@@ -289,7 +289,7 @@ Entries so far: `2026-12-world-12` (world 12) and, since cycle 26, `2026-12-extr
 "algebra_1", "geometry"]`; title "New in MathClass: 5 new skills", the body names the skills and
 their worlds).
 
-- `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, oldest first): the
+- `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
   updates released after the caller registered that the caller has not marked seen. Usually `[]`
   or one entry. The release time is when the server first ran with that entry (users created
   before it get the notice; a user created afterwards never sees it). There is no time limit on

@@ -117,6 +117,16 @@ pub const ACTIVE_SQL: &str = "SELECT r.id FROM content_update_releases r
 /// The caller's opened worlds/skills.
 pub const OPENED_LIST_SQL: &str = "SELECT kind, key FROM content_opened WHERE user_id = $1";
 
+/// Known updates among `ids`, newest first (later in `UPDATES` = newer), so the notice always shows
+/// the latest news; deterministic even when several updates were released at the same moment.
+pub fn newest_first(ids: &[String]) -> Vec<&'static UpdateDef> {
+    UPDATES
+        .iter()
+        .rev()
+        .filter(|u| ids.iter().any(|i| i == u.id))
+        .collect()
+}
+
 pub fn find(id: &str) -> Option<&'static UpdateDef> {
     UPDATES.iter().find(|u| u.id == id)
 }
@@ -303,6 +313,20 @@ mod tests {
     use super::*;
 
     const MIGRATION: &str = include_str!("../migrations/0014_content_updates.sql");
+
+    #[test]
+    fn unseen_updates_come_newest_first() {
+        let ids: Vec<String> = UPDATES
+            .iter()
+            .map(|u| u.id.to_string())
+            .chain(["nope".into()])
+            .collect();
+        let got: Vec<&str> = newest_first(&ids).iter().map(|u| u.id).collect();
+        let mut want: Vec<&str> = UPDATES.iter().map(|u| u.id).collect();
+        want.reverse();
+        assert_eq!(got, want);
+        assert_eq!(got[0], "2026-12-extra-skills");
+    }
 
     #[test]
     fn updates_are_well_formed() {

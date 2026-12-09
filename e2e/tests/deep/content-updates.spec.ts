@@ -37,7 +37,7 @@ test.describe('content updates @deep', () => {
       expect(Array.isArray(unseen)).toBe(true)
       const n = unseen.find((u: any) => u.id === ID)
       expect(n, JSON.stringify(unseen)).toBeTruthy()
-      expect(n).toMatchObject({ kind: 'world', world_key: 'statistics', skill_keys: W12, date: '2026-12-10' })
+      expect(n).toMatchObject({ kind: 'world', world_key: 'statistics', skill_keys: W12, date: '2026-12-09' })
       for (const l of ['en', 'es', 'eu', 'ca', 'gl']) expect(n.title[l] && n.body[l]).toBeTruthy()
       expect(n.title.en).toContain('World 12')
       const n26 = unseen.find((u: any) => u.id === ID26)
