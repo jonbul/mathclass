@@ -28,7 +28,7 @@ test('suggestions: statuses, notice, create one @full', async ({ page, loginAs, 
 test('suggestions: admin accepts a pending one @full', async ({ page, loginAs, apiAs }) => {
   test.skip(process.env.E2E_ADMIN !== '1', 'admin flows need the CI-only admin test account (E2E_ADMIN=1)')
   await loginAs('suggest_admin')
-  await page.goto('/claude')
+  await page.goto('/claude#suggestions')
   const item = page.locator('.sugg-item', { hasText: '[e2e] automated test suggestion (pending)' }).first()
   await expect(item).toBeVisible()
   await item.locator('.sg-accept').click()
