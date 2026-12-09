@@ -1,0 +1,26 @@
+// The pages the @i18n and @a11y suites visit. `ready` is a selector that means "rendered".
+export type PageDef = { name: string; path: (ids: Record<string, number>) => string; ready: string }
+
+export const PUBLIC_PAGES: PageDef[] = [
+  { name: 'home', path: () => '/', ready: '#main h1' },
+  { name: 'login', path: () => '/login', ready: '#login' },
+  { name: 'register', path: () => '/register', ready: '#username' },
+  { name: 'privacy', path: () => '/privacy', ready: '#main h1' },
+  { name: 'goodbye', path: () => '/goodbye', ready: '#main h1' },
+  { name: 'not-found', path: () => '/no-such-page', ready: '#main h1' },
+]
+
+export const APP_PAGES: PageDef[] = [
+  { name: 'learn', path: () => '/learn', ready: 'a.node' },
+  { name: 'lesson', path: (ids) => `/lesson/${ids.count_to_20}`, ready: '.practise-now' },
+  { name: 'practice', path: (ids) => `/practice/${ids.before_after}`, ready: '.qcard' },
+  { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
+  { name: 'daily', path: () => '/daily', ready: '#main h1' },
+  { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },
+  { name: 'badges', path: () => '/badges', ready: '#main h1' },
+  { name: 'leaderboard', path: () => '/leaderboard', ready: '#main h1' },
+  { name: 'friends', path: () => '/friends', ready: '#main h1' },
+  { name: 'duels', path: () => '/duels', ready: '#main h1' },
+  { name: 'suggestions', path: () => '/suggestions', ready: '#main h1' },
+  { name: 'profile', path: () => '/profile', ready: '#main h1' },
+]

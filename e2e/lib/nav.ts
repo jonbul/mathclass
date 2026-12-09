@@ -1,0 +1,32 @@
+// Navigation helpers shared by the suites.
+import { expect, type Page } from '@playwright/test'
+import type { Api } from './api'
+import { skillIds } from './api'
+
+let idsCache: Record<string, number> | null = null
+export async function skillId(api: Api, key: string): Promise<number> {
+  idsCache = idsCache ?? (await skillIds(api))
+  const id = idsCache[key]
+  if (!id) throw new Error(`unknown skill key ${key}`)
+  return id
+}
+
+/** Open /practice/<id> and get to the first question (clicks "Practise now" if a lesson shows first). */
+export async function openPractice(page: Page, id: number) {
+  await page.goto(`/practice/${id}`)
+  await startFromLessonIfShown(page)
+}
+
+export async function startFromLessonIfShown(page: Page) {
+  const q = page.locator('.qcard')
+  const go = page.locator('.practise-now')
+  await expect(q.or(go).first()).toBeVisible({ timeout: 20_000 })
+  if (!(await q.isVisible()) && (await go.isVisible())) await go.first().click()
+  await expect(q).toBeVisible()
+}
+
+/** Wait until the SPA has rendered a page (main has content, no spinner). */
+export async function settled(page: Page) {
+  await expect(page.locator('#main')).not.toBeEmpty()
+  await expect(page.locator('#main .spinner')).toHaveCount(0, { timeout: 15_000 })
+}

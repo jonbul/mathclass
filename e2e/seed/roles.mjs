@@ -1,0 +1,97 @@
+// Test users ("roles") every run creates for itself. Each role becomes one user named
+// `e2e<runid>_<role>` with the run's password and a ready login session, plus the progress below,
+// all written by SQL into the TEST database only (never through production endpoints).
+//
+// Adding a role: add an entry here, then use `runUser('<role>')` (lib/users.ts) in a test.
+// Keys of `skills` are skill KEYS (ids differ between databases); `stars` 0 still creates a
+// progress row, which unlocks the skill ("grandfathering", docs/API.md → Curriculum).
+//
+// Fields:
+//   skills:       { skill_key: stars }      progress rows (best_score derived from stars)
+//   worldsDone:   n                         3 stars on every skill of worlds 1..n
+//   lessonsSeen:  true | [skill_key]        lesson_views rows (true = every seeded skill), so the
+//                                           lesson does not auto-open before the first practice
+//   locale:       'en' | 'es' | …          server locale (default en)
+//   theme:        'system' | 'light' | 'dark'
+//   friendsWith:  [role]                    friendship rows (both ways)
+//   suggestions:  [{ text, status, reason }] already-written suggestions (status as admin set it)
+//   admin:        true                      is_admin (ONLY created when E2E_ADMIN=1, i.e. in CI)
+//   onlyWithAdmin: true                     role only exists with E2E_ADMIN=1
+//   noSession:    true                      no pre-made login session (UI login tests)
+
+/** Browser projects that run the @smoke suite; each gets its own users (suffix = code). */
+export const SMOKE_PROJECTS = { chromium: 'c', firefox: 'f', webkit: 'w', mobile: 'm' }
+
+export const LOCALES = ['en', 'es', 'eu', 'ca', 'gl']
+
+/** One user per (viewport, scheme) for @a11y so the four combinations run in parallel. */
+export const A11Y_COMBOS = ['390l', '390d', '1280l', '1280d']
+
+const KIND_SKILLS = { count_to_20: 0, compare_numbers: 0, times_tables_2_5_10: 0 }
+
+/** @param {{ loadUsers?: number }} [opts] */
+export function buildRoles({ loadUsers = 0 } = {}) {
+  /** @type {Record<string, any>} */
+  const roles = {}
+  for (const code of Object.values(SMOKE_PROJECTS)) {
+    // one question of each kind, by tap and by keyboard
+    roles[`kinds_${code}`] = { skills: KIND_SKILLS, lessonsSeen: true }
+    // logout / login through the UI
+    roles[`login_${code}`] = { skills: { count_to_20: 1 }, lessonsSeen: true }
+  }
+  // @full (chromium)
+  Object.assign(roles, {
+    friend_a: {},
+    friend_b: {},
+    duel_a: { skills: { count_to_20: 0 }, lessonsSeen: true, friendsWith: ['duel_b'] },
+    duel_b: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    daily: { skills: { count_to_20: 2 }, lessonsSeen: true },
+    exam: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    mistakes: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    badges: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    leader: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    suggest: {
+      suggestions: [
+        { text: '[e2e] automated test suggestion (accepted)', status: 'accepted', reason: '[e2e] ok' },
+        { text: '[e2e] automated test suggestion (rejected)', status: 'rejected', reason: '[e2e] not now' },
+      ],
+    },
+    suggest_admin: { admin: true },
+    // a pending suggestion for the admin review test (only with E2E_ADMIN=1)
+    suggest_pend: {
+      onlyWithAdmin: true,
+      suggestions: [{ text: '[e2e] automated test suggestion (pending)', status: 'pending' }],
+    },
+    profile: { skills: { count_to_20: 3, before_after: 1 }, lessonsSeen: true },
+    deleteme: { skills: { count_to_20: 1 }, lessonsSeen: true },
+    pwa: {},
+    worlds: { worldsDone: 3, lessonsSeen: true },
+  })
+  // @i18n: one user per language, with some progress so the pages have content
+  for (const l of LOCALES) {
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0 }, lessonsSeen: true }
+  }
+  // @a11y
+  for (const c of A11Y_COMBOS) {
+    roles[`a11y_${c}`] = {
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2 },
+      lessonsSeen: true,
+      theme: c.endsWith('d') ? 'dark' : 'light',
+      friendsWith: [],
+    }
+  }
+  roles.a11y_friend = { friendsWith: A11Y_COMBOS.map((c) => `a11y_${c}`) }
+  // @deep (Backend agent's API suite): plain users, add more or richer roles as needed
+  for (let i = 1; i <= 8; i++) roles[`deep_${i}`] = {}
+  roles.deep_all = { worldsDone: 11, lessonsSeen: true }
+  // @deep: daily challenge mixing every world; two friends (every skill unlocked) for duels
+  roles.deep_daily = { worldsDone: 11, lessonsSeen: true }
+  roles.deep_duel_a = { worldsDone: 11, lessonsSeen: true, friendsWith: ['deep_duel_b'] }
+  roles.deep_duel_b = { worldsDone: 11, lessonsSeen: true }
+  // @deep: malformed answers and concurrency on every kind (isolated XP per user)
+  roles.deep_bad = { worldsDone: 11, lessonsSeen: true }
+  roles.deep_conc = { worldsDone: 11, lessonsSeen: true }
+  // @load (k6): load_1..load_N with count_to_20 unlocked, only when E2E_LOAD_USERS=N
+  for (let i = 1; i <= loadUsers; i++) roles[`load_${i}`] = { skills: { count_to_20: 0 }, lessonsSeen: true }
+  return roles
+}

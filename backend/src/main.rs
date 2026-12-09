@@ -31,7 +31,7 @@ mod suggestions;
 #[cfg(test)]
 mod testmath;
 
-use std::{net::SocketAddr, sync::Arc, time::Duration};
+use std::{net::SocketAddr, time::Duration};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
@@ -81,24 +81,10 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
-    let state = state::AppState {
-        pool,
-        config: Arc::new(config.clone()),
-        login_limiter: Arc::new(auth::RateLimiter::new(10, Duration::from_secs(60))),
-        register_limiter: Arc::new(auth::RateLimiter::new(10, Duration::from_secs(60))),
-        friend_request_limiter: Arc::new(auth::RateLimiter::new(
-            friends::REQUESTS_PER_HOUR,
-            Duration::from_secs(3600),
-        )),
-        delete_account_limiter: Arc::new(auth::RateLimiter::new(
-            account::DELETE_ATTEMPTS,
-            account::DELETE_WINDOW,
-        )),
-        export_limiter: Arc::new(auth::RateLimiter::new(
-            account::EXPORTS,
-            account::EXPORT_WINDOW,
-        )),
-    };
+    if config.rate_limits != config::RateLimits::DEFAULT {
+        tracing::warn!(limits = ?config.rate_limits, "rate limits differ from the defaults");
+    }
+    let state = state::AppState::new(pool, config.clone());
     let app = routes::router(state).layer(TraceLayer::new_for_http());
 
     let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;

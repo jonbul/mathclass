@@ -1,6 +1,6 @@
 //! Runtime configuration from environment variables.
 
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 #[derive(Debug, Clone)]
 pub struct AdminSeed {
@@ -17,6 +17,101 @@ pub struct Config {
     pub cookie_secure: bool,
     pub admin: Option<AdminSeed>,
     pub claude_state_dir: PathBuf,
+    pub rate_limits: RateLimits,
+}
+
+/// One sliding-window limit: at most `max` hits per `window` per key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limit {
+    pub max: usize,
+    pub window: Duration,
+}
+
+impl Limit {
+    const fn new(max: usize, window_secs: u64) -> Self {
+        Self {
+            max,
+            window: Duration::from_secs(window_secs),
+        }
+    }
+}
+
+/// The in-memory rate limits (cycle 22: configurable so CI/QA e2e runs can raise them). The
+/// defaults are the production values; every variable is optional, an invalid value (not a
+/// whole number ≥ 1) stops the startup instead of silently changing a limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RateLimits {
+    /// Login attempts per IP + login name; also change-password attempts per user.
+    pub login: Limit,
+    /// Registrations per IP.
+    pub register: Limit,
+    /// `POST /api/friends/requests` calls per user (every call counts).
+    pub friend_requests: Limit,
+    /// `DELETE /api/me` attempts per user (every call counts).
+    pub delete_account: Limit,
+    /// `GET /api/me/export` downloads per user.
+    pub export: Limit,
+}
+
+/// `(env prefix, getter)` of every limit: `<PREFIX>_MAX` and `<PREFIX>_WINDOW_SECS`.
+type LimitField = fn(&mut RateLimits) -> &mut Limit;
+const LIMIT_VARS: [(&str, LimitField); 5] = [
+    ("RATE_LIMIT_LOGIN", |r| &mut r.login),
+    ("RATE_LIMIT_REGISTER", |r| &mut r.register),
+    ("RATE_LIMIT_FRIEND_REQUESTS", |r| &mut r.friend_requests),
+    ("RATE_LIMIT_DELETE_ACCOUNT", |r| &mut r.delete_account),
+    ("RATE_LIMIT_EXPORT", |r| &mut r.export),
+];
+
+impl RateLimits {
+    /// Today's production values (unchanged since before cycle 22).
+    pub const DEFAULT: Self = Self {
+        login: Limit::new(10, 60),
+        register: Limit::new(10, 60),
+        friend_requests: Limit::new(crate::friends::REQUESTS_PER_HOUR, 3600),
+        delete_account: Limit::new(
+            crate::account::DELETE_ATTEMPTS,
+            crate::account::DELETE_WINDOW.as_secs(),
+        ),
+        export: Limit::new(
+            crate::account::EXPORTS,
+            crate::account::EXPORT_WINDOW.as_secs(),
+        ),
+    };
+
+    /// Every variable name read by [`RateLimits::from_lookup`].
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn var_names() -> Vec<String> {
+        LIMIT_VARS
+            .iter()
+            .flat_map(|(p, _)| [format!("{p}_MAX"), format!("{p}_WINDOW_SECS")])
+            .collect()
+    }
+
+    /// Defaults overridden by the variables `get` returns (trimmed, empty = unset).
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> anyhow::Result<Self> {
+        fn positive(name: &str, raw: &str) -> anyhow::Result<u64> {
+            match raw.parse::<u64>() {
+                Ok(v) if (1..=1_000_000_000).contains(&v) => Ok(v),
+                _ => anyhow::bail!(
+                    "{name} must be a whole number between 1 and 1000000000, got {raw:?}"
+                ),
+            }
+        }
+        let mut limits = Self::DEFAULT;
+        for (prefix, field) in LIMIT_VARS {
+            let limit = field(&mut limits);
+            let max_var = format!("{prefix}_MAX");
+            if let Some(raw) = get(&max_var) {
+                limit.max = positive(&max_var, &raw)? as usize;
+            }
+            let window_var = format!("{prefix}_WINDOW_SECS");
+            if let Some(raw) = get(&window_var) {
+                limit.window = Duration::from_secs(positive(&window_var, &raw)?);
+            }
+        }
+        Ok(limits)
+    }
 }
 
 fn env_nonempty(key: &str) -> Option<String> {
@@ -53,6 +148,122 @@ impl Config {
             claude_state_dir: env_nonempty("CLAUDE_STATE_DIR")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("/claude-state")),
+            rate_limits: RateLimits::from_lookup(env_nonempty)?,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn lookup(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let m: HashMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.trim().to_string()))
+            .collect();
+        move |k| m.get(k).cloned().filter(|v| !v.is_empty())
+    }
+
+    #[test]
+    fn defaults_are_the_production_values() {
+        let d = RateLimits::DEFAULT;
+        let secs = |l: Limit| (l.max, l.window.as_secs());
+        assert_eq!(secs(d.login), (10, 60));
+        assert_eq!(secs(d.register), (10, 60));
+        assert_eq!(secs(d.friend_requests), (30, 3600));
+        assert_eq!(secs(d.delete_account), (5, 900));
+        assert_eq!(secs(d.export), (10, 600));
+        // Nothing set (or only empty values) → exactly the defaults.
+        assert_eq!(RateLimits::from_lookup(lookup(&[])).unwrap(), d);
+        assert_eq!(
+            RateLimits::from_lookup(lookup(&[("RATE_LIMIT_LOGIN_MAX", "  ")])).unwrap(),
+            d
+        );
+        // Unrelated variables are ignored.
+        assert_eq!(
+            RateLimits::from_lookup(lookup(&[("RATE_LIMIT_LOGIN", "1"), ("LOGIN_MAX", "1")]))
+                .unwrap(),
+            d
+        );
+    }
+
+    #[test]
+    fn every_variable_overrides_only_its_field() {
+        let names = RateLimits::var_names();
+        assert_eq!(
+            names,
+            [
+                "RATE_LIMIT_LOGIN_MAX",
+                "RATE_LIMIT_LOGIN_WINDOW_SECS",
+                "RATE_LIMIT_REGISTER_MAX",
+                "RATE_LIMIT_REGISTER_WINDOW_SECS",
+                "RATE_LIMIT_FRIEND_REQUESTS_MAX",
+                "RATE_LIMIT_FRIEND_REQUESTS_WINDOW_SECS",
+                "RATE_LIMIT_DELETE_ACCOUNT_MAX",
+                "RATE_LIMIT_DELETE_ACCOUNT_WINDOW_SECS",
+                "RATE_LIMIT_EXPORT_MAX",
+                "RATE_LIMIT_EXPORT_WINDOW_SECS",
+            ]
+        );
+        for (i, name) in names.iter().enumerate() {
+            let got = RateLimits::from_lookup(lookup(&[(name, " 7777 ")])).unwrap();
+            let fields = [
+                got.login,
+                got.register,
+                got.friend_requests,
+                got.delete_account,
+                got.export,
+            ];
+            let defaults = [
+                RateLimits::DEFAULT.login,
+                RateLimits::DEFAULT.register,
+                RateLimits::DEFAULT.friend_requests,
+                RateLimits::DEFAULT.delete_account,
+                RateLimits::DEFAULT.export,
+            ];
+            for (j, (g, d)) in fields.iter().zip(defaults).enumerate() {
+                if j != i / 2 {
+                    assert_eq!(*g, d, "{name} changed field {j}");
+                } else if i % 2 == 0 {
+                    assert_eq!((g.max, g.window), (7777, d.window), "{name}");
+                } else {
+                    assert_eq!(
+                        (g.max, g.window),
+                        (d.max, Duration::from_secs(7777)),
+                        "{name}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_values_are_rejected() {
+        for bad in [
+            "0",
+            "-1",
+            "abc",
+            "1.5",
+            "10 0",
+            "1000000001",
+            "99999999999999999999",
+        ] {
+            let err = RateLimits::from_lookup(lookup(&[("RATE_LIMIT_REGISTER_MAX", bad)]))
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("RATE_LIMIT_REGISTER_MAX"), "{bad}: {err}");
+            assert!(
+                RateLimits::from_lookup(lookup(&[("RATE_LIMIT_EXPORT_WINDOW_SECS", bad)])).is_err(),
+                "{bad}"
+            );
+        }
+        let ok = RateLimits::from_lookup(lookup(&[
+            ("RATE_LIMIT_LOGIN_MAX", "1000000000"),
+            ("RATE_LIMIT_LOGIN_WINDOW_SECS", "1"),
+        ]))
+        .unwrap();
+        assert_eq!(ok.login, Limit::new(1_000_000_000, 1));
     }
 }
