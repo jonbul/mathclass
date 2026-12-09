@@ -125,6 +125,13 @@ async function load() {
     }
     phase.value = 'overview'
     if (d.me.state === 'finished') loadReview()
+    // Arriving here (e.g. "Accept" on /duels removed the button that had focus): focus the
+    // duel's heading and announce it, so keyboard and screen reader users know where they are.
+    focusTitle()
+    nextTick(() => {
+      const heading = titleEl.value?.textContent?.trim()
+      if (heading) announce(heading)
+    })
   } catch (e) {
     loadError.value = e
     phase.value = 'error'
@@ -269,7 +276,17 @@ function next() {
   feedback.value = null
   actionError.value = null
   focusQuestion()
-  announce(questionAnnouncement(tt, idx.value + 1, total.value))
+  announce(
+    questionAnnouncement(
+      tt,
+      idx.value + 1,
+      total.value,
+      // typed questions put focus in the answer box: the announcement also reads the question
+      question.value && question.value.kind !== 'choice'
+        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+        : null,
+    ),
+  )
 }
 
 async function finish() {

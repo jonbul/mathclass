@@ -14,7 +14,7 @@ exports[`describeFigure: every figure type in every language > ca: cube 1`] = `"
 
 exports[`describeFigure: every figure type in every language > ca: cuboid 1`] = `"Ortoedre: llargada 4 cm, fondària 3 cm, altura 2 cm."`;
 
-exports[`describeFigure: every figure type in every language > ca: graph 1`] = `"Gràfica en eixos de coordenades: x de menys 2 a 6, y de menys 2 a 8, paràbola y = x elevat a 2 menys 4x més 3, punts marcats (3, 0), tangent a x = 3 (línia discontínua)."`;
+exports[`describeFigure: every figure type in every language > ca: graph 1`] = `"Gràfica en eixos de coordenades: x de menys 2 a 6, y de menys 2 a 8, una paràbola, punts marcats (3, 0), tangent a x = 3 (línia discontínua)."`;
 
 exports[`describeFigure: every figure type in every language > ca: lshape 1`] = `"Figura en forma de L: costat inferior 10 m, costat dret 5 m, costat superior 6 m, costat esquerre 8 m."`;
 
@@ -40,7 +40,7 @@ exports[`describeFigure: every figure type in every language > en: cube 1`] = `"
 
 exports[`describeFigure: every figure type in every language > en: cuboid 1`] = `"Cuboid: length 4 cm, depth 3 cm, height 2 cm."`;
 
-exports[`describeFigure: every figure type in every language > en: graph 1`] = `"Coordinate graph: x from minus 2 to 6, y from minus 2 to 8, parabola y = x to the power of 2 minus 4x plus 3, marked points (3, 0), tangent at x = 3 (dashed line)."`;
+exports[`describeFigure: every figure type in every language > en: graph 1`] = `"Coordinate graph: x from minus 2 to 6, y from minus 2 to 8, a parabola, marked points (3, 0), tangent at x = 3 (dashed line)."`;
 
 exports[`describeFigure: every figure type in every language > en: lshape 1`] = `"L-shape: bottom 10 m, right side 5 m, top 6 m, left side 8 m."`;
 
@@ -66,7 +66,7 @@ exports[`describeFigure: every figure type in every language > es: cube 1`] = `"
 
 exports[`describeFigure: every figure type in every language > es: cuboid 1`] = `"Ortoedro: largo 4 cm, fondo 3 cm, altura 2 cm."`;
 
-exports[`describeFigure: every figure type in every language > es: graph 1`] = `"Gráfica en ejes de coordenadas: x de menos 2 a 6, y de menos 2 a 8, parábola y = x elevado a 2 menos 4x más 3, puntos marcados (3, 0), tangente en x = 3 (línea discontinua)."`;
+exports[`describeFigure: every figure type in every language > es: graph 1`] = `"Gráfica en ejes de coordenadas: x de menos 2 a 6, y de menos 2 a 8, una parábola, puntos marcados (3, 0), tangente en x = 3 (línea discontinua)."`;
 
 exports[`describeFigure: every figure type in every language > es: lshape 1`] = `"Figura en forma de L: lado inferior 10 m, lado derecho 5 m, lado superior 6 m, lado izquierdo 8 m."`;
 
@@ -84,7 +84,7 @@ exports[`describeFigure: every figure type in every language > eu: anglesStraigh
 
 exports[`describeFigure: every figure type in every language > eu: anglesTriangle 1`] = `"Triangelu baten angeluak: A angelua 50 gradu, B angelua 70 gradu, C angelua x."`;
 
-exports[`describeFigure: every figure type in every language > eu: anglesVertical 1`] = `"Ebakitzen diren bi zuzen: 40 gradu-ko angelu bat, x erpinez aurkako angelua da."`;
+exports[`describeFigure: every figure type in every language > eu: anglesVertical 1`] = `"Ebakitzen diren bi zuzen: 40 graduko angelu bat, x erpinez aurkako angelua da."`;
 
 exports[`describeFigure: every figure type in every language > eu: circle 1`] = `"Zirkulua: erradioa 2,5 cm."`;
 
@@ -92,7 +92,7 @@ exports[`describeFigure: every figure type in every language > eu: cube 1`] = `"
 
 exports[`describeFigure: every figure type in every language > eu: cuboid 1`] = `"Ortoedroa: luzera 4 cm, sakonera 3 cm, altuera 2 cm."`;
 
-exports[`describeFigure: every figure type in every language > eu: graph 1`] = `"Grafikoa koordenatu-ardatzetan: x ken 2 eta 6 artean, y ken 2 eta 8 artean, y = x ber 2 ken 4x gehi 3 parabola, markatutako puntuak (3, 0), tangentea x = 3 puntuan (marra etena)."`;
+exports[`describeFigure: every figure type in every language > eu: graph 1`] = `"Grafikoa koordenatu-ardatzetan: x ken 2 eta 6 artean, y ken 2 eta 8 artean, parabola bat, markatutako puntuak (3, 0), tangentea x = 3 puntuan (marra etena)."`;
 
 exports[`describeFigure: every figure type in every language > eu: lshape 1`] = `"L itxurako irudia: beheko aldea 10 m, eskuineko aldea 5 m, goiko aldea 6 m, ezkerreko aldea 8 m."`;
 
@@ -118,7 +118,7 @@ exports[`describeFigure: every figure type in every language > gl: cube 1`] = `"
 
 exports[`describeFigure: every figure type in every language > gl: cuboid 1`] = `"Ortoedro: longo 4 cm, fondo 3 cm, altura 2 cm."`;
 
-exports[`describeFigure: every figure type in every language > gl: graph 1`] = `"Gráfica en eixes de coordenadas: x de menos 2 a 6, y de menos 2 a 8, parábola y = x elevado a 2 menos 4x máis 3, puntos marcados (3, 0), tanxente en x = 3 (liña descontinua)."`;
+exports[`describeFigure: every figure type in every language > gl: graph 1`] = `"Gráfica en eixes de coordenadas: x de menos 2 a 6, y de menos 2 a 8, unha parábola, puntos marcados (3, 0), tanxente en x = 3 (liña descontinua)."`;
 
 exports[`describeFigure: every figure type in every language > gl: lshape 1`] = `"Figura en forma de L: lado inferior 10 m, lado dereito 5 m, lado superior 6 m, lado esquerdo 8 m."`;
 

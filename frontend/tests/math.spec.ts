@@ -75,10 +75,12 @@ describe('prettyMinus', () => {
 describe('spokenMath', () => {
   it('reads fractions, powers and roots', () => {
     expect(spokenMath('3/4 + 1', tEn)).toBe('3 over 4 + 1')
-    expect(spokenMath('2^3', tEn)).toBe('2 to the power of 3')
+    // cycle 20 audit: 2 and 3 are "squared" / "cubed"
+    expect(spokenMath('2^3', tEn)).toBe('2 cubed')
+    expect(spokenMath('2^4', tEn)).toBe('2 to the power of 4')
     expect(spokenMath('√49', tEn)).toBe('square root of 49')
     expect(spokenMath('√(9/16)', tEn)).toBe('square root of 9 over 16')
-    expect(spokenMath('(2/3)^2', tEn)).toBe('(2 over 3) to the power of 2')
+    expect(spokenMath('(2/3)^2', tEn)).toBe('(2 over 3) squared')
   })
 })
 
@@ -101,7 +103,7 @@ describe('MathText component', () => {
   it('renders powers as superscripts', () => {
     const w = render('2^3 = ?')
     const pow = w.find('.m-pow')
-    expect(pow.attributes('aria-label')).toBe('2 to the power of 3')
+    expect(pow.attributes('aria-label')).toBe('2 cubed')
     expect(pow.find('.m-base').text()).toBe('2')
     expect(pow.find('sup.m-exp').text()).toBe('3')
     w.unmount()
@@ -122,15 +124,15 @@ describe('MathText component', () => {
     const w = render('(−2)^3')
     expect(w.find('.m-base').text()).toBe('(−2)')
     // cycle 20: the minus sign is spoken as a word
-    expect(w.find('.m-pow').attributes('aria-label')).toBe('(minus 2) to the power of 3')
+    expect(w.find('.m-pow').attributes('aria-label')).toBe('(minus 2) cubed')
     w.unmount()
   })
 
   it.each<[Locale, string, string, string]>([
-    ['es', '3 sobre 4', '2 elevado a 3', 'raíz cuadrada de 49'],
-    ['eu', '3 zati 4', '2 ber 3', '49 zenbakiaren erro karratua'],
-    ['ca', '3 sobre 4', '2 elevat a 3', 'arrel quadrada de 49'],
-    ['gl', '3 sobre 4', '2 elevado a 3', 'raíz cadrada de 49'],
+    ['es', '3 sobre 4', '2 al cubo', 'raíz cuadrada de 49'],
+    ['eu', '3 zati 4', '2 ber hiru', '49 zenbakiaren erro karratua'],
+    ['ca', '3 sobre 4', '2 al cub', 'arrel quadrada de 49'],
+    ['gl', '3 sobre 4', '2 ao cubo', 'raíz cadrada de 49'],
   ])('labels are translated (%s)', (loc, frac, pow, root) => {
     applyLocale(loc)
     const w = render('3/4, 2^3, √49')

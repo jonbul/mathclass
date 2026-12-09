@@ -306,7 +306,17 @@ function next() {
   idx.value++
   resetQuestion()
   focusQuestion()
-  announce(questionAnnouncement(tt, idx.value + 1, total.value))
+  announce(
+    questionAnnouncement(
+      tt,
+      idx.value + 1,
+      total.value,
+      // typed questions put focus in the answer box: the announcement also reads the question
+      question.value && question.value.kind !== 'choice'
+        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+        : null,
+    ),
+  )
 }
 
 async function finish() {
@@ -619,9 +629,9 @@ onBeforeUnmount(() => {
         class="qcard card"
         :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
       >
-        <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
+        <h1 id="answer-prompt" ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
         <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-        <p class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
+        <p id="answer-expr" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
         <!-- Multiple choice -->
         <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
@@ -658,7 +668,7 @@ onBeforeUnmount(() => {
             maxlength="24"
             :placeholder="'?'"
             :readonly="!!feedback || submitting"
-            :aria-describedby="'answer-hint'"
+            :aria-describedby="'answer-prompt answer-expr answer-hint'"
             @input="onInput"
           />
           <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">

@@ -271,7 +271,17 @@ function next() {
   feedback.value = null
   actionError.value = null
   focusQuestion()
-  announce(questionAnnouncement(tt, idx.value + 1, total.value))
+  announce(
+    questionAnnouncement(
+      tt,
+      idx.value + 1,
+      total.value,
+      // typed questions put focus in the answer box: the announcement also reads the question
+      question.value && question.value.kind !== 'choice'
+        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+        : null,
+    ),
+  )
 }
 
 async function finish() {

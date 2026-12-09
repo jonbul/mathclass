@@ -44,10 +44,12 @@ Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). 
 6. Back to 0.
 
 Models (owner-approved, saves usage limits): Backend/Frontend feature work → Opus. **Tester →
-Sonnet** (`model: "sonnet"`) for every QA round, EXCEPT every 5th cycle (cycle number divisible by 5:
-15, 20, 25…), whose first QA round runs on **Opus** as a deep audit of the cycle AND a full-app
-regression (maths re-solving, anti-farming, privacy, concurrency). Small fixes (QA minors, wording,
-layout) → Sonnet. Keep agent reports concise.
+Sonnet ALWAYS** (`model: "sonnet"`), every QA round, no Opus audits (owner, 2026-12-09). Keep the
+periodic deep regression every 5th cycle (maths re-solving, anti-farming, privacy, concurrency), but run
+it on Sonnet. Small fixes (QA minors, wording, layout) → Sonnet. Keep agent reports concise.
+
+Content updates (owner): whenever a cycle adds a world or skills, players must be notified (one-time
+notice on Learn + 'New' badge on the map) via the content-updates list.
 
 Rules: never commit secrets (`.state/`, `*.env`). Never add chat/messaging between users.
 DB migrations are additive only (release data must survive). Release only rebuilds after QA PASS.

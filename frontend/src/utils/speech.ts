@@ -54,9 +54,14 @@ const SUPER_DIGITS: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2',
 
 export function speakSymbols(text: string, t: (key: string, params?: Params) => string): string {
   return text
-    .replace(/(\p{L})([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/gu, (_m, base: string, sup: string) =>
-      t('math.power', { base, exp: [...sup].map((c) => SUPER_DIGITS[c]).join('').replace('−', `${t('math.minus')} `) }),
-    )
+    .replace(/(\p{L})([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/gu, (_m, base: string, sup: string) => {
+      const exp = [...sup].map((c) => SUPER_DIGITS[c]).join('')
+      if (exp === '2') return t('math.squared', { base })
+      if (exp === '3') return t('math.cubed', { base })
+      return t('math.power', { base, exp: exp.replace('−', `${t('math.minus')} `) })
+    })
+    // a coefficient and its letter are two words: "−2x" → "minus 2 x"
+    .replace(/(\d)(\p{L})/gu, '$1 $2')
     .replace(/(^|[\s(=])-(?=[\s\d(])/g, '$1−')
     .replace(SYMBOL_RE, (c) => ` ${t(`math.${SYMBOL_WORDS[c]}`)} `)
     .replace(/\s+/g, ' ')
@@ -91,13 +96,33 @@ export function speakMath(expr: string, locale: Locale): string {
   const t = tFor(locale)
   const plain = (s: string) => speakSymbols(s, t)
   const text = prettyMinus(localizeDecimals(expr ?? '', locale))
-  return parseMath(text)
+  return tidySpoken(parseMath(text)
     .map((tk) => spokenToken(tk, (k, p) => t(k, p), plain))
-    .join(' ')
+    .join(' '))
+}
+
+/** Collapse spaces, drop spaces inside brackets and before punctuation, and a trailing comma. */
+export function tidySpoken(s: string): string {
+  return s
     .replace(/\s+/g, ' ')
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/,+(?=[,.;:!?])/g, '')
+    .replace(/[\s,]+$/, '')
     .trim()
+}
+
+const RELATION_WORD: Record<string, string> = { '<': 'relLess', '>': 'relGreater', '=': 'relEqual' }
+
+/**
+ * An answer as words for announcements. A comparison answer (`<`, `>`, `=`) is the symbol and
+ * its name — "The correct answer is >, greater than" — never "is is greater than".
+ */
+export function speakAnswer(answer: string, locale: Locale): string {
+  const a = (answer ?? '').trim()
+  if (RELATION_WORD[a]) return `${a}, ${tFor(locale)(`math.${RELATION_WORD[a]}`)}`
+  return speakMath(a, locale)
 }
 
 // ---------------------------------------------------------------- figures
@@ -140,5 +165,7 @@ export function describeFigure(raw: unknown, locale: Locale): string {
   const base = figureLabel(raw, spokenT, locale)
   const f = toFigure(raw)
   if (!base || !f) return ''
-  return f.type === 'triangle' && f.right_angle ? `${base} ${rightTriangleSentence(f, t, locale)}` : base
+  const full = f.type === 'triangle' && f.right_angle ? `${base} ${rightTriangleSentence(f, t, locale)}` : base
+  // Basque suffixes after a spoken number word join it: "120 gradu-ko" → "120 graduko"
+  return locale === 'eu' ? full.replace(/(gradu)-(\p{L})/gu, '$1$2') : full
 }

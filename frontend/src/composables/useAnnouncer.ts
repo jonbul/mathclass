@@ -1,6 +1,6 @@
 import { nextTick, onBeforeUnmount, readonly, ref, watch, type Ref } from 'vue'
 import type { Locale } from '@/api/types'
-import { speakMath } from '@/utils/speech'
+import { speakAnswer, speakMath } from '@/utils/speech'
 
 /**
  * One polite live region for the whole app (cycle 20): question changes, right / wrong feedback,
@@ -88,13 +88,24 @@ export function feedbackAnnouncement(
   if (r.correct) return sentences([extra.praise || t('practice.correct'), extra.xp ? t('results.xpGained', { xp: extra.xp }) : null])
   return sentences([
     t('practice.incorrect'),
-    r.correct_answer ? t('practice.correctAnswer', { answer: speakMath(r.correct_answer, locale) }) : null,
+    r.correct_answer ? t('practice.correctAnswer', { answer: speakAnswer(r.correct_answer, locale) }) : null,
   ])
 }
 
-/** "Question 3 of 10". */
-export function questionAnnouncement(t: T, n: number, total: number): string {
-  return sentences([t('practice.progress', { n, total })])
+/**
+ * "Question 3 of 10." — and for a typed question (focus lands in the answer box, so nothing
+ * reads the question otherwise) its prompt and spoken expression: "… Work it out: 3 plus 4 equals ?"
+ */
+export function questionAnnouncement(
+  t: T,
+  n: number,
+  total: number,
+  question?: { prompt?: string; expression?: string; locale: Locale } | null,
+): string {
+  const expr = question?.expression ? speakMath(question.expression, question.locale) : ''
+  const prompt = question?.prompt?.trim() ?? ''
+  const body = prompt && expr ? `${prompt.replace(/[.:]$/, '')}: ${expr}` : prompt || expr
+  return sentences([t('practice.progress', { n, total }), body || null])
 }
 
 /** Results: title, score, stars and XP — whichever the screen has. */

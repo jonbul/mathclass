@@ -68,7 +68,11 @@
   --radius-sm: 12px;
   --shadow: 0 2px 0 rgba(var(--shadow-rgb), 0.06), 0 8px 24px rgba(var(--shadow-rgb), 0.08);
   --shadow-pop: 0 4px 0 rgba(var(--shadow-rgb), 0.12);
-  --focus: 0 0 0 3px var(--c-card), 0 0 0 6px var(--c-ink);
+  /* Focus ring (cycle 20 fix): an outline in --c-focus, drawn by the global :focus-visible rule
+     below. Components may still use var(--focus) in a box-shadow; it is transparent now, so the
+     outline is the only ring and no component box-shadow can hide it. */
+  --c-focus: var(--c-ink);
+  --focus: 0 0 0 0 transparent;
 
   --font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', 'Segoe UI', system-ui, -apple-system, Roboto,
     'Helvetica Neue', Arial, sans-serif;
@@ -198,10 +202,33 @@ a {
   font-weight: 700;
 }
 
+/*
+ * Visible focus ring for EVERY focusable element (WCAG 2.4.7 / 2.4.11 / 1.4.11). An outline never
+ * competes with the box-shadows that buttons, choices and map nodes use for depth, and
+ * !important wins over component rules that reset the outline. ≥ 3:1 against what surrounds it:
+ * ink on the page and cards, white on the header (tests/cycle20-fixes.spec.ts).
+ */
 :focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-  border-radius: 8px;
+  outline: 3px solid var(--c-focus) !important;
+  outline-offset: 2px !important;
+}
+.header {
+  --c-focus: var(--c-on-header);
+}
+.header .nav,
+.header .lang-menu,
+.header .theme-menu {
+  --c-focus: var(--c-ink);
+}
+@media (min-width: 760px) {
+  .header .nav {
+    --c-focus: var(--c-on-header);
+  }
+}
+/* items inside a menu (its box clips outside rings) get the ring inside */
+.lang-item:focus-visible,
+.theme-item:focus-visible {
+  outline-offset: -3px !important;
 }
 
 .skip-link {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { spokenToken, type MathToken } from '@/utils/math'
-import { speakSymbols, symbolSegments } from '@/utils/speech'
+import { speakSymbols, symbolSegments, tidySpoken } from '@/utils/speech'
 import MathText from './MathText.vue'
 
 /**
@@ -13,9 +13,7 @@ defineProps<{ tokens: MathToken[] }>()
 const { t } = useI18n()
 const tr = (k: string, p?: Record<string, string | number>) => t(k, p ?? {})
 const label = (tk: MathToken) =>
-  spokenToken(tk, (k, p) => t(k, p), (s) => speakSymbols(s, tr))
-    .replace(/\s+/g, ' ')
-    .trim()
+  tidySpoken(spokenToken(tk, (k, p) => t(k, p), (s) => speakSymbols(s, tr)))
 const segments = (text: string) => symbolSegments(text, tr)
 const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
 </script>

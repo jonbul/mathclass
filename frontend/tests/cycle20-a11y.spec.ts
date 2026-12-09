@@ -115,7 +115,7 @@ const FACTS: Record<keyof typeof FIGS, string[]> = {
   cuboid: ['4 cm', '3 cm', '2 cm'],
   cube: ['3 cm'],
   lshape: ['10 m', '5 m', '6 m', '8 m'],
-  graph: ['−2', '6', '8', 'x²', '(3, 0)'],
+  graph: ['−2', '6', '8', '(3, 0)'],
 }
 
 describe('describeFigure: every figure type in every language', () => {
@@ -147,7 +147,7 @@ describe('describeFigure: every figure type in every language', () => {
     const atA = { type: 'triangle', points: [[0, 0], [4, 0], [0, 3]], right_angle: 'A', labels: { AB: '4 cm', CA: '3 cm', BC: 'x' } }
     expect(describeFigure(atA, 'en')).toContain('The legs are 4 cm and 3 cm; the hypotenuse is marked x.')
     expect(describeFigure(FIGS.anglesStraight, 'en')).toBe('Angles on a straight line: known angles 130 degrees, unknown angle x.')
-    expect(describeFigure(FIGS.graph, 'en')).toContain('parabola y = x to the power of 2 minus 4x plus 3')
+    expect(describeFigure(FIGS.graph, 'en')).toContain('a parabola, marked points (3, 0)')
     expect(describeFigure(FIGS.rect, 'es')).toContain('base 8,5 cm')
     // unlabelled sides are named
     expect(describeFigure({ type: 'triangle', points: [[0, 0], [4, 0], [4, 3]], right_angle: 'C' }, 'en')).toContain('The legs are BC and CA; the hypotenuse is AB.')
@@ -171,25 +171,26 @@ describe('speakMath: maths read aloud', () => {
   it.each([
     ['3 × 4 = ?', '3 times 4 equals ?'],
     ['12 ÷ 3 = 4', '12 divided by 3 equals 4'],
-    ['5² = 25', '5 to the power of 2 equals 25'],
+    ['5² = 25', '5 squared equals 25'],
+    ['2^5', '2 to the power of 5'],
     ['√49 = 7', 'square root of 49 equals 7'],
     ['3/4 + 1/2', '3 over 4 plus 1 over 2'],
     ['x ≤ 5', 'x is less than or equal to 5'],
     ['x ≥ 2', 'x is greater than or equal to 2'],
     ['3 ≠ 4', '3 is not equal to 4'],
-    ['A = π × r^2', 'A equals pi times r to the power of 2'],
+    ['A = π × r^2', 'A equals pi times r squared'],
     ['sin 30° = 1/2', 'sine 30 degrees equals 1 over 2'],
     ['-4 + 2', 'minus 4 plus 2'],
-    ['(−2)^3', '(minus 2) to the power of 3'],
-    ['x = −3 → 2x', 'x equals minus 3 then 2x'],
+    ['(−2)^3', '(minus 2) cubed'],
+    ['x = −3 → 2x', 'x equals minus 3 then 2 x'],
     ['π ≈ 3.14', 'pi is approximately 3.14'],
   ])('en: %s → %s', (expr, spoken) => {
     expect(speakMath(expr, 'en')).toBe(spoken)
   })
 
   it('limits and integrals', () => {
-    expect(speakMath('lim x→3 (x^2 − 9)/(x − 3)', 'en')).toBe('limit as x approaches 3 of x to the power of 2 minus 9 over x minus 3')
-    expect(speakMath('∫_−1^2 3x dx', 'en')).toBe('integral from minus 1 to 2 of 3x dx')
+    expect(speakMath('lim x→3 (x^2 − 9)/(x − 3)', 'en')).toBe('limit as x approaches 3 of the fraction with numerator x squared minus 9 and denominator x minus 3')
+    expect(speakMath('∫_−1^2 3x dx', 'en')).toBe('integral from minus 1 to 2 of 3 x dx')
   })
 
   it.each([
@@ -234,7 +235,7 @@ describe('speakMath: maths read aloud', () => {
       ['img', 'pi'],
     ])
     const f = mount(MathText, { props: { text: '(x − 1)/(x + 1)' }, global: { plugins: [i18n] } })
-    expect(f.get('.m-frac').attributes('aria-label')).toBe('x menos 1 sobre x más 1')
+    expect(f.get('.m-frac').attributes('aria-label')).toBe('la fracción con numerador x menos 1 y denominador x más 1')
     w.unmount()
     f.unmount()
   })
@@ -361,7 +362,7 @@ describe('practice session announcements', () => {
     const nextBtn = w.findAll('button').find((b) => b.text() === 'Next')!
     await nextBtn.trigger('click')
     await flushPromises()
-    expect(announcement.value).toBe('Question 2 of 2.')
+    expect(announcement.value).toBe('Question 2 of 2. Add: 1 plus 1 equals ?')
     await w.get('input#answer').setValue('2')
     await w.get('form.answer-form').trigger('submit')
     await flushPromises()
@@ -506,7 +507,7 @@ describe('page shell', () => {
     expect(app).toMatch(/class="skip-link" href="#main"/)
     expect(app).toContain('<LiveAnnouncer />')
     const css = readFileSync(resolve(process.cwd(), 'src/styles/main.css'), 'utf8')
-    expect(css).toMatch(/:focus-visible \{[^}]*box-shadow: var\(--focus\)/)
+    expect(css).toMatch(/:focus-visible \{[^}]*outline: 3px solid var\(--c-focus\) !important/)
   })
 
   it('accessibility statement on the privacy page, in all five languages', async () => {
@@ -576,8 +577,8 @@ describe('contrast pairs (WCAG 1.4.3 / 1.4.11)', () => {
     })
   }
 
-  it('the focus ring is two rings (card + ink) so it shows on any background', () => {
-    expect(LIGHT.focus).toBe('0 0 0 3px var(--c-card), 0 0 0 6px var(--c-ink)')
+  it('the focus ring is an outline in --c-focus (ink; white on the header)', () => {
+    expect(LIGHT['c-focus']).toBe('var(--c-ink)')
   })
 
   it('inputs use the field border token', () => {

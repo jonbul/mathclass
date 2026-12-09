@@ -46,7 +46,17 @@ export function trapTab(root: HTMLElement | null | undefined, e: KeyboardEvent):
     ;(e.shiftKey ? last : first).focus()
     return true
   }
-  if (e.shiftKey && (active === first || active === root)) {
+  if (!items.includes(active!)) {
+    // Focus sits on something that is not in the Tab order (a title with tabindex="-1", the
+    // dialog itself): move to the next / previous item in document order, wrapping at the ends,
+    // so Shift+Tab right after opening never leaves the dialog.
+    const after = (el: HTMLElement) => !!(active!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const target = e.shiftKey ? [...items].reverse().find((el) => !after(el)) ?? last : items.find(after) ?? first
+    e.preventDefault()
+    target.focus()
+    return true
+  }
+  if (e.shiftKey && active === first) {
     e.preventDefault()
     last.focus()
     return true

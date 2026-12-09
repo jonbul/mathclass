@@ -158,9 +158,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <section class="qcard card" :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }">
-    <h1 ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
+    <h1 :id="`${id}-prompt`" ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
     <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-    <p class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
+    <p :id="`${id}-expr`" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
     <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
       <button
@@ -195,7 +195,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         maxlength="24"
         placeholder="?"
         :readonly="!!feedback || submitting"
-        :aria-describedby="`${id}-hint`"
+        :aria-describedby="`${id}-prompt ${id}-expr ${id}-hint`"
         @input="onInput"
       />
       <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">

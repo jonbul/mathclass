@@ -1,0 +1,3238 @@
+[
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the square? (in cm)",
+"expression": "P = ?",
+"answer": "48",
+"figure": {
+"equal_sides": true,
+"h": 12,
+"highlight": "perimeter",
+"labels": {
+"w": "12 cm"
+},
+"type": "rect",
+"w": 12
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the rectangle? (in cm)",
+"expression": "P = ?",
+"answer": "46",
+"figure": {
+"equal_sides": false,
+"h": 10,
+"highlight": "perimeter",
+"labels": {
+"h": "10 cm",
+"w": "13 cm"
+},
+"type": "rect",
+"w": 13
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the square? (in cm)",
+"expression": "P = ?",
+"answer": "60",
+"figure": {
+"equal_sides": true,
+"h": 15,
+"highlight": "perimeter",
+"labels": {
+"w": "15 cm"
+},
+"type": "rect",
+"w": 15
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the rectangle? (in cm)",
+"expression": "P = ?",
+"answer": "34",
+"figure": {
+"equal_sides": false,
+"h": 12,
+"highlight": "perimeter",
+"labels": {
+"h": "12 cm",
+"w": "5 cm"
+},
+"type": "rect",
+"w": 5
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the triangle? (in cm)",
+"expression": "P = ?",
+"answer": "42",
+"figure": {
+"height": false,
+"highlight": "perimeter",
+"labels": {
+"AB": "14 cm",
+"BC": "15 cm",
+"CA": "13 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+14.0,
+0.0
+],
+[
+5.0,
+12.0
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the triangle? (in cm)",
+"expression": "P = ?",
+"answer": "48",
+"figure": {
+"height": false,
+"highlight": "perimeter",
+"labels": {
+"AB": "21 cm",
+"BC": "17 cm",
+"CA": "10 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+21.0,
+0.0
+],
+[
+6.0,
+8.0
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the shape? (in cm)",
+"expression": "P = ?",
+"answer": "46",
+"figure": {
+"cut_h": 7,
+"cut_w": 9,
+"h": 10,
+"highlight": "perimeter",
+"labels": {
+"bottom": "13 cm",
+"left": "10 cm",
+"step_h": "9 cm",
+"step_v": "7 cm"
+},
+"type": "lshape",
+"w": 13
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the shape? (in cm)",
+"expression": "P = ?",
+"answer": "42",
+"figure": {
+"cut_h": 8,
+"cut_w": 7,
+"h": 11,
+"highlight": "perimeter",
+"labels": {
+"bottom": "10 cm",
+"left": "11 cm",
+"step_h": "7 cm",
+"step_v": "8 cm"
+},
+"type": "lshape",
+"w": 10
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the triangle? (in cm)",
+"expression": "P = ?",
+"answer": "54",
+"figure": {
+"height": false,
+"highlight": "perimeter",
+"labels": {
+"AB": "21 cm",
+"BC": "20 cm",
+"CA": "13 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+21.0,
+0.0
+],
+[
+5.0,
+12.0
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the triangle? (in cm)",
+"expression": "P = ?",
+"answer": "40",
+"figure": {
+"height": false,
+"highlight": "perimeter",
+"labels": {
+"AB": "8 cm",
+"BC": "17 cm",
+"CA": "15 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+8.0,
+0.0
+],
+[
+0.0,
+15.0
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the shape? (in cm)",
+"expression": "P = ?",
+"answer": "36",
+"figure": {
+"cut_h": 3,
+"cut_w": 4,
+"h": 11,
+"highlight": "perimeter",
+"labels": {
+"bottom": "7 cm",
+"left": "11 cm",
+"step_h": "4 cm",
+"step_v": "3 cm"
+},
+"type": "lshape",
+"w": 7
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the square is 72 cm. How long is side x? (in cm)",
+"expression": "P = 72 cm, x = ?",
+"answer": "18",
+"figure": {
+"equal_sides": true,
+"h": 18,
+"highlight": "perimeter",
+"labels": {
+"w": "x"
+},
+"type": "rect",
+"w": 18
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the rectangle is 48 cm. How long is side x? (in cm)",
+"expression": "P = 48 cm, x = ?",
+"answer": "15",
+"figure": {
+"equal_sides": false,
+"h": 9,
+"highlight": "perimeter",
+"labels": {
+"h": "9 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 15
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the square is 32 cm. How long is side x? (in cm)",
+"expression": "P = 32 cm, x = ?",
+"answer": "8",
+"figure": {
+"equal_sides": true,
+"h": 8,
+"highlight": "perimeter",
+"labels": {
+"w": "x"
+},
+"type": "rect",
+"w": 8
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the square is 52 cm. How long is side x? (in cm)",
+"expression": "P = 52 cm, x = ?",
+"answer": "13",
+"figure": {
+"equal_sides": true,
+"h": 13,
+"highlight": "perimeter",
+"labels": {
+"w": "x"
+},
+"type": "rect",
+"w": 13
+}
+},
+{
+"skill": "perimeter",
+"prompt": "What is the perimeter of the shape? (in cm)",
+"expression": "P = ?",
+"answer": "48",
+"figure": {
+"cut_h": 6,
+"cut_w": 6,
+"h": 10,
+"highlight": "perimeter",
+"labels": {
+"bottom": "14 cm",
+"left": "10 cm",
+"step_h": "6 cm",
+"step_v": "6 cm"
+},
+"type": "lshape",
+"w": 14
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the square is 36 cm. How long is side x? (in cm)",
+"expression": "P = 36 cm, x = ?",
+"answer": "9",
+"figure": {
+"equal_sides": true,
+"h": 9,
+"highlight": "perimeter",
+"labels": {
+"w": "x"
+},
+"type": "rect",
+"w": 9
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the rectangle is 20 cm. How long is side x? (in cm)",
+"expression": "P = 20 cm, x = ?",
+"answer": "8",
+"figure": {
+"equal_sides": false,
+"h": 2,
+"highlight": "perimeter",
+"labels": {
+"h": "2 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 8
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the rectangle is 42 cm. How long is side x? (in cm)",
+"expression": "P = 42 cm, x = ?",
+"answer": "19",
+"figure": {
+"equal_sides": false,
+"h": 2,
+"highlight": "perimeter",
+"labels": {
+"h": "2 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 19
+}
+},
+{
+"skill": "perimeter",
+"prompt": "The perimeter of the rectangle is 18 cm. How long is side x? (in cm)",
+"expression": "P = 18 cm, x = ?",
+"answer": "5",
+"figure": {
+"equal_sides": false,
+"h": 4,
+"highlight": "perimeter",
+"labels": {
+"h": "4 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 5
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the square? (in cm²)",
+"expression": "A = ?",
+"answer": "100",
+"figure": {
+"equal_sides": true,
+"h": 10,
+"highlight": "area",
+"labels": {
+"w": "10 cm"
+},
+"type": "rect",
+"w": 10
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the rectangle? (in cm²)",
+"expression": "A = ?",
+"answer": "130",
+"figure": {
+"equal_sides": false,
+"h": 10,
+"highlight": "area",
+"labels": {
+"h": "10 cm",
+"w": "13 cm"
+},
+"type": "rect",
+"w": 13
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the rectangle? (in cm²)",
+"expression": "A = ?",
+"answer": "45",
+"figure": {
+"equal_sides": false,
+"h": 9,
+"highlight": "area",
+"labels": {
+"h": "9 cm",
+"w": "5 cm"
+},
+"type": "rect",
+"w": 5
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the rectangle? (in cm²)",
+"expression": "A = ?",
+"answer": "72",
+"figure": {
+"equal_sides": false,
+"h": 9,
+"highlight": "area",
+"labels": {
+"h": "9 cm",
+"w": "8 cm"
+},
+"type": "rect",
+"w": 8
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the triangle? (in cm²)",
+"expression": "A = ?",
+"answer": "35",
+"figure": {
+"height": false,
+"highlight": "area",
+"labels": {
+"AB": "10 cm",
+"CA": "7 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+0.0,
+7.0
+]
+],
+"right_angle": "A",
+"type": "triangle"
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the triangle? (in cm²)",
+"expression": "A = ?",
+"answer": "28",
+"figure": {
+"height": false,
+"highlight": "area",
+"labels": {
+"AB": "14 cm",
+"CA": "4 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+14.0,
+0.0
+],
+[
+0.0,
+4.0
+]
+],
+"right_angle": "A",
+"type": "triangle"
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the triangle? (in cm²)",
+"expression": "A = ?",
+"answer": "51",
+"figure": {
+"height": true,
+"highlight": "area",
+"labels": {
+"AB": "17 cm",
+"CA": "10 cm",
+"h": "6 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+17.0,
+0.0
+],
+[
+8.0,
+6.0
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the shape? (in cm²)",
+"expression": "A = ?",
+"answer": "109",
+"figure": {
+"cut_h": 2,
+"cut_w": 6,
+"h": 11,
+"highlight": "area",
+"labels": {
+"bottom": "11 cm",
+"left": "11 cm",
+"step_h": "6 cm",
+"step_v": "2 cm"
+},
+"type": "lshape",
+"w": 11
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the triangle? (in cm²)",
+"expression": "A = ?",
+"answer": "84",
+"figure": {
+"height": true,
+"highlight": "area",
+"labels": {
+"AB": "14 cm",
+"CA": "15 cm",
+"h": "12 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+14.0,
+0.0
+],
+[
+9.0,
+12.0
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the square? (in cm²)",
+"expression": "A = ?",
+"answer": "144",
+"figure": {
+"equal_sides": true,
+"h": 12,
+"highlight": "area",
+"labels": {
+"w": "12 cm"
+},
+"type": "rect",
+"w": 12
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the square? (in cm²)",
+"expression": "A = ?",
+"answer": "36",
+"figure": {
+"equal_sides": true,
+"h": 6,
+"highlight": "area",
+"labels": {
+"w": "6 cm"
+},
+"type": "rect",
+"w": 6
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the rectangle? (in cm²)",
+"expression": "A = ?",
+"answer": "28",
+"figure": {
+"equal_sides": false,
+"h": 4,
+"highlight": "area",
+"labels": {
+"h": "4 cm",
+"w": "7 cm"
+},
+"type": "rect",
+"w": 7
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the shape? (in cm²)",
+"expression": "A = ?",
+"answer": "42",
+"figure": {
+"cut_h": 3,
+"cut_w": 6,
+"h": 6,
+"highlight": "area",
+"labels": {
+"bottom": "10 cm",
+"left": "6 cm",
+"step_h": "6 cm",
+"step_v": "3 cm"
+},
+"type": "lshape",
+"w": 10
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the shape? (in cm²)",
+"expression": "A = ?",
+"answer": "50",
+"figure": {
+"cut_h": 2,
+"cut_w": 5,
+"h": 6,
+"highlight": "area",
+"labels": {
+"bottom": "10 cm",
+"left": "6 cm",
+"step_h": "5 cm",
+"step_v": "2 cm"
+},
+"type": "lshape",
+"w": 10
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the shape? (in cm²)",
+"expression": "A = ?",
+"answer": "82",
+"figure": {
+"cut_h": 4,
+"cut_w": 2,
+"h": 10,
+"highlight": "area",
+"labels": {
+"bottom": "9 cm",
+"left": "10 cm",
+"step_h": "2 cm",
+"step_v": "4 cm"
+},
+"type": "lshape",
+"w": 9
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "The area of the rectangle is 135 cm². How long is side x? (in cm)",
+"expression": "A = 135 cm², x = ?",
+"answer": "15",
+"figure": {
+"equal_sides": false,
+"h": 9,
+"highlight": "area",
+"labels": {
+"h": "9 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 15
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "What is the area of the square? (in cm²)",
+"expression": "A = ?",
+"answer": "9",
+"figure": {
+"equal_sides": true,
+"h": 3,
+"highlight": "area",
+"labels": {
+"w": "3 cm"
+},
+"type": "rect",
+"w": 3
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "The area of the rectangle is 98 cm². How long is side x? (in cm)",
+"expression": "A = 98 cm², x = ?",
+"answer": "14",
+"figure": {
+"equal_sides": false,
+"h": 7,
+"highlight": "area",
+"labels": {
+"h": "7 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 14
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "The area of the rectangle is 54 cm². How long is side x? (in cm)",
+"expression": "A = 54 cm², x = ?",
+"answer": "6",
+"figure": {
+"equal_sides": false,
+"h": 9,
+"highlight": "area",
+"labels": {
+"h": "9 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 6
+}
+},
+{
+"skill": "area_rect_triangle",
+"prompt": "The area of the rectangle is 108 cm². How long is side x? (in cm)",
+"expression": "A = 108 cm², x = ?",
+"answer": "12",
+"figure": {
+"equal_sides": false,
+"h": 9,
+"highlight": "area",
+"labels": {
+"h": "9 cm",
+"w": "x"
+},
+"type": "rect",
+"w": 12
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the circumference (the length around the circle). Use π ≈ 3.14 and round to 1 decimal place. (in cm)",
+"expression": "C = ?",
+"answer": "62.8",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"d": "20 cm"
+},
+"r": 10,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the area of the circle in terms of π? (in cm²)",
+"expression": "A = ?",
+"answer": "16π",
+"figure": {
+"highlight": "area",
+"labels": {
+"r": "4 cm"
+},
+"r": 4,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the circumference (the length around the circle). Use π ≈ 3.14 and round to 1 decimal place. (in cm)",
+"expression": "C = ?",
+"answer": "69.1",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"d": "22 cm"
+},
+"r": 11,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the circumference (the length around the circle). Use π ≈ 3.14 and round to 1 decimal place. (in cm)",
+"expression": "C = ?",
+"answer": "18.8",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"d": "6 cm"
+},
+"r": 3,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the circumference of the circle in terms of π? (in cm)",
+"expression": "C = ?",
+"answer": "6π",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"r": "3 cm"
+},
+"r": 3,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the area of the circle. Use π ≈ 3.14 and round to 1 decimal place. (in m²)",
+"expression": "A = ?",
+"answer": "28.3",
+"figure": {
+"highlight": "area",
+"labels": {
+"r": "3 m"
+},
+"r": 3,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the area of the circle. Use π ≈ 3.14 and round to 1 decimal place. (in cm²)",
+"expression": "A = ?",
+"answer": "201",
+"figure": {
+"highlight": "area",
+"labels": {
+"r": "8 cm"
+},
+"r": 8,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the area of the circle in terms of π? (in cm²)",
+"expression": "A = ?",
+"answer": "121π",
+"figure": {
+"highlight": "area",
+"labels": {
+"d": "22 cm"
+},
+"r": 11,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the circumference (the length around the circle). Use π ≈ 3.14 and round to 1 decimal place. (in cm)",
+"expression": "C = ?",
+"answer": "50.2",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"d": "16 cm"
+},
+"r": 8,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the area of the circle. Use π ≈ 3.14 and round to 1 decimal place. (in cm²)",
+"expression": "A = ?",
+"answer": "12.6",
+"figure": {
+"highlight": "area",
+"labels": {
+"d": "4 cm"
+},
+"r": 2,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "Find the area of the circle. Use π ≈ 3.14 and round to 1 decimal place. (in cm²)",
+"expression": "A = ?",
+"answer": "452.2",
+"figure": {
+"highlight": "area",
+"labels": {
+"r": "12 cm"
+},
+"r": 12,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the circumference of the circle in terms of π? (in cm)",
+"expression": "C = ?",
+"answer": "8π",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"d": "8 cm"
+},
+"r": 4,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the circumference of the circle in terms of π? (in cm)",
+"expression": "C = ?",
+"answer": "12π",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"r": "6 cm"
+},
+"r": 6,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the area of the circle in terms of π? (in cm²)",
+"expression": "A = ?",
+"answer": "144π",
+"figure": {
+"highlight": "area",
+"labels": {
+"d": "24 cm"
+},
+"r": 12,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the area of the circle in terms of π? (in cm²)",
+"expression": "A = ?",
+"answer": "25π",
+"figure": {
+"highlight": "area",
+"labels": {
+"r": "5 cm"
+},
+"r": 5,
+"type": "circle"
+}
+},
+{
+"skill": "area_circle_circumference",
+"prompt": "What is the circumference of the circle in terms of π? (in cm)",
+"expression": "C = ?",
+"answer": "16π",
+"figure": {
+"highlight": "perimeter",
+"labels": {
+"r": "8 cm"
+},
+"r": 8,
+"type": "circle"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "125",
+"figure": {
+"kind": "vertical",
+"known": [
+125
+],
+"position": "opposite",
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "125",
+"figure": {
+"kind": "straight",
+"known": [
+55
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "45",
+"figure": {
+"kind": "straight",
+"known": [
+135
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "95",
+"figure": {
+"kind": "vertical",
+"known": [
+95
+],
+"position": "opposite",
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "220",
+"figure": {
+"kind": "point",
+"known": [
+85,
+55
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "85",
+"figure": {
+"kind": "straight",
+"known": [
+65,
+30
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "190",
+"figure": {
+"kind": "point",
+"known": [
+65,
+105
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "60",
+"figure": {
+"kind": "triangle",
+"known": [
+90,
+30
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "85",
+"figure": {
+"kind": "point",
+"known": [
+135,
+95,
+45
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "20",
+"figure": {
+"kind": "triangle",
+"known": [
+90,
+70
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "80",
+"figure": {
+"kind": "vertical",
+"known": [
+80
+],
+"position": "opposite",
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "50",
+"figure": {
+"kind": "straight",
+"known": [
+130
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "140",
+"figure": {
+"kind": "straight",
+"known": [
+40
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "80",
+"figure": {
+"kind": "triangle",
+"known": [
+40,
+60
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "55",
+"figure": {
+"kind": "straight",
+"known": [
+45,
+80
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "75",
+"figure": {
+"kind": "triangle",
+"known": [
+70,
+35
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "130",
+"figure": {
+"kind": "point",
+"known": [
+145,
+40,
+45
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "45",
+"figure": {
+"kind": "vertical",
+"known": [
+135
+],
+"position": "adjacent",
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "90",
+"figure": {
+"kind": "vertical",
+"known": [
+90
+],
+"position": "opposite",
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "170",
+"figure": {
+"kind": "point",
+"known": [
+120,
+70
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "155",
+"figure": {
+"kind": "point",
+"known": [
+150,
+55
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "45",
+"figure": {
+"kind": "triangle",
+"known": [
+80,
+55
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "30",
+"figure": {
+"kind": "triangle",
+"known": [
+90,
+60
+],
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "angles",
+"prompt": "What is the size of angle x? (in degrees)",
+"expression": "x = ?",
+"answer": "150",
+"figure": {
+"kind": "vertical",
+"known": [
+150
+],
+"position": "opposite",
+"type": "angles",
+"unknown": "x"
+}
+},
+{
+"skill": "pythagoras",
+"prompt": "The triangle has a right angle. How long is side x? (in cm)",
+"expression": "x = ?",
+"answer": "25",
+"figure": {
+"height": false,
+"labels": {
+"AB": "24 cm",
+"BC": "x",
+"CA": "7 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+24.0,
+0.0
+],
+[
+0.0,
+7.0
+]
+],
+"right_angle": "A",
+"type": "triangle"
+}
+},
+{
+"skill": "pythagoras",
+"prompt": "The triangle has a right angle. How long is side x? (in cm)",
+"expression": "x = ?",
+"answer": "5",
+"figure": {
+"height": false,
+"labels": {
+"AB": "4 cm",
+"BC": "x",
+"CA": "3 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+4.0,
+0.0
+],
+[
+0.0,
+3.0
+]
+],
+"right_angle": "A",
+"type": "triangle"
+}
+},
+{
+"skill": "pythagoras",
+"prompt": "The triangle has a right angle. How long is side x? (in cm)",
+"expression": "x = ?",
+"answer": "8",
+"figure": {
+"height": false,
+"labels": {
+"AB": "6 cm",
+"BC": "10 cm",
+"CA": "x"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+6.0,
+0.0
+],
+[
+0.0,
+8.0
+]
+],
+"right_angle": "A",
+"type": "triangle"
+}
+},
+{
+"skill": "pythagoras",
+"prompt": "The triangle has a right angle. How long is side x? (in cm)",
+"expression": "x = ?",
+"answer": "6",
+"figure": {
+"height": false,
+"labels": {
+"AB": "8 cm",
+"BC": "10 cm",
+"CA": "x"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+8.0,
+0.0
+],
+[
+0.0,
+6.0
+]
+],
+"right_angle": "A",
+"type": "triangle"
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "What is the volume of the cuboid? (in cm³)",
+"expression": "V = ?",
+"answer": "18",
+"figure": {
+"h": 3,
+"l": 2,
+"labels": {
+"h": "3 cm",
+"l": "2 cm",
+"w": "3 cm"
+},
+"type": "cuboid",
+"w": 3
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "What is the volume of the cuboid? (in cm³)",
+"expression": "V = ?",
+"answer": "16",
+"figure": {
+"h": 4,
+"l": 2,
+"labels": {
+"h": "4 cm",
+"l": "2 cm",
+"w": "2 cm"
+},
+"type": "cuboid",
+"w": 2
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "What is the volume of the cuboid? (in cm³)",
+"expression": "V = ?",
+"answer": "60",
+"figure": {
+"h": 5,
+"l": 3,
+"labels": {
+"h": "5 cm",
+"l": "3 cm",
+"w": "4 cm"
+},
+"type": "cuboid",
+"w": 4
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "What is the volume of the cuboid? (in cm³)",
+"expression": "V = ?",
+"answer": "72",
+"figure": {
+"h": 2,
+"l": 6,
+"labels": {
+"h": "2 cm",
+"l": "6 cm",
+"w": "6 cm"
+},
+"type": "cuboid",
+"w": 6
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "The volume of the cuboid is 160 cm³. How long is edge x? (in cm)",
+"expression": "V = 160 cm³, x = ?",
+"answer": "8",
+"figure": {
+"h": 8,
+"l": 4,
+"labels": {
+"h": "x",
+"l": "4 cm",
+"w": "5 cm"
+},
+"type": "cuboid",
+"w": 5
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "The volume of the cuboid is 180 cm³. How long is edge x? (in cm)",
+"expression": "V = 180 cm³, x = ?",
+"answer": "10",
+"figure": {
+"h": 10,
+"l": 9,
+"labels": {
+"h": "x",
+"l": "9 cm",
+"w": "2 cm"
+},
+"type": "cuboid",
+"w": 2
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "The volume of the cuboid is 54 cm³. How long is edge x? (in cm)",
+"expression": "V = 54 cm³, x = ?",
+"answer": "3",
+"figure": {
+"h": 3,
+"l": 6,
+"labels": {
+"h": "x",
+"l": "6 cm",
+"w": "3 cm"
+},
+"type": "cuboid",
+"w": 3
+}
+},
+{
+"skill": "volume_cuboid",
+"prompt": "The volume of the cuboid is 210 cm³. How long is edge x? (in cm)",
+"expression": "V = 210 cm³, x = ?",
+"answer": "7",
+"figure": {
+"h": 7,
+"l": 10,
+"labels": {
+"h": "x",
+"l": "10 cm",
+"w": "3 cm"
+},
+"type": "cuboid",
+"w": 3
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its slope m?",
+"expression": "m = ?",
+"answer": "-3",
+"figure": {
+"points": [
+{
+"label": "(−2, 10)",
+"x": -2.0,
+"y": 10.0
+},
+{
+"label": "(0, 4)",
+"x": 0.0,
+"y": 4.0
+}
+],
+"poly": [
+4.0,
+-3.0
+],
+"type": "graph",
+"x_range": [
+-3,
+1
+],
+"x_step": 1,
+"y_range": [
+-1,
+11
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its y-intercept b?",
+"expression": "b = ?",
+"answer": "1",
+"figure": {
+"points": [
+{
+"label": "(−2, −3)",
+"x": -2.0,
+"y": -3.0
+},
+{
+"label": "(−1, −1)",
+"x": -1.0,
+"y": -1.0
+}
+],
+"poly": [
+1.0,
+2.0
+],
+"type": "graph",
+"x_range": [
+-3,
+1
+],
+"x_step": 1,
+"y_range": [
+-4,
+2
+],
+"y_step": 1
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its y-intercept b?",
+"expression": "b = ?",
+"answer": "-5",
+"figure": {
+"points": [
+{
+"label": "(−2, 0)",
+"x": -2.0,
+"y": 0.0
+},
+{
+"label": "(2, −10)",
+"x": 2.0,
+"y": -10.0
+}
+],
+"poly": [
+-5.0,
+-2.5
+],
+"type": "graph",
+"x_range": [
+-3,
+3
+],
+"x_step": 1,
+"y_range": [
+-11,
+1
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its y-intercept b?",
+"expression": "b = ?",
+"answer": "2",
+"figure": {
+"points": [
+{
+"label": "(1, 6)",
+"x": 1.0,
+"y": 6.0
+},
+{
+"label": "(2, 10)",
+"x": 2.0,
+"y": 10.0
+}
+],
+"poly": [
+2.0,
+4.0
+],
+"type": "graph",
+"x_range": [
+-1,
+3
+],
+"x_step": 1,
+"y_range": [
+-1,
+11
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its slope m?",
+"expression": "m = ?",
+"answer": "2/3",
+"figure": {
+"points": [
+{
+"label": "(3, 3)",
+"x": 3.0,
+"y": 3.0
+},
+{
+"label": "(6, 5)",
+"x": 6.0,
+"y": 5.0
+}
+],
+"poly": [
+1.0,
+0.6666666666666666
+],
+"type": "graph",
+"x_range": [
+-1,
+7
+],
+"x_step": 1,
+"y_range": [
+-1,
+6
+],
+"y_step": 1
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its slope m?",
+"expression": "m = ?",
+"answer": "-2",
+"figure": {
+"points": [
+{
+"label": "(−2, 7)",
+"x": -2.0,
+"y": 7.0
+},
+{
+"label": "(1, 1)",
+"x": 1.0,
+"y": 1.0
+}
+],
+"poly": [
+3.0,
+-2.0
+],
+"type": "graph",
+"x_range": [
+-3,
+2
+],
+"x_step": 1,
+"y_range": [
+-1,
+8
+],
+"y_step": 1
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its y-intercept b?",
+"expression": "b = ?",
+"answer": "0",
+"figure": {
+"points": [
+{
+"label": "(3, 4)",
+"x": 3.0,
+"y": 4.0
+},
+{
+"label": "(12, 16)",
+"x": 12.0,
+"y": 16.0
+}
+],
+"poly": [
+0.0,
+1.3333333333333333
+],
+"type": "graph",
+"x_range": [
+-1,
+13
+],
+"x_step": 2,
+"y_range": [
+-1,
+17
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its y-intercept b?",
+"expression": "b = ?",
+"answer": "-4",
+"figure": {
+"points": [
+{
+"label": "(3, 0)",
+"x": 3.0,
+"y": 0.0
+},
+{
+"label": "(12, 12)",
+"x": 12.0,
+"y": 12.0
+}
+],
+"poly": [
+-4.0,
+1.3333333333333333
+],
+"type": "graph",
+"x_range": [
+-1,
+13
+],
+"x_step": 2,
+"y_range": [
+-5,
+13
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its slope m?",
+"expression": "m = ?",
+"answer": "4",
+"figure": {
+"points": [
+{
+"label": "(1, 7)",
+"x": 1.0,
+"y": 7.0
+},
+{
+"label": "(2, 11)",
+"x": 2.0,
+"y": 11.0
+}
+],
+"poly": [
+3.0,
+4.0
+],
+"type": "graph",
+"x_range": [
+-1,
+3
+],
+"x_step": 1,
+"y_range": [
+-1,
+12
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its slope m?",
+"expression": "m = ?",
+"answer": "-4",
+"figure": {
+"points": [
+{
+"label": "(0, −3)",
+"x": 0.0,
+"y": -3.0
+},
+{
+"label": "(2, −11)",
+"x": 2.0,
+"y": -11.0
+}
+],
+"poly": [
+-3.0,
+-4.0
+],
+"type": "graph",
+"x_range": [
+-1,
+3
+],
+"x_step": 1,
+"y_range": [
+-12,
+1
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its slope m?",
+"expression": "m = ?",
+"answer": "5/3",
+"figure": {
+"points": [
+{
+"label": "(−6, −12)",
+"x": -6.0,
+"y": -12.0
+},
+{
+"label": "(0, −2)",
+"x": 0.0,
+"y": -2.0
+}
+],
+"poly": [
+-2.0,
+1.6666666666666667
+],
+"type": "graph",
+"x_range": [
+-7,
+1
+],
+"x_step": 1,
+"y_range": [
+-13,
+1
+],
+"y_step": 2
+}
+},
+{
+"skill": "linear_functions",
+"prompt": "Look at the graph of the line y = mx + b. What is its y-intercept b?",
+"expression": "b = ?",
+"answer": "5",
+"figure": {
+"points": [
+{
+"label": "(0, 5)",
+"x": 0.0,
+"y": 5.0
+},
+{
+"label": "(2, 3)",
+"x": 2.0,
+"y": 3.0
+}
+],
+"poly": [
+5.0,
+-1.0
+],
+"type": "graph",
+"x_range": [
+-1,
+3
+],
+"x_step": 1,
+"y_range": [
+-1,
+6
+],
+"y_step": 1
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "cos θ = ?",
+"answer": "20/29",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "20 cm",
+"BC": "21 cm",
+"CA": "29 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+20.0,
+0.0
+],
+[
+20.0,
+21.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "sin θ = ?",
+"answer": "15/17",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "8 cm",
+"BC": "15 cm",
+"CA": "17 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+8.0,
+0.0
+],
+[
+8.0,
+15.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "sin θ = ?",
+"answer": "4/5",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "6 cm",
+"BC": "8 cm",
+"CA": "10 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+6.0,
+0.0
+],
+[
+6.0,
+8.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "sin θ = ?",
+"answer": "3/5",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "4 cm",
+"BC": "3 cm",
+"CA": "5 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+4.0,
+0.0
+],
+[
+4.0,
+3.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "tan θ = ?",
+"answer": "24/7",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "7 cm",
+"BC": "24 cm",
+"CA": "25 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+7.0,
+0.0
+],
+[
+7.0,
+24.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "cos θ = ?",
+"answer": "3/5",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "6 cm",
+"BC": "8 cm",
+"CA": "10 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+6.0,
+0.0
+],
+[
+6.0,
+8.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "cos θ = ?",
+"answer": "4/5",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "16 cm",
+"BC": "12 cm",
+"CA": "20 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+16.0,
+0.0
+],
+[
+16.0,
+12.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "tan θ = ?",
+"answer": "3/4",
+"figure": {
+"angles": {
+"C": "θ"
+},
+"height": false,
+"labels": {
+"AB": "9 cm",
+"BC": "12 cm",
+"CA": "15 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+9.0,
+0.0
+],
+[
+9.0,
+12.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "tan θ = ?",
+"answer": "4/3",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "6 cm",
+"BC": "8 cm",
+"CA": "10 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+6.0,
+0.0
+],
+[
+6.0,
+8.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "sin θ = ?",
+"answer": "20/29",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "21 cm",
+"BC": "20 cm",
+"CA": "29 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+21.0,
+0.0
+],
+[
+21.0,
+20.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "cos θ = ?",
+"answer": "12/13",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "12 cm",
+"BC": "5 cm",
+"CA": "13 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+12.0,
+0.0
+],
+[
+12.0,
+5.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "trig_ratios_right_triangle",
+"prompt": "Use the right triangle. Write the ratio as a fraction",
+"expression": "tan θ = ?",
+"answer": "20/21",
+"figure": {
+"angles": {
+"A": "θ"
+},
+"height": false,
+"labels": {
+"AB": "21 cm",
+"BC": "20 cm",
+"CA": "29 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+21.0,
+0.0
+],
+[
+21.0,
+20.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_side",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "14.3",
+"figure": {
+"angles": {
+"A": "57°"
+},
+"height": false,
+"labels": {
+"BC": "x",
+"CA": "17 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+9.26,
+0.0
+],
+[
+9.26,
+14.26
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_side",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "5.2",
+"figure": {
+"angles": {
+"A": "49°"
+},
+"height": false,
+"labels": {
+"AB": "x",
+"CA": "8 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+5.25,
+0.0
+],
+[
+5.25,
+6.04
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_side",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "6.6",
+"figure": {
+"angles": {
+"A": "70°"
+},
+"height": false,
+"labels": {
+"BC": "x",
+"CA": "7 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+2.39,
+0.0
+],
+[
+2.39,
+6.58
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_side",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "13.2",
+"figure": {
+"angles": {
+"A": "62°"
+},
+"height": false,
+"labels": {
+"AB": "7 cm",
+"BC": "x"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+7.0,
+0.0
+],
+[
+7.0,
+13.17
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_angle",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "76",
+"figure": {
+"angles": {
+"A": "x"
+},
+"height": false,
+"labels": {
+"AB": "3 cm",
+"BC": "12 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+3.0,
+0.0
+],
+[
+3.0,
+12.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_angle",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "30.5",
+"figure": {
+"angles": {
+"A": "x"
+},
+"height": false,
+"labels": {
+"AB": "17 cm",
+"BC": "10 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+17.0,
+0.0
+],
+[
+17.0,
+10.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_angle",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "60.3",
+"figure": {
+"angles": {
+"A": "x"
+},
+"height": false,
+"labels": {
+"AB": "8 cm",
+"BC": "14 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+8.0,
+0.0
+],
+[
+8.0,
+14.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "find_angle",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "26.6",
+"figure": {
+"angles": {
+"A": "x"
+},
+"height": false,
+"labels": {
+"AB": "6 cm",
+"BC": "3 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+6.0,
+0.0
+],
+[
+6.0,
+3.0
+]
+],
+"right_angle": "B",
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "19.9",
+"figure": {
+"angles": {
+"A": "69°",
+"B": "31°"
+},
+"height": false,
+"labels": {
+"BC": "x",
+"CA": "11 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+21.03,
+0.0
+],
+[
+3.94,
+10.27
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "10.2",
+"figure": {
+"angles": {
+"C": "113°"
+},
+"height": false,
+"labels": {
+"AB": "x",
+"BC": "8 cm",
+"CA": "4 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.25,
+0.0
+],
+[
+2.78,
+2.87
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "13",
+"figure": {
+"angles": {
+"C": "109°"
+},
+"height": false,
+"labels": {
+"AB": "x",
+"BC": "8 cm",
+"CA": "8 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+13.03,
+0.0
+],
+[
+6.51,
+4.65
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the side x (in cm). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "5.3",
+"figure": {
+"angles": {
+"B": "26°"
+},
+"height": false,
+"labels": {
+"AB": "12 cm",
+"BC": "10 cm",
+"CA": "x"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+12.0,
+0.0
+],
+[
+3.01,
+4.38
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "62.2",
+"figure": {
+"angles": {
+"A": "x"
+},
+"height": false,
+"labels": {
+"AB": "9 cm",
+"BC": "8 cm",
+"CA": "5 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+9.0,
+0.0
+],
+[
+2.33,
+4.42
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "60",
+"figure": {
+"angles": {
+"B": "x"
+},
+"height": false,
+"labels": {
+"AB": "11 cm",
+"BC": "11 cm",
+"CA": "11 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+11.0,
+0.0
+],
+[
+5.5,
+9.53
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "76.5",
+"figure": {
+"angles": {
+"C": "x"
+},
+"height": false,
+"labels": {
+"AB": "12 cm",
+"BC": "8 cm",
+"CA": "11 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+12.0,
+0.0
+],
+[
+8.38,
+7.13
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "sine_cosine_rule",
+"prompt": "Find the angle x (in degrees). Round to 1 decimal place",
+"expression": "x = ?",
+"answer": "25.2",
+"figure": {
+"angles": {
+"B": "x"
+},
+"height": false,
+"labels": {
+"AB": "7 cm",
+"BC": "6 cm",
+"CA": "3 cm"
+},
+"points": [
+[
+0.0,
+0.0
+],
+[
+7.0,
+0.0
+],
+[
+1.57,
+2.56
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "What is the slope m of the tangent to the curve at x = 2?",
+"expression": "f(x) = 2x^2 − 4x + 3, x = 2 → m = ?",
+"answer": "4",
+"figure": {
+"points": [
+{
+"label": "(2, 3)",
+"x": 2.0,
+"y": 3.0
+}
+],
+"poly": [
+3.0,
+-4.0,
+2.0
+],
+"tangent_at": 2.0,
+"type": "graph",
+"x_range": [
+-1,
+5
+],
+"x_step": 1,
+"y_range": [
+-1,
+16
+],
+"y_step": 2
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "What is the slope m of the tangent to the curve at x = −2?",
+"expression": "f(x) = −2x^2 + 3x − 3, x = −2 → m = ?",
+"answer": "11",
+"figure": {
+"points": [
+{
+"label": "(−2, −17)",
+"x": -2.0,
+"y": -17.0
+}
+],
+"poly": [
+-3.0,
+3.0,
+-2.0
+],
+"tangent_at": -2.0,
+"type": "graph",
+"x_range": [
+-5,
+1
+],
+"x_step": 1,
+"y_range": [
+-30,
+1
+],
+"y_step": 5
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "What is the slope m of the tangent to the curve at x = −2?",
+"expression": "f(x) = 2x^2 + 2x − 3, x = −2 → m = ?",
+"answer": "-6",
+"figure": {
+"points": [
+{
+"label": "(−2, 1)",
+"x": -2.0,
+"y": 1.0
+}
+],
+"poly": [
+-3.0,
+2.0,
+2.0
+],
+"tangent_at": -2.0,
+"type": "graph",
+"x_range": [
+-5,
+1
+],
+"x_step": 1,
+"y_range": [
+-4,
+14
+],
+"y_step": 2
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "What is the slope m of the tangent to the curve at x = 0?",
+"expression": "f(x) = −2x^2 − x + 4, x = 0 → m = ?",
+"answer": "-1",
+"figure": {
+"points": [
+{
+"label": "(0, 4)",
+"x": 0.0,
+"y": 4.0
+}
+],
+"poly": [
+4.0,
+-1.0,
+-2.0
+],
+"tangent_at": 0.0,
+"type": "graph",
+"x_range": [
+-3,
+3
+],
+"x_step": 1,
+"y_range": [
+-9,
+5
+],
+"y_step": 2
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "The tangent to the curve at x = 2 is the line y = mx + b. What is b?",
+"expression": "f(x) = −x^2 + 2x − 4, x = 2 → b = ?",
+"answer": "0",
+"figure": {
+"points": [
+{
+"label": "(2, −4)",
+"x": 2.0,
+"y": -4.0
+}
+],
+"poly": [
+-4.0,
+2.0,
+-1.0
+],
+"tangent_at": 2.0,
+"type": "graph",
+"x_range": [
+-1,
+5
+],
+"x_step": 1,
+"y_range": [
+-17,
+1
+],
+"y_step": 2
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "The tangent to the curve at x = 3 is the line y = mx + b. What is b?",
+"expression": "f(x) = x^3 + 2x^2 − x, x = 3 → b = ?",
+"answer": "-72",
+"figure": {
+"points": [
+{
+"label": "(3, 42)",
+"x": 3.0,
+"y": 42.0
+}
+],
+"poly": [
+0.0,
+-1.0,
+2.0,
+1.0
+],
+"tangent_at": 3.0,
+"type": "graph",
+"x_range": [
+-1,
+6
+],
+"x_step": 1,
+"y_range": [
+-1,
+55
+],
+"y_step": 10
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "The tangent to the curve at x = −1 is the line y = mx + b. What is b?",
+"expression": "f(x) = −x^3 − x^2 + 2x − 1, x = −1 → b = ?",
+"answer": "-2",
+"figure": {
+"points": [
+{
+"label": "(−1, −3)",
+"x": -1.0,
+"y": -3.0
+}
+],
+"poly": [
+-1.0,
+2.0,
+-1.0,
+-1.0
+],
+"tangent_at": -1.0,
+"type": "graph",
+"x_range": [
+-4,
+2
+],
+"x_step": 1,
+"y_range": [
+-10,
+10
+],
+"y_step": 2
+}
+},
+{
+"skill": "tangent_slope",
+"prompt": "The tangent to the curve at x = 3 is the line y = mx + b. What is b?",
+"expression": "f(x) = 2x^2 − 3x + 4, x = 3 → b = ?",
+"answer": "-14",
+"figure": {
+"points": [
+{
+"label": "(3, 13)",
+"x": 3.0,
+"y": 13.0
+}
+],
+"poly": [
+4.0,
+-3.0,
+2.0
+],
+"tangent_at": 3.0,
+"type": "graph",
+"x_range": [
+-1,
+6
+],
+"x_step": 1,
+"y_range": [
+-1,
+26
+],
+"y_step": 5
+}
+}
+]
