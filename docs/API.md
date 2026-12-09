@@ -229,6 +229,14 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%; exam rule since cycle 11):
 - grandfathering: a skill the user has already practised (it has a progress row or any finished
   session) stays unlocked even if the rule above would lock it. Grandfathering does not unlock
   further skills by itself: the skill after it still needs ≥2 stars on it.
+- **extra skills** (since cycle 26): skills appended to a world after that world was released —
+  `money_change` (world 2), `time_clock` (world 3), `measurement_units` (world 5), `sequences`
+  (world 7), `transformations` (world 8) — unlock like any other skill (after the previous skill
+  of their world has ≥2 stars, or by the world's exam), but they do **not** count for opening the
+  next world: "every skill of the previous world" above means every skill except these. So a
+  player who had already opened world N+1 keeps it open, and new players are not forced through
+  them (they stay on the map as normal nodes with stars, best times and badges). Badges
+  `world_complete_<n>` / `mastery_world_<n>` do count them (a badge already earned stays earned).
 - a world's `unlocked` = its first skill is unlocked.
 
 World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multiplication_division`,
@@ -242,7 +250,12 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `calculus` (world 11, "Calculus intro": `limits_basic`, `derivative_power_rule`,
 `tangent_slope`, `stationary_points`, `integral_basic`), and since cycle 24 `statistics` (world
 12, "Statistics & probability": `mean_median_mode`, `range_spread`, `read_charts`, `pie_charts`,
-`probability_basic`, `combined_events`). World 7 opens when every skill of world 6 has ≥2 stars,
+`probability_basic`, `combined_events`). Since cycle 26 five extra skills are appended at the
+**end** of existing worlds (ids, keys and order of the existing skills never change): world 2
+`addition_subtraction` + `money_change` (6th skill), world 3 `multiplication_division` +
+`time_clock` (6th), world 5 `percent_ratio` + `measurement_units` (6th; conversions are scale
+factors, i.e. proportions), world 7 `algebra_1` + `sequences` (6th), world 8 `geometry` +
+`transformations` (7th). World 7 opens when every skill of world 6 has ≥2 stars,
 world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 (same 2-star rule;
 every world from 2 on also has a skip exam).
 
@@ -256,15 +269,27 @@ updates is fixed in the server code (later cycles only append entries).
 {"id": "2026-12-world-12", "date": "2026-12-10", "kind": "world" | "skills",
  "world_key": "statistics", "skill_keys": ["mean_median_mode", "range_spread", "read_charts",
    "pie_charts", "probability_basic", "combined_events"],
+ "skill_worlds": ["statistics", "statistics", "statistics", "statistics", "statistics",
+   "statistics"],
  "title": L10n, "body": L10n}
 ```
 `id`: stable string (≤ 64 characters). `date`: the planned release day (`YYYY-MM-DD`, display
 only). `kind: "world"` = a whole new world (`world_key` = it, `skill_keys` = all its skills);
-`kind: "skills"` = skills added to an existing world `world_key` (only those skills get `is_new`,
-not the world). `title` e.g. "New in MathClass: World 12 — Statistics & probability", `body` one
-or two sentences. Use `world_key` with the curriculum to find the world ("Take me there").
+`kind: "skills"` = skills added to existing worlds (only those skills get `is_new`, never their
+worlds). `skill_worlds` (since cycle 26, always present): the world key of each entry of
+`skill_keys`, same length and order. A `skills` entry may span several worlds; its `world_key` is
+the world of its **first** skill (`skill_worlds[0]`). `title` e.g. "New in MathClass: World 12 —
+Statistics & probability", `body` one or two sentences. "Take me there": for `world`, the world
+`world_key`; for `skills`, focus the node of `skill_keys[0]` in world `skill_worlds[0]` (the
+first new skill in curriculum order).
+Entries so far: `2026-12-world-12` (world 12) and, since cycle 26, `2026-12-extra-skills`
+(`kind: "skills"`, `date` `2026-12-11`, `world_key` `addition_subtraction`, `skill_keys`
+`["money_change", "time_clock", "measurement_units", "sequences", "transformations"]`,
+`skill_worlds` `["addition_subtraction", "multiplication_division", "percent_ratio",
+"algebra_1", "geometry"]`; title "New in MathClass: 5 new skills", the body names the skills and
+their worlds).
 
-- `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, oldest first): the
+- `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
   updates released after the caller registered that the caller has not marked seen. Usually `[]`
   or one entry. The release time is when the server first ran with that entry (users created
   before it get the notice; a user created afterwards never sees it). There is no time limit on
@@ -445,6 +470,11 @@ Every skill has a hand-written lesson (all five languages).
   `pie_chart`; the other world 12 lessons have `null`. World 12 examples use the "World 12
   notation" (data lists, emoji categories and counters, `P(…)`); step expressions are plain
   arithmetic (`4 + 8 + 6 + 5 + 7 = 30`, `30 ÷ 5 = 6`, `3/10 + 2/10 = 5/10 = 1/2`).
+  Since cycle 26: the `time_clock` example has a `clock`, the `money_change` example a `coins`,
+  the `transformations` example a `graph` (with the image `A′` drawn too, as a labelled point);
+  `measurement_units` and `sequences` have `null`. Their examples and step expressions use
+  "Cycle 26 skills notation" (`3.5 m = ? cm`, `3.5 × 100 = 350`, `3:40 + 20 min = 4:00`,
+  `a(n) = 3n + 2`, `A(2, 3) → A′(2, −3)`).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
   follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
@@ -462,7 +492,7 @@ Every skill has a hand-written lesson (all five languages).
 {"session_id": "uuid", "skill_id": 1, "total": 10,
  "questions": [{"id": "uuid", "index": 0,
    "kind": "numeric" | "choice" | "match" | "order" | "number_line",
-   "input": "integer" | "decimal" | "fraction" | "ratio" | "choice" | "match" | "order" | "number_line",
+   "input": "integer" | "decimal" | "fraction" | "ratio" | "time" | "point" | "choice" | "match" | "order" | "number_line",
    "prompt": L10n, "expression": "7 + 5 = ?", "choices": ["10","12","13"] | null,
    "figure": Figure | null,
    "match": Match, "order": Order, "number_line": NumberLine}]}
@@ -484,7 +514,9 @@ Every skill has a hand-written lesson (all five languages).
   `input` (optional for clients; always sent since cycle 4) tells the UI which keys to offer:
   `integer` (digits, and `-` in worlds 6–7 where answers can be negative), `decimal` (digits + `.`/`,`),
   `fraction` (digits + `/`; in world 7 also `-`, answers can be negative fractions), `ratio`
-  (digits + `:`), `choice` (= `kind: "choice"`). Worlds 7–8 never need letters on the keypad:
+  (digits + `:`), `time` (since cycle 26: digits + `:`, a clock time `h:mm`), `point` (since
+  cycle 26: digits, `-`, `(`, `,`, `)`, coordinates `(x, y)`), `choice` (= `kind: "choice"`).
+  `time` and `point` questions have `kind: "numeric"` (typed). Worlds 7–8 never need letters on the keypad:
   every typed answer is a number (integer, fraction or decimal). Where typed answers can be
   negative: world 6, and world 7 skills `evaluate_expressions`, `simplify_like_terms`,
   `equations_negatives_fractions`. Decimal answers: world 8 `area_circle_circumference` and
@@ -499,6 +531,10 @@ Every skill has a hand-written lesson (all five languages).
   are accepted too, compared by value); `find_side`, `find_angle`, `sine_cosine_rule` → `decimal`
   (digits, `.`/`,`, `-`); `special_angles` → `choice` or `integer` (a typed angle in degrees).
   Any skill may also send `choice` questions.
+  Cycle 26 skills (see "Cycle 26 skills notation" below): `money_change` → `decimal` (euros) or
+  `integer` (a number of coins); `time_clock` → `time` or `integer` (a duration in minutes);
+  `measurement_units` → `decimal`; `sequences` → `integer` (may be negative: offer `-`);
+  `transformations` → `point` (coordinates may be negative). All five also send `choice`.
   World 12 (since cycle 24): `mean_median_mode` → `decimal` (mean, median: digits, `.`/`,`; the
   median of an even count may end in `.5`, a mean has at most 1 decimal place) or `integer` (mode,
   a missing value); `range_spread`, `read_charts` → `integer` (`range_spread` lists may contain
@@ -524,7 +560,10 @@ Every skill has a hand-written lesson (all five languages).
   world 9 and 11 questions have `null`; since cycle 24: every `read_charts` question has a
   `bar_chart` or a `table`, every `pie_charts` question a `pie_chart`, and `probability_basic`
   spinner questions a `pie_chart` with `spinner: true`; the other world 12 questions have
-  `null`).
+  `null`; since cycle 26: `time_clock` clock-reading and "the clock shows the time now" questions
+  have a `clock`, `money_change` "how much money is there?" questions a `coins`, and every typed
+  or choice `transformations` question a `graph` (grid, the point or triangle, and the mirror line
+  if any); the other questions of these skills have `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -671,6 +710,72 @@ Every skill has a hand-written lesson (all five languages).
     two counters `5 🔴, 3 🟦 → P = ?` taken **with replacement** (prompt: "put it back") or
     **without replacement** ("without putting the first one back"), `both are 🔴`. Fractions in
     lowest terms (`lowest_terms`), counts are whole numbers.
+  **Cycle 26 skills notation** (since cycle 26; five skills appended to worlds 2, 3, 5, 7, 8).
+  Amounts of money are euros with 2 decimals and `.` then ` €` (`3.65 €`, `5.00 €`); clock times
+  are `h:mm` on a **12-hour clock face** (hour 1–12, minutes always 2 digits: `3:05`, `12:40`;
+  prompts never mention am/pm and never cross 12 o'clock in a duration); durations are `25 min`,
+  `1 h 15 min`, `2 h`; units `mm`, `cm`, `m`, `km`, `g`, `kg`, `ml`, `l`, `min`, `h` after the
+  number with a space (`3.5 m`, `750 ml`; no thousands separators: `2500 m`); points are
+  `A(2, 3)` (a capital letter, then the coordinates) and images carry the prime **U+2032**
+  (`A′`, `B′`); `a(n) = 3n + 2` is the n-th term of a sequence (`a(10)` = the 10th term). U+2212
+  minus everywhere for negatives (`(−3, 2)`, `−2n + 20`). **Localized text vs canonical
+  strings** (since cycle 26 QA): `prompt` and `explanation` are prose and already localized by the
+  server (decimal comma in `es/eu/ca/gl`, point in `en`: `cuesta 12,98 €`; this holds for every
+  skill, world 12 included); `expression`, `choices`, interactive `items` and `answer` always use
+  the canonical `.` (`12.98 €`, `3.5 m`) and the client localizes their display. The image prime
+  in figure labels, prompts, explanations and items is always U+2032 `′` (never `'` or `´`).
+  Shapes, skill by skill:
+  - `money_change` (world 2): `? €` with a `coins` figure and the prompt "How much money is
+    there? Write it in euros." (the total of the drawn coins/notes, e.g. `2.75`); a total
+    `1.25 € + 0.80 € = ?` (2–3 prices; the prompt names the things bought); change
+    `5.00 € − 3.65 € = ?` (prompt: "You pay with a 5 € note for something that costs 3.65 €. How
+    much change do you get?"; the first amount is always a note or coin paid, larger than the
+    price); a number of coins `1.40 € ÷ 0.20 € = ?` ("How many 20-cent coins make 1.40 €?",
+    `input: "integer"`, a whole answer). Money answers are `decimal`, written in `correct_answer`
+    with 2 decimals (`1.35`, `3.00`) and compared **by value** (`1.35`, `1,35`, `1.350` are right;
+    `3`, `3.0`, `3,00` are right for `3.00`). Money choices are plain amounts with 2 decimals
+    (`2.75`), no `€`.
+  - `time_clock` (world 3): `?` with a `clock` figure and "What time does the clock show?" (the
+    time the hands show, `input: "time"`: easiest level on 5-minute steps, hardest level any
+    minute); `+ 25 min = ?` / `− 40 min = ?` with a `clock` figure ("The clock shows the time
+    now. What time will it be in 25 minutes?" / "What time was it 40 minutes ago?"): the start
+    time is the clock; without a figure `3:40 + 25 min = ?`, `3:40 + 1 h 35 min = ?`,
+    `4:10 − 50 min = ?` (`input: "time"`); a duration `2:45 → 4:10 = ? min` ("How many minutes
+    is it from 2:45 to 4:10?"; the second time is later on the same clock face, never past
+    12 o'clock; `input: "integer"`, minutes). Choice questions (clock reading) have times as
+    choices (`3:45`, `9:15`, `4:45`, `3:09`) compared as text. Results of `+`/`−` wrap around the
+    clock face: `11:40 + 30 min = 12:10`, `12:20 − 30 min = 11:50`.
+  - `measurement_units` (world 5): a conversion `3.5 m = ? cm`, `1500 g = ? kg`,
+    `750 ml = ? l`, `90 min = ? h`, `4500 mm = ? m`; mixed units `2 h 15 min = ? min`,
+    `1.2 kg + 350 g = ? g`, `2 m − 35 cm = ? cm` (the answer in the unit after `?`). Factors:
+    10 mm = 1 cm, 100 cm = 1 m, 1000 m = 1 km, 1000 mm = 1 m, 1000 g = 1 kg, 1000 ml = 1 l,
+    60 min = 1 h. Answers are exact decimals (at most 3 decimal places; `0.25`), `input:
+    "decimal"`, compared by value. Choice: either the number (choices are numbers) or, at the
+    hardest level, "Which is the longest?" / "… the shortest?" / "… the heaviest?" / "… the
+    lightest?" (lengths and masses only) with the expression listing the
+    amounts `1.2 m, 115 cm, 1050 mm, 0.9 m` (all of one kind of quantity, all different) and the
+    same strings as choices (compared as text).
+  - `sequences` (world 7): next term `3, 7, 11, 15, ?`; a missing term `5, ?, 13, 17` (always at
+    least 3 known terms, so the rule is clear); arithmetic sequences may go down and below zero
+    (`8, 5, 2, −1, ?`); geometric sequences (each term multiplied by the same whole number, or
+    divided by it with whole terms) `2, 6, 18, ?`, `80, 40, 20, ?` — a list is geometric only
+    when it is not arithmetic; the n-th term `a(n) = 3n + 2 → a(10) = ?`; which term
+    `a(n) = 3n + 2 = 47 → n = ?` (a whole n ≥ 1; prompt "For which position n is a(n) = 3n + 2 equal to 47?"); find the rule (choice)
+    `5, 8, 11, 14 → a(n) = ?` with choices like `3n + 2`, `3n + 5`, `5n + 3`, `2n + 3`
+    (compared as text; forms `3n`, `3n + 2`, `4n − 1`, `−2n + 20`; coefficient 1 written `n`).
+    Answers whole numbers (`input: "integer"`).
+  - `transformations` (world 8): `A(2, 3) → A′ = ?` (one point) or
+    `A(1, 1), B(4, 1), C(1, 3) → B′ = ?` (a triangle; one vertex asked); the prompt says the
+    transformation, English forms: "Translate A 4 units right and 1 unit down." ("1 unit",
+    "N units"; `right`/`left` first, then `up`/`down`; one part may be missing: "Translate A 3
+    units left."), "Reflect A in the x-axis." / "in the y-axis." / "in the line x = 2." / "in the
+    line y = −1.", "Rotate A 90° clockwise about the origin." / "90° anticlockwise" / "Rotate A
+    180° about the origin." (a triangle: "Reflect triangle ABC in the y-axis." …), then "What are
+    the coordinates of A′?". The `graph` figure shows the grid (steps 1), the point(s) labelled
+    `A` (or the triangle as a `polygons` entry with vertices `A`, `B`, `C`) and, for a line
+    x = k / y = k (k ≠ 0), that line in `lines`; never the image. Answer: the image coordinates,
+    `input: "point"`, `correct_answer` `(x, y)` in ASCII (`(3, -2)`). Choice questions have
+    coordinate choices `(3, −2)` (U+2212, compared as text).
 
   **Interactive questions (since cycle 21).** Besides typing and choosing, a question can ask to
   **match** (relate items), **order** (sort items) or **place a value on a number line**. They
@@ -730,6 +835,17 @@ Every skill has a hand-written lesson (all five languages).
     `3 🔴, 5 🟦, 2 ⭐ → P(🟦)`, on a 0…1 line whose step is 1 ÷ the number of counters);
     `combined_events` → match (each experiment, e.g. `🪙 🎲`, with its number of possible
     outcomes, e.g. `12`). World 12 interactive items may be emoji (the counters, experiments).
+    Since cycle 26: `money_change` → match (coins/notes `2 € + 0.50 € + 0.20 €` with their total
+    `2.70 €`) or order (prices `1.05 €`, `0.95 €`, … with the prompt "Order the prices from
+    cheapest to most expensive", `asc`); `time_clock` → match (`3:40 + 25 min` with the end time
+    `4:05`) or order (durations `1 h 5 min`, `70 min`, `45 min`, `1 h 20 min`, shortest first,
+    `asc`, prompt "Order from shortest to longest"); `measurement_units` → match (`3 km` with
+    `3000 m`) or order (amounts of one quantity in mixed units, `1.2 m`, `115 cm`, `1050 mm`,
+    smallest first, `asc`); `sequences` → match (a sequence `5, 8, 11` with its rule `3n + 2`) or
+    number_line (place the next term; `expression` the sequence `4, 7, 10, ?`);
+    `transformations` → match (prompt e.g. "Reflect each point in the x-axis. Match each point
+    with its image."; left `A(2, 3)`, right `(2, −3)`). Items use the notation of "Cycle 26 skills
+    notation".
     Mix in these skills: positions 2 and 6 of a 10-question session are always interactive and
     positions 0, 4 and 8 are interactive 1 time in 4 (about 1 question in 4; never two
     interactive questions in a row; every 10-question session of such a skill has at least
@@ -747,6 +863,15 @@ Every skill has a hand-written lesson (all five languages).
   - `decimal`: any number without `/`, else 400;
   - `integer` / `fraction`: any number (by value), else 400;
   - `choice`: must be one of the choices, else 400;
+  - `time` (since cycle 26): `h:mm` or `hh:mm` — hours 0–23, a `:`, exactly two minute digits
+    00–59, spaces around allowed (`3:05`, `03:05`, `15:05`) — else 400 `validation_error`
+    ("answer must be a time like 3:05"; `3.05`, `3:5`, `3:65`, `305` are malformed). Compared on
+    the 12-hour clock face: `15:05` and `03:05` are right for `3:05`, `0:10` for `12:10`;
+    `correct_answer` is `h:mm` with h 1–12;
+  - `point` (since cycle 26): two whole numbers separated by `,` (or `;`), optionally in
+    brackets, spaces allowed, `-` or `−` for negatives (`(3, -2)`, `(3,-2)`, `3, -2`, `(3; −2)`)
+    — else 400 `validation_error` ("answer must be coordinates like (3, -2)"). Right when both
+    coordinates are equal; `correct_answer` is `(x, y)` in ASCII (`(3, -2)`);
   - `match` / `order` / `number_line` (since cycle 21): see "Interactive questions" above
     (malformed → 400 `invalid_answer`).
   Some questions carry a `tolerance` (server-side only, not sent; since cycle 10): then a number
@@ -877,6 +1002,20 @@ Every skill has a hand-written lesson (all five languages).
   | `added_not_multiplied` | (since cycle 24) independent events: the probabilities (or the numbers of outcomes) were added instead of multiplied |
   | `replacement_ignored` | (since cycle 24) without replacement worked as with replacement (the second draw still out of all counters), or the other way round |
   | `used_angle` | (since cycle 24) pie chart: the sector's angle in degrees given instead of the count or percentage |
+  | `counted_coins` | (since cycle 26) money: gave the number of coins/notes instead of their value |
+  | `cents_not_carried` | (since cycle 26) money: the cents made more than 100 but the extra euro was not carried (1.25 € + 0.80 € → 1.05 instead of 2.05) |
+  | `hour_hand_rounded` | (since cycle 26) clock: the hour read from the number the short hand is nearest to, not the one it has passed (3:50 read as 4:50) |
+  | `clock_hands_swapped` | (since cycle 26) clock: the short (hour) and long (minute) hands mixed up |
+  | `hour_not_changed` | (since cycle 26) time: the minutes went past 60 (or below 0) but the hour was not moved on (back) |
+  | `time_as_decimal` | (since cycle 26) times or hours worked as decimal numbers (100 minutes in an hour: 4:10 − 2:45 → 165 min; 1.5 h → 150 min) |
+  | `wrong_conversion_factor` | (since cycle 26) units: converted with the wrong factor (10, 100 or 1000; 100 minutes in an hour) |
+  | `converted_wrong_way` | (since cycle 26) units: multiplied instead of dividing by the factor (or the other way round) |
+  | `reflected_wrong_axis` | (since cycle 26) reflection: reflected in the other axis / line (the wrong coordinate changed) |
+  | `translated_wrong_way` | (since cycle 26) translation: moved the wrong way (left/right or up/down swapped, or the two moves applied to the wrong coordinates) |
+  | `rotated_wrong_way` | (since cycle 26) rotation: 90° turned the other way (clockwise ↔ anticlockwise) |
+  | `coordinates_swapped` | (since cycle 26) coordinates written as (y, x) |
+  | `geometric_as_arithmetic` | (since cycle 26) geometric sequence continued by adding the first difference instead of multiplying |
+  | `first_term_as_coefficient` | (since cycle 26) n-th term: the first term used as the number before n (5, 8, 11 → 5n + 3 instead of 3n + 2) |
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
@@ -893,6 +1032,11 @@ Every skill has a hand-written lesson (all five languages).
   pie-chart fraction not simplified), `part_over_part` (favourable ÷ unfavourable instead of ÷
   total), `fraction_inverted` (total ÷ favourable), `wrong_operation` (a chart difference added
   instead of subtracted), `complement` (the probability of the event *not* happening).
+  Existing codes also used by the cycle 26 skills: `wrong_operation` (change added instead of
+  subtracted; a time added instead of subtracted), `forgot_borrow` (5.00 − 3.65 → 2.35),
+  `skipped_step` (a sequence term one step too far/short; the (n−1)th or (n+1)th term),
+  `wrong_direction` (a sequence continued the wrong way), `juxtaposed_digits` (`3n` with n = 10
+  read as 310).
 - **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
   `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
   width); the text to write on the drawing is in `labels`, already formatted and
@@ -969,6 +1113,35 @@ Every skill has a hand-written lesson (all five languages).
     slope poly′(a), computed by the client from `poly`), clipped to the window, in a second style
     (e.g. dashed). The y axis points **up**. Draw to scale in both directions only if it fits;
     otherwise x and y may use different scales.
+    Since cycle 26 (additive, optional, absent = none; used by `transformations`, where
+    `x_step = y_step = 1` and the window is at most 13 × 13 units, drawn to scale with square
+    cells):
+    `"lines": [{"kind": "vertical", "at": 2, "label": "x = 2"}]` — a straight line across the
+    whole window in a distinct style (dashed): `kind: "vertical"` = the line x = `at`,
+    `"horizontal"` = the line y = `at` (`at` a whole number, never 0: the axes are already drawn);
+    write `label` (already formatted, U+2212 minus: `"y = −1"`) next to it.
+    `"polygons": [{"points": [{"x": 1, "y": 1, "label": "A"}, {"x": 4, "y": 1, "label": "B"},
+    {"x": 1, "y": 3, "label": "C"}]}]` — a closed outline through the points in order (a
+    triangle), each vertex a dot with its `label` written next to it (outside the shape).
+    Points labelled with a letter (`"A"`, `"A′"`) are named points. Screen-reader text: the
+    window, each point/vertex with its label and coordinates, and each line's label (this is what
+    is drawn); never the image of a transformation.
+  - `clock` (since cycle 26) — an analogue clock: `{"type":"clock","hour":3,"minute":40}`.
+    `hour` 1–12, `minute` 0–59. A round 12-hour face with the numbers 1–12 and 60 minute marks
+    (the 5-minute marks longer), a short hour hand at `(hour mod 12 + minute/60) × 30°` and a long
+    minute hand at `minute × 6°`, both clockwise from 12 (the hour hand moves between the numbers:
+    at 3:40 it is two thirds of the way from 3 to 4). **No digital time** is printed anywhere.
+    Screen-reader text describes what is drawn, the hand positions in the user's language, e.g.
+    "Clock: the long hand points at 8; the short hand is between 3 and 4" (for minutes that are
+    not a multiple of 5: "the long hand is 2 small marks after 8"), never a computed time such as
+    the answer of "in 25 minutes".
+  - `coins` (since cycle 26) — euro coins and notes: `{"type":"coins","items":[500,200,50,20,20,5]}`.
+    `items`: 1–10 values in **cents**, sorted largest first, drawn in that order (wrap lines as
+    needed): coins `1`, `2`, `5`, `10`, `20`, `50` (cent coins, labelled `1 c` … `50 c`), `100`,
+    `200` (`1 €`, `2 €` coins) — circles, bigger for bigger values; notes `500`, `1000`, `2000`,
+    `5000` (`5 €`, `10 €`, `20 €`, `50 €`) — rectangles. Each item shows its own value; **the
+    total is never printed**. Screen-reader text lists the items (grouped: "1 note of 5 euros,
+    1 coin of 2 euros, 2 coins of 20 cents, 1 coin of 5 cents"), never the total.
   - `bar_chart` (since cycle 24) — a bar chart or a pictogram:
     `{"type":"bar_chart","categories":["🍎","🍌","🍇","🍓"],"values":[12,7,9,4],
     "axis_max":14,"axis_step":2}` or, as a pictogram,
@@ -1034,6 +1207,8 @@ Every skill has a hand-written lesson (all five languages).
     terms when `input` is `fraction` (`lowest_terms`; `2/4` is wrong for `1/2`, a decimal is wrong
     there too); means/medians are exact decimals (`6.4`; `6,4` accepted), percentages and counts
     whole numbers.
+  - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =
+    `3.50`), times on the 12-hour face (see `time` above), points coordinate by coordinate.
   - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says
     "round to 1 decimal place". `correct_answer` = the exact value (lengths in cm, angles in
     degrees, the calculator in degree mode) rounded to 1 decimal place, whole results without

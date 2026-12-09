@@ -6,6 +6,7 @@
 //! diagnosis parser; every step expression is checked for notation and (when it is plain
 //! arithmetic) for correctness.
 
+mod extra;
 mod world1;
 mod world10;
 mod world11;
@@ -67,12 +68,17 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
     [
         world1::LESSONS,
         world2::LESSONS,
+        extra::WORLD2,
         world3::LESSONS,
+        extra::WORLD3,
         world4::LESSONS,
         world5::LESSONS,
+        extra::WORLD5,
         world6::LESSONS,
         world7::LESSONS,
+        extra::WORLD7,
         world8::LESSONS,
+        extra::WORLD8,
         world9::LESSONS,
         world10::LESSONS,
         world11::LESSONS,
@@ -165,7 +171,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 64);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 69);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -276,16 +282,24 @@ mod tests {
         checked.then_some(true)
     }
 
+    /// Cycle 26 skills add units and `min`/`h` (lower-case letters), `n` and the prime `′`.
+    fn notation_ok_extra(s: &str) -> bool {
+        s.chars()
+            .all(|c| notation_ok(&c.to_string()) || c.is_ascii_lowercase() || "′B".contains(c))
+    }
+
     #[test]
     fn examples_are_correct_and_use_the_practice_notation() {
         for ls in all() {
             let ex = &ls.example;
             let adv = crate::diagnosis::adv::KEYS.contains(&ls.key);
             let stats = crate::diagnosis::stats::KEYS.contains(&ls.key);
+            let extra = crate::diagnosis::extra::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
                     || (adv && notation_ok_adv(ex.expression))
-                    || (stats && notation_ok_stats(ex.expression)),
+                    || (stats && notation_ok_stats(ex.expression))
+                    || (extra && notation_ok_extra(ex.expression)),
                 "{}: {}",
                 ls.key,
                 ex.expression
@@ -333,6 +347,10 @@ mod tests {
             .flat_map(|w| w.skills.iter().map(|s| s.key))
             .collect();
         for ls in all() {
+            if crate::curriculum::EXTRA_SKILLS.contains(&ls.key) {
+                // Cycle 26: checked by `extra_lesson_steps_are_true`.
+                continue;
+            }
             if WORLDS[8..]
                 .iter()
                 .any(|w| w.skills.iter().any(|s| s.key == ls.key))
@@ -519,6 +537,8 @@ mod tests {
                     "tangent_slope",
                     "read_charts",
                     "pie_charts",
+                    "money_change",
+                    "time_clock",
                 ]
                 .contains(&ls.key);
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
@@ -527,7 +547,13 @@ mod tests {
                     Figure::Triangle { angles, .. } => {
                         assert_eq!(!angles.is_empty(), in_world(9), "{}", ls.key)
                     }
-                    Figure::Graph { .. } => assert!(in_world(8) || in_world(10), "{}", ls.key),
+                    Figure::Graph { .. } => assert!(
+                        in_world(8) || in_world(10) || ls.key == "transformations",
+                        "{}",
+                        ls.key
+                    ),
+                    Figure::Clock { .. } => assert_eq!(ls.key, "time_clock"),
+                    Figure::Coins { .. } => assert_eq!(ls.key, "money_change"),
                     Figure::BarChart { .. } => assert_eq!(ls.key, "read_charts"),
                     Figure::PieChart { spinner, .. } => {
                         assert!(!spinner);
@@ -609,5 +635,69 @@ mod tests {
             }
         }
         assert!(verified >= 20, "only {verified} world 9–11 lines verified");
+    }
+
+    /// One step line of a cycle 26 lesson: euros, clock times plus/minus minutes, unit
+    /// equalities, or plain arithmetic. `None` when the line is not checkable.
+    fn extra_line(line: &str) -> Option<bool> {
+        use crate::answer::{parse_number, parse_time};
+        let line = line.trim();
+        let sides: Vec<&str> = line.split(" = ").collect();
+        if sides.len() < 2 {
+            return None;
+        }
+        // Clock: `3:40 + 20 min = 4:00`.
+        if line.contains(':') {
+            let (lhs, rhs) = (sides[0], sides[1]);
+            let (t, rest) = lhs.split_once(' ')?;
+            let (op, d) = rest.split_once(' ')?;
+            let d: i64 = d.strip_suffix(" min")?.parse().ok()?;
+            let (a, b) = (parse_time(t)?, parse_time(rhs)?);
+            let r = if op == "+" { a + d } else { a - d };
+            return Some(r.rem_euclid(720) == b);
+        }
+        // Units: every side `number unit` in the same quantity, compared in base units.
+        let size = |u: &str| match u {
+            "mm" | "g" | "ml" | "min" => Some(1i128),
+            "cm" => Some(10),
+            "m" | "kg" | "l" => Some(1000),
+            "km" => Some(1_000_000),
+            "h" => Some(60),
+            _ => None,
+        };
+        let unit_val = |s: &str| {
+            let (n, u) = s.trim().split_once(' ')?;
+            let v = parse_number(n)?;
+            Some(v.num * size(u)? * 1000 / v.den)
+        };
+        if sides.iter().all(|s| unit_val(s).is_some()) && !line.contains('€') {
+            let v: Vec<i128> = sides.iter().map(|s| unit_val(s).unwrap()).collect();
+            return Some(v.windows(2).all(|w| w[0] == w[1]));
+        }
+        eval::check_line(&line.replace(" €", ""))
+    }
+
+    #[test]
+    fn extra_lesson_steps_are_true() {
+        let mut checked = 0;
+        for ls in all().filter(|l| crate::curriculum::EXTRA_SKILLS.contains(&l.key)) {
+            for s in ls.example.steps {
+                let Some(e) = s.expression else { continue };
+                assert!(notation_ok_extra(e), "{}: bad notation {e:?}", ls.key);
+                assert!(!e.contains('-'), "{}: ASCII minus {e:?}", ls.key);
+                for part in e.split([';', '→']) {
+                    match extra_line(part) {
+                        Some(false) => panic!("{}: false maths {part:?}", ls.key),
+                        Some(true) => checked += 1,
+                        None => {}
+                    }
+                }
+            }
+        }
+        assert!(checked >= 12, "only {checked} cycle 26 lines verified");
+        // The checker does reject wrong lines.
+        assert_eq!(extra_line("3:40 + 20 min = 4:05"), Some(false));
+        assert_eq!(extra_line("3.5 m = 35 cm"), Some(false));
+        assert_eq!(extra_line("3.65 € + 0.35 € = 4.10 €"), Some(false));
     }
 }

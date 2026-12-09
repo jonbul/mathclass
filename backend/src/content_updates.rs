@@ -12,7 +12,8 @@ use std::collections::HashSet;
 pub struct UpdateDef {
     pub id: &'static str,
     pub date: &'static str,
-    /// `world` (a whole new world) or `skills` (skills added to `world_key`).
+    /// `world` (a whole new world) or `skills` (skills added to existing worlds; `world_key` is
+    /// the world of the first skill, since cycle 26 a `skills` entry may span several worlds).
     pub kind: &'static str,
     pub world_key: &'static str,
     pub skill_keys: &'static [&'static str],
@@ -20,9 +21,10 @@ pub struct UpdateDef {
     pub body: [&'static str; 5],
 }
 
-pub const UPDATES: &[UpdateDef] = &[UpdateDef {
+pub const UPDATES: &[UpdateDef] = &[
+    UpdateDef {
     id: "2026-12-world-12",
-    date: "2026-12-10",
+    date: "2026-12-09",
     kind: "world",
     world_key: "statistics",
     skill_keys: &[
@@ -47,7 +49,35 @@ pub const UPDATES: &[UpdateDef] = &[UpdateDef {
         "Mitjana, mediana i moda, gràfics, gràfics de sectors i probabilitat amb daus, monedes i bosses de fitxes: t’esperen sis habilitats noves.",
         "Media, mediana e moda, gráficos, gráficos de sectores e probabilidade con dados, moedas e bolsas de fichas: agárdante seis habilidades novas.",
     ],
-}];
+    },
+    UpdateDef {
+        id: "2026-12-extra-skills",
+        date: "2026-12-09",
+        kind: "skills",
+        world_key: "addition_subtraction",
+        skill_keys: &[
+            "money_change",
+            "time_clock",
+            "measurement_units",
+            "sequences",
+            "transformations",
+        ],
+        title: [
+            "New in MathClass: 5 new skills",
+            "Novedad en MathClass: 5 habilidades nuevas",
+            "Berria MathClassen: 5 trebetasun berri",
+            "Novetat a MathClass: 5 habilitats noves",
+            "Novidade en MathClass: 5 habilidades novas",
+        ],
+        body: [
+            "Money and change (World 2), Telling the time (World 3), Units of measurement (World 5), Sequences (World 7) and Transformations (World 8) are now at the end of their worlds.",
+            "Dinero y cambio (Mundo 2), Leer la hora (Mundo 3), Unidades de medida (Mundo 5), Sucesiones (Mundo 7) y Transformaciones (Mundo 8) ya están al final de sus mundos.",
+            "Dirua eta itzulkina (2. mundua), Ordua irakurri (3. mundua), Neurri-unitateak (5. mundua), Segidak (7. mundua) eta Transformazioak (8. mundua) beren munduen amaieran daude orain.",
+            "Diners i canvi (Món 2), Llegir l’hora (Món 3), Unitats de mesura (Món 5), Successions (Món 7) i Transformacions (Món 8) ja són al final dels seus mons.",
+            "Diñeiro e cambio (Mundo 2), Ler a hora (Mundo 3), Unidades de medida (Mundo 5), Sucesións (Mundo 7) e Transformacións (Mundo 8) xa están ao final dos seus mundos.",
+        ],
+    },
+];
 
 /// How long a released update keeps its worlds/skills `is_new`.
 pub const NEW_DAYS: i64 = 30;
@@ -87,6 +117,16 @@ pub const ACTIVE_SQL: &str = "SELECT r.id FROM content_update_releases r
 /// The caller's opened worlds/skills.
 pub const OPENED_LIST_SQL: &str = "SELECT kind, key FROM content_opened WHERE user_id = $1";
 
+/// Known updates among `ids`, newest first (later in `UPDATES` = newer), so the notice always shows
+/// the latest news; deterministic even when several updates were released at the same moment.
+pub fn newest_first(ids: &[String]) -> Vec<&'static UpdateDef> {
+    UPDATES
+        .iter()
+        .rev()
+        .filter(|u| ids.iter().any(|i| i == u.id))
+        .collect()
+}
+
 pub fn find(id: &str) -> Option<&'static UpdateDef> {
     UPDATES.iter().find(|u| u.id == id)
 }
@@ -102,8 +142,18 @@ pub struct UpdateOut {
     kind: &'static str,
     world_key: &'static str,
     skill_keys: &'static [&'static str],
+    /// The world of each skill (since cycle 26), same order as `skill_keys`.
+    skill_worlds: Vec<&'static str>,
     title: L10n,
     body: L10n,
+}
+
+/// The key of the world a skill belongs to.
+pub fn world_of(skill_key: &str) -> Option<&'static str> {
+    WORLDS
+        .iter()
+        .find(|w| w.skills.iter().any(|s| s.key == skill_key))
+        .map(|w| w.key)
 }
 
 impl UpdateDef {
@@ -114,6 +164,11 @@ impl UpdateDef {
             kind: self.kind,
             world_key: self.world_key,
             skill_keys: self.skill_keys,
+            skill_worlds: self
+                .skill_keys
+                .iter()
+                .map(|k| world_of(k).unwrap_or(""))
+                .collect(),
             title: l(&self.title),
             body: l(&self.body),
         }
@@ -260,6 +315,20 @@ mod tests {
     const MIGRATION: &str = include_str!("../migrations/0014_content_updates.sql");
 
     #[test]
+    fn unseen_updates_come_newest_first() {
+        let ids: Vec<String> = UPDATES
+            .iter()
+            .map(|u| u.id.to_string())
+            .chain(["nope".into()])
+            .collect();
+        let got: Vec<&str> = newest_first(&ids).iter().map(|u| u.id).collect();
+        let mut want: Vec<&str> = UPDATES.iter().map(|u| u.id).collect();
+        want.reverse();
+        assert_eq!(got, want);
+        assert_eq!(got[0], "2026-12-extra-skills");
+    }
+
+    #[test]
     fn updates_are_well_formed() {
         let mut ids = HashSet::new();
         for u in UPDATES {
@@ -273,8 +342,24 @@ mod tests {
             let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
             match u.kind {
                 "world" => assert_eq!(keys, u.skill_keys, "{}", u.id),
-                "skills" => assert!(u.skill_keys.iter().all(|s| keys.contains(s))),
+                "skills" => {
+                    // Every skill exists; `world_key` is the world of the first one; the skills
+                    // are listed in curriculum order.
+                    assert_eq!(world_of(u.skill_keys[0]), Some(u.world_key), "{}", u.id);
+                    let order: Vec<&str> = WORLDS
+                        .iter()
+                        .flat_map(|w| w.skills.iter().map(|s| s.key))
+                        .filter(|k| u.skill_keys.contains(k))
+                        .collect();
+                    assert_eq!(order, u.skill_keys, "{}", u.id);
+                }
                 k => panic!("kind {k}"),
+            }
+            let out = serde_json::to_value(u.to_out()).unwrap();
+            let sw = out["skill_worlds"].as_array().unwrap();
+            assert_eq!(sw.len(), u.skill_keys.len());
+            for (k, w) in u.skill_keys.iter().zip(sw) {
+                assert_eq!(world_of(k), w.as_str(), "{k}");
             }
             for t in [&u.title, &u.body] {
                 assert!(
@@ -288,10 +373,68 @@ mod tests {
         assert_eq!(w12.world_key, "statistics");
         assert!(w12.title[0].contains("World 12"));
         let v = serde_json::to_value(w12.to_out()).unwrap();
-        assert_eq!(v.as_object().unwrap().len(), 7);
+        assert_eq!(v.as_object().unwrap().len(), 8);
+        assert_eq!(v["skill_worlds"][0], "statistics");
         assert_eq!(v["kind"], "world");
         assert_eq!(v["skill_keys"][2], "read_charts");
         assert!(v["title"]["eu"].is_string() && v["body"]["gl"].is_string());
+    }
+
+    /// Cycle 26: one `skills` entry names the five extra skills and their worlds in 5 languages.
+    #[test]
+    fn extra_skills_update_entry() {
+        let u = find("2026-12-extra-skills").unwrap();
+        assert_eq!(u.kind, "skills");
+        assert_eq!(u.skill_keys, crate::curriculum::EXTRA_SKILLS);
+        assert_eq!(u.world_key, "addition_subtraction");
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(
+            v["skill_worlds"],
+            serde_json::json!([
+                "addition_subtraction",
+                "multiplication_division",
+                "percent_ratio",
+                "algebra_1",
+                "geometry"
+            ])
+        );
+        // The body names every skill (by its curriculum title) and its world number.
+        for (lang, body) in u.body.iter().enumerate() {
+            for (k, n) in u.skill_keys.iter().zip([2, 3, 5, 7, 8]) {
+                let title = WORLDS
+                    .iter()
+                    .flat_map(|w| w.skills.iter())
+                    .find(|s| s.key == *k)
+                    .unwrap()
+                    .title[lang];
+                assert!(body.contains(title), "[{lang}] {title} not in {body}");
+                assert!(body.contains(&n.to_string()), "[{lang}] world {n}");
+            }
+        }
+        assert!(u.body[3].contains('’') && !u.body[3].contains('\''));
+        // A skills update makes only its skills new, never their worlds.
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert!(w.is_empty());
+        assert_eq!(s.len(), 5);
+        assert!(s.contains("time_clock") && s.contains("transformations"));
+        let opened = opened_rows(
+            &["geometry".to_string()],
+            &["sequences".to_string(), "pythagoras".to_string()],
+        );
+        assert_eq!(
+            opened,
+            vec![("skill".to_string(), "sequences".to_string())],
+            "worlds of a skills update are not stored"
+        );
+        let (_, s) = new_keys(&active, &opened);
+        assert_eq!(s.len(), 4);
+        assert!(!s.contains("sequences"));
+        // Both updates active (an old player): 6 + 5 new skills, world 12 new.
+        let both = vec!["2026-12-world-12".to_string(), u.id.to_string()];
+        let (w, s) = new_keys(&both, &[]);
+        assert_eq!(w, HashSet::from(["statistics"]));
+        assert_eq!(s.len(), 11);
     }
 
     #[test]

@@ -104,8 +104,8 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   --m-w: 10;
   max-width: none;
   vertical-align: middle;
-  /* 0.62em ≈ one character cell of the bold rounded number font; never below half size (then it scrolls) */
-  font-size: max(0.5em, min(1em, calc(100cqi / (var(--m-w) * 0.62))));
+  /* 0.64em ≈ one character cell of the bold rounded number font; never below half size (then it scrolls) */
+  font-size: max(0.5em, min(1em, calc(100cqi / (var(--m-w) * 0.64))));
 }
 .m-flow {
   display: inline-flex;
@@ -222,6 +222,10 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
 .m-fn,
 .m-prime {
   white-space: nowrap;
+}
+/* a prime ′ in its own font: system-ui fallbacks may draw it as an acute accent ´ */
+.m-prime-glyph {
+  font-family: var(--font-prime);
 }
 /* the prime would touch a slanted f: a little room */
 .m-prime-mark {

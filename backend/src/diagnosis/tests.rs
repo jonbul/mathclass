@@ -53,7 +53,11 @@ fn every_generated_question_parses_back_to_its_answer() {
                         x * v == y * u
                     }
                 }
-                _ => answers_match(&q.answer, &solved),
+                // Cycle 26: times and points compare in canonical form, choices keep U+2212.
+                _ => {
+                    answers_match(&q.answer, &solved)
+                        || super::norm_text(&q.answer) == super::norm_text(&solved)
+                }
             };
             assert!(
                 ok,
@@ -1085,6 +1089,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
         return ok;
     }
     if let Some(ok) = plausible_w12(q, &p, given, d.code) {
+        return ok;
+    }
+    if let Some(ok) = plausible_extra(&p, given, d.code) {
         return ok;
     }
     match d.code {
@@ -3575,4 +3582,341 @@ fn world_12_codes_are_reachable_and_true() {
             assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
         }
     }
+}
+
+/// Cycle 26 skills: every code's wrong answer recomputed from the problem, independently of
+/// `extra::candidates`.
+fn plausible_extra(p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::answer::{parse_point, parse_time};
+    use crate::diagnosis::extra::{Extra as X, Move};
+    let Problem::Extra(x) = p else { return None };
+    let g = problem::given_value(&given.replace('\u{2212}', "-"));
+    let is = |num: i128, den: i128| g.is_some_and(|g| g.num * den == num * g.den);
+    let time = parse_time(given);
+    let at = |m: i64| time == Some(m.rem_euclid(720));
+    let pt = parse_point(given);
+    let right = p.answer();
+    let right_pt = match &right {
+        Some(problem::Ans::Text(t)) => parse_point(t),
+        _ => None,
+    };
+    Some(match (x, code) {
+        (X::Coins(v), "counted_coins") => is(v.len() as i128, 1),
+        (X::MoneySum(v), "cents_not_carried") => {
+            v.iter().map(|c| c % 100).sum::<i64>() >= 100
+                && is((v.iter().sum::<i64>() - 100) as i128, 100)
+        }
+        (X::MoneySum(v), "wrong_operation") => v.len() == 2 && is((v[0] - v[1]).abs() as i128, 100),
+        (X::Change { paid, price }, "wrong_operation") => is((paid + price) as i128, 100),
+        (X::Change { paid, price }, "forgot_borrow") => {
+            // Cents done as 100 − cents without taking the euro: euros and cents apart.
+            price % 100 != 0
+                && is(
+                    ((paid / 100 - price / 100) * 100 + 100 - price % 100) as i128,
+                    100,
+                )
+        }
+        (X::CoinCount { total, coin }, "decimal_place") => {
+            let k = (total / coin) as i128;
+            is(k * 10, 1) || is(k, 10)
+        }
+        (X::ReadClock(m), "clock_hands_swapped") => {
+            let (h, mm) = (m / 60, m % 60);
+            mm % 5 == 0 && at((mm / 5) * 60 + (if h == 0 { 12 } else { h } * 5) % 60)
+        }
+        (X::ReadClock(m), "hour_hand_rounded") => m % 60 >= 30 && at(m + 60),
+        (X::Shift { start, d, later }, "hour_not_changed") => {
+            let s = if *later { 1 } else { -1 };
+            let r = start + s * d;
+            r.div_euclid(60) != start / 60 + s * (d / 60) && at(r - s * 60)
+        }
+        (X::Shift { start, d, later }, "wrong_operation") => {
+            at(if *later { start - d } else { start + d })
+        }
+        (X::Duration { a, b }, "time_as_decimal") => {
+            let dec = |m: i64| if m / 60 == 0 { 1200 } else { m / 60 * 100 } + m % 60;
+            is((dec(*b) - dec(*a)) as i128, 1)
+        }
+        (X::HoursMinutes { h, m }, "time_as_decimal") => is((h * 100 + m) as i128, 1),
+        (X::Convert { v, from, to }, c) => {
+            let base = (v.num, v.den * *from as i128);
+            let f = (*from.max(to) / *from.min(to)) as i128;
+            let right = (v.num, v.den * *to as i128);
+            let times = |k: i128| is(base.0 * k, base.1);
+            let over = |k: i128| is(base.0, base.1 * k);
+            let wrong = !is(right.0, right.1);
+            wrong
+                && match c {
+                    "converted_wrong_way" => {
+                        if from > to {
+                            over(f)
+                        } else {
+                            times(f)
+                        }
+                    }
+                    "wrong_conversion_factor" => [10, 100, 1000]
+                        .iter()
+                        .any(|k| *k != f && if from > to { times(*k) } else { over(*k) }),
+                    "time_as_decimal" => f == 60 && (from > to && times(100) || from < to),
+                    _ => false,
+                }
+        }
+        (
+            X::Mixed {
+                a_shown,
+                b_shown,
+                add,
+                ..
+            },
+            "unit_confusion",
+        ) => {
+            let s = if *add { 1 } else { -1 };
+            is(
+                a_shown.num * b_shown.den + s * b_shown.num * a_shown.den,
+                a_shown.den * b_shown.den,
+            )
+        }
+        (X::Next(v), c) => {
+            let k = v.len();
+            let (last, d) = (v[k - 1] as i128, (v[k - 1] - v[k - 2]) as i128);
+            let arith = v.windows(2).all(|w| w[1] - w[0] == v[1] - v[0]);
+            match c {
+                "counted_by_ones" => arith && d.abs() != 1 && is(last + d.signum(), 1),
+                "wrong_direction" => arith && is(last - d, 1),
+                "skipped_step" => arith && is(last + 2 * d, 1),
+                "geometric_as_arithmetic" => !arith && is(last + (v[1] - v[0]) as i128, 1),
+                _ => false,
+            }
+        }
+        (X::Missing(v), "wrong_direction") => {
+            let h = v.iter().position(|t| t.is_none()).unwrap();
+            let r = match right {
+                Some(problem::Ans::Num(r)) => r.num,
+                _ => return Some(false),
+            };
+            h > 0 && v[h - 1].is_some_and(|prev| is(2 * prev as i128 - r, 1))
+        }
+        (X::Nth { d, c, n }, "skipped_step") => {
+            is((d * (n - 1) + c) as i128, 1) || is((d * (n + 1) + c) as i128, 1)
+        }
+        (X::Nth { d, c, n }, "juxtaposed_digits") => {
+            *d > 0 && is(format!("{d}{n}").parse::<i128>().unwrap() + *c as i128, 1)
+        }
+        (X::Which { d, c, val }, "moved_without_sign_change") => {
+            *c != 0 && is((val + c) as i128, *d as i128)
+        }
+        (X::Rule(v), "first_term_as_coefficient") => {
+            let d = v[1] - v[0];
+            let t = given.replace(' ', "");
+            let want = crate::diagnosis::extra::rule_text(v[0], d).replace(' ', "");
+            t == want
+        }
+        (
+            X::Image {
+                mv, p: (x0, y0), ..
+            },
+            c,
+        ) => {
+            let (Some(g), Some(r)) = (pt, right_pt) else {
+                return Some(false);
+            };
+            g != r
+                && match (c, mv) {
+                    ("coordinates_swapped", _) => g == (r.1, r.0),
+                    ("reflected_wrong_axis", Move::ReflectX) => g == (-x0, *y0),
+                    ("reflected_wrong_axis", Move::ReflectY) => g == (*x0, -y0),
+                    ("reflected_wrong_axis", Move::LineX(k)) => g == (*x0, 2 * k - y0),
+                    ("reflected_wrong_axis", Move::LineY(k)) => g == (2 * k - x0, *y0),
+                    ("translated_wrong_way", Move::Translate(a, b)) => {
+                        // Some sign or the two shifts swapped, never the right one.
+                        [
+                            (x0 - a, y0 - b),
+                            (x0 + b, y0 + a),
+                            (x0 - a, y0 + b),
+                            (x0 + a, y0 - b),
+                        ]
+                        .contains(&g)
+                    }
+                    ("rotated_wrong_way", Move::Cw) => g == (-y0, *x0),
+                    ("rotated_wrong_way", Move::Acw) => g == (*y0, -x0),
+                    _ => false,
+                }
+        }
+        _ => false,
+    })
+}
+
+/// Wrong answers to try on a cycle 26 question: its choices, or a wide net of numbers, clock
+/// times or grid points around the answer.
+fn tries_extra(q: &Question) -> Vec<String> {
+    if let Some(ch) = &q.choices {
+        return ch.clone();
+    }
+    match q.input {
+        Input::Time => (0..720).map(crate::answer::time_str).collect(),
+        Input::Point => (-12..=12)
+            .flat_map(|x| (-12..=12).map(move |y| crate::answer::point_str(x, y)))
+            .collect(),
+        _ => {
+            let a = parse_number(&q.answer).unwrap();
+            let mut v: Vec<Ratio> = Vec::new();
+            for j in 0..=4 {
+                let p = 10i128.pow(j);
+                v.push(Ratio {
+                    num: a.num * p,
+                    den: a.den,
+                });
+                v.push(Ratio {
+                    num: a.num,
+                    den: a.den * p,
+                });
+            }
+            v.push(Ratio {
+                num: a.num * 100,
+                den: a.den * 60,
+            });
+            v.extend((-300..=1500).map(|i| Ratio { num: i, den: 1 }));
+            // Near every whole number of the expression (2, 20, 200, 2000 → 2018).
+            for tok in q.expression.replace('\u{2212}', "-").split([' ', ',']) {
+                if let Ok(t) = tok.parse::<i128>() {
+                    v.extend((-300..=300).map(|k| Ratio { num: t + k, den: 1 }));
+                }
+            }
+            // Eighths and the like (8n − 6 = 186 with the sign kept: n = 180 ÷ 8).
+            v.extend((1..=9).flat_map(|d| (-300..=300).map(move |k| Ratio { num: k, den: d })));
+            if q.input != Input::Integer {
+                // Tenths (mixed-unit sums written as plain numbers: 1.2 + 350 = 351.2).
+                v.extend((-500..=6000).map(|i| Ratio { num: i, den: 10 }));
+                // Euros and cents around the answer, in 5-cent steps.
+                v.extend((-400..=400).map(|k| Ratio {
+                    num: a.num * 20 + k * a.den,
+                    den: a.den * 20,
+                }));
+            }
+            v.into_iter()
+                .filter_map(|r| Ratio::new(r.num, r.den))
+                .map(|r| ds(r).replace('\u{2212}', "-"))
+                .collect()
+        }
+    }
+}
+
+#[test]
+fn cycle_26_codes_fire_on_generated_questions() {
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "money_change",
+            &[
+                "counted_coins",
+                "cents_not_carried",
+                "forgot_borrow",
+                "wrong_operation",
+                "decimal_place",
+            ],
+        ),
+        (
+            "time_clock",
+            &[
+                "clock_hands_swapped",
+                "hour_hand_rounded",
+                "hour_not_changed",
+                "wrong_operation",
+                "time_as_decimal",
+            ],
+        ),
+        (
+            "measurement_units",
+            &[
+                "converted_wrong_way",
+                "wrong_conversion_factor",
+                "time_as_decimal",
+                "unit_confusion",
+            ],
+        ),
+        (
+            "sequences",
+            &[
+                "counted_by_ones",
+                "wrong_direction",
+                "skipped_step",
+                "geometric_as_arithmetic",
+                "juxtaposed_digits",
+                "moved_without_sign_change",
+                "first_term_as_coefficient",
+            ],
+        ),
+        (
+            "transformations",
+            &[
+                "coordinates_swapped",
+                "reflected_wrong_axis",
+                "translated_wrong_way",
+                "rotated_wrong_way",
+            ],
+        ),
+    ];
+    assert_eq!(expected.len(), crate::diagnosis::extra::KEYS.len());
+    for (key, codes) in expected {
+        let mut seen = std::collections::HashSet::new();
+        for q in sessions(key, 8) {
+            let v = view(key, &q);
+            assert!(diagnose(&v, &q.answer).is_none(), "{key}: {q:?}");
+            for g in tries_extra(&q) {
+                if let Some(d) = diagnose(&v, &g) {
+                    assert!(
+                        plausible(key, &q, &g, &d),
+                        "{key}: {:?} answered {g:?} → {d:?}",
+                        q.expression
+                    );
+                    assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
+                    seen.insert(d.code);
+                }
+            }
+        }
+        for c in *codes {
+            assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
+        }
+    }
+}
+
+#[test]
+fn cycle_26_right_answers_in_other_forms_are_not_mistakes() {
+    use Input::*;
+    for (key, expr, ans, input, given) in [
+        ("time_clock", "3:40 + 25 min = ?", "4:05", Time, "16:05"),
+        ("time_clock", "3:40 + 25 min = ?", "4:05", Time, "04:05"),
+        (
+            "transformations",
+            "A(2, 3) → A′ = ?",
+            "(3, -2)",
+            Point,
+            "(3,−2)",
+        ),
+    ] {
+        let p = "Rotate A 90° clockwise about the origin. What are the coordinates of A′?";
+        assert!(
+            case(key, expr, p, ans, input, false, given).is_none(),
+            "{given}"
+        );
+    }
+    let c = code(
+        "time_clock",
+        "3:40 + 25 min = ?",
+        "",
+        "4:05",
+        Input::Time,
+        "3:05",
+    );
+    assert_eq!(c, Some("hour_not_changed"));
+    let c = code(
+        "transformations",
+        "A(2, 3) → A′ = ?",
+        "Rotate A 90° clockwise about the origin. What are the coordinates of A′?",
+        "(3, -2)",
+        Input::Point,
+        "(-3, 2)",
+    );
+    assert_eq!(c, Some("rotated_wrong_way"));
 }

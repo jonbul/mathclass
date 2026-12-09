@@ -23,6 +23,17 @@ fn l(t: &[&str; 5]) -> L10n {
     L10n::new(t[0], t[1], t[2], t[3], t[4])
 }
 
+/// Skills appended to an existing world after players could already have finished it (cycle
+/// 26). They unlock in their world like any other skill but do not gate the next world, so
+/// adding them never re-locks a world a player had opened (docs/API.md "Unlock rules").
+pub const EXTRA_SKILLS: &[&str] = &[
+    "money_change",
+    "time_clock",
+    "measurement_units",
+    "sequences",
+    "transformations",
+];
+
 /// All worlds in order. Text arrays are `[en, es, eu, ca, gl]`.
 pub const WORLDS: &[WorldDef] = &[
     WorldDef {
@@ -225,6 +236,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Atopa o número que falta en sumas e restas.",
                 ],
             },
+            // Extra skill (cycle 26): appended at the end, see `EXTRA_SKILLS`.
+            SkillDef {
+                key: "money_change",
+                title: [
+                    "Money and change",
+                    "Dinero y cambio",
+                    "Dirua eta itzulkina",
+                    "Diners i canvi",
+                    "Diñeiro e cambio",
+                ],
+                description: [
+                    "Count coins, add prices and work out the change in euros.",
+                    "Cuenta monedas, suma precios y calcula el cambio en euros.",
+                    "Zenbatu txanponak, batu prezioak eta kalkulatu itzulkina eurotan.",
+                    "Compta monedes, suma preus i calcula el canvi en euros.",
+                    "Conta moedas, suma prezos e calcula o cambio en euros.",
+                ],
+            },
         ],
     },
     WorldDef {
@@ -327,6 +356,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Zatitu eta aurkitu zatidura eta hondarra.",
                     "Divideix i troba el quocient i el residu.",
                     "Divide e atopa o cociente e o resto.",
+                ],
+            },
+            // Extra skill (cycle 26): appended at the end, see `EXTRA_SKILLS`.
+            SkillDef {
+                key: "time_clock",
+                title: [
+                    "Telling the time",
+                    "Leer la hora",
+                    "Ordua irakurri",
+                    "Llegir l’hora",
+                    "Ler a hora",
+                ],
+                description: [
+                    "Read a clock, work out times before and after, and durations.",
+                    "Lee el reloj, calcula horas antes y después, y duraciones.",
+                    "Irakurri erlojua, kalkulatu lehenagoko eta geroagoko orduak eta iraupenak.",
+                    "Llegeix el rellotge, calcula hores abans i després, i durades.",
+                    "Le o reloxo, calcula horas antes e despois, e duracións.",
                 ],
             },
         ],
@@ -554,6 +601,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Resolve problemas coa regra de tres.",
                 ],
             },
+            // Extra skill (cycle 26): appended at the end, see `EXTRA_SKILLS`.
+            SkillDef {
+                key: "measurement_units",
+                title: [
+                    "Units of measurement",
+                    "Unidades de medida",
+                    "Neurri-unitateak",
+                    "Unitats de mesura",
+                    "Unidades de medida",
+                ],
+                description: [
+                    "Convert mm, cm, m and km, g and kg, ml and l, minutes and hours.",
+                    "Convierte mm, cm, m y km, g y kg, ml y l, minutos y horas.",
+                    "Bihurtu mm, cm, m eta km, g eta kg, ml eta l, minutuak eta orduak.",
+                    "Converteix mm, cm, m i km, g i kg, ml i l, minuts i hores.",
+                    "Converte mm, cm, m e km, g e kg, ml e l, minutos e horas.",
+                ],
+            },
         ],
     },
     WorldDef {
@@ -779,6 +844,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Ecuacións con solución negativa ou fraccionaria, tamén con x nos dous lados.",
                 ],
             },
+            // Extra skill (cycle 26): appended at the end, see `EXTRA_SKILLS`.
+            SkillDef {
+                key: "sequences",
+                title: [
+                    "Sequences",
+                    "Sucesiones",
+                    "Segidak",
+                    "Successions",
+                    "Sucesións",
+                ],
+                description: [
+                    "Find the next term, a missing term and the n-th term of a sequence.",
+                    "Encuentra el término siguiente, un término que falta y el término n-ésimo de una sucesión.",
+                    "Aurkitu segida baten hurrengo gaia, falta den gai bat eta n-garren gaia.",
+                    "Troba el terme següent, un terme que falta i el terme n-èsim d’una successió.",
+                    "Atopa o termo seguinte, un termo que falta e o termo n-ésimo dunha sucesión.",
+                ],
+            },
         ],
     },
     WorldDef {
@@ -898,6 +981,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Luzera × zabalera × altuera, baita kuboentzat ere.",
                     "Llargada × amplada × alçada, també per a cubs.",
                     "Longo × ancho × alto, tamén para cubos.",
+                ],
+            },
+            // Extra skill (cycle 26): appended at the end, see `EXTRA_SKILLS`.
+            SkillDef {
+                key: "transformations",
+                title: [
+                    "Transformations",
+                    "Transformaciones",
+                    "Transformazioak",
+                    "Transformacions",
+                    "Transformacións",
+                ],
+                description: [
+                    "Translate, reflect and rotate points and shapes on a grid.",
+                    "Traslada, refleja y gira puntos y figuras en una cuadrícula.",
+                    "Lekualdatu, islatu eta biratu puntuak eta irudiak sare batean.",
+                    "Trasllada, reflecteix i gira punts i figures en una quadrícula.",
+                    "Traslada, reflicte e xira puntos e figuras nunha cuadrícula.",
                 ],
             },
         ],
@@ -1385,7 +1486,7 @@ mod tests {
         let mut keys = HashSet::new();
         for w in WORLDS {
             assert!(keys.insert(w.key), "duplicate world key {}", w.key);
-            assert!((4..=6).contains(&w.skills.len()));
+            assert!((4..=7).contains(&w.skills.len()));
             for t in w.title.iter().chain(w.description.iter()) {
                 assert!(!t.is_empty());
             }
@@ -1421,7 +1522,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 12 + 2 * 64);
+        assert_eq!(n, 2 * 12 + 2 * 69);
     }
 
     #[test]
@@ -1491,7 +1592,7 @@ mod tests {
             ]
         );
         assert_eq!(skill_keys(3).len(), 6);
-        assert_eq!(skill_keys(4).len(), 5);
+        assert_eq!(skill_keys(4).len(), 6);
         assert_eq!(skill_keys(5).len(), 6);
         assert_eq!(WORLDS[5].skills[5].title[2], "Erro karratuak");
         assert_eq!(
@@ -1517,7 +1618,8 @@ mod tests {
                 "simplify_like_terms",
                 "one_step_equations",
                 "two_step_equations",
-                "equations_negatives_fractions"
+                "equations_negatives_fractions",
+                "sequences"
             ]
         );
         assert_eq!(WORLDS[7].key, "geometry");
@@ -1529,7 +1631,8 @@ mod tests {
                 "area_circle_circumference",
                 "angles",
                 "pythagoras",
-                "volume_cuboid"
+                "volume_cuboid",
+                "transformations"
             ]
         );
         assert_eq!(WORLDS[6].title[3], "Àlgebra I");
@@ -1722,6 +1825,126 @@ mod tests {
                 stars.insert(*id, 2);
             }
         }
+    }
+
+    /// Cycle 26: five extra skills, each appended at the very end of its world (no existing key
+    /// moved), listed in `EXTRA_SKILLS` in curriculum order.
+    #[test]
+    fn extra_skills_are_appended_at_the_end_of_their_worlds() {
+        let placed: Vec<(&str, &str)> = WORLDS
+            .iter()
+            .flat_map(|w| w.skills.iter().map(move |s| (w.key, s.key)))
+            .filter(|(_, s)| EXTRA_SKILLS.contains(s))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("addition_subtraction", "money_change"),
+                ("multiplication_division", "time_clock"),
+                ("percent_ratio", "measurement_units"),
+                ("algebra_1", "sequences"),
+                ("geometry", "transformations"),
+            ]
+        );
+        for w in WORLDS {
+            let n = w.skills.len();
+            for (i, s) in w.skills.iter().enumerate() {
+                if EXTRA_SKILLS.contains(&s.key) {
+                    assert_eq!(i + 1, n, "{} is not the last skill of {}", s.key, w.key);
+                }
+            }
+        }
+        // The existing skills before them are untouched.
+        let keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
+        assert_eq!(
+            keys(1),
+            [
+                "add_within_20",
+                "sub_within_20",
+                "add_within_100",
+                "sub_within_100",
+                "missing_number",
+                "money_change"
+            ]
+        );
+        assert_eq!(
+            keys(2),
+            [
+                "times_tables_2_5_10",
+                "times_tables",
+                "division_facts",
+                "multiply_one_digit",
+                "division_remainder",
+                "time_clock"
+            ]
+        );
+        assert_eq!(
+            keys(4),
+            [
+                "percent_to_fraction_decimal",
+                "percent_of_number",
+                "percent_change",
+                "ratios",
+                "proportions",
+                "measurement_units"
+            ]
+        );
+        let t = |k: &str| {
+            WORLDS
+                .iter()
+                .flat_map(|w| w.skills.iter())
+                .find(|s| s.key == k)
+                .unwrap()
+                .title
+        };
+        assert_eq!(t("time_clock")[3], "Llegir l’hora");
+        assert_eq!(t("money_change")[4], "Diñeiro e cambio");
+        assert_eq!(t("sequences")[3], "Successions");
+    }
+
+    /// With the extra skills in place, the 2-star chain still opens every world and an extra
+    /// skill never has to be passed to open the next world.
+    #[test]
+    fn extra_skills_unlock_in_their_world_but_never_gate() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| {
+                let mut ws = WorldSkills::default();
+                for s in w.skills {
+                    next += 1;
+                    ws.skill_ids.push(next);
+                    if EXTRA_SKILLS.contains(&s.key) {
+                        ws.extra_ids.insert(next);
+                    }
+                }
+                ws
+            })
+            .collect();
+        assert_eq!(worlds.iter().map(|w| w.extra_ids.len()).sum::<usize>(), 5);
+        let none = HashSet::new();
+        // Every non-extra skill at 2 stars, every extra at 0: the whole map is open.
+        let stars: HashMap<i32, i16> = worlds
+            .iter()
+            .flat_map(|w| w.skill_ids.iter().filter(|id| !w.extra_ids.contains(id)))
+            .map(|id| (*id, 2))
+            .collect();
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert_eq!(u.len(), next as usize, "every skill, extras included");
+        // An extra skill waits for the skill before it.
+        let w2 = &worlds[1];
+        let money = *w2.skill_ids.last().unwrap();
+        let before = w2.skill_ids[w2.skill_ids.len() - 2];
+        let mut s = stars.clone();
+        s.insert(before, 1);
+        let u = unlocked_skills(&worlds, &s, &none);
+        assert!(!u.contains(&money));
+        assert!(
+            !u.contains(&worlds[2].skill_ids[0]),
+            "world 3 needs missing_number"
+        );
     }
 
     #[test]

@@ -26,6 +26,15 @@ import {
   solveUnknown,
   solveX,
 } from './solver-core'
+import {
+  EXTRA_SKILLS,
+  extraItemKey,
+  extraMatches,
+  extraOrderValue,
+  extraTyped,
+  extraWrongTyped,
+  solveExtra,
+} from './solver-extra'
 
 export { SolverError } from './solver-core'
 
@@ -1089,13 +1098,15 @@ const HANDLERS: Record<string, Handler> = {
   combined_events: combinedEvents,
 }
 
-export const SOLVER_SKILLS = Object.keys(HANDLERS)
+// Cycle 26 skills: lib/solver-extra.ts (clock times, points, formulas as answers).
+export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS]
 
 // ------------------------------------------------------------------ interactive kinds
 
 /** Comparison key of a match item (left side may need the skill's context). */
 function matchKey(skill: string, q: Question, item: string, left: boolean): string {
   const ctx = q.expression.trim()
+  if (EXTRA_SKILLS.includes(skill)) return extraItemKey(skill, q, item)
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1125,6 +1136,7 @@ function numberLineTarget(skill: string, q: Question): Q {
     case 'count_to_20':
       return Q.of(count(e, '★'))
     case 'before_after':
+    case 'sequences':
       return sequence(e)
     case 'fraction_of_shape':
       return (fractionOfShape(q) as { q: Q }).q
@@ -1158,7 +1170,11 @@ export function solve(skill: string, q: Question): string {
       const o = q.order ?? fail('order data missing')
       // probability_basic: counters ordered by how likely they are.
       const value =
-        skill === 'probability_basic' ? (it: string) => statsItem(skill, q, it).toNumber() : itemValue
+        skill === 'probability_basic'
+          ? (it: string) => statsItem(skill, q, it).toNumber()
+          : EXTRA_SKILLS.includes(skill)
+            ? (it: string) => extraOrderValue(skill, it)
+            : itemValue
       return solveOrder(o.items.map(value), o.direction === 'desc').join(',')
     }
     case 'match': {
@@ -1169,6 +1185,13 @@ export function solve(skill: string, q: Question): string {
     }
     case 'number_line':
       return numberLine(skill, q)
+  }
+  if (EXTRA_SKILLS.includes(skill)) {
+    const sol = solveExtra(skill, q)
+    if (q.kind !== 'choice') return extraTyped(sol, q.input)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => extraMatches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
   }
   if (skill === 'ratios') {
     const r = ratio(q)
@@ -1206,6 +1229,8 @@ export function wrongAnswer(skill: string, q: Question): string {
     const [a, b] = right.split(':').map(Number)
     return `${a + 1}:${b}`
   }
+  const typed = extraWrongTyped(q.input, right)
+  if (typed) return typed
   const v = parseQ(right) ?? fail(`unparsable answer ${right}`)
   // far outside any tolerance (≤ 0.2)
   const w = v.add(Q.of(7))

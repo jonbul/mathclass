@@ -1,16 +1,16 @@
 import type { InputType } from '@/api/types'
 
 /**
- * Characters allowed in a typed answer: digits, sign, decimal separators, fraction bar, ratio
- * colon, spaces. Typing stays lenient whatever the question's `input` type is (the server is the
- * judge); only the on-screen keypad adapts.
+ * Characters allowed in a typed answer: digits, sign, decimal separators, fraction bar, ratio /
+ * time colon, coordinate brackets and `;` (cycle 26), spaces. Typing stays lenient whatever the
+ * question's `input` type is (the server is the judge); only the on-screen keypad adapts.
  */
-export const ANSWER_CHARS = /^[0-9\-.,/: ]*$/
+export const ANSWER_CHARS = /^[0-9\-.,/:(); ]*$/
 
 export function sanitizeAnswer(raw: string): string {
   return raw
     .replace(/[−–]/g, '-')
-    .replace(/[^0-9\-.,/: ]/g, '')
+    .replace(/[^0-9\-.,/:(); ]/g, '')
     .slice(0, 24)
 }
 
@@ -20,7 +20,7 @@ export function isSubmittable(raw: string): boolean {
 }
 
 /** Physical keys that type into the answer when focus is elsewhere on the page. */
-export const TYPED_KEY = /^[0-9.,\-/:]$/
+export const TYPED_KEY = /^[0-9.,\-/:();]$/
 
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 
@@ -55,6 +55,14 @@ export function keypadLayout({ input, decimal, negatives }: KeypadOptions): Keyp
     case 'ratio':
       keys = [...DIGITS, ':', '0']
       break
+    // cycle 26: a clock time `h:mm` (the colon) and a point `(x, y)` (brackets, comma, minus:
+    // coordinates can be negative). Euro amounts are `decimal` (both separators accepted).
+    case 'time':
+      keys = [...DIGITS, ':', '0']
+      break
+    case 'point':
+      keys = [...DIGITS, '-', '0', ',', '(', ')']
+      break
     default:
       keys = [...DIGITS, '-', '0', decimal, '/']
   }
@@ -67,12 +75,12 @@ export function keyLabel(k: string): string {
   return k === '-' ? '−' : k
 }
 
-const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'one_step_equations', 'two_step_equations', 'equations_negatives_fractions']
+const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'one_step_equations', 'two_step_equations', 'equations_negatives_fractions', 'sequences']
 /**
  * World 7 skills whose typed answers can be negative (docs/API.md, cycle 10). The other algebra
  * skills (one- and two-step equations) have positive whole solutions.
  */
-export const SIGNED_ALGEBRA_SKILLS: readonly string[] = ['evaluate_expressions', 'simplify_like_terms', 'equations_negatives_fractions']
+export const SIGNED_ALGEBRA_SKILLS: readonly string[] = ['evaluate_expressions', 'simplify_like_terms', 'equations_negatives_fractions', 'sequences']
 
 /** Worlds 9–11 (cycle 13): every typed answer may be negative (docs/API.md "Practice sessions"). */
 export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus']
@@ -95,7 +103,9 @@ export function negativesPossible(worldKey: string | undefined, expression: stri
 }
 
 /** i18n key of the hint under the answer box. */
-export function inputHintKey(input: InputType | null | undefined, negatives: boolean): string {
+export function inputHintKey(input: InputType | null | undefined, negatives: boolean, skillKey?: string): string {
+  // euro amounts (cycle 26): a decimal with 2 places, either separator
+  if (input === 'decimal' && skillKey === 'money_change') return 'practice.hintMoney'
   switch (input) {
     case 'integer':
       return negatives ? 'practice.hintNegative' : 'practice.hintInteger'
@@ -105,14 +115,28 @@ export function inputHintKey(input: InputType | null | undefined, negatives: boo
       return 'practice.hintFraction'
     case 'ratio':
       return 'practice.hintRatio'
+    case 'time':
+      return 'practice.hintTime'
+    case 'point':
+      return 'practice.hintPoint'
     default:
       return 'practice.inputHint'
   }
 }
 
+/**
+ * The example in the hint under the answer box: `3,5` / `3.5`; for euro amounts (cycle 26,
+ * `money_change`) `3,50` / `3.50`.
+ */
+export function hintExample(input: InputType | null | undefined, decimal: string, skillKey?: string): string {
+  return input === 'decimal' && skillKey === 'money_change' ? `3${decimal}50` : `3${decimal}5`
+}
+
 /** `inputmode` for the answer box when the on-screen keypad is not shown. */
 export function inputMode(input: InputType | null | undefined, negatives: boolean): 'numeric' | 'decimal' | 'text' {
-  if (input === 'fraction' || input === 'ratio' || negatives) return 'text'
+  // a time `h:mm` is digits and a colon: the numeric keypad (the on-screen keypad has the ":" key)
+  if (input === 'time') return 'numeric'
+  if (input === 'fraction' || input === 'ratio' || input === 'point' || negatives) return 'text'
   if (input === 'integer') return 'numeric'
   return 'decimal'
 }

@@ -15,7 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 64 skill keys of the curriculum (world 12 since cycle 24). */
+/** All 69 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -30,6 +30,7 @@ const ALL_SKILLS = [
   'special_angles', 'sine_cosine_rule', 'limits_basic', 'derivative_power_rule', 'tangent_slope',
   'stationary_points', 'integral_basic',
   'mean_median_mode', 'range_spread', 'read_charts', 'pie_charts', 'probability_basic', 'combined_events',
+  'money_change', 'time_clock', 'measurement_units', 'sequences', 'transformations',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()
@@ -142,6 +143,46 @@ test.describe('solver formats @deep @unit', () => {
     expect(() => solve('count_to_20', q({ kind: 'number_line', input: 'number_line', expression: '★★★★★', number_line: { min: '0', max: '20', step: '1', labels: ['0', '5', '10', '15', '20'] } }))).toThrow(/label/)
   })
 
+  test('cycle 26 skills: money, clock, units, sequences, transformations', () => {
+    const coins = { type: 'coins', items: [200, 50, 20, 5] }
+    expect(solve('money_change', q({ input: 'decimal', expression: '? €', figure: coins }))).toBe('2.75')
+    expect(solve('money_change', q({ input: 'decimal', expression: '1.25 € + 0.80 € = ?' }))).toBe('2.05')
+    expect(solve('money_change', q({ input: 'decimal', expression: '5.00 € − 3.65 € = ?' }))).toBe('1.35')
+    expect(solve('money_change', q({ input: 'integer', expression: '1.40 € ÷ 0.20 € = ?' }))).toBe('7')
+    const clock = { type: 'clock', hour: 3, minute: 40 }
+    expect(solve('time_clock', q({ input: 'time', expression: '?', figure: clock }))).toBe('3:40')
+    expect(solve('time_clock', q({ input: 'time', expression: '+ 25 min = ?', figure: clock }))).toBe('4:05')
+    expect(solve('time_clock', q({ input: 'time', expression: '12:20 − 30 min = ?' }))).toBe('11:50')
+    expect(solve('time_clock', q({ input: 'time', expression: '3:40 + 1 h 35 min = ?' }))).toBe('5:15')
+    expect(solve('time_clock', q({ input: 'integer', expression: '2:45 → 4:10 = ? min' }))).toBe('85')
+    expect(solve('time_clock', q({ kind: 'choice', input: 'choice', expression: '?', figure: clock, choices: ['8:15', '4:40', '3:40', '3:08'] }))).toBe('3:40')
+    expect(solve('measurement_units', q({ input: 'decimal', expression: '3.5 m = ? cm' }))).toBe('350')
+    expect(solve('measurement_units', q({ input: 'decimal', expression: '90 min = ? h' }))).toBe('1.5')
+    expect(solve('measurement_units', q({ input: 'decimal', expression: '2 h 15 min = ? min' }))).toBe('135')
+    expect(solve('measurement_units', q({ input: 'decimal', expression: '1.2 kg + 350 g = ? g' }))).toBe('1550')
+    expect(solve('measurement_units', q({ input: 'decimal', expression: '2 m − 35 cm = ? cm' }))).toBe('165')
+    expect(solve('measurement_units', q({ kind: 'choice', input: 'choice', prompt: { en: 'Which is the longest?' }, expression: '1.2 m, 115 cm, 1050 mm, 0.9 m', choices: ['115 cm', '1.2 m', '0.9 m', '1050 mm'] }))).toBe('1.2 m')
+    expect(solve('sequences', q({ input: 'integer', expression: '8, 5, 2, −1, ?' }))).toBe('-4')
+    expect(solve('sequences', q({ input: 'integer', expression: '80, 40, 20, ?' }))).toBe('10')
+    expect(solve('sequences', q({ input: 'integer', expression: '5, ?, 13, 17' }))).toBe('9')
+    expect(solve('sequences', q({ input: 'integer', expression: 'a(n) = 3n + 2 = 47 → n = ?' }))).toBe('15')
+    expect(solve('sequences', q({ input: 'integer', expression: 'a(n) = −2n − 3 → a(10) = ?' }))).toBe('-23')
+    expect(solve('sequences', q({ kind: 'choice', input: 'choice', expression: '16, 13, 10, 7 → a(n) = ?', choices: ['−3n + 16', '−2n + 18', '16n − 3', '−3n + 19'] }))).toBe('−3n + 19')
+    const tq = (p: string, e: string) => q({ input: 'point', prompt: { en: p }, expression: e })
+    expect(solve('transformations', tq('Translate A 4 units right and 1 unit down. What are the coordinates of A′?', 'A(2, 3) → A′ = ?'))).toBe('(6, 2)')
+    expect(solve('transformations', tq('Reflect A in the line x = 2. What are the coordinates of A′?', 'A(5, 3) → A′ = ?'))).toBe('(-1, 3)')
+    expect(solve('transformations', tq('Rotate A 90° clockwise about the origin. What are the coordinates of A′?', 'A(2, 3) → A′ = ?'))).toBe('(3, -2)')
+    expect(solve('transformations', tq('Reflect triangle ABC in the y-axis. What are the coordinates of B′?', 'A(1, 1), B(4, 1), C(1, 3) → B′ = ?'))).toBe('(-4, 1)')
+    // interactive items
+    expect(solve('time_clock', q({ kind: 'match', input: 'match', expression: '', match: { left: ['3:40 + 25 min', '11:50 + 20 min', '4:10 − 50 min'], right: ['3:20', '4:05', '12:10'] } }))).toBe('1,2,0')
+    expect(solve('measurement_units', q({ kind: 'order', input: 'order', expression: '', order: { items: ['1.2 m', '115 cm', '1050 mm'], direction: 'asc' } }))).toBe('2,1,0')
+    expect(solve('sequences', q({ kind: 'match', input: 'match', expression: '', match: { left: ['5, 8, 11', '2, 4, 6'], right: ['2n', '3n + 2'] } }))).toBe('1,0')
+    expect(solve('transformations', q({ kind: 'match', input: 'match', prompt: { en: 'Reflect each point in the x-axis. Match each point with its image.' }, expression: '', match: { left: ['A(2, 3)', 'B(−1, 4)'], right: ['(−1, −4)', '(2, −3)'] } }))).toBe('1,0')
+    // wrong answers keep the format
+    expect(wrongAnswer('time_clock', q({ input: 'time', expression: '?', figure: clock }))).toBe('3:47')
+    expect(wrongAnswer('transformations', tq('Reflect A in the x-axis.', 'A(2, 3) → A′ = ?'))).toBe('(3, -3)')
+  })
+
   test('sine rule picks the drawn triangle when two fit', () => {
     // a = 6, c = 7, b = 3 (three sides): angle B by the cosine rule
     const f = { type: 'triangle', points: [[0, 0], [7, 0], [1.57, 2.56]], right_angle: null, height: false, labels: { AB: '7 cm', BC: '6 cm', CA: '3 cm' }, angles: { B: 'x' } }
@@ -157,7 +198,10 @@ test.describe('solver vs captured questions @deep @unit', () => {
         const got = solve(skill, c)
         const want = c.answer
         const msg = `${skill} ${c.kind} ${JSON.stringify(c.expression)} ${c.prompt.en}: got ${got}, stored ${want}`
-        if (c.kind === 'choice' || c.kind === 'match' || c.kind === 'order' || c.input === 'ratio') {
+        if (c.input === 'time' || c.input === 'point') {
+          // cycle 26: canonical `h:mm` / `(x, y)` text
+          expect(got, msg).toBe(want)
+        } else if (c.kind === 'choice' || c.kind === 'match' || c.kind === 'order' || c.input === 'ratio') {
           expect(got.replace(/−/g, '-'), msg).toBe(want.replace(/−/g, '-'))
         } else if (c.lowest_terms) {
           expect(got, msg).toBe(want)

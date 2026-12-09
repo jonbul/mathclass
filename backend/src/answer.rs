@@ -4,6 +4,7 @@
 //! (`1.5`, `-0,25`), and fractions `a/b` (`3/4`, `-6/8`, `6/-8`), compared by value.
 //! Non-numeric answers (e.g. `<`, `>`, `=`) are compared as trimmed, case-insensitive text.
 //! Ratio answers are `a:b` (positive whole numbers), compared in lowest terms.
+//! Clock times are `h:mm` (compared on a 12-hour face) and points `(x, y)` (cycle 26).
 //! `check_answer` applies the per-question rules (input type, lowest-terms flag, choices).
 
 /// An exact rational number in lowest terms with a positive denominator.
@@ -126,6 +127,10 @@ pub enum Input {
     Decimal,
     Fraction,
     Ratio,
+    /// A clock time `h:mm` (cycle 26), see [`parse_time`].
+    Time,
+    /// Coordinates `(x, y)` (cycle 26), see [`parse_point`].
+    Point,
     Choice,
     /// Interactive kinds (cycle 21): `input` = `kind`, see `crate::interactive`.
     Match,
@@ -140,6 +145,8 @@ impl Input {
             Input::Decimal => "decimal",
             Input::Fraction => "fraction",
             Input::Ratio => "ratio",
+            Input::Time => "time",
+            Input::Point => "point",
             Input::Choice => "choice",
             Input::Match => "match",
             Input::Order => "order",
@@ -158,6 +165,8 @@ impl Input {
             "decimal" => Input::Decimal,
             "fraction" => Input::Fraction,
             "ratio" => Input::Ratio,
+            "time" => Input::Time,
+            "point" => Input::Point,
             "choice" => Input::Choice,
             "match" => Input::Match,
             "order" => Input::Order,
@@ -181,6 +190,59 @@ pub fn parse_ratio(input: &str) -> Option<(i128, i128)> {
     let (a, b) = input.trim().split_once(':')?;
     let (a, b) = (parse_whole(a)?, parse_whole(b)?);
     (a > 0 && b > 0).then_some((a, b))
+}
+
+/// Parse a clock time `h:mm` / `hh:mm` (hours 0–23, exactly two minute digits 00–59, spaces
+/// around allowed) into minutes past 12 o'clock on a 12-hour face (0..720): `3:05`, `03:05` and
+/// `15:05` are all 185; `12:10` and `0:10` are 10.
+pub fn parse_time(input: &str) -> Option<i64> {
+    let (h, m) = input.trim().split_once(':')?;
+    let (h, m) = (h.trim(), m.trim());
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    if !digits(h) || h.len() > 2 || !digits(m) || m.len() != 2 {
+        return None;
+    }
+    let (h, m): (i64, i64) = (h.parse().ok()?, m.parse().ok()?);
+    ((0..24).contains(&h) && (0..60).contains(&m)).then_some((h % 12) * 60 + m)
+}
+
+/// A clock time `h:mm` (h = 1–12) from minutes past 12 o'clock (wraps around the face).
+pub fn time_str(minutes: i64) -> String {
+    let m = minutes.rem_euclid(720);
+    let h = m / 60;
+    format!("{}:{:02}", if h == 0 { 12 } else { h }, m % 60)
+}
+
+/// One whole number of a point: digits with an optional `-`/`−`/`+` sign.
+fn coord(s: &str) -> Option<i64> {
+    let s = s.trim().replace('\u{2212}', "-");
+    let (neg, body) = match s.strip_prefix('-') {
+        Some(r) => (true, r.trim_start().to_string()),
+        None => (false, s.strip_prefix('+').unwrap_or(&s).to_string()),
+    };
+    if body.is_empty() || body.len() > 6 || !body.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let v: i64 = body.parse().ok()?;
+    Some(if neg { -v } else { v })
+}
+
+/// Parse coordinates `(x, y)`: two whole numbers separated by `,` or `;`, optionally in
+/// brackets, spaces allowed, `-` or `−` for negatives.
+pub fn parse_point(input: &str) -> Option<(i64, i64)> {
+    let s = input.trim();
+    let inner = match (s.strip_prefix('('), s.ends_with(')')) {
+        (Some(rest), true) => rest.strip_suffix(')')?,
+        (None, false) => s,
+        _ => return None,
+    };
+    let (a, b) = inner.split_once([',', ';'])?;
+    Some((coord(a)?, coord(b)?))
+}
+
+/// `(x, y)` in ASCII (the form of `correct_answer`).
+pub fn point_str(x: i64, y: i64) -> String {
+    format!("({x}, {y})")
 }
 
 /// Whether a numeric answer is written in lowest terms: a whole number (`3`, `-2`) or a
@@ -261,6 +323,14 @@ pub fn check_answer_tol(
                 return Err("answer must be one of the choices");
             }
             Ok(answers_match(expected, given))
+        }
+        Input::Time => {
+            let g = parse_time(given).ok_or("answer must be a time like 3:05")?;
+            Ok(parse_time(expected) == Some(g))
+        }
+        Input::Point => {
+            let g = parse_point(given).ok_or("answer must be coordinates like (3, -2)")?;
+            Ok(parse_point(expected) == Some(g))
         }
         Input::Ratio => {
             let (a, b) = parse_ratio(given).ok_or("answer must be a ratio like 3:2")?;
@@ -364,11 +434,85 @@ mod tests {
             Input::Decimal,
             Input::Fraction,
             Input::Ratio,
+            Input::Time,
+            Input::Point,
             Input::Choice,
         ] {
             assert_eq!(Input::parse(i.as_str()), Some(i));
+            assert!(!i.is_interactive());
         }
         assert_eq!(Input::parse("numeric"), None);
+        assert_eq!(Input::Time.as_str(), "time");
+        assert_eq!(Input::Point.as_str(), "point");
+    }
+
+    #[test]
+    fn times_parse_on_a_12_hour_face() {
+        assert_eq!(parse_time("3:05"), Some(185));
+        assert_eq!(parse_time(" 03:05 "), Some(185));
+        assert_eq!(parse_time("15:05"), Some(185));
+        assert_eq!(parse_time("12:10"), Some(10));
+        assert_eq!(parse_time("0:10"), Some(10));
+        assert_eq!(parse_time("3 : 05"), Some(185));
+        for bad in [
+            "3.05", "3:5", "3:65", "305", "24:00", ":05", "3:", "-3:05", "3:055", "a:bc", "",
+            "123:00", "3,05",
+        ] {
+            assert_eq!(parse_time(bad), None, "{bad}");
+        }
+        assert_eq!(time_str(185), "3:05");
+        assert_eq!(time_str(10), "12:10");
+        assert_eq!(time_str(720 + 70), "1:10");
+        assert_eq!(time_str(-20), "11:40");
+        for m in 0..720 {
+            assert_eq!(parse_time(&time_str(m)), Some(m));
+        }
+        let t = |e: &str, g: &str| check_answer(Input::Time, false, e, g, None);
+        assert_eq!(t("3:05", "15:05"), Ok(true));
+        assert_eq!(t("3:05", "3:05"), Ok(true));
+        assert_eq!(t("12:10", "0:10"), Ok(true));
+        assert_eq!(t("3:05", "3:50"), Ok(false));
+        assert_eq!(t("3:05", "4:05"), Ok(false));
+        assert!(t("3:05", "3.05").is_err());
+        assert!(t("3:05", "").is_err());
+        assert!(t("3:05", "185").is_err());
+    }
+
+    #[test]
+    fn points_parse() {
+        assert_eq!(parse_point("(3, -2)"), Some((3, -2)));
+        assert_eq!(parse_point("(3,-2)"), Some((3, -2)));
+        assert_eq!(parse_point("3, -2"), Some((3, -2)));
+        assert_eq!(parse_point(" ( −3 ; 2 ) "), Some((-3, 2)));
+        assert_eq!(parse_point("(+4, 0)"), Some((4, 0)));
+        assert_eq!(parse_point("(- 4, 0)"), Some((-4, 0)));
+        for bad in [
+            "(3, -2",
+            "3, -2)",
+            "(3 -2)",
+            "(3, 2, 1)",
+            "(1.5, 2)",
+            "(a, 2)",
+            "",
+            "()",
+            "(,2)",
+            "3",
+            "((3, 2))",
+        ] {
+            assert_eq!(parse_point(bad), None, "{bad}");
+        }
+        assert_eq!(point_str(3, -2), "(3, -2)");
+        let p = |e: &str, g: &str| check_answer(Input::Point, false, e, g, None);
+        assert_eq!(p("(3, -2)", "(3,−2)"), Ok(true));
+        assert_eq!(p("(3, -2)", "(-2, 3)"), Ok(false));
+        assert!(p("(3, -2)", "3").is_err());
+        assert!(p("(3, -2)", "").is_err());
+        // Choice questions with coordinates compare the choice strings.
+        let ch: Vec<String> = ["(3, −2)", "(−2, 3)"].map(String::from).to_vec();
+        assert_eq!(
+            check_answer(Input::Choice, false, "(3, −2)", "(3, −2)", Some(&ch)),
+            Ok(true)
+        );
     }
 
     #[test]

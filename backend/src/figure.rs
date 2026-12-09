@@ -97,6 +97,12 @@ pub enum Figure {
         points: Vec<GraphPoint>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tangent_at: Option<f64>,
+        /// Mirror lines x = k / y = k (cycle 26, additive).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lines: Vec<GraphLine>,
+        /// Closed shapes through labelled points (cycle 26, additive).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        polygons: Vec<GraphPolygon>,
     },
     /// A bar chart, or a pictogram when `glyph` is set (cycle 24). Values are never printed.
     BarChart {
@@ -127,6 +133,37 @@ pub enum Figure {
         #[serde(default)]
         spinner: bool,
     },
+    /// An analogue 12-hour clock (cycle 26): hour 1–12, minute 0–59; no digital time.
+    Clock { hour: i64, minute: i64 },
+    /// Euro coins and notes in cents, largest first (cycle 26); the total is never printed.
+    Coins { items: Vec<i64> },
+}
+
+/// Values (in cents) of the euro coins and notes a `coins` figure may show.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const EURO_ITEMS: [i64; 12] = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineKind {
+    /// The line x = `at`.
+    Vertical,
+    /// The line y = `at`.
+    Horizontal,
+}
+
+/// A straight line across a graph window (cycle 26).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphLine {
+    pub kind: LineKind,
+    pub at: i64,
+    pub label: String,
+}
+
+/// A closed outline through its points, in order (cycle 26).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphPolygon {
+    pub points: Vec<GraphPoint>,
 }
 
 /// One pie-chart sector: its label, its angle in whole degrees and an optional printed text
@@ -168,7 +205,9 @@ impl Figure {
             | Figure::Graph { .. }
             | Figure::BarChart { .. }
             | Figure::Table { .. }
-            | Figure::PieChart { .. } => return None,
+            | Figure::PieChart { .. }
+            | Figure::Clock { .. }
+            | Figure::Coins { .. } => return None,
         };
         l.get(key).map(String::as_str)
     }
@@ -269,6 +308,8 @@ mod tests {
                 label: Some("(3, 0)".into()),
             }],
             tangent_at: Some(3.0),
+            lines: vec![],
+            polygons: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -288,6 +329,8 @@ mod tests {
                 label: None,
             }],
             tangent_at: None,
+            lines: vec![],
+            polygons: vec![],
         };
         let bv = serde_json::to_value(&bare).unwrap();
         assert!(bv.get("poly").is_none() && bv.get("tangent_at").is_none());
@@ -301,6 +344,65 @@ mod tests {
         .unwrap();
         assert_eq!(c.label("l"), Some("6 cm"));
         assert_eq!(c.label("w"), None);
+    }
+
+    #[test]
+    fn cycle_26_figures_serialize_as_documented() {
+        let c = Figure::Clock {
+            hour: 3,
+            minute: 40,
+        };
+        assert_eq!(
+            serde_json::to_value(&c).unwrap(),
+            json!({"type":"clock","hour":3,"minute":40})
+        );
+        let k = Figure::Coins {
+            items: vec![500, 200, 50, 20, 20, 5],
+        };
+        assert_eq!(
+            serde_json::to_value(&k).unwrap(),
+            json!({"type":"coins","items":[500,200,50,20,20,5]})
+        );
+        let pt = |x: f64, y: f64, l: &str| GraphPoint {
+            x,
+            y,
+            label: Some(l.into()),
+        };
+        let g = Figure::Graph {
+            x_range: [-5, 5],
+            y_range: [-4, 4],
+            x_step: 1,
+            y_step: 1,
+            poly: None,
+            points: vec![],
+            tangent_at: None,
+            lines: vec![GraphLine {
+                kind: LineKind::Vertical,
+                at: 2,
+                label: "x = 2".into(),
+            }],
+            polygons: vec![GraphPolygon {
+                points: vec![pt(1.0, 1.0, "A"), pt(4.0, 1.0, "B"), pt(1.0, 3.0, "C")],
+            }],
+        };
+        assert_eq!(
+            serde_json::to_value(&g).unwrap(),
+            json!({"type":"graph","x_range":[-5,5],"y_range":[-4,4],"x_step":1,"y_step":1,
+                   "points":[],"lines":[{"kind":"vertical","at":2,"label":"x = 2"}],
+                   "polygons":[{"points":[{"x":1.0,"y":1.0,"label":"A"},
+                     {"x":4.0,"y":1.0,"label":"B"},{"x":1.0,"y":3.0,"label":"C"}]}]})
+        );
+        // Old graphs (no lines/polygons) read back unchanged and do not gain the fields.
+        let old: Figure = serde_json::from_value(json!({"type":"graph","x_range":[-1,1],
+            "y_range":[-1,1],"x_step":1,"y_step":1,"points":[]}))
+        .unwrap();
+        let ov = serde_json::to_value(&old).unwrap();
+        assert!(ov.get("lines").is_none() && ov.get("polygons").is_none());
+        for f in [c, k, g, old] {
+            let back: Figure = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
+            assert_eq!(back, f);
+            assert_eq!(f.label("x"), None);
+        }
     }
 
     #[test]

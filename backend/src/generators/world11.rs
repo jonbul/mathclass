@@ -328,6 +328,8 @@ fn tangent_graph(cs: &[i64], a: i64) -> Figure {
             label: Some(pt(a, fa)),
         }],
         tangent_at: Some(a as f64),
+        lines: vec![],
+        polygons: vec![],
     }
 }
 

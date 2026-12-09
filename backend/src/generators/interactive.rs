@@ -1496,6 +1496,12 @@ pub(super) fn derivative_power_rule<R: Rng + ?Sized>(rng: &mut R, i: usize, n: u
     )
 }
 
+mod extra;
+pub(super) use extra::{
+    measurement_units as extra_measurement_units, money_change as extra_money_change,
+    sequences as extra_sequences, time_clock as extra_time_clock,
+    transformations as extra_transformations,
+};
 mod world12;
 pub(super) use world12::{
     combined_events as stats_combined_events, mean_median_mode as stats_mean_median_mode,

@@ -54,6 +54,14 @@ type WorldLike = { id: number; key: string; skills: { id: number; key: string }[
  * else the update's world. Null when the world is not on the map (older build or API).
  */
 export function updateTarget(u: ContentUpdate, worlds: WorldLike[]): { worldId: number; skillId: number | null } | null {
+  // Skills added to several worlds at once (cycle 26: one entry for five skills in four worlds):
+  // the first new skill node in map order, wherever `world_key` points.
+  if (u.kind === 'skills' && u.skill_keys.length) {
+    for (const x of worlds) {
+      const s = x.skills.find((k) => u.skill_keys.includes(k.key))
+      if (s) return { worldId: x.id, skillId: s.id }
+    }
+  }
   const w = worlds.find((x) => x.key === u.world_key) ?? (u.skill_keys.length ? worlds.find((x) => x.skills.some((s) => u.skill_keys.includes(s.key))) : undefined)
   if (!w) return null
   const skill = u.kind === 'skills' ? w.skills.find((s) => u.skill_keys.includes(s.key)) : undefined

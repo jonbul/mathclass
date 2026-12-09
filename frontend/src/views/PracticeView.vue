@@ -17,6 +17,7 @@ import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
 import {
   TYPED_KEY,
+  hintExample,
   inputHintKey,
   inputMode,
   isSubmittable,
@@ -168,8 +169,9 @@ const keypadInfo = computed(() =>
   keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: negatives.value }),
 )
 const hintText = computed(() => {
-  const example = `3${decimalKey.value}5`
-  return t(inputHintKey(inputType.value, negatives.value), { decimal: example, example })
+  const skillKey = skillInfo.value?.skill.key
+  const example = hintExample(inputType.value, decimalKey.value, skillKey)
+  return t(inputHintKey(inputType.value, negatives.value, skillKey), { decimal: example, example })
 })
 const answerInputMode = computed(() => (showKeypad.value ? 'none' : inputMode(inputType.value, negatives.value)))
 

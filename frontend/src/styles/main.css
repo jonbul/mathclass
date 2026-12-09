@@ -80,6 +80,8 @@
   --font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', 'Segoe UI', system-ui, -apple-system, Roboto,
     'Helvetica Neue', Arial, sans-serif;
   --font-num: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif;
+  /* the prime ′ (A′, f′): some system-ui fallbacks draw U+2032 as an acute accent ´ (cycle 26 QA) */
+  --font-prime: 'DejaVu Sans', 'Liberation Sans', 'Noto Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 
   color-scheme: light;
 }

@@ -6,6 +6,7 @@ import { useL10n } from '@/composables/useL10n'
 import {
   TYPED_KEY,
   editAnswer,
+  hintExample,
   inputHintKey,
   inputMode,
   isSubmittable,
@@ -33,6 +34,8 @@ const props = defineProps<{
   submitting: boolean
   /** Minus key / hint for negative answers. */
   negatives: boolean
+  /** The question's skill key (cycle 26: euro amounts get their own hint). */
+  skillKey?: string
   /** Keyboard shortcuts are live (off while a dialog is open or the screen is finishing). */
   active: boolean
   /** id of the answer input (the label points at it). */
@@ -64,8 +67,8 @@ const iKind = computed(() => interactiveKind(props.question))
 const inputType = computed(() => props.question.input ?? null)
 const keypadInfo = computed(() => keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: props.negatives }))
 const hintText = computed(() => {
-  const example = `3${decimalKey.value}5`
-  return t(inputHintKey(inputType.value, props.negatives), { decimal: example, example })
+  const example = hintExample(inputType.value, decimalKey.value, props.skillKey)
+  return t(inputHintKey(inputType.value, props.negatives, props.skillKey), { decimal: example, example })
 })
 const answerInputMode = computed(() => (showKeypad.value ? 'none' : inputMode(inputType.value, props.negatives)))
 

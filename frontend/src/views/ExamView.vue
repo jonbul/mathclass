@@ -98,6 +98,7 @@ const isChoice = computed(() => question.value?.kind === 'choice' && choices.val
 const iKind = computed(() => interactiveKind(question.value))
 const skillOf = computed(() => (question.value?.skill_id != null ? curriculum.findSkill(question.value.skill_id)?.skill ?? null : null))
 const negatives = computed(() => negativesPossible(props.worldKey, question.value?.expression ?? '', skillOf.value?.key))
+const questionSkillKey = computed(() => skillOf.value?.key)
 
 const timeLeft = computed(() => msUntil(exam.value?.expires_at, now.value))
 // Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
@@ -597,6 +598,7 @@ onBeforeUnmount(() => {
         :feedback="feedback"
         :submitting="submitting"
         :negatives="negatives"
+        :skill-key="questionSkillKey"
         :active="phase === 'question' && !quitOpen"
         input-id="exam-answer"
         @submit="submit"
