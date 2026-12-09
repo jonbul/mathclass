@@ -1,0 +1,9 @@
+[
+  { "id": "e2e-done-1", "title": "[e2e] Older done plan", "description": "Finished first", "priority": "high", "status": "done" },
+  { "id": "e2e-done-2", "title": "[e2e] Newer done plan", "description": "Finished last", "priority": "low", "status": "done" },
+  { "id": "e2e-now", "title": "[e2e] Plan in progress", "description": "This cycle", "priority": "high", "status": "in_progress" },
+  { "id": "e2e-next-low", "title": "[e2e] Next plan (low priority, first in file)", "description": "File order wins over priority", "priority": "low", "status": "planned" },
+  { "id": "e2e-next-high", "title": "[e2e] Next plan (high priority, second in file)", "description": "", "priority": "high", "status": "planned" },
+  { "id": "e2e-idea", "title": "[e2e] An idea", "description": "Not fixed", "priority": "medium", "status": "idea" },
+  { "id": "e2e-odd", "title": "[e2e] Unknown status", "description": "Falls back to ideas", "priority": "low", "status": "someday" }
+]

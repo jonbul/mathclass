@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import {
   AGENT_NAMES,
@@ -9,8 +10,6 @@ import {
   type AdminSuggestion,
   type ClaudeStatus,
   type ControlAction,
-  type Plan,
-  type PlanStatus,
   type SuggestionFilter,
   type SuggestionStatus,
 } from '@/api/types'
@@ -28,6 +27,10 @@ import { useL10n } from '@/composables/useL10n'
 import { formatDateTime, formatTime } from '@/utils/format'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import ClaudeTabs, { type TabDef } from '@/components/claude/ClaudeTabs.vue'
+import ClaudeRoadmap from '@/components/claude/ClaudeRoadmap.vue'
+import ClaudeHistory from '@/components/claude/ClaudeHistory.vue'
+import { buildRoadmap, tabFromHash, type ClaudeTab } from '@/utils/roadmap'
 
 const REFRESH_MS = 15_000
 
@@ -219,20 +222,34 @@ const stateLabel = (s: string | undefined) =>
   s && te(`claude.state.${s}`) ? t(`claude.state.${s}`) : t('claude.state.unknown')
 const agentStateLabel = (s: string | undefined) =>
   s && te(`claude.agentState.${s}`) ? t(`claude.agentState.${s}`) : t('claude.agentState.unknown')
-const priorityLabel = (p: string) => (te(`claude.priority.${p}`) ? t(`claude.priority.${p}`) : p)
 
-const PLAN_COLUMNS: PlanStatus[] = ['in_progress', 'planned', 'done']
-const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 }
-const plansBy = computed(() => {
-  const out: Record<string, Plan[]> = { in_progress: [], planned: [], done: [] }
-  for (const p of data.value?.plans ?? []) {
-    const key = p.status in out ? p.status : 'planned'
-    out[key].push(p)
-  }
-  for (const k of Object.keys(out))
-    out[k].sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9))
-  return out
-})
+// ---- Tab menu (cycle 23): the selected tab lives in the URL hash (#status, #roadmap, …) ----
+const route = useRoute()
+const router = useRouter()
+const tab = computed<ClaudeTab>(() => tabFromHash(route.hash))
+function selectTab(id: ClaudeTab, replace = false) {
+  const hash = `#${id}`
+  if (route.hash === hash) return
+  const to = { query: route.query, hash }
+  ;(replace ? router.replace(to) : router.push(to)).catch(() => undefined)
+}
+const plannedCount = computed(() => buildRoadmap(data.value?.plans, status.value?.cycle).next.length)
+const tabs = computed<TabDef[]>(() => [
+  { id: 'status', label: t('claude.tabs.status') },
+  {
+    id: 'roadmap',
+    label: t('claude.tabs.roadmap'),
+    badge: plannedCount.value,
+    badgeLabel: t('claude.tabs.plannedCount', { n: plannedCount.value }),
+  },
+  {
+    id: 'suggestions',
+    label: t('claude.tabs.suggestions'),
+    badge: suggCounts.value.pending,
+    badgeLabel: t('claude.tabs.pendingCount', { n: suggCounts.value.pending }),
+  },
+  { id: 'history', label: t('claude.tabs.history') },
+])
 
 const agents = computed(() =>
   AGENT_NAMES.map((name) => ({ name, info: status.value?.agents?.[name] ?? null })),
@@ -285,270 +302,268 @@ async function doControl() {
     <div v-if="!data && loading" class="loading"><span class="spinner" />{{ t('common.loading') }}</div>
 
     <template v-if="data">
-      <div class="top-grid">
-        <!-- State + cycle -->
-        <section class="card state-card" :class="`st-${status?.state ?? 'unknown'}`" aria-labelledby="st-h">
-          <h2 id="st-h" class="sr-only">{{ t('claude.title') }}</h2>
-          <p class="cycle">{{ t('claude.cycle', { n: status?.cycle ?? 0 }) }}</p>
-          <p class="state-badge"><span class="dot" aria-hidden="true" />{{ stateLabel(status?.state) }}</p>
-          <p v-if="status?.updated_at" class="muted small">
-            {{ t('claude.updated', { time: formatDateTime(status.updated_at, locale) }) }}
-          </p>
-        </section>
+      <ClaudeTabs :tabs="tabs" :selected="tab" :label="t('claude.tabs.label')" @select="selectTab" />
 
-        <!-- Current task -->
-        <section class="card task-card" aria-labelledby="task-h">
-          <h2 id="task-h">{{ t('claude.currentTask') }}</h2>
-          <template v-if="status?.current_task">
-            <p class="task-title">{{ status.current_task.title }}</p>
-            <p class="task-desc">{{ status.current_task.description }}</p>
-            <dl class="meta">
-              <div v-if="status.current_task.branch">
-                <dt>{{ t('claude.branch') }}</dt>
-                <dd><code>{{ status.current_task.branch }}</code></dd>
-              </div>
-              <div v-if="status.current_task.started_at">
-                <dt>{{ t('claude.startedAt') }}</dt>
-                <dd>{{ formatDateTime(status.current_task.started_at, locale) }}</dd>
-              </div>
-            </dl>
-          </template>
-          <p v-else class="muted">{{ t('claude.noTask') }}</p>
-        </section>
+      <!-- Status (default tab): state, current task, control, agents -->
+      <div
+        v-show="tab === 'status'"
+        id="cpanel-status"
+        class="cpanel"
+        role="tabpanel"
+        aria-labelledby="ctab-status"
+        tabindex="0"
+      >
+        <div class="top-grid">
+          <!-- State + cycle -->
+          <section class="card state-card" :class="`st-${status?.state ?? 'unknown'}`" aria-labelledby="st-h">
+            <h2 id="st-h" class="sr-only">{{ t('claude.title') }}</h2>
+            <p class="cycle">{{ t('claude.cycle', { n: status?.cycle ?? 0 }) }}</p>
+            <p class="state-badge"><span class="dot" aria-hidden="true" />{{ stateLabel(status?.state) }}</p>
+            <p v-if="status?.updated_at" class="muted small">
+              {{ t('claude.updated', { time: formatDateTime(status.updated_at, locale) }) }}
+            </p>
+          </section>
 
-        <!-- Control -->
-        <section class="card control-card" :class="{ stopping: stopRequested }" aria-labelledby="ctl-h">
-          <h2 id="ctl-h">{{ t('claude.control') }}</h2>
-          <p class="ctl-state" role="status">
-            {{ stopRequested ? t('claude.stopRequested') : t('claude.running') }}
-          </p>
-          <p v-if="control?.updated_by" class="muted small">
-            {{ t('claude.requestedBy', { user: control.updated_by, time: formatDateTime(control.updated_at, locale) }) }}
-          </p>
-          <ErrorAlert :error="controlError" />
-          <button
-            v-if="!stopRequested"
-            type="button"
-            class="btn btn-red btn-block"
-            :disabled="controlBusy"
-            @click="ask('stop_after_current')"
-          >
-            ⏸ {{ t('claude.stopButton') }}
-          </button>
-          <button
-            v-else
-            type="button"
-            class="btn btn-green btn-block"
-            :disabled="controlBusy"
-            @click="ask('resume')"
-          >
-            ▶ {{ t('claude.resumeButton') }}
-          </button>
+          <!-- Current task -->
+          <section class="card task-card" aria-labelledby="task-h">
+            <h2 id="task-h">{{ t('claude.currentTask') }}</h2>
+            <template v-if="status?.current_task">
+              <p class="task-title">{{ status.current_task.title }}</p>
+              <p class="task-desc">{{ status.current_task.description }}</p>
+              <dl class="meta">
+                <div v-if="status.current_task.branch">
+                  <dt>{{ t('claude.branch') }}</dt>
+                  <dd><code>{{ status.current_task.branch }}</code></dd>
+                </div>
+                <div v-if="status.current_task.started_at">
+                  <dt>{{ t('claude.startedAt') }}</dt>
+                  <dd>{{ formatDateTime(status.current_task.started_at, locale) }}</dd>
+                </div>
+              </dl>
+            </template>
+            <p v-else class="muted">{{ t('claude.noTask') }}</p>
+          </section>
+
+          <!-- Control -->
+          <section class="card control-card" :class="{ stopping: stopRequested }" aria-labelledby="ctl-h">
+            <h2 id="ctl-h">{{ t('claude.control') }}</h2>
+            <p class="ctl-state" role="status">
+              {{ stopRequested ? t('claude.stopRequested') : t('claude.running') }}
+            </p>
+            <p v-if="control?.updated_by" class="muted small">
+              {{ t('claude.requestedBy', { user: control.updated_by, time: formatDateTime(control.updated_at, locale) }) }}
+            </p>
+            <ErrorAlert :error="controlError" />
+            <button
+              v-if="!stopRequested"
+              type="button"
+              class="btn btn-red btn-block"
+              :disabled="controlBusy"
+              @click="ask('stop_after_current')"
+            >
+              ⏸ {{ t('claude.stopButton') }}
+            </button>
+            <button
+              v-else
+              type="button"
+              class="btn btn-green btn-block"
+              :disabled="controlBusy"
+              @click="ask('resume')"
+            >
+              ▶ {{ t('claude.resumeButton') }}
+            </button>
+          </section>
+        </div>
+
+        <!-- Agents -->
+        <section aria-labelledby="ag-h" class="block">
+          <h2 id="ag-h">{{ t('claude.agents') }}</h2>
+          <ul class="agents">
+            <li v-for="a in agents" :key="a.name" class="card agent" :class="`ag-${a.info?.state ?? 'unknown'}`">
+              <div class="agent-head">
+                <span class="agent-avatar" aria-hidden="true">{{ t(`claude.agent.${a.name}`).slice(0, 1) }}</span>
+                <h3>{{ t(`claude.agent.${a.name}`) }}</h3>
+                <span class="agent-state"><span class="dot" aria-hidden="true" />{{ agentStateLabel(a.info?.state) }}</span>
+              </div>
+              <p class="agent-task">{{ a.info?.task || t('claude.noAgentTask') }}</p>
+              <p v-if="a.info?.updated_at" class="muted small">
+                {{ t('claude.updated', { time: formatDateTime(a.info.updated_at, locale) }) }}
+              </p>
+            </li>
+          </ul>
         </section>
       </div>
 
-      <!-- Agents -->
-      <section aria-labelledby="ag-h" class="block">
-        <h2 id="ag-h">{{ t('claude.agents') }}</h2>
-        <ul class="agents">
-          <li v-for="a in agents" :key="a.name" class="card agent" :class="`ag-${a.info?.state ?? 'unknown'}`">
-            <div class="agent-head">
-              <span class="agent-avatar" aria-hidden="true">{{ t(`claude.agent.${a.name}`).slice(0, 1) }}</span>
-              <h3>{{ t(`claude.agent.${a.name}`) }}</h3>
-              <span class="agent-state"><span class="dot" aria-hidden="true" />{{ agentStateLabel(a.info?.state) }}</span>
-            </div>
-            <p class="agent-task">{{ a.info?.task || t('claude.noAgentTask') }}</p>
-            <p v-if="a.info?.updated_at" class="muted small">
-              {{ t('claude.updated', { time: formatDateTime(a.info.updated_at, locale) }) }}
-            </p>
-          </li>
-        </ul>
-      </section>
-
-      <!-- Plans -->
-      <section aria-labelledby="pl-h" class="block">
-        <h2 id="pl-h">{{ t('claude.plans') }}</h2>
-        <div class="plans">
-          <div v-for="col in PLAN_COLUMNS" :key="col" class="plan-col" :class="`pc-${col}`">
-            <h3>
-              {{ t(`claude.planStatus.${col}`) }}
-              <span class="pill">{{ plansBy[col].length }}</span>
-            </h3>
-            <ul v-if="plansBy[col].length" class="plan-list">
-              <li v-for="p in plansBy[col]" :key="p.id" class="plan">
-                <p class="plan-title">
-                  {{ p.title }}
-                  <span class="prio" :class="`prio-${p.priority}`">{{ priorityLabel(p.priority) }}</span>
-                </p>
-                <p v-if="p.description" class="plan-desc">{{ p.description }}</p>
-              </li>
-            </ul>
-            <p v-else class="muted small">{{ t('claude.noPlans') }}</p>
-          </div>
-        </div>
-      </section>
+      <!-- Roadmap -->
+      <div
+        v-show="tab === 'roadmap'"
+        id="cpanel-roadmap"
+        class="cpanel"
+        role="tabpanel"
+        aria-labelledby="ctab-roadmap"
+        tabindex="0"
+      >
+        <ClaudeRoadmap :plans="data.plans" :cycle="status?.cycle" />
+      </div>
 
       <!-- Suggestions from users (review) -->
-      <section aria-labelledby="sg-h" class="block sugg">
-        <h2 id="sg-h">{{ t('claude.sugg.title') }}</h2>
-        <ErrorAlert :error="suggError" retry @retry="loadSuggestions" />
-        <ErrorAlert v-if="!applying" :error="applyError" data-testid="apply-stale" />
-        <div class="sugg-filters" role="group" :aria-label="t('claude.sugg.filter')">
-          <button
-            v-for="f in SUGG_FILTERS"
-            :key="f"
-            type="button"
-            class="sugg-filter"
-            :class="`sf-${f}`"
-            :aria-pressed="suggFilter === f ? 'true' : 'false'"
-            :data-filter="f"
-            @click="suggFilter = f"
-          >
-            {{ f === 'all' ? t('claude.sugg.all') : t(`suggestions.status.${f}`) }}
-            <span class="pill">{{ filterCount(f) }}</span>
-          </button>
-        </div>
-        <ul v-if="suggShown.length" class="sugg-list">
-          <li v-for="sg in suggShown" :key="sg.id" class="card sugg-item" :data-id="sg.id">
-            <div class="sugg-head">
-              <SuggestionChip :status="sg.status" />
-              <span class="muted small">
-                <strong>{{ sg.username }}</strong> · {{ String(sg.locale).toUpperCase() }} ·
-                {{ formatDateTime(sg.created_at, locale) }}
-              </span>
-            </div>
-            <p class="sugg-text">{{ sg.text }}</p>
-            <p v-if="sg.reason" class="sugg-reason">
-              <strong>{{ t('suggestions.reply') }}:</strong> {{ sg.reason }}
-            </p>
-            <p v-if="sg.reviewed_at" class="muted small">
-              {{ t('suggestions.reviewedOn', { date: formatDateTime(sg.reviewed_at, locale) }) }}
-            </p>
-            <p v-if="suggestionStatus(sg) === 'applied' && (sg.applied_at || sg.applied_version)" class="sugg-applied small">
-              <template v-if="sg.applied_at">{{ t('suggestions.appliedOn', { date: formatDateTime(sg.applied_at, locale) }) }}</template>
-              <template v-if="sg.applied_at && sg.applied_version"> · </template>
-              <template v-if="sg.applied_version">{{ t('suggestions.inVersion', { version: sg.applied_version }) }}</template>
-            </p>
-            <form v-if="applying && applying.id === sg.id" class="sugg-form sg-applied-form" novalidate @submit.prevent="sendApplied">
-              <label :for="`sg-version-${sg.id}`" class="sugg-label">{{ t('claude.sugg.versionLabel') }}</label>
-              <input
-                :id="`sg-version-${sg.id}`"
-                v-model="applying.version"
-                class="input"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                :maxlength="APPLIED_VERSION_MAX * 2"
-                :placeholder="currentVersion ?? ''"
-                :aria-invalid="applying.tried && applyProblem ? 'true' : 'false'"
-                :aria-describedby="`sg-vhint-${sg.id} sg-verr-${sg.id}`"
-              />
-              <p :id="`sg-vhint-${sg.id}`" class="muted small">
-                {{ currentVersion ? t('claude.sugg.versionHint', { version: currentVersion }) : t('claude.sugg.versionHintNoCurrent') }}
-              </p>
-              <p :id="`sg-verr-${sg.id}`" class="sugg-err" aria-live="polite">
-                <template v-if="applying.tried && applyProblem">
-                  {{ applyProblem === 'tooLong' ? t('claude.sugg.versionTooLong', { max: APPLIED_VERSION_MAX }) : t('errors.validation_error') }}
-                </template>
-              </p>
-              <ErrorAlert :error="applyError" />
-              <div class="sugg-actions">
-                <button type="button" class="btn btn-ghost" :disabled="applyBusy" @click="applying = null">
-                  {{ t('common.cancel') }}
-                </button>
-                <button type="submit" class="btn sg-applied-confirm" :disabled="applyBusy">
-                  ✓ {{ t('claude.sugg.confirmApplied') }}
-                </button>
+      <div
+        v-show="tab === 'suggestions'"
+        id="cpanel-suggestions"
+        class="cpanel"
+        role="tabpanel"
+        aria-labelledby="ctab-suggestions"
+        tabindex="0"
+      >
+        <section aria-labelledby="sg-h" class="block sugg">
+          <h2 id="sg-h">{{ t('claude.sugg.title') }}</h2>
+          <ErrorAlert :error="suggError" retry @retry="loadSuggestions" />
+          <ErrorAlert v-if="!applying" :error="applyError" data-testid="apply-stale" />
+          <div class="sugg-filters" role="group" :aria-label="t('claude.sugg.filter')">
+            <button
+              v-for="f in SUGG_FILTERS"
+              :key="f"
+              type="button"
+              class="sugg-filter"
+              :class="`sf-${f}`"
+              :aria-pressed="suggFilter === f ? 'true' : 'false'"
+              :data-filter="f"
+              @click="suggFilter = f"
+            >
+              {{ f === 'all' ? t('claude.sugg.all') : t(`suggestions.status.${f}`) }}
+              <span class="pill">{{ filterCount(f) }}</span>
+            </button>
+          </div>
+          <ul v-if="suggShown.length" class="sugg-list">
+            <li v-for="sg in suggShown" :key="sg.id" class="card sugg-item" :data-id="sg.id">
+              <div class="sugg-head">
+                <SuggestionChip :status="sg.status" />
+                <span class="muted small">
+                  <strong>{{ sg.username }}</strong> · {{ String(sg.locale).toUpperCase() }} ·
+                  {{ formatDateTime(sg.created_at, locale) }}
+                </span>
               </div>
-            </form>
-            <form v-else-if="review && review.id === sg.id" class="sugg-form" novalidate @submit.prevent="sendReview">
-              <label :for="`sg-reason-${sg.id}`" class="sugg-label">
-                {{ review.status === 'rejected' ? t('claude.sugg.reasonLabel') : t('claude.sugg.noteLabel') }}
-              </label>
-              <textarea
-                :id="`sg-reason-${sg.id}`"
-                v-model="review.reason"
-                class="input"
-                rows="3"
-                maxlength="1000"
-                :required="review.status === 'rejected'"
-                :aria-invalid="review.tried && !canSubmitReview(review.status, review.reason) ? 'true' : 'false'"
-                :aria-describedby="`sg-err-${sg.id}`"
-              />
-              <p :id="`sg-err-${sg.id}`" class="sugg-err" aria-live="polite">
-                <template v-if="review.tried && !canSubmitReview(review.status, review.reason)">
-                  {{ t('claude.sugg.reasonRequired') }}
-                </template>
+              <p class="sugg-text">{{ sg.text }}</p>
+              <p v-if="sg.reason" class="sugg-reason">
+                <strong>{{ t('suggestions.reply') }}:</strong> {{ sg.reason }}
               </p>
-              <ErrorAlert :error="reviewError" />
-              <div class="sugg-actions">
-                <button type="button" class="btn btn-ghost" :disabled="reviewBusy" @click="review = null">
-                  {{ t('common.cancel') }}
+              <p v-if="sg.reviewed_at" class="muted small">
+                {{ t('suggestions.reviewedOn', { date: formatDateTime(sg.reviewed_at, locale) }) }}
+              </p>
+              <p v-if="suggestionStatus(sg) === 'applied' && (sg.applied_at || sg.applied_version)" class="sugg-applied small">
+                <template v-if="sg.applied_at">{{ t('suggestions.appliedOn', { date: formatDateTime(sg.applied_at, locale) }) }}</template>
+                <template v-if="sg.applied_at && sg.applied_version"> · </template>
+                <template v-if="sg.applied_version">{{ t('suggestions.inVersion', { version: sg.applied_version }) }}</template>
+              </p>
+              <form v-if="applying && applying.id === sg.id" class="sugg-form sg-applied-form" novalidate @submit.prevent="sendApplied">
+                <label :for="`sg-version-${sg.id}`" class="sugg-label">{{ t('claude.sugg.versionLabel') }}</label>
+                <input
+                  :id="`sg-version-${sg.id}`"
+                  v-model="applying.version"
+                  class="input"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  :maxlength="APPLIED_VERSION_MAX * 2"
+                  :placeholder="currentVersion ?? ''"
+                  :aria-invalid="applying.tried && applyProblem ? 'true' : 'false'"
+                  :aria-describedby="`sg-vhint-${sg.id} sg-verr-${sg.id}`"
+                />
+                <p :id="`sg-vhint-${sg.id}`" class="muted small">
+                  {{ currentVersion ? t('claude.sugg.versionHint', { version: currentVersion }) : t('claude.sugg.versionHintNoCurrent') }}
+                </p>
+                <p :id="`sg-verr-${sg.id}`" class="sugg-err" aria-live="polite">
+                  <template v-if="applying.tried && applyProblem">
+                    {{ applyProblem === 'tooLong' ? t('claude.sugg.versionTooLong', { max: APPLIED_VERSION_MAX }) : t('errors.validation_error') }}
+                  </template>
+                </p>
+                <ErrorAlert :error="applyError" />
+                <div class="sugg-actions">
+                  <button type="button" class="btn btn-ghost" :disabled="applyBusy" @click="applying = null">
+                    {{ t('common.cancel') }}
+                  </button>
+                  <button type="submit" class="btn sg-applied-confirm" :disabled="applyBusy">
+                    ✓ {{ t('claude.sugg.confirmApplied') }}
+                  </button>
+                </div>
+              </form>
+              <form v-else-if="review && review.id === sg.id" class="sugg-form" novalidate @submit.prevent="sendReview">
+                <label :for="`sg-reason-${sg.id}`" class="sugg-label">
+                  {{ review.status === 'rejected' ? t('claude.sugg.reasonLabel') : t('claude.sugg.noteLabel') }}
+                </label>
+                <textarea
+                  :id="`sg-reason-${sg.id}`"
+                  v-model="review.reason"
+                  class="input"
+                  rows="3"
+                  maxlength="1000"
+                  :required="review.status === 'rejected'"
+                  :aria-invalid="review.tried && !canSubmitReview(review.status, review.reason) ? 'true' : 'false'"
+                  :aria-describedby="`sg-err-${sg.id}`"
+                />
+                <p :id="`sg-err-${sg.id}`" class="sugg-err" aria-live="polite">
+                  <template v-if="review.tried && !canSubmitReview(review.status, review.reason)">
+                    {{ t('claude.sugg.reasonRequired') }}
+                  </template>
+                </p>
+                <ErrorAlert :error="reviewError" />
+                <div class="sugg-actions">
+                  <button type="button" class="btn btn-ghost" :disabled="reviewBusy" @click="review = null">
+                    {{ t('common.cancel') }}
+                  </button>
+                  <button
+                    type="submit"
+                    class="btn"
+                    :class="review.status === 'rejected' ? 'btn-red' : 'btn-green'"
+                    :disabled="reviewBusy"
+                  >
+                    {{ review.status === 'rejected' ? t('claude.sugg.confirmReject') : t('claude.sugg.confirmAccept') }}
+                  </button>
+                </div>
+              </form>
+              <div v-else-if="suggestionStatus(sg) !== 'applied'" class="sugg-actions">
+                <button
+                  v-if="canMarkApplied(sg)"
+                  type="button"
+                  class="btn btn-sm sg-applied"
+                  @click="openApplied(sg.id)"
+                >
+                  🎉 {{ t('claude.sugg.markApplied') }}
                 </button>
                 <button
-                  type="submit"
-                  class="btn"
-                  :class="review.status === 'rejected' ? 'btn-red' : 'btn-green'"
-                  :disabled="reviewBusy"
+                  v-if="canReview(sg, 'rejected')"
+                  type="button"
+                  class="btn btn-ghost btn-sm sg-reject"
+                  @click="openReview(sg.id, 'rejected')"
                 >
-                  {{ review.status === 'rejected' ? t('claude.sugg.confirmReject') : t('claude.sugg.confirmAccept') }}
+                  ✗ {{ t('claude.sugg.reject') }}
+                </button>
+                <button
+                  v-if="canReview(sg, 'accepted')"
+                  type="button"
+                  class="btn btn-green btn-sm sg-accept"
+                  @click="openReview(sg.id, 'accepted')"
+                >
+                  ✓ {{ t('claude.sugg.accept') }}
                 </button>
               </div>
-            </form>
-            <div v-else-if="suggestionStatus(sg) !== 'applied'" class="sugg-actions">
-              <button
-                v-if="canMarkApplied(sg)"
-                type="button"
-                class="btn btn-sm sg-applied"
-                @click="openApplied(sg.id)"
-              >
-                🎉 {{ t('claude.sugg.markApplied') }}
-              </button>
-              <button
-                v-if="canReview(sg, 'rejected')"
-                type="button"
-                class="btn btn-ghost btn-sm sg-reject"
-                @click="openReview(sg.id, 'rejected')"
-              >
-                ✗ {{ t('claude.sugg.reject') }}
-              </button>
-              <button
-                v-if="canReview(sg, 'accepted')"
-                type="button"
-                class="btn btn-green btn-sm sg-accept"
-                @click="openReview(sg.id, 'accepted')"
-              >
-                ✓ {{ t('claude.sugg.accept') }}
-              </button>
-            </div>
-          </li>
-        </ul>
-        <p v-else-if="suggestions" class="card muted">{{ t('claude.sugg.empty') }}</p>
-      </section>
+            </li>
+          </ul>
+          <p v-else-if="suggestions" class="card muted">{{ t('claude.sugg.empty') }}</p>
+        </section>
+      </div>
 
       <!-- History -->
-      <section aria-labelledby="hi-h" class="block">
-        <h2 id="hi-h">{{ t('claude.history') }}</h2>
-        <ol v-if="data.history.length" class="timeline">
-          <li v-for="(h, i) in data.history" :key="`${h.cycle}-${h.commit}-${i}`" class="tl-item">
-            <span class="tl-dot" aria-hidden="true">{{ h.cycle }}</span>
-            <div class="card tl-card">
-              <p class="tl-kicker">
-                {{ t('claude.cycle', { n: h.cycle }) }} ·
-                {{ t('claude.merged', { date: formatDateTime(h.merged_at, locale) }) }}
-              </p>
-              <h3>{{ h.title }}</h3>
-              <p v-if="h.summary" class="tl-summary">{{ h.summary }}</p>
-              <p class="tl-meta">
-                <code v-if="h.branch">{{ h.branch }}</code>
-                <code v-if="h.commit">{{ h.commit.slice(0, 10) }}</code>
-                <span class="pill">{{ t('claude.qaRounds', { n: h.qa_rounds ?? 0 }) }}</span>
-              </p>
-            </div>
-          </li>
-        </ol>
-        <p v-else class="card muted">{{ t('claude.noHistory') }}</p>
-      </section>
+      <div
+        v-show="tab === 'history'"
+        id="cpanel-history"
+        class="cpanel"
+        role="tabpanel"
+        aria-labelledby="ctab-history"
+        tabindex="0"
+      >
+        <ClaudeHistory :history="data.history" />
+      </div>
     </template>
 
     <ConfirmDialog
@@ -876,139 +891,18 @@ code {
   word-break: break-word;
 }
 
-.plans {
-  display: grid;
-  gap: 0.75rem;
-}
-.plan-col {
-  background: var(--c-card);
-  border: 2px solid var(--c-line);
-  border-radius: var(--radius);
-  padding: 0.9rem;
-  border-top: 6px solid var(--pc);
-}
-.pc-in_progress { --pc: var(--c-primary); }
-.pc-planned { --pc: var(--c-orange); }
-.pc-done { --pc: var(--c-green); }
-.plan-col h3 {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.plan-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-.plan {
-  background: var(--c-surface-2);
-  border-radius: 12px;
-  padding: 0.6rem 0.75rem;
-}
-.pc-done .plan-title {
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--c-green) 60%, transparent);
-}
-.plan-title {
-  font-weight: 800;
-  margin: 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  align-items: flex-start;
-}
-.plan-desc {
-  margin: 0.25rem 0 0;
-  color: var(--c-ink-soft);
-  font-size: 0.92rem;
-}
-.prio {
-  flex: none;
-  font-size: 0.72rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  border-radius: 999px;
-  padding: 0.05rem 0.5rem;
-  background: var(--c-locked-soft);
-  color: var(--c-ink-soft);
-  text-decoration: none;
-}
-.prio-high { background: var(--c-red-soft); color: var(--c-red-ink); }
-.prio-medium { background: var(--c-yellow-soft); color: var(--c-yellow-ink); }
-.prio-low { background: var(--c-teal-soft); color: var(--c-teal-ink); }
-
-.timeline {
-  list-style: none;
-  padding: 0 0 0 1.4rem;
-  margin: 0;
-  position: relative;
+.cpanel {
   display: grid;
   gap: 1rem;
+  min-width: 0;
 }
-.timeline::before {
-  content: '';
-  position: absolute;
-  left: 1.4rem;
-  top: 0.5rem;
-  bottom: 0.5rem;
-  width: 4px;
-  margin-left: -2px;
-  background: linear-gradient(var(--c-primary), var(--c-pink));
-  border-radius: 4px;
-}
-.tl-item {
-  position: relative;
-  padding-left: 1.6rem;
-}
-.tl-dot {
-  position: absolute;
-  left: 0;
-  top: 0.9rem;
-  transform: translateX(-50%);
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--c-card);
-  border: 4px solid var(--c-primary);
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  font-size: 0.85rem;
-  color: var(--c-primary-dark);
-}
-.tl-card {
-  padding: 1rem;
-}
-.tl-kicker {
-  margin: 0;
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--c-muted);
-}
-.tl-card h3 {
-  margin: 0.2rem 0 0.3rem;
-}
-.tl-summary {
-  color: var(--c-ink-soft);
-  white-space: pre-line;
-}
-.tl-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0;
-  align-items: center;
+.cpanel:focus-visible {
+  border-radius: var(--radius-sm);
 }
 
 @media (min-width: 760px) {
   .top-grid {
     grid-template-columns: 1fr 1.4fr 1fr;
-  }
-  .plans {
-    grid-template-columns: repeat(3, 1fr);
-    align-items: start;
   }
 }
 </style>

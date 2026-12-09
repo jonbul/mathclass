@@ -265,6 +265,39 @@ mod tests {
         assert!(h.is_empty());
     }
 
+    /// Cycle 23: the /claude roadmap shows plans in plans.json order (the Manager orders the file)
+    /// and groups them by a free-form status, so the API must keep both as written.
+    #[tokio::test]
+    async fn plans_keep_file_order_and_idea_status() {
+        let dir = std::env::temp_dir().join(format!("mc-claude-plans-{}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let file = json!([
+            {"id": "z-low", "title": "Z", "priority": "low", "status": "planned"},
+            {"id": "a-high", "title": "A", "priority": "high", "status": "planned"},
+            {"id": "now", "priority": "high", "status": "in_progress"},
+            {"id": "idea-1", "priority": "medium", "status": "idea"},
+            {"id": "odd", "status": "someday"},
+            {"id": "old", "status": "done"}
+        ]);
+        tokio::fs::write(dir.join("plans.json"), serde_json::to_vec(&file).unwrap())
+            .await
+            .unwrap();
+        let all = read_all(&dir).await;
+        let ids: Vec<_> = all.plans.iter().map(|p| p.id.as_deref().unwrap()).collect();
+        assert_eq!(ids, ["z-low", "a-high", "now", "idea-1", "odd", "old"]);
+        let statuses: Vec<_> = all.plans.iter().map(|p| p.status.as_str()).collect();
+        assert_eq!(
+            statuses,
+            ["planned", "planned", "in_progress", "idea", "someday", "done"]
+        );
+        // and the JSON the endpoint sends keeps them as written
+        let out = serde_json::to_value(&all).unwrap();
+        assert_eq!(out["plans"][0]["id"], "z-low");
+        assert_eq!(out["plans"][3]["status"], "idea");
+        assert_eq!(out["plans"][3]["priority"], "medium");
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+    }
+
     #[tokio::test]
     async fn read_missing_dir_and_write_control() {
         let dir = std::env::temp_dir().join(format!("mc-claude-test-{}", std::process::id()));

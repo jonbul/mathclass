@@ -1,0 +1,3 @@
+[
+  { "cycle": 22, "title": "[e2e] Fixture cycle", "summary": "History entry for the /claude page tests", "branch": "cycle-e2e", "commit": "0123456789abcdef", "merged_at": "2026-12-09T08:00:00+00:00", "qa_rounds": 1 }
+]

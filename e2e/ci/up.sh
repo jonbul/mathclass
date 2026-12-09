@@ -2,7 +2,8 @@
 # Start a throwaway MathClass stack for e2e (CI, or locally for testing the CI setup).
 #   e2e/ci/up.sh <compose-project> <web-port> [--build]
 # Writes <state>/ (default e2e/.ci/<project>): self-signed cert, random DB password env file,
-# a writable claude-state dir. Prints nothing secret. Tear down with e2e/ci/down.sh <project>.
+# a writable claude-state dir (seeded with e2e/ci/claude-state/*.json). Prints nothing secret.
+# Tear down with e2e/ci/down.sh <project>.
 set -euo pipefail
 PROJECT="${1:?compose project}"; WEB_PORT="${2:?web port}"; BUILD="${3:-}"
 case "$PROJECT" in mathclass-release*|mathclass-qa*) echo "refusing to touch $PROJECT" >&2; exit 2 ;; esac
@@ -11,6 +12,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STATE="${E2E_CI_DIR:-$ROOT/e2e/.ci/$PROJECT}"
 mkdir -p "$STATE/ssl" "$STATE/claude-state"
 chmod 777 "$STATE/claude-state"   # the api runs as uid 1000
+# fixture status/plans/history for the /claude page tests (admin-only, CI); never overwrite
+for f in "$ROOT"/e2e/ci/claude-state/*.json; do
+  [ -e "$STATE/claude-state/$(basename "$f")" ] || cp "$f" "$STATE/claude-state/"
+done
 if [ ! -f "$STATE/ssl/fullchain.pem" ]; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=localhost" \
     -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \

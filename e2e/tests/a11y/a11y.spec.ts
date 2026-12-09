@@ -168,6 +168,36 @@ for (const c of COMBOS) {
   })
 }
 
+// Cycle 23: the admin-only /claude page and its tabs (each panel, Done expanded), 390/1280 × light/dark.
+test('claude tabs at 390 and 1280, light and dark @a11y', async ({ page, loginAs }, info) => {
+  test.skip(process.env.E2E_ADMIN !== '1', 'the /claude page needs the CI-only admin test account (E2E_ADMIN=1)')
+  await loginAs('claude_a11y')
+  const axe = new AxeAudit(page, info)
+  const sideways: string[] = []
+  for (const c of COMBOS) {
+    await page.setViewportSize({ width: c.width, height: c.height })
+    await page.emulateMedia({ colorScheme: c.scheme })
+    await page.goto('/claude')
+    await expect(page.getByRole('tablist')).toBeVisible()
+    await settled(page)
+    for (const id of ['status', 'roadmap', 'suggestions', 'history']) {
+      await page.locator(`#ctab-${id}`).click()
+      await expect(page.locator(`#cpanel-${id}`)).toBeVisible()
+      await axe.scan(`claude ${id} ${c.id}`)
+      await overflowCheck(page, c.width, `claude ${id} ${c.id}`, sideways)
+    }
+    const done = page.locator('#cpanel-roadmap details[data-group="done"] summary')
+    await page.locator('#ctab-roadmap').click()
+    if (await done.count()) {
+      await done.click()
+      await axe.scan(`claude roadmap done open ${c.id}`)
+      await overflowCheck(page, c.width, `claude roadmap done open ${c.id}`, sideways)
+    }
+  }
+  expect.soft(sideways).toEqual([])
+  await axe.assertClean()
+})
+
 test.describe('keyboard', () => {
   for (const c of [COMBOS[2], COMBOS[1]]) {
     test(`skip link first, focus rings everywhere, dialogs trap focus at ${c.width} ${c.scheme} @a11y`, async ({ page, loginAs, apiAs }) => {

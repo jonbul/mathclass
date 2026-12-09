@@ -7,7 +7,9 @@
   ops/status.py agent <manager|frontend|backend|tester> <working|waiting|idle> "<task>"
   ops/status.py history "<title>" "<summary>" <branch> <commit> <qa_rounds>
   ops/status.py plan-add <id> "<title>" "<description>" <high|medium|low>
-  ops/status.py plan-set <id> <planned|in_progress|done>
+  ops/status.py plan-add <id> "<title>" "<description>" <prio> idea   # tentative idea, not a fixed plan
+  ops/status.py plan-set <id> <idea|planned|in_progress|done>
+  ops/status.py plan-move <id> <before-id>   # roadmap order = file order
   ops/status.py stop-requested      # exit 0 if stop requested, 1 otherwise
   ops/status.py show
 
@@ -77,13 +79,18 @@ def main(a):
         save("history.json", h)
     elif cmd == "plan-add":
         p = [x for x in load("plans.json", []) if x["id"] != a[1]]
-        p.append({"id": a[1], "title": a[2], "description": a[3], "priority": a[4], "status": "planned"})
+        p.append({"id": a[1], "title": a[2], "description": a[3], "priority": a[4], "status": a[5] if len(a) > 5 else "planned"})
         save("plans.json", p)
     elif cmd == "plan-set":
         p = load("plans.json", [])
         for x in p:
             if x["id"] == a[1]:
                 x["status"] = a[2]
+        save("plans.json", p)
+    elif cmd == "plan-move":
+        p = load("plans.json", [])
+        item = next(x for x in p if x["id"] == a[1]); p.remove(item)
+        j = next(k for k, x in enumerate(p) if x["id"] == a[2]); p.insert(j, item)
         save("plans.json", p)
     elif cmd == "stop-requested":
         return 0 if load("control.json", {}).get("stop_requested") else 1
