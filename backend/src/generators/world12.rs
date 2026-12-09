@@ -17,6 +17,79 @@ pub(crate) const COIN: &str = "🪙";
 /// Pictogram glyph.
 pub(crate) const GLYPH: &str = "⭐";
 
+/// The localized name of a chart category or counter emoji (for screen readers and captions).
+pub(crate) fn name_of(emoji: &str) -> Option<L10n> {
+    let [en, es, eu, ca, gl] = match emoji {
+        "🍎" => ["apple", "manzana", "sagarra", "poma", "mazá"],
+        "🍌" => ["banana", "plátano", "banana", "plàtan", "plátano"],
+        "🍇" => ["grapes", "uvas", "mahatsa", "raïm", "uvas"],
+        "🍓" => ["strawberry", "fresa", "marrubia", "maduixa", "amorodo"],
+        "🍊" => ["orange", "naranja", "laranja", "taronja", "laranxa"],
+        "🍐" => ["pear", "pera", "udarea", "pera", "pera"],
+        "🐱" => ["cat", "gato", "katua", "gat", "gato"],
+        "🐶" => ["dog", "perro", "txakurra", "gos", "can"],
+        "🐰" => ["rabbit", "conejo", "untxia", "conill", "coello"],
+        "🐟" => ["fish", "pez", "arraina", "peix", "peixe"],
+        "🐦" => ["bird", "pájaro", "txoria", "ocell", "paxaro"],
+        "🚲" => ["bike", "bicicleta", "bizikleta", "bicicleta", "bicicleta"],
+        "🚌" => ["bus", "autobús", "autobusa", "autobús", "autobús"],
+        "🚗" => ["car", "coche", "autoa", "cotxe", "coche"],
+        "🚶" => ["on foot", "a pie", "oinez", "a peu", "a pé"],
+        "🛴" => ["scooter", "patinete", "patinetea", "patinet", "patinete"],
+        "🔴" => [
+            "red circle",
+            "círculo rojo",
+            "borobil gorria",
+            "cercle roig",
+            "círculo vermello",
+        ],
+        "🟦" => [
+            "blue square",
+            "cuadrado azul",
+            "lauki urdina",
+            "quadrat blau",
+            "cadrado azul",
+        ],
+        "⭐" => ["star", "estrella", "izarra", "estrella", "estrela"],
+        "💚" => [
+            "green heart",
+            "corazón verde",
+            "bihotz berdea",
+            "cor verd",
+            "corazón verde",
+        ],
+        "🔶" => [
+            "orange diamond",
+            "rombo naranja",
+            "erronbo laranja",
+            "rombe taronja",
+            "rombo laranxa",
+        ],
+        _ => return None,
+    };
+    Some(tr(en, es, eu, ca, gl))
+}
+
+/// Names of all `cats` (empty when one is unknown, so the list always matches `categories`).
+fn names_of(cats: &[&str]) -> Vec<L10n> {
+    let v: Vec<L10n> = cats.iter().filter_map(|c| name_of(c)).collect();
+    if v.len() == cats.len() {
+        v
+    } else {
+        Vec::new()
+    }
+}
+
+/// A pie sector (the name is that of its emoji label; none for numbers).
+fn sector(label: &str, angle: i64, text: Option<String>) -> Sector {
+    Sector {
+        label: label.to_string(),
+        angle,
+        text,
+        name: name_of(label),
+    }
+}
+
 /// The likelihood choice keys, from probability 0 to 1 (docs/API.md "Choice labels").
 pub const LIKELIHOOD: [&str; 5] = ["impossible", "unlikely", "even_chance", "likely", "certain"];
 
@@ -34,6 +107,18 @@ pub fn likelihood_of(p: Ratio) -> &'static str {
     } else {
         "likely"
     }
+}
+
+/// The probabilities a likelihood-word question may use (docs/API.md "Likelihood words"):
+/// exactly 0 and 1, exactly 1/2, 0.1 ≤ p ≤ 0.4 (unlikely) and 0.6 ≤ p ≤ 0.9 (likely). Nothing
+/// strictly between 0.4 and 0.6 except 1/2, and nothing within 0.1 of 0 or 1 except 0 and 1.
+pub fn likelihood_ok(p: Ratio) -> bool {
+    if p.num == 0 || p == eval_one() || p == r(1, 2) {
+        return true;
+    }
+    // Exact integer comparisons: 10p ∈ [1, 4] or [6, 9].
+    let ten = p.num * 10;
+    (p.den <= ten && ten <= 4 * p.den) || (6 * p.den <= ten && ten <= 9 * p.den)
 }
 
 fn eval_one() -> Ratio {
@@ -95,6 +180,43 @@ fn fmt(v: Ratio, input: Input) -> Option<String> {
     }
 }
 
+/// Which distractors are plausible for an answer.
+#[derive(Clone, Copy)]
+enum Dom {
+    /// Any non-negative value.
+    Any,
+    /// A probability: 0 ≤ v ≤ 1 (fraction, decimal) or a percentage 0–100 (integer).
+    Prob,
+    /// Read off a drawing: `lo < v·scale < hi`, and every two options (and the answer) at least
+    /// `gap` apart on that scale (a 20° pie angle, a few percent, a count).
+    Seen {
+        scale: f64,
+        gap: f64,
+        lo: f64,
+        hi: f64,
+    },
+}
+
+fn as_f64(v: Ratio) -> f64 {
+    v.num as f64 / v.den as f64
+}
+
+/// Proper fractions with denominator ≤ 12, tenths or whole percentages: the last-resort
+/// distractors, always of the answer's own kind.
+fn pool(dom: Dom, input: Input) -> Vec<Ratio> {
+    match (dom, input) {
+        (_, Input::Decimal) => (1..10).map(|k| r(k, 10)).collect(),
+        (Dom::Prob, Input::Integer) => (1..20).map(|k| r(5 * k, 1)).collect(),
+        (Dom::Seen { lo, hi, .. }, Input::Integer) => {
+            (lo as i64 + 1..hi as i64).map(|k| r(k, 1)).collect()
+        }
+        (_, Input::Integer) => Vec::new(),
+        _ => (2..=12)
+            .flat_map(|d| (1..d).map(move |n| r(n, d)))
+            .collect(),
+    }
+}
+
 /// A question with a number answer: typed (`Fraction` → lowest terms required) or, when
 /// `choice`, four choices: the typical mistakes first, then `fallback` values.
 #[allow(clippy::too_many_arguments)]
@@ -109,16 +231,72 @@ fn ans_q<R: Rng + ?Sized>(
     fallback: &[Ratio],
     expl: L10n,
 ) -> Question {
+    ans_dom(
+        rng,
+        choice,
+        input,
+        Dom::Any,
+        prompt,
+        expression,
+        ans,
+        mistakes,
+        fallback,
+        expl,
+    )
+}
+
+/// [`ans_q`] with distractors restricted to the plausible values of `dom`.
+#[allow(clippy::too_many_arguments)]
+fn ans_dom<R: Rng + ?Sized>(
+    rng: &mut R,
+    choice: bool,
+    input: Input,
+    dom: Dom,
+    prompt: L10n,
+    expression: String,
+    ans: Ratio,
+    mistakes: &[Ratio],
+    fallback: &[Ratio],
+    expl: L10n,
+) -> Question {
     let a = fmt(ans, input).expect("answer in its input format");
     if choice {
         let mut fb: Vec<Ratio> = fallback.to_vec();
         fb.shuffle(rng);
-        let cands: Vec<String> = mistakes
-            .iter()
-            .chain(fb.iter())
-            .filter(|m| m.num >= 0)
-            .filter_map(|m| fmt(*m, input))
-            .collect();
+        let mut extra = if matches!(dom, Dom::Any) {
+            Vec::new()
+        } else {
+            pool(dom, input)
+        };
+        extra.shuffle(rng);
+        let ok = |m: &Ratio| match dom {
+            Dom::Any => m.num >= 0,
+            Dom::Prob => {
+                m.num >= 0
+                    && match input {
+                        Input::Integer => m.den == 1 && m.num <= 100,
+                        _ => m.num <= m.den,
+                    }
+            }
+            Dom::Seen { scale, lo, hi, .. } => {
+                let x = as_f64(*m) * scale;
+                lo < x && x < hi
+            }
+        };
+        let mut kept: Vec<Ratio> = Vec::new();
+        for m in mistakes.iter().chain(&fb).chain(&extra).filter(|m| ok(m)) {
+            if let Dom::Seen { scale, gap, .. } = dom {
+                let x = as_f64(*m) * scale;
+                let far = |o: &Ratio| (as_f64(*o) * scale - x).abs() >= gap;
+                if !far(&ans) || !kept.iter().all(far) {
+                    continue;
+                }
+            }
+            if fmt(*m, input).is_some() {
+                kept.push(*m);
+            }
+        }
+        let cands: Vec<String> = kept.iter().filter_map(|m| fmt(*m, input)).collect();
         let choices = ranked_choices(rng, &a, cands);
         choice_q(prompt, expression, choices, a, Some(expl))
     } else {
@@ -789,7 +967,7 @@ pub(super) fn read_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Q
         Chart::Bar => match t {
             0 => {
                 let s = *[1, 2].choose(rng).unwrap();
-                (s, if s == 1 { 10 } else { 16 }, s, None)
+                (s, if s == 1 { 9 } else { 16 }, s, None)
             }
             1 => {
                 let s = *[2, 5].choose(rng).unwrap();
@@ -818,6 +996,7 @@ pub(super) fn read_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Q
         Chart::Table => Figure::Table {
             categories: cats.iter().map(|c| c.to_string()).collect(),
             values: values.clone(),
+            category_names: names_of(&cats),
         },
         _ => Figure::BarChart {
             categories: cats.iter().map(|c| c.to_string()).collect(),
@@ -826,6 +1005,7 @@ pub(super) fn read_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Q
             axis_step,
             glyph: glyph_value.map(|_| GLYPH.to_string()),
             glyph_value,
+            category_names: names_of(&cats),
         },
     };
     // What is asked.
@@ -1020,10 +1200,8 @@ pub(super) fn pie_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Qu
         .iter()
         .zip(&units)
         .enumerate()
-        .map(|(j, (c, u))| Sector {
-            label: c.to_string(),
-            angle: u * deg,
-            text: if j == asked {
+        .map(|(j, (c, u))| {
+            let text = if j == asked {
                 None
             } else {
                 match style {
@@ -1031,7 +1209,8 @@ pub(super) fn pie_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Qu
                     2 => Some(format!("{}%", 100 * u / total_units)),
                     _ => None,
                 }
-            },
+            };
+            sector(c, u * deg, text)
         })
         .collect();
     let figure = Figure::PieChart {
@@ -1092,10 +1271,16 @@ pub(super) fn pie_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Qu
                 r(k, (total_units - k).max(1)),
                 r(total_units, k),
             ];
-            ans_q(
+            ans_dom(
                 rng,
                 wants_choice(i),
                 Input::Fraction,
+                Dom::Seen {
+                    scale: 360.0,
+                    gap: 20.0,
+                    lo: 0.0,
+                    hi: 360.0,
+                },
                 with_context(&ctx, question),
                 format!("{c} = ?"),
                 f,
@@ -1123,14 +1308,20 @@ pub(super) fn pie_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Qu
                 format!("{fs} = {}.", pc.gl),
             );
             let expl = super::join(&share, " ", &tail);
-            ans_q(
+            ans_dom(
                 rng,
                 wants_choice(i),
                 Input::Integer,
+                Dom::Seen {
+                    scale: 1.0,
+                    gap: 6.0,
+                    lo: 0.0,
+                    hi: 100.0,
+                },
                 with_context(&ctx, question),
                 format!("{c} = ?%"),
                 r(p, 1),
-                &[r(angle, 1), r(100 - p, 1), r(k, 1)],
+                &[r(100 - p, 1)],
                 &around(p, &[5, -5, 10, -10, 20]),
                 expl,
             )
@@ -1160,14 +1351,20 @@ pub(super) fn pie_charts<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Qu
                 format!("{fs} de {people}: {line}."),
             );
             let expl = super::join(&share, " ", &tail);
-            ans_q(
+            ans_dom(
                 rng,
                 wants_choice(i),
                 Input::Integer,
+                Dom::Seen {
+                    scale: 1.0,
+                    gap: 1.0,
+                    lo: 0.0,
+                    hi: people as f64,
+                },
                 with_context(&ctx, question),
                 format!("n = {people} → {c} = ?"),
                 r(count, 1),
-                &[r(angle, 1), r(people - count, 1), r(k, 1)],
+                &[r(people - count, 1), r(k, 1)],
                 &around(count, &[1, -1, 2, -2, 5]),
                 expl,
             )
@@ -1479,10 +1676,11 @@ fn prob_answer<R: Rng + ?Sized>(
     match form {
         Form::Fraction => {
             let expl = super::join(&reason, " ", &L10n::same(format!("P = {line}.")));
-            ans_q(
+            ans_dom(
                 rng,
                 choice,
                 Input::Fraction,
+                Dom::Prob,
                 prompt,
                 expression,
                 p,
@@ -1505,11 +1703,12 @@ fn prob_answer<R: Rng + ?Sized>(
                     format!("P = {line} = {}.", pp.gl),
                 ),
             );
-            let pms: Vec<Ratio> = vec![r(fav, 1), r(100 - pc, 1), r(fav * 10, 1)];
-            ans_q(
+            let pms: Vec<Ratio> = vec![r(100 - pc, 1)];
+            ans_dom(
                 rng,
                 choice,
                 Input::Integer,
+                Dom::Prob,
                 prompt,
                 expression,
                 r(pc, 1),
@@ -1525,10 +1724,11 @@ fn prob_answer<R: Rng + ?Sized>(
                 .into_iter()
                 .filter(|x| decimal(*x).is_some())
                 .collect();
-            ans_q(
+            ans_dom(
                 rng,
                 choice,
                 Input::Decimal,
+                Dom::Prob,
                 prompt,
                 expression,
                 p,
@@ -1692,25 +1892,30 @@ pub(super) fn probability_basic<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
                 _ => rng.gen_range(3..=4),
             };
             let max_count = if t == 0 { 5 } else { 8 };
-            let mut bag = random_bag(rng, colours, max_count, 20);
-            let total: i64 = bag.iter().map(|b| b.1).sum();
-            // The asked counter (on the easiest level sometimes one not in the bag, or a bag
-            // of one kind only).
-            let (asked, fav) = if likely && rng.gen_bool(0.3) {
-                if rng.gen_bool(0.5) {
-                    let missing = (0..COUNTERS.len())
-                        .find(|c| bag.iter().all(|b| b.0 != *c))
-                        .unwrap();
-                    (missing, 0)
+            let (bag, asked, fav, total) = loop {
+                let mut bag = random_bag(rng, colours, max_count, 20);
+                let total: i64 = bag.iter().map(|b| b.1).sum();
+                // The asked counter (on the easiest level sometimes one not in the bag, or a bag
+                // of one kind only).
+                let (asked, fav) = if likely && rng.gen_bool(0.3) {
+                    if rng.gen_bool(0.5) {
+                        let missing = (0..COUNTERS.len())
+                            .find(|c| bag.iter().all(|b| b.0 != *c))
+                            .unwrap();
+                        (missing, 0)
+                    } else {
+                        bag.truncate(1);
+                        (bag[0].0, bag[0].1)
+                    }
                 } else {
-                    bag.truncate(1);
-                    (bag[0].0, bag[0].1)
+                    let b = bag[rng.gen_range(0..bag.len())];
+                    (b.0, b.1)
+                };
+                let total = if bag.len() == 1 { bag[0].1 } else { total };
+                if !likely || likelihood_ok(r(fav, total)) {
+                    break (bag, asked, fav, total);
                 }
-            } else {
-                let b = bag[rng.gen_range(0..bag.len())];
-                (b.0, b.1)
             };
-            let total = if bag.len() == 1 { bag[0].1 } else { total };
             let c = COUNTERS[asked];
             let expression = format!("{} → P({c}) = ?", bag_text(&bag));
             let reason = tr(
@@ -1749,75 +1954,69 @@ pub(super) fn probability_basic<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
         }
         // Spinner.
         _ => {
-            let (sectors, labels): (Vec<Sector>, Vec<String>) = if t < 2 || rng.gen_bool(0.4) {
-                let parts = *[3, 4, 5, 6, 8].choose(rng).unwrap();
-                let numbers = rng.gen_bool(0.4);
-                let kinds = rng.gen_range(2..=3usize.min(parts as usize - 1));
-                let names: Vec<String> = if numbers {
-                    (1..=kinds).map(|x| x.to_string()).collect()
+            let (sectors, c, deg, equal, fav, total) = loop {
+                let (sectors, labels): (Vec<Sector>, Vec<String>) = if t < 2 || rng.gen_bool(0.4) {
+                    let parts = *[3, 4, 5, 6, 8].choose(rng).unwrap();
+                    let numbers = rng.gen_bool(0.4);
+                    let kinds = rng.gen_range(2..=3usize.min(parts as usize - 1));
+                    let names: Vec<String> = if numbers {
+                        (1..=kinds).map(|x| x.to_string()).collect()
+                    } else {
+                        let mut c: Vec<&str> = COUNTERS.to_vec();
+                        c.shuffle(rng);
+                        c[..kinds].iter().map(|s| s.to_string()).collect()
+                    };
+                    // Every name at least once.
+                    let mut ls: Vec<String> = names.clone();
+                    while ls.len() < parts as usize {
+                        ls.push(names[rng.gen_range(0..kinds)].clone());
+                    }
+                    ls.shuffle(rng);
+                    let a = 360 / parts;
+                    (ls.iter().map(|l| sector(l, a, None)).collect(), names)
                 } else {
+                    // Unequal sectors: angles in eighths or twelfths.
+                    let units = *[8, 12].choose(rng).unwrap();
+                    let parts = rng.gen_range(3..=4);
+                    let us = partition(rng, units, parts);
                     let mut c: Vec<&str> = COUNTERS.to_vec();
                     c.shuffle(rng);
-                    c[..kinds].iter().map(|s| s.to_string()).collect()
+                    (
+                        us.iter()
+                            .zip(&c)
+                            .map(|(u, l)| {
+                                sector(l, u * 360 / units, Some(format!("{}°", u * 360 / units)))
+                            })
+                            .collect(),
+                        c[..parts].iter().map(|s| s.to_string()).collect(),
+                    )
                 };
-                // Every name at least once.
-                let mut ls: Vec<String> = names.clone();
-                while ls.len() < parts as usize {
-                    ls.push(names[rng.gen_range(0..kinds)].clone());
+                let c = labels[rng.gen_range(0..labels.len())].clone();
+                // The asked label's sectors never carry a text.
+                let sectors: Vec<Sector> = sectors
+                    .into_iter()
+                    .map(|s| Sector {
+                        text: if s.label == c { None } else { s.text },
+                        ..s
+                    })
+                    .collect();
+                let deg: i64 = sectors
+                    .iter()
+                    .filter(|s| s.label == c)
+                    .map(|s| s.angle)
+                    .sum();
+                let equal = sectors.iter().all(|s| s.angle == sectors[0].angle);
+                let (fav, total) = if equal {
+                    (
+                        sectors.iter().filter(|s| s.label == c).count() as i64,
+                        sectors.len() as i64,
+                    )
+                } else {
+                    (deg, 360)
+                };
+                if !likely || likelihood_ok(r(fav, total)) {
+                    break (sectors, c, deg, equal, fav, total);
                 }
-                ls.shuffle(rng);
-                let a = 360 / parts;
-                (
-                    ls.iter()
-                        .map(|l| Sector {
-                            label: l.clone(),
-                            angle: a,
-                            text: None,
-                        })
-                        .collect(),
-                    names,
-                )
-            } else {
-                // Unequal sectors: angles in eighths or twelfths.
-                let units = *[8, 12].choose(rng).unwrap();
-                let parts = rng.gen_range(3..=4);
-                let us = partition(rng, units, parts);
-                let mut c: Vec<&str> = COUNTERS.to_vec();
-                c.shuffle(rng);
-                (
-                    us.iter()
-                        .zip(&c)
-                        .map(|(u, l)| Sector {
-                            label: l.to_string(),
-                            angle: u * 360 / units,
-                            text: Some(format!("{}°", u * 360 / units)),
-                        })
-                        .collect(),
-                    c[..parts].iter().map(|s| s.to_string()).collect(),
-                )
-            };
-            let c = labels[rng.gen_range(0..labels.len())].clone();
-            // The asked label's sectors never carry a text.
-            let sectors: Vec<Sector> = sectors
-                .into_iter()
-                .map(|s| Sector {
-                    text: if s.label == c { None } else { s.text },
-                    ..s
-                })
-                .collect();
-            let deg: i64 = sectors
-                .iter()
-                .filter(|s| s.label == c)
-                .map(|s| s.angle)
-                .sum();
-            let equal = sectors.iter().all(|s| s.angle == sectors[0].angle);
-            let (fav, total) = if equal {
-                (
-                    sectors.iter().filter(|s| s.label == c).count() as i64,
-                    sectors.len() as i64,
-                )
-            } else {
-                (deg, 360)
             };
             let figure = Figure::PieChart {
                 sectors,
@@ -2027,10 +2226,11 @@ pub(super) fn combined_events<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) 
                 format!("P({}) = 1/2 e P({}) = {pd}. A moeda e o dado son independentes, así que multiplica: {line}.", face[4], ph[4]),
             );
             let added = eval_add(r(1, 2), r(fav, 6));
-            ans_q(
+            ans_dom(
                 rng,
                 choice,
                 Input::Fraction,
+                Dom::Prob,
                 prompt,
                 format!("{COIN} {DIE} → P = ?"),
                 p,
@@ -2118,10 +2318,11 @@ pub(super) fn combined_events<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) 
                 } else {
                     vec![r(1, 2), r(1, 1), r(1, 3), r(1, 4)]
                 };
-                return ans_q(
+                return ans_dom(
                     rng,
                     choice,
                     Input::Fraction,
+                    Dom::Prob,
                     prompt,
                     format!("{kind} → P = ?"),
                     r(fav, total),
@@ -2204,10 +2405,11 @@ pub(super) fn combined_events<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) 
             );
             let mut ms: Vec<Ratio> = added.into_iter().collect();
             ms.extend([r(fav, 1), r(fav, 6), r(fav, 12)]);
-            ans_q(
+            ans_dom(
                 rng,
                 choice,
                 Input::Fraction,
+                Dom::Prob,
                 prompt,
                 format!("{DIE} {DIE} → P = ?"),
                 r(fav, 36),
@@ -2258,10 +2460,11 @@ pub(super) fn combined_events<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) 
                 format!("Unha ficha non pode ser {ca} e {cb} á vez, así que suma: {line}."),
             );
             let mult = r(a.1 * b.1, total * total);
-            ans_q(
+            ans_dom(
                 rng,
                 choice,
                 Input::Fraction,
+                Dom::Prob,
                 prompt,
                 format!("{} → P = ?", bag_text(&bag)),
                 r(fav, total),
@@ -2343,10 +2546,11 @@ pub(super) fn combined_events<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) 
                     format!("Despois do primeiro {c}, queda un {c} menos e unha ficha menos: {line}."),
                 )
             };
-            ans_q(
+            ans_dom(
                 rng,
                 choice,
                 Input::Fraction,
+                Dom::Prob,
                 prompt,
                 format!("{} → P = ?", bag_text(&bag)),
                 ans,

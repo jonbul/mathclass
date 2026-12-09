@@ -281,8 +281,11 @@ describe('/learn: the content-update notice', () => {
     await flushPromises()
     expect(notice(wrapper).exists()).toBe(false)
     expect(calls.some((c) => c.method === 'POST' && c.path === '/content-updates/seen')).toBe(true)
-    // going there opens the world (its "New" badge goes from the next visit on)
+    // going there opens the world; its "New" badge clears at once (cycle 25), not after a reload
     expect(calls.filter((c) => c.path === '/content-updates/opened')).toEqual([{ method: 'POST', path: '/content-updates/opened', body: { world_keys: ['statistics'] } }])
+    expect(wrapper.find('[data-testid="new-world"]').exists()).toBe(false)
+    // the skill badges stay until a skill is opened
+    expect(wrapper.findAll('[data-testid="new-skill"]').length).toBeGreaterThan(0)
     expect(document.activeElement?.id).toBe('world-12')
     expect(scrolls.length).toBe(1)
     wrapper.unmount()

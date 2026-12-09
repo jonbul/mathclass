@@ -147,7 +147,7 @@ function rightTriangleSentence(f: TriangleFigure, t: (key: string, params?: Para
 /** Message keys whose parameters are already spoken text (never re-parsed as maths). */
 const PROSE_KEYS = new Set(['figure.label'])
 /** Parameters that are words (vertex / side names, chart categories and titles), never maths. */
-const PROSE_PARAMS = new Set(['side', 'p', 'name', 'names', 'glyph', 'mark'])
+const PROSE_PARAMS = new Set(['side', 'p', 'name', 'names', 'glyph', 'mark', 'size'])
 
 /**
  * Text alternative of a question figure in `locale` ('' for a missing or broken figure): the

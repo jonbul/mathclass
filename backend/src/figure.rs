@@ -2,6 +2,7 @@
 //! (`docs/API.md`, "Figures"). Sizes are drawing proportions; the text written on the drawing is
 //! in `labels` (already formatted, language-neutral).
 
+use crate::l10n::L10n;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -107,11 +108,18 @@ pub enum Figure {
         glyph: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         glyph_value: Option<i64>,
+        /// Spoken/readable name of each category, same order as `categories` (additive,
+        /// optional; since cycle 24b).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        category_names: Vec<L10n>,
     },
     /// A two-column frequency table (cycle 24).
     Table {
         categories: Vec<String>,
         values: Vec<i64>,
+        /// As on `bar_chart` (since cycle 24b).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        category_names: Vec<L10n>,
     },
     /// A pie chart or a spinner (cycle 24): sectors clockwise from 12 o'clock.
     PieChart {
@@ -129,6 +137,10 @@ pub struct Sector {
     pub angle: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Spoken/readable name of the sector's label, e.g. "apple" (additive, optional; absent for
+    /// numbers; since cycle 24b).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<L10n>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -300,6 +312,7 @@ mod tests {
             axis_step: 2,
             glyph: None,
             glyph_value: None,
+            category_names: vec![],
         };
         assert_eq!(
             serde_json::to_value(&b).unwrap(),
@@ -313,6 +326,7 @@ mod tests {
             axis_step: 2,
             glyph: Some("⭐".into()),
             glyph_value: Some(2),
+            category_names: vec![],
         };
         let pv = serde_json::to_value(&p).unwrap();
         assert_eq!(pv["glyph"], "⭐");
@@ -320,6 +334,7 @@ mod tests {
         let t = Figure::Table {
             categories: vec!["🚲".into()],
             values: vec![6],
+            category_names: vec![],
         };
         assert_eq!(
             serde_json::to_value(&t).unwrap(),
@@ -331,11 +346,13 @@ mod tests {
                     label: "🚶".into(),
                     angle: 90,
                     text: None,
+                    name: None,
                 },
                 Sector {
                     label: "🚌".into(),
                     angle: 270,
                     text: Some("75%".into()),
+                    name: None,
                 },
             ],
             spinner: false,
@@ -345,7 +362,21 @@ mod tests {
             json!({"type":"pie_chart","sectors":[{"label":"🚶","angle":90},
                    {"label":"🚌","angle":270,"text":"75%"}],"spinner":false})
         );
-        for f in [b, p, t, pie] {
+        // Additive names: sent only when present.
+        let named = Figure::Table {
+            categories: vec!["🚲".into()],
+            values: vec![6],
+            category_names: vec![L10n::same("bike")],
+        };
+        assert_eq!(
+            serde_json::to_value(&named).unwrap()["category_names"][0]["ca"],
+            "bike"
+        );
+        let old: Figure =
+            serde_json::from_value(json!({"type":"table","categories":["🚲"],"values":[6]}))
+                .unwrap();
+        assert_eq!(old, t);
+        for f in [b, p, t, pie, named] {
             let back: Figure = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
             assert_eq!(back, f);
             assert_eq!(f.label("x"), None);

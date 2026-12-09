@@ -99,10 +99,13 @@ onMounted(async () => {
 function goToUpdate(u: ContentUpdate) {
   const target = updateTarget(u, worlds.value)
   if (!target) return
-  // the world was "opened" by going there (docs/API.md: POST /content-updates/opened); the badge
-  // stays on screen now (it marks where to look) and is gone from the next visit on
+  // the world was "opened" by going there (docs/API.md: POST /content-updates/opened): its New
+  // badge clears at once (not only after a reload); skill badges clear when a skill is opened
   const w = worlds.value.find((x) => x.id === target.worldId)
-  if (u.kind === 'world' && w) api.markContentOpened({ world_keys: [w.key] }).catch(() => undefined)
+  if (u.kind === 'world' && w) {
+    w.is_new = false
+    api.markContentOpened({ world_keys: [w.key] }).catch(() => undefined)
+  }
   nextTick(() => {
     const node = target.skillId != null ? document.querySelector<HTMLElement>(`.node[data-skill-id="${target.skillId}"]`) : null
     if (node) {

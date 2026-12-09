@@ -3,6 +3,8 @@
 use super::{ExampleDef, LessonDef, StepDef};
 use crate::answer::Input;
 use crate::figure::{Figure, Sector};
+use crate::generators::world12::name_of;
+use crate::l10n::L10n;
 
 pub(super) const LESSONS: &[LessonDef] = &[
     // ------------------------------------------------------------------ mean_median_mode
@@ -584,7 +586,13 @@ fn fruit_chart() -> Figure {
         axis_step: 2,
         glyph: None,
         glyph_value: None,
+        category_names: names(&["🍎", "🍌", "🍇"]),
     }
+}
+
+/// The localized names of some category emoji.
+fn names(cats: &[&str]) -> Vec<L10n> {
+    cats.iter().filter_map(|c| name_of(c)).collect()
 }
 
 /// 🐱 90° (asked, no text), 🐶 180°, 🐰 90°.
@@ -595,16 +603,19 @@ fn pet_pie() -> Figure {
                 label: "🐱".into(),
                 angle: 90,
                 text: None,
+                name: name_of("🐱"),
             },
             Sector {
                 label: "🐶".into(),
                 angle: 180,
                 text: Some("180°".into()),
+                name: name_of("🐶"),
             },
             Sector {
                 label: "🐰".into(),
                 angle: 90,
                 text: Some("90°".into()),
+                name: name_of("🐰"),
             },
         ],
         spinner: false,

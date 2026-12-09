@@ -26,7 +26,9 @@ const label = computed(() => (model.value ? describeFigure(props.figure, loc.val
 const uid = `fig${useId()}`.replace(/[^\w-]/g, '')
 const partGlyphs = computed(() => model.value?.glyph?.items.filter((g) => g.frac < 1) ?? [])
 /** A message in the figure's language (table headers). */
-const tl = (key: string) => t(key, {}, { locale: loc.value })
+const tl = (key: string, params: Record<string, unknown> = {}) => t(key, params, { locale: loc.value })
+/** Id of the visually hidden data table (bar charts and pictograms): the figure is described by it. */
+const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 </script>
 
 <template>
@@ -42,7 +44,10 @@ const tl = (key: string) => t(key, {}, { locale: loc.value })
       </thead>
       <tbody>
         <tr v-for="(r, i) in model.table.rows" :key="`r${i}`">
-          <th scope="row" class="fig-cat">{{ r[0] }}</th>
+          <th scope="row" class="fig-cat">
+            {{ r[0] }}
+            <span v-if="model.table.names?.[i]" class="fig-cap">{{ model.table.names[i] }}</span>
+          </th>
           <td>{{ r[1] }}</td>
         </tr>
       </tbody>
@@ -55,6 +60,7 @@ const tl = (key: string) => t(key, {}, { locale: loc.value })
       :height="model.height"
       role="img"
       :aria-label="label"
+      :aria-describedby="dataId"
       focusable="false"
       preserveAspectRatio="xMidYMid meet"
     >
@@ -90,6 +96,22 @@ const tl = (key: string) => t(key, {}, { locale: loc.value })
         aria-hidden="true"
       >{{ l.text }}</text>
     </svg>
+    <!-- the drawn values as a table for screen readers (WCAG 1.1.1); the drawing stays as it is -->
+    <table v-if="model.data && dataId" :id="dataId" class="sr-only" data-testid="figure-data">
+      <caption>{{ tl('figure.dataCaption') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ tl('figure.tableCategory') }}</th>
+          <th scope="col">{{ tl('figure.tableValue') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(r, i) in model.data.rows" :key="`d${i}`">
+          <th scope="row">{{ r.name ? `${r.label} ${r.name}` : r.label }}</th>
+          <td>{{ r.count != null ? `${r.count} × ${model.data.glyph} = ${r.value}` : r.value }}</td>
+        </tr>
+      </tbody>
+    </table>
   </figure>
 </template>
 
@@ -330,6 +352,11 @@ const tl = (key: string) => t(key, {}, { locale: loc.value })
   font-size: 19px;
   font-weight: 800;
 }
+.lbl-cap {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+}
 .lbl-sec {
   font-family: var(--font);
   font-size: 18px;
@@ -358,5 +385,11 @@ const tl = (key: string) => t(key, {}, { locale: loc.value })
 }
 .fig-table .fig-cat {
   font-size: 1.25rem;
+}
+.fig-cap {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--c-ink-soft);
 }
 </style>

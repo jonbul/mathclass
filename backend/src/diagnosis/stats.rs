@@ -239,7 +239,9 @@ pub fn parse(key: &str, e: &str, p: &str, fig: Option<&Figure>) -> Option<Stats>
                 Figure::BarChart {
                     categories, values, ..
                 }
-                | Figure::Table { categories, values } => (categories, values),
+                | Figure::Table {
+                    categories, values, ..
+                } => (categories, values),
                 _ => return None,
             };
             let body = e.strip_suffix(" = ?")?;

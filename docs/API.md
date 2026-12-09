@@ -640,7 +640,11 @@ Every skill has a hand-written lesson (all five languages).
     (in lowest terms), `🚶 = ?%` → its **percentage** (type the number), `n = 40 → 🚶 = ?` → the
     **number** of people in that sector when `n` people were asked. The asked sector never has a
     `text`; the others may show their angle (`90°`) or percentage (`25%`), or nothing (then read
-    the drawing: halves, quarters, eighths).
+    the drawing: halves, quarters, eighths). Choice distractors are readable from the drawing
+    (since cycle 24b): fractions in lowest terms strictly between 0 and 1 whose sector angles
+    differ by at least 20° from each other and from the answer (never `1/8` next to `1/7`),
+    percentages strictly between 0 and 100 at least 6 points apart, people counts strictly
+    between 0 and `n`.
   - `probability_basic`: a bag `3 🔴, 5 🟦, 2 ⭐ → P(🟦) = ?` (take one counter without looking; 3
     red circles, 5 blue squares, 2 stars); a spinner `P(🔴) = ?` or `P(3) = ?` (figure
     `pie_chart` with `spinner: true`; the probability of a label = the total angle of its sectors
@@ -651,6 +655,13 @@ Every skill has a hand-written lesson (all five languages).
     wrong for `1/2`), unless the expression ends in `= ?%` (type the percentage, `25`) or the prompt
     says "as a decimal" (`input: "decimal"`, `0.25`). Easiest level also: "How likely is it…?"
     with the five likelihood choices (see "Choice labels"); the expression is the same as above.
+    **Likelihood words** (since cycle 24b): the probability of such a question is always exactly
+    0 (`impossible`), exactly 1 (`certain`), exactly 1/2 (`even_chance`), 0.1 ≤ p ≤ 0.4
+    (`unlikely`) or 0.6 ≤ p ≤ 0.9 (`likely`). Nothing strictly between 0.4 and 0.6 except exactly
+    1/2 (so 4/7 is never asked) and nothing within 0.1 of 0 or 1 except 0 and 1 itself.
+    **Distractors** (choice questions, since cycle 24b): a probability answer (fraction, decimal
+    or percentage) only gets distractors of its own kind and in range: fractions in lowest terms
+    in [0, 1] (never `5/4` or a bare `45`), decimals in [0, 1], percentages whole numbers 0–100.
   - `combined_events`: two (or three) independent experiments: `🪙 🎲 → n = ?` (how many
     possible outcomes; also `🎲 🎲`, `🪙 🪙`, `🪙 🪙 🪙`, `🪙 🪙 🎲`), `🪙 🎲 → P = ?` (`heads and a
     6`, `tails and an even number`), `🎲 🎲 → P = ?` (`a 6 on both dice`, `an even number on both
@@ -971,7 +982,16 @@ Every skill has a hand-written lesson (all five languages).
     category (category first), drawing the glyph once per `glyph_value` (a value that is not a
     multiple ends with exactly half a glyph: draw the left half); show a key "⭐ = 2" (the glyph and
     `glyph_value`); the axis fields are still sent and can be ignored. Text descriptions for screen
-    readers must not list the values (they may name the categories, the axis and the key).
+    readers give what a sighted player can read off the drawing (categories, axis, key and the drawn
+    values, e.g. as a hidden data table), never anything that is not drawn (WCAG 1.1.1 parity).
+    **Axis** (since cycle 24b): `axis_max` is always a multiple of `axis_step` and larger than
+    every value, with at most 10 steps; the labelled ticks are exactly `0, axis_step,
+    2·axis_step, …, axis_max` (write every tick number, none other).
+    **`category_names`** (optional, since cycle 24b; on `bar_chart` and `table`): an array of the
+    same length and order as `categories`, each a localized object `{"en":"apple","es":"manzana",
+    "eu":"sagarra","ca":"poma","gl":"mazá"}` (Catalan with ’). Use it for screen-reader
+    descriptions and, optionally, a visible caption under/next to the emoji; the emoji
+    `categories` remain the identifiers used in expressions. Absent (older questions) = emoji only.
   - `table` (since cycle 24) — a frequency table: `{"type":"table","categories":["🚲","🚌","🚗"],
     "values":[6,11,4]}`: two columns, the category and its value (frequency), one row per category
     in order; the column headers are the client's own ("Category"/"Frequency" in the user's
@@ -986,7 +1006,10 @@ Every skill has a hand-written lesson (all five languages).
     (`"90°"`, `"25%"`, `"12"`) — the sector a question asks about **never** has a `text`, and text
     descriptions must not give the asked sector's angle as a number. `spinner: true` → draw it as
     a spinner (a pointer/arrow in the centre); spinner sectors are often equal, and several
-    sectors may share a label (P(label) = their total angle ÷ 360).
+    sectors may share a label (P(label) = their total angle ÷ 360). **`name`** (optional, since
+    cycle 24b): the localized name of the sector's emoji label, same shape as `category_names`
+    entries (`{"en":"red circle","es":"círculo rojo",…}`); absent on number labels (`"3"`) and on
+    older questions. Use it for screen readers and an optional caption.
 
 - **Rounding and tolerance** (since cycle 10). Every answer is exact unless stated here:
   - World 7: exact. Fractions are compared by value and lowest terms are **not** required
