@@ -10,13 +10,16 @@ declare module 'vue-router' {
     guest?: boolean
     /** Admin only. */
     admin?: boolean
+    /** The hash selects a tab on this page (`/claude#roadmap`): never scroll for it. */
+    hashTabs?: boolean
   }
 }
 
 export const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: (to, _from, saved) => {
+  scrollBehavior: (to, from, saved) => {
     if (saved) return saved
+    if (to.meta.hashTabs) return to.path === from.path ? false : { top: 0 }
     if (!to.hash) return { top: 0 }
     // `/profile#your-data`: wait for the out-in page transition to mount the target.
     return new Promise((resolve) =>
@@ -99,7 +102,7 @@ export const router = createRouter({
       path: '/claude',
       name: 'claude',
       component: () => import('@/views/ClaudeView.vue'),
-      meta: { auth: true, admin: true },
+      meta: { auth: true, admin: true, hashTabs: true },
     },
     { path: '/privacy', name: 'privacy', component: () => import('@/views/PrivacyView.vue') },
     { path: '/goodbye', name: 'goodbye', component: () => import('@/views/GoodbyeView.vue') },

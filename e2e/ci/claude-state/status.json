@@ -1,0 +1,17 @@
+{
+  "state": "developing",
+  "cycle": 23,
+  "current_task": {
+    "title": "[e2e] fixture task",
+    "description": "Throwaway CI stack: fixture status for the /claude page tests",
+    "branch": "cycle-e2e",
+    "started_at": "2026-12-09T10:00:00+00:00"
+  },
+  "agents": {
+    "manager": { "state": "waiting", "task": "[e2e] waiting", "updated_at": "2026-12-09T10:00:00+00:00" },
+    "frontend": { "state": "working", "task": "[e2e] working", "updated_at": "2026-12-09T10:00:00+00:00" },
+    "backend": { "state": "idle", "task": "", "updated_at": "2026-12-09T10:00:00+00:00" },
+    "tester": { "state": "idle", "task": "", "updated_at": "2026-12-09T10:00:00+00:00" }
+  },
+  "updated_at": "2026-12-09T10:00:00+00:00"
+}

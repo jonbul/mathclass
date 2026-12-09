@@ -579,7 +579,8 @@ export interface HistoryEntry {
   qa_rounds: number
 }
 
-export type PlanStatus = 'planned' | 'in_progress' | 'done'
+/** `idea` (cycle 23): tentative, not fixed; any other value is shown as an idea too. */
+export type PlanStatus = 'planned' | 'in_progress' | 'done' | 'idea'
 export interface Plan {
   id: string | number
   title: string

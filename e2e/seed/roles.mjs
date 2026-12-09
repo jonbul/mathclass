@@ -62,6 +62,8 @@ export function buildRoles({ loadUsers = 0 } = {}) {
       onlyWithAdmin: true,
       suggestions: [{ text: '[e2e] automated test suggestion (pending)', status: 'pending' }],
     },
+    // /claude tab menu and roadmap (cycle 23; admin, so only with E2E_ADMIN=1)
+    claude_admin: { admin: true },
     profile: { skills: { count_to_20: 3, before_after: 1 }, lessonsSeen: true },
     deleteme: { skills: { count_to_20: 1 }, lessonsSeen: true },
     pwa: {},
@@ -80,6 +82,8 @@ export function buildRoles({ loadUsers = 0 } = {}) {
       friendsWith: [],
     }
   }
+  // @a11y of the admin-only /claude tabs (only with E2E_ADMIN=1)
+  roles.claude_a11y = { admin: true }
   roles.a11y_friend = { friendsWith: A11Y_COMBOS.map((c) => `a11y_${c}`) }
   // @deep (Backend agent's API suite): plain users, add more or richer roles as needed
   for (let i = 1; i <= 8; i++) roles[`deep_${i}`] = {}
