@@ -515,5 +515,7 @@ fn line_figure() -> Figure {
             },
         ],
         tangent_at: None,
+        lines: vec![],
+        polygons: vec![],
     }
 }

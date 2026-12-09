@@ -42,6 +42,11 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("mean_median_mode", &["order"]),
     ("probability_basic", &["match", "order", "number_line"]),
     ("combined_events", &["match"]),
+    ("money_change", &["match", "order"]),
+    ("time_clock", &["match", "order"]),
+    ("measurement_units", &["match", "order"]),
+    ("sequences", &["match", "number_line"]),
+    ("transformations", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -70,6 +75,11 @@ fn variant(key: &str) -> Variant {
         "mean_median_mode" => stats_mean_median_mode,
         "probability_basic" => stats_probability_basic,
         "combined_events" => stats_combined_events,
+        "money_change" => extra_money_change,
+        "time_clock" => extra_time_clock,
+        "measurement_units" => extra_measurement_units,
+        "sequences" => extra_sequences,
+        "transformations" => extra_transformations,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -152,8 +162,94 @@ fn stats_item(key: &str, q: &Question, item: &str) -> f64 {
     bag.iter().find(|b| b.0 == item).unwrap().1 / total
 }
 
+/// Cycle 26: an independent reading of one item (cents, minutes, base units, the first two
+/// terms of a sequence, a point as `100x + y`).
+fn extra_item(key: &str, q: &Question, s: &str) -> f64 {
+    let num = |t: &str| item_value(t).unwrap_or_else(|| panic!("{key}: {t:?}"));
+    let minutes = |t: &str| -> f64 {
+        match t.split(' ').collect::<Vec<_>>().as_slice() {
+            [m, "min"] => num(m),
+            [h, "h"] => num(h) * 60.0,
+            [h, "h", m, "min"] => num(h) * 60.0 + num(m),
+            _ => panic!("{key}: duration {t:?}"),
+        }
+    };
+    let clock = |t: &str| crate::answer::parse_time(t).unwrap_or_else(|| panic!("{t:?}")) as f64;
+    match key {
+        "money_change" => s
+            .split(" + ")
+            .map(|c| (num(c.strip_suffix(" €").unwrap()) * 100.0).round())
+            .sum(),
+        "time_clock" => {
+            if let Some((t, d)) = s.split_once(" + ") {
+                (clock(t) + minutes(d)).rem_euclid(720.0)
+            } else if let Some((t, d)) = s.split_once(" − ") {
+                (clock(t) - minutes(d)).rem_euclid(720.0)
+            } else if s.contains(':') {
+                clock(s)
+            } else {
+                minutes(s)
+            }
+        }
+        "measurement_units" => {
+            let (n, u) = s.split_once(' ').unwrap();
+            let size = match u {
+                "mm" | "g" | "ml" | "min" => 1.0,
+                "cm" => 10.0,
+                "m" | "kg" | "l" => 1000.0,
+                "km" => 1e6,
+                "h" => 60.0,
+                _ => panic!("{key}: unit {u:?}"),
+            };
+            num(n) * size
+        }
+        "sequences" => {
+            // `5, 8, 11` or `3n + 2`: encoded by the first two terms.
+            if s.contains('n') {
+                // Substitute n: `3n + 2` → `3 × 1 + 2` (a bare `n` / `−n` gets coefficient 1).
+                let a = |k: i64| {
+                    let (coef, rest) = s.split_once('n').unwrap();
+                    let coef = match coef {
+                        "" => "1",
+                        "−" => "−1",
+                        c => c,
+                    };
+                    let e = format!("{coef} × {k}{rest}").replace("−1 ×", "0 − 1 ×");
+                    fval(&e, None).unwrap_or_else(|| panic!("{key}: {s:?} → {e:?}"))
+                };
+                a(1) * 1e4 + a(2)
+            } else {
+                let t: Vec<f64> = s.split(", ").map(num).collect();
+                t[0] * 1e4 + t[1]
+            }
+        }
+        "transformations" => {
+            let p = if let Some(rest) = s.strip_prefix(|c: char| c.is_ascii_uppercase()) {
+                // `A(2, 3)`: its image under the prompt's transformation (diagnosis parser).
+                let e = format!("A{rest} → A′ = ?");
+                match crate::diagnosis::extra::parse("transformations", &e, &q.prompt.en, None)
+                    .and_then(|x| x.answer())
+                {
+                    Some(crate::diagnosis::problem::Ans::Text(t)) => {
+                        crate::answer::parse_point(&t).unwrap()
+                    }
+                    _ => panic!("{key}: {e} / {}", q.prompt.en),
+                }
+            } else {
+                crate::answer::parse_point(s).unwrap_or_else(|| panic!("{key}: {s:?}"))
+            };
+            (p.0 * 100 + p.1) as f64
+        }
+        _ => panic!("{key}"),
+    }
+}
+
 /// Independent value of each match item: (left values, right values, tolerance).
 fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>, f64) {
+    if crate::curriculum::EXTRA_SKILLS.contains(&key) {
+        let f = |v: &Vec<String>| v.iter().map(|s| extra_item(key, q, s)).collect();
+        return (f(&m.left), f(&m.right), 1e-6);
+    }
     let v = |s: &String| item_value(s).unwrap_or_else(|| panic!("{key}: cannot read {s:?}"));
     if key == "derivative_power_rule" {
         // f′ at a sample point vs the right function there.
@@ -224,6 +320,18 @@ fn line_target(key: &str, q: &Question) -> f64 {
                 ..q.clone()
             };
             stats_item(key, &q2, asked.strip_suffix(')').unwrap())
+        }
+        "sequences" => {
+            // `5, 8, 11, 14, ?`: the next term of an arithmetic sequence.
+            let t: Vec<f64> = e
+                .strip_suffix(", ?")
+                .unwrap()
+                .split(", ")
+                .map(|x| item_value(x).unwrap())
+                .collect();
+            let d = t[1] - t[0];
+            assert!(t.windows(2).all(|w| close(w[1] - w[0], d, 1e-9)), "{e}");
+            t[t.len() - 1] + d
         }
         _ => item_value(e).unwrap_or_else(|| panic!("{key}: cannot read {e:?}")),
     }
@@ -302,6 +410,8 @@ fn interactive_questions_are_valid_and_solved_independently() {
                     .map(|s| {
                         if key == "probability_basic" {
                             stats_item(key, &q, s)
+                        } else if crate::curriculum::EXTRA_SKILLS.contains(&key) {
+                            extra_item(key, &q, s)
                         } else {
                             item_value(s).unwrap_or_else(|| panic!("{s:?} {ctx}"))
                         }
@@ -317,6 +427,12 @@ fn interactive_questions_are_valid_and_solved_independently() {
                 if key == "probability_basic" {
                     assert!(!desc);
                     assert_eq!(q.prompt, super::world12::likely_order_prompt());
+                } else if key == "money_change" {
+                    assert!(!desc);
+                    assert_eq!(q.prompt, super::extra::prices_order_prompt());
+                } else if key == "time_clock" {
+                    assert!(!desc);
+                    assert_eq!(q.prompt, super::extra::durations_order_prompt());
                 } else {
                     assert_eq!(q.prompt, order_prompt(desc));
                 }

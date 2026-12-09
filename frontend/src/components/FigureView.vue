@@ -7,7 +7,9 @@ import { describeFigure } from '@/utils/speech'
 
 /**
  * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid, L-shape, (cycle 13)
- * a coordinate graph or (cycle 24) a bar chart / pictogram, pie chart or data table, drawn as
+ * a coordinate graph (cycle 26: also a transformations grid with a triangle and mirror lines),
+ * (cycle 24) a bar chart / pictogram, pie chart or data table, (cycle 26) an analogue clock or
+ * euro coins and notes, drawn as
  * SVG from the API's `figure` JSON (utils/figure.ts does the geometry). Colours come from CSS
  * classes and theme tokens (light / dark), never inline styles. One `role="img"` with a full
  * spoken description; the drawing's own texts are hidden from screen readers. Unknown or broken
@@ -138,6 +140,8 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-curve: var(--c-primary);
   --fig-tangent: var(--c-pink-ink);
   --fig-pt: var(--c-ink);
+  /* transformations triangle (cycle 26) */
+  --fig-shape: color-mix(in srgb, var(--c-primary) 22%, transparent);
   /* statistics (cycle 24): bars, pictogram symbols and pie sectors. Every sector is also named on
      the drawing (label + leader line), so no information depends on colour alone. */
   --fig-bar: color-mix(in srgb, var(--c-primary) 70%, var(--c-card));
@@ -149,6 +153,17 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-s5: #4cc9e0;
   --fig-s6: #e6d24a;
   --fig-s7: #c9a27a;
+  /* euro coins and notes (cycle 26): metal and paper colours, the same in both themes (real
+     objects); dark text on them */
+  --fig-coin-edge: #3b3022;
+  --fig-coin-cu: #cf8a5c;
+  --fig-coin-au: #e6c35a;
+  --fig-coin-ag: #cfd4db;
+  --fig-note-5: #b9c4bd;
+  --fig-note-10: #e79a8f;
+  --fig-note-20: #9db6e6;
+  --fig-note-50: #f0b872;
+  --fig-coin-ink: #1a1a1a;
 }
 :root[data-theme='dark'] .fig {
   --fig-fill: color-mix(in srgb, var(--c-card) 85%, #fff);
@@ -161,6 +176,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-grid: color-mix(in srgb, var(--c-ink) 18%, var(--c-card));
   --fig-curve: color-mix(in srgb, var(--c-primary) 70%, #fff);
   --fig-tangent: var(--c-pink);
+  --fig-shape: color-mix(in srgb, var(--c-primary) 38%, transparent);
   --fig-bar: color-mix(in srgb, var(--c-primary) 75%, #fff);
   --fig-s0: #4a63c9;
   --fig-s1: #c98a2a;
@@ -365,6 +381,113 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 .lbl-key {
   font-family: var(--font);
   font-weight: 800;
+}
+/* ---- transformations on a grid (cycle 26): a triangle, mirror lines dashed */
+.shape {
+  fill: var(--fig-shape);
+  stroke: var(--fig-curve);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.mirror {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 2.5;
+  stroke-dasharray: 10 6;
+}
+.lbl-line {
+  font-style: italic;
+  font-size: 13px;
+}
+/* ---- euro coins and notes (cycle 26): metal / paper colours stay the same in both themes (real
+   objects); dark text on them (contrast ≥ 4.5:1), every item also prints its value */
+.coin,
+.note {
+  stroke: var(--fig-coin-edge);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.coin-cu {
+  fill: var(--fig-coin-cu);
+}
+.coin-au,
+.coin-bi.coin-2e {
+  fill: var(--fig-coin-au);
+}
+.coin-bi.coin-1e {
+  fill: var(--fig-coin-ag);
+}
+.coin-core {
+  stroke: var(--fig-coin-edge);
+  stroke-width: 1;
+}
+.coin-1e + .coin-core {
+  fill: var(--fig-coin-au);
+}
+.coin-2e + .coin-core {
+  fill: var(--fig-coin-ag);
+}
+.note-5 {
+  fill: var(--fig-note-5);
+}
+.note-10 {
+  fill: var(--fig-note-10);
+}
+.note-20 {
+  fill: var(--fig-note-20);
+}
+.note-50 {
+  fill: var(--fig-note-50);
+}
+.note-frame {
+  fill: none;
+  stroke: var(--fig-coin-edge);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+}
+.lbl-coin,
+.lbl-note {
+  fill: var(--fig-coin-ink);
+  stroke: none;
+}
+.lbl-coin {
+  font-size: 12px;
+}
+.lbl-note {
+  font-size: 16px;
+}
+/* ---- clock (cycle 26): hands told apart by length and width, not colour */
+.clock-face {
+  fill: var(--fig-fill);
+}
+.clock-rim {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 4;
+}
+.clock-tick {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.clock-tick-5 {
+  stroke-width: 3;
+}
+.hand {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-linecap: round;
+}
+.hand-hour {
+  stroke-width: 7;
+}
+.hand-minute {
+  stroke-width: 3.5;
+}
+.lbl-clock {
+  font-size: 16px;
+  stroke: var(--fig-fill);
 }
 .fig-table {
   border-collapse: collapse;

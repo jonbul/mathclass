@@ -5,10 +5,14 @@ import { test, expect } from '../../lib/fixtures'
 // (scrolls to and focuses the new world), and "New" badges on the world header and its new skill
 // nodes until they are opened.
 const UPDATE_ID = '2026-12-world-12'
+/** Cycle 26: five skills appended to worlds 2, 3, 5, 7 and 8 (one `kind: "skills"` entry). */
+const SKILLS_ID = '2026-12-extra-skills'
 
 test('content update: one-time notice, "Take me there", New badges until opened @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newcontent')
   const api = await apiAs('newcontent')
+  // the newer cycle 26 notice would be shown first (newest first): this test is about world 12
+  await api.post('/content-updates/seen', { ids: [SKILLS_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const entry = unseen.find((u) => u.id === UPDATE_ID)
   expect(entry, 'the backdated account has the world 12 notice').toBeTruthy()
@@ -60,4 +64,34 @@ test('content update: one-time notice, "Take me there", New badges until opened 
     await expect(firstTag).toHaveCount(0)
     await expect(section.getByTestId('new-skill')).toHaveCount(w12.skills.filter((s: any) => s.is_new).length - 1)
   }
+})
+
+// Cycle 26: a `kind: "skills"` update spanning several worlds. "Take me there" focuses the node of
+// the first new skill (in curriculum order), and the five new skill nodes carry "New" badges.
+test('content update (skills): notice, "Take me there" focuses the first new skill node @full', async ({ page, loginAs, apiAs }) => {
+  await loginAs('newskills')
+  const api = await apiAs('newskills')
+  const unseen: any[] = await api.get('/content-updates/unseen')
+  const entry = unseen.find((u) => u.id === SKILLS_ID)
+  expect(entry, 'the backdated account has the extra-skills notice').toBeTruthy()
+  expect(entry.kind).toBe('skills')
+  const cur = await api.get('/curriculum')
+  const skills = cur.worlds.flatMap((w: any) => w.skills)
+  const first = skills.find((s: any) => s.key === entry.skill_keys[0])
+  expect(first, 'the first new skill is on the map').toBeTruthy()
+  const newOnes = skills.filter((s: any) => entry.skill_keys.includes(s.key) && s.is_new)
+
+  await page.goto('/learn')
+  const notice = page.getByTestId('content-update-notice')
+  await expect(notice).toBeVisible()
+  await expect(notice).toHaveAttribute('data-id', SKILLS_ID) // the newest update first
+  await expect(notice.locator('h2')).toHaveText(entry.title.en)
+  for (const s of newOnes) await expect(page.locator(`.node-wrap:has(.node[data-skill-id="${s.id}"]) [data-testid="new-skill"]`)).toBeVisible()
+
+  await notice.getByTestId('content-update-go').click()
+  await expect(notice).toHaveCount(0)
+  const node = page.locator(`.node[data-skill-id="${first.id}"]`)
+  await expect(node).toBeFocused()
+  await expect(node).toBeInViewport()
+  await expect.poll(async () => ((await api.get('/content-updates/unseen')) as any[]).some((u) => u.id === SKILLS_ID)).toBe(false)
 })

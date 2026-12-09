@@ -32,6 +32,8 @@ export const A11Y_COMBOS = ['390l', '390d', '1280l', '1280d']
 const KIND_SKILLS = { count_to_20: 0, compare_numbers: 0, times_tables_2_5_10: 0 }
 /** World 12 skills with figures (cycle 24): bar charts / pictograms / tables and pie charts. */
 const CHART_SKILLS = { read_charts: 0, pie_charts: 0 }
+/** Cycle 26 extra skills with clocks, coins, grids and time / point answers (@i18n, @a11y). */
+const EXTRA_SKILLS = { time_clock: 0, money_change: 0, transformations: 0 }
 
 /** @param {{ loadUsers?: number }} [opts] */
 export function buildRoles({ loadUsers = 0 } = {}) {
@@ -74,16 +76,19 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     worlds: { worldsDone: 3, lessonsSeen: true },
     // cycle 24: an old account (before the world 12 release) that has world 12 unlocked
     newcontent: { registeredAt: '2026-01-01', worldsDone: 11, lessonsSeen: true },
+    // cycle 26: an old account (before the extra-skills release) for the "skills" notice (no lesson
+    // views, so the new skills still carry their New badges)
+    newskills: { registeredAt: '2026-01-01', worldsDone: 12 },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
     // world 12 chart skills unlocked (cycle 24): the map and a chart question are checked too
-    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS }, lessonsSeen: true }
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS }, lessonsSeen: true }
   }
   // @a11y
   for (const c of A11Y_COMBOS) {
     roles[`a11y_${c}`] = {
-      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS },
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS },
       lessonsSeen: true,
       theme: c.endsWith('d') ? 'dark' : 'light',
       friendsWith: [],

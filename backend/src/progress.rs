@@ -1,6 +1,7 @@
 //! DB helpers: curriculum structure + a user's per-skill progress and unlock state.
 
 use crate::{
+    curriculum::EXTRA_SKILLS,
     game::{unlocked_skills, WorldSkills},
     l10n::L10n,
 };
@@ -50,6 +51,12 @@ impl Curriculum {
             .map(|w| WorldSkills {
                 skill_ids: self.world_skill_ids(w.id),
                 exam_unlocked: exam_worlds.contains(&w.id),
+                extra_ids: self
+                    .skills
+                    .iter()
+                    .filter(|s| s.world_id == w.id && EXTRA_SKILLS.contains(&s.key.as_str()))
+                    .map(|s| s.id)
+                    .collect(),
             })
             .collect()
     }
@@ -213,6 +220,159 @@ mod tests {
         );
         assert!(s.contains("finished_at - created_at"));
         assert!(!s.contains("INSERT"), "never creates progress rows");
+    }
+
+    /// The real curriculum as the database holds it after cycle 26: the old skills keep their
+    /// ids (1..=64, seeded first), the extra skills get new ids (seeded later) but sit at the end
+    /// of their worlds. `with_extras: false` = the database before cycle 26.
+    fn real_curriculum(with_extras: bool) -> Curriculum {
+        use crate::curriculum::WORLDS;
+        let t = || Json(L10n::new("a", "b", "c", "d", "e"));
+        let mut old_id = 0;
+        let mut extra_id = 1000;
+        let mut worlds = Vec::new();
+        let mut skills = Vec::new();
+        for (wi, w) in WORLDS.iter().enumerate() {
+            let wid = wi as i32 + 1;
+            worlds.push(WorldRow {
+                id: wid,
+                key: w.key.into(),
+                ord: wid,
+                title: t(),
+                description: t(),
+            });
+            for (si, sk) in w.skills.iter().enumerate() {
+                let extra = EXTRA_SKILLS.contains(&sk.key);
+                if extra && !with_extras {
+                    continue;
+                }
+                let id = if extra {
+                    extra_id += 1;
+                    extra_id
+                } else {
+                    old_id += 1;
+                    old_id
+                };
+                skills.push(SkillRow {
+                    id,
+                    key: sk.key.into(),
+                    world_id: wid,
+                    ord: si as i32 + 1,
+                    title: t(),
+                    description: t(),
+                });
+            }
+        }
+        Curriculum { worlds, skills }
+    }
+
+    /// Cycle 26 owner rule: adding skills at the end of worlds never re-locks anything a player
+    /// had unlocked (worlds, skills), whatever their stars, practised skills or exams.
+    #[test]
+    fn extra_skills_never_relock_existing_players() {
+        let before = real_curriculum(false);
+        let after = real_curriculum(true);
+        assert_eq!(before.skills.len(), 64);
+        assert_eq!(after.skills.len(), 69);
+        // Every extra skill is the last of its world and is marked in the structure.
+        for k in EXTRA_SKILLS {
+            let s = after.skills.iter().find(|s| s.key == *k).unwrap();
+            let ids = after.world_skill_ids(s.world_id);
+            assert_eq!(ids.last(), Some(&s.id), "{k} is not last");
+            let st = after.structure(&HashSet::new());
+            assert!(st[s.world_id as usize - 1].extra_ids.contains(&s.id), "{k}");
+        }
+        let old_ids: Vec<i32> = before.skills.iter().map(|s| s.id).collect();
+        let worlds_open = |c: &Curriculum, u: &HashSet<i32>| -> Vec<bool> {
+            c.worlds
+                .iter()
+                .map(|w| {
+                    c.world_skill_ids(w.id)
+                        .first()
+                        .is_some_and(|f| u.contains(f))
+                })
+                .collect()
+        };
+        let check = |prog: &UserProgress, what: &str| {
+            let u0 = before.unlocked(prog);
+            let u1 = after.unlocked(prog);
+            assert!(
+                u0.is_subset(&u1),
+                "{what}: re-locked {:?}",
+                u0.difference(&u1)
+            );
+            // The old skills unlock exactly as before.
+            let u1_old: HashSet<i32> = u1.iter().copied().filter(|i| *i < 1000).collect();
+            assert_eq!(u0, u1_old, "{what}");
+            assert_eq!(
+                worlds_open(&before, &u0),
+                worlds_open(&after, &u1),
+                "{what}"
+            );
+        };
+        let p = |stars: i16| SkillProgress {
+            stars,
+            ..Default::default()
+        };
+        // A player at every point of the 2-star path: the first k old skills at 2 stars (the
+        // player who finished world N and opened N+1 without playing it is among them).
+        for k in 0..=old_ids.len() {
+            let skills: HashMap<i32, SkillProgress> =
+                old_ids[..k].iter().map(|id| (*id, p(2))).collect();
+            let prog = UserProgress {
+                skills,
+                exam_worlds: HashSet::new(),
+            };
+            check(&prog, &format!("first {k} skills at 2 stars"));
+            // …who also played the next skill once (1 star) — grandfathered.
+            if k < old_ids.len() {
+                let mut prog = prog.clone();
+                prog.skills.insert(old_ids[k], p(1));
+                check(&prog, &format!("first {k} + one 1-star"));
+            }
+        }
+        // Mixed stars and exams, deterministic pseudo-random patterns.
+        let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+        for case in 0..400 {
+            let mut skills = HashMap::new();
+            for id in &old_ids {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                match x % 5 {
+                    0 => {}
+                    1 => {
+                        skills.insert(*id, p(1));
+                    }
+                    _ => {
+                        skills.insert(*id, p(2 + (x % 2) as i16));
+                    }
+                }
+            }
+            let exam_worlds: HashSet<i32> =
+                (1..=12).filter(|w| (x >> w).is_multiple_of(7)).collect();
+            check(
+                &UserProgress {
+                    skills,
+                    exam_worlds,
+                },
+                &format!("case {case}"),
+            );
+        }
+        // A player who finished world 2 (old skills) sees money_change unlocked and world 3 open.
+        let n2: usize = before.world_skill_ids(1).len() + before.world_skill_ids(2).len();
+        let prog = UserProgress {
+            skills: old_ids[..n2].iter().map(|id| (*id, p(2))).collect(),
+            exam_worlds: HashSet::new(),
+        };
+        let u = after.unlocked(&prog);
+        let money = after
+            .skills
+            .iter()
+            .find(|s| s.key == "money_change")
+            .unwrap();
+        assert!(u.contains(&money.id));
+        assert!(u.contains(&after.world_skill_ids(3)[0]));
     }
 
     #[test]

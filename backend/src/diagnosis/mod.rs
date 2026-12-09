@@ -10,6 +10,7 @@
 pub mod adv;
 pub mod algebra;
 pub mod eval;
+pub mod extra;
 mod fractions;
 pub mod geometry;
 mod integers;
@@ -120,7 +121,7 @@ impl Given {
         match v {
             Val::Num(r) => self.value == Some(*r),
             Val::Approx(r, tol) => self.value.is_some_and(|g| within(g, *r, *tol)),
-            Val::Text(t) => self.text == t.trim().to_lowercase(),
+            Val::Text(t) => norm_text(&self.text) == norm_text(&t.trim().to_lowercase()),
         }
     }
 
@@ -130,6 +131,19 @@ impl Given {
             .filter(|r| r.den == 1)
             .and_then(|r| i64::try_from(r.num).ok())
     }
+}
+
+/// Text answers compared by the diagnosis: U+2212 → `-`, and clock times / points in their
+/// canonical form (cycle 26: `15:05` = `3:05`, `(3,−2)` = `(3, -2)`).
+pub(crate) fn norm_text(s: &str) -> String {
+    let s = s.replace('\u{2212}', "-");
+    if let Some(m) = crate::answer::parse_time(&s) {
+        return crate::answer::time_str(m);
+    }
+    if let Some((x, y)) = crate::answer::parse_point(&s) {
+        return crate::answer::point_str(x, y);
+    }
+    s
 }
 
 /// Five-language message from format strings (variables captured by name).
@@ -423,6 +437,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     world10::candidates(p, given, &mut out);
     world11::candidates(p, given, &mut out);
     stats::candidates(p, given, &mut out);
+    extra::candidates(p, given, &mut out);
     out
 }
 
@@ -447,7 +462,9 @@ pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
     let correct = problem.answer()?;
     // Only trust the parse if it reproduces the stored answer.
     let stored_ok = match &correct {
-        Ans::Text(t) => t.trim().eq_ignore_ascii_case(q.answer.trim()),
+        Ans::Text(t) => {
+            norm_text(&t.trim().to_lowercase()) == norm_text(&q.answer.trim().to_lowercase())
+        }
         _ => correct.value().is_some() && correct.value() == given_value(q.answer),
     };
     if !stored_ok {
@@ -624,6 +641,20 @@ pub const CODES: &[&str] = &[
     "added_not_multiplied",
     "replacement_ignored",
     "used_angle",
+    "counted_coins",
+    "cents_not_carried",
+    "hour_hand_rounded",
+    "clock_hands_swapped",
+    "hour_not_changed",
+    "time_as_decimal",
+    "wrong_conversion_factor",
+    "converted_wrong_way",
+    "reflected_wrong_axis",
+    "translated_wrong_way",
+    "rotated_wrong_way",
+    "coordinates_swapped",
+    "geometric_as_arithmetic",
+    "first_term_as_coefficient",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

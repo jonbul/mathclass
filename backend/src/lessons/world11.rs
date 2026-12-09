@@ -456,5 +456,7 @@ fn tangent_figure() -> Figure {
             label: Some("(3, 0)".into()),
         }],
         tangent_at: Some(3.0),
+        lines: vec![],
+        polygons: vec![],
     }
 }

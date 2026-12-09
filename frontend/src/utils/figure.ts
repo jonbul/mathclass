@@ -82,6 +82,23 @@ export interface GraphFigure {
   points: GraphPoint[]
   /** Draw the tangent to `poly` at this x; absent = no tangent. */
   tangent_at?: number
+  /** Outlines on the grid (cycle 26, `polygons`: a triangle for transformations), corners named. */
+  shapes?: GraphShape[]
+  /** Straight lines across the window (cycle 26: a mirror line x = k or y = k), drawn dashed. */
+  lines?: GraphLine[]
+}
+export interface GraphShape {
+  points: [number, number][]
+  /** Corner names (`A`, `B`, `C`), '' = none. */
+  labels: string[]
+}
+export interface GraphLine {
+  /** Vertical line x = k (exactly one of `x` / `y`). */
+  x?: number
+  /** Horizontal line y = k. */
+  y?: number
+  /** Text written at its end (`"x = 2"`); absent = the client writes `x = k` / `y = k`. */
+  label?: string
 }
 /** One bar / sector of a chart (cycle 24): its name (an emoji or a number), size, printed text. */
 export interface ChartItem {
@@ -120,7 +137,25 @@ export interface TableFigure {
   type: 'table'
   rows: { label: string; value: number; name?: Localized }[]
 }
+/**
+ * Analogue clock (cycle 26, `clock`): a 12-hour face with the numbers 1–12, minute marks, and the
+ * hour and minute hands at `hour`:`minute` (the hour hand moves on between the numbers).
+ */
+export interface ClockFigure {
+  type: 'clock'
+  /** 1–12 (0 and 13–23 are read on a 12-hour face). */
+  hour: number
+  /** 0–59. */
+  minute: number
+}
+/** Euro coins and notes (cycle 26, `coins`): values in cents, largest first; never a total. */
+export interface CoinsFigure {
+  type: 'coins'
+  items: number[]
+}
 export type Figure =
+  | ClockFigure
+  | CoinsFigure
   | RectFigure
   | TriangleFigure
   | CircleFigure
@@ -131,7 +166,7 @@ export type Figure =
   | BarChartFigure
   | PieChartFigure
   | TableFigure
-export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table'] as const
+export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table', 'clock', 'coins'] as const
 
 // ---------------------------------------------------------------- validation
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -212,6 +247,13 @@ export function toFigure(raw: unknown): Figure | null {
         highlight: hl(raw.highlight),
         labels: labelsOf(raw.labels, L_EDGES),
       }
+    case 'clock':
+      return toClock(raw)
+    case 'coins': {
+      const it = raw.items
+      if (!Array.isArray(it) || it.length < 1 || it.length > MAX_COINS || !it.every((v) => EURO_VALUES.includes(v as number))) return null
+      return { type: 'coins', items: [...(it as number[])] }
+    }
     case 'graph':
       return toGraph(raw)
     case 'bar_chart':
@@ -224,6 +266,24 @@ export function toFigure(raw: unknown): Figure | null {
       return null
   }
 }
+
+// ---- clock (cycle 26)
+const whole = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) ? v : null)
+function toClock(raw: Record<string, unknown>): ClockFigure | null {
+  const h = whole(raw.hour ?? raw.hours ?? raw.h)
+  const m = whole(raw.minute ?? raw.minutes ?? raw.m ?? 0)
+  if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) return null
+  return { type: 'clock', hour: h % 12 === 0 ? 12 : h % 12, minute: m }
+}
+
+// ---- coins (cycle 26)
+/** Euro coins (1 c … 2 €) and notes (5 € … 50 €) in cents. */
+export const EURO_COINS = [1, 2, 5, 10, 20, 50, 100, 200] as const
+export const EURO_NOTES = [500, 1000, 2000, 5000] as const
+const EURO_VALUES: readonly number[] = [...EURO_COINS, ...EURO_NOTES]
+const MAX_COINS = 12
+/** Printed value: `50 c`, `2 €`, `10 €`. */
+export const euroText = (cents: number) => (cents < 100 ? `${cents} c` : `${cents / 100} €`)
 
 // ---- statistics figures (cycle 24)
 const label = (v: unknown): string | null =>
@@ -336,6 +396,31 @@ function toGraph(raw: Record<string, unknown>): GraphFigure | null {
     }
   }
   if (f.poly && fin(raw.tangent_at) && raw.tangent_at >= xr[0] && raw.tangent_at <= xr[1]) f.tangent_at = raw.tangent_at
+  const inX = (x: number) => x >= xr[0] - 1e-9 && x <= xr[1] + 1e-9
+  const inY = (y: number) => y >= yr[0] - 1e-9 && y <= yr[1] + 1e-9
+  // cycle 26 (transformations): triangles with named corners and mirror lines x = k / y = k
+  if (Array.isArray(raw.polygons)) {
+    for (const pg of raw.polygons.slice(0, 4)) {
+      const pts = isObj(pg) ? pg.points : null
+      if (!Array.isArray(pts) || pts.length < 2 || pts.length > 8) continue
+      if (!pts.every((q) => isObj(q) && fin(q.x) && fin(q.y) && inX(q.x) && inY(q.y))) continue
+      ;(f.shapes ??= []).push({
+        points: pts.map((q) => [q.x, q.y] as [number, number]),
+        labels: pts.map((q) => (typeof q.label === 'string' ? q.label.trim() : '')),
+      })
+    }
+  }
+  if (Array.isArray(raw.lines)) {
+    for (const ln of raw.lines.slice(0, 4)) {
+      if (!isObj(ln) || !fin(ln.at)) continue
+      const l: GraphLine = {}
+      if (ln.kind === 'vertical' && inX(ln.at)) l.x = ln.at
+      else if (ln.kind === 'horizontal' && inY(ln.at)) l.y = ln.at
+      else continue
+      if (typeof ln.label === 'string' && ln.label.trim()) l.label = ln.label.trim()
+      ;(f.lines ??= []).push(l)
+    }
+  }
   return f
 }
 
@@ -421,7 +506,7 @@ export const textWidth = (s: string) => {
   return w
 }
 /** Chart category / sector names are drawn bigger (CSS .lbl-cat 19px, .lbl-sec 18px): their boxes scale with them. */
-const labelScale = (l: FigLabel) => (l.cls.includes('lbl-cat') ? 19 / FONT : l.cls.includes('lbl-sec') ? 18 / FONT : l.cls.includes('lbl-cap') ? CAP_FONT / FONT : 1)
+const labelScale = (l: FigLabel) => (l.cls.includes('lbl-coin') ? 12 / FONT : l.cls.includes('lbl-note') ? 16 / FONT : l.cls.includes('lbl-cat') ? 19 / FONT : l.cls.includes('lbl-sec') ? 18 / FONT : l.cls.includes('lbl-cap') ? CAP_FONT / FONT : 1)
 
 const isX = (s: string) => /^[a-zA-Z]$/.test(s.trim())
 function lbl(at: Pt, text: string, anchor: FigLabel['anchor'] = 'middle', unknown = isX(text)): FigLabel {
@@ -620,6 +705,16 @@ export function segmentHitsBox(p: Pt, q: Pt, b: number[]): boolean {
   return true
 }
 
+/** Even–odd rule: is p inside the closed outline? */
+export function inPolygon(pts: Pt[], p: Pt): boolean {
+  let inside = false
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i]
+    const [xj, yj] = pts[j]
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
 function inTriangle([a, b, c]: Pt[], p: Pt): boolean {
   const s = (u: Pt, v: Pt) => (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])
   const d1 = s(a, b)
@@ -983,10 +1078,14 @@ export function curveRuns(poly: number[], xr: [number, number], yr: [number, num
 function graphModel(f: GraphFigure): FigModel {
   const [xmin, xmax] = f.x_range
   const [ymin, ymax] = f.y_range
-  const kx = GRAPH.W / (xmax - xmin)
+  let kx = GRAPH.W / (xmax - xmin)
   let ky = kx
   if ((ymax - ymin) * ky > GRAPH.MAX_H) ky = GRAPH.MAX_H / (ymax - ymin)
   if ((ymax - ymin) * ky < GRAPH.MIN_H) ky = GRAPH.MIN_H / (ymax - ymin)
+  // transformations (cycle 26): square cells, so turns and reflections look right
+  if (f.shapes?.length || f.lines?.length || f.points.some((p) => p.label && isPointName(p.label))) {
+    kx = ky = Math.min(GRAPH.W / (xmax - xmin), GRAPH.W / (ymax - ymin))
+  }
   const X = (x: number) => (x - xmin) * kx
   const Y = (y: number) => (ymax - y) * ky
   const S = (p: Pt): Pt => [X(p[0]), Y(p[1])]
@@ -1060,8 +1159,25 @@ function graphModel(f: GraphFigure): FigModel {
       }
     }
   }
+  // polygons and mirror lines (cycle 26, transformations)
+  const corners: { at: Pt; name: string }[] = []
+  for (const sh of f.shapes ?? []) {
+    const pts = sh.points.map((q) => S(q))
+    paths.push({ d: poly(pts, pts.length > 2), cls: 'shape' })
+    for (let i = 0; i < pts.length; i++) if (pts.length > 2 || i > 0) segs.push([pts[i], pts[(i + 1) % pts.length]])
+    sh.labels.forEach((name, i) => corners.push({ at: pts[i], name }))
+  }
+  const lineLabels: { at: Pt; text: string }[] = []
+  for (const ln of f.lines ?? []) {
+    const a: Pt = ln.x != null ? [X(ln.x), 0] : [0, Y(ln.y!)]
+    const b: Pt = ln.x != null ? [X(ln.x), H] : [W, Y(ln.y!)]
+    paths.push({ d: line(a, b), cls: 'mirror' })
+    segs.push([a, b])
+    const text = ln.label ?? (ln.x != null ? `x = ${tickText(ln.x)}` : `y = ${tickText(ln.y!)}`)
+    lineLabels.push({ at: ln.x != null ? [a[0], 10] : [W - 10, a[1]], text })
+  }
   // points: a dot each; labels placed around it where they clear lines, other labels and the edge
-  const dots: Pt[] = f.points.map((p) => S([p.x, p.y]))
+  const dots: Pt[] = [...f.points.map((p) => S([p.x, p.y])), ...corners.filter((c) => c.name).map((c) => c.at)]
   // a tick number under a marked dot gives way (the dot matters more)
   for (let i = labels.length - 1; i >= 0; i--) {
     if (!labels[i].cls.includes('lbl-tick')) continue
@@ -1083,6 +1199,9 @@ function graphModel(f: GraphFigure): FigModel {
     if (!p.label) return
     labels.push(pointLabel(dots[i], p.label, segs, labels, dots, box))
   })
+  const outlines = (f.shapes ?? []).filter((sh) => sh.points.length > 2).map((sh) => sh.points.map((q) => S(q)))
+  for (const c of corners) if (c.name) labels.push(pointLabel(c.at, c.name, segs, labels, dots, box, outlines))
+  for (const l of lineLabels) labels.push({ ...pointLabel(l.at, l.text, segs, labels, dots, box), cls: 'lbl lbl-line' })
   const outline: Pt[] = [[0, 0], [W, 0], [W, H], [0, H]]
   const extra: Pt[] = [[W + AR + 2, ay], [ax, -AR - 2], ...dots.map((d) => [d[0] - 5, d[1] - 5] as Pt), ...dots.map((d) => [d[0] + 5, d[1] + 5] as Pt)]
   const m = finish('graph', paths, labels, outline, extra, true)
@@ -1096,7 +1215,7 @@ function graphModel(f: GraphFigure): FigModel {
  * stays near the window; else the spot with the fewest clashes. Tick numbers are the least
  * important text: a point label may take their place (the covered numbers are removed).
  */
-function pointLabel(d: Pt, text: string, segs: [Pt, Pt][], labels: FigLabel[], dots: Pt[], box: number[]): FigLabel {
+function pointLabel(d: Pt, text: string, segs: [Pt, Pt][], labels: FigLabel[], dots: Pt[], box: number[], outside: Pt[][] = []): FigLabel {
   const cands: [Pt, FigLabel['anchor']][] = []
   for (const g of [8, 16, 26]) {
     cands.push(
@@ -1121,6 +1240,9 @@ function pointLabel(d: Pt, text: string, segs: [Pt, Pt][], labels: FigLabel[], d
     for (const o of labels) if (boxesOverlap(b, labelBox(o))) score += isTick(o) ? 1 : 5
     for (const o of dots) if (o[0] + 4.5 > b[0] && o[0] - 4.5 < b[2] && o[1] + 4.5 > b[1] && o[1] - 4.5 < b[3]) score += 5
     if (b[0] < box[0] - 30 || b[2] > box[2] + 30 || b[1] < box[1] - 10 || b[3] > box[3] + 20) score += 2
+    // corner names go outside their shape (cycle 26)
+    const c: Pt = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]
+    for (const sh of outside) if (inPolygon(sh, c)) score += 6
     if (score < bestScore) {
       best = l
       bestScore = score
@@ -1295,6 +1417,99 @@ function pieChartModel(f: PieChartFigure, locale: Locale): FigModel {
   return finish('pie_chart', paths, labels, [[-R, -R], [R, R]], [], true)
 }
 
+// ---- coins (cycle 26): coins are circles (bigger for bigger values), notes rectangles
+/** Coin radius by value (roughly real proportions) and note size; the row width before wrapping. */
+export const COINS = {
+  R: { 1: 15, 2: 17, 5: 19, 10: 18, 20: 20, 50: 22, 100: 21, 200: 23 } as Record<number, number>,
+  NOTE_W: 78,
+  NOTE_H: 42,
+  GAP: 10,
+  ROW_W: 300,
+} as const
+function coinClass(c: number): string {
+  if (c >= 500) return `note note-${c / 100}`
+  return c <= 5 ? 'coin coin-cu' : c <= 50 ? 'coin coin-au' : `coin coin-bi coin-${c / 100}e`
+}
+function coinsModel(f: CoinsFigure): FigModel {
+  const size = (c: number): [number, number] => (c >= 500 ? [COINS.NOTE_W, COINS.NOTE_H] : [2 * COINS.R[c], 2 * COINS.R[c]])
+  // flow left to right, wrapping into rows; each row centred vertically on its tallest item
+  const rows: number[][] = [[]]
+  let w = 0
+  for (const c of f.items) {
+    const [iw] = size(c)
+    if (rows[rows.length - 1].length && w + COINS.GAP + iw > COINS.ROW_W) {
+      rows.push([])
+      w = 0
+    }
+    w += (rows[rows.length - 1].length ? COINS.GAP : 0) + iw
+    rows[rows.length - 1].push(c)
+  }
+  const paths: FigPath[] = []
+  const labels: FigLabel[] = []
+  const extra: Pt[] = []
+  let y = 0
+  for (const row of rows) {
+    const h = Math.max(...row.map((c) => size(c)[1]))
+    const cy = y + h / 2
+    let x = 0
+    for (const c of row) {
+      const [iw, ih] = size(c)
+      const cx = x + iw / 2
+      if (c >= 500) {
+        const box: Pt[] = [[x, cy - ih / 2], [x + iw, cy - ih / 2], [x + iw, cy + ih / 2], [x, cy + ih / 2]]
+        paths.push({ d: poly(box), cls: coinClass(c) }, { d: poly([[x + 5, cy - ih / 2 + 5], [x + iw - 5, cy - ih / 2 + 5], [x + iw - 5, cy + ih / 2 - 5], [x + 5, cy + ih / 2 - 5]]), cls: 'note-frame' })
+        labels.push({ ...lbl([cx, cy], euroText(c), 'middle', false), cls: 'lbl lbl-note' })
+      } else {
+        const r = COINS.R[c]
+        paths.push({ d: circlePath([cx, cy], r), cls: coinClass(c) })
+        // 1 € and 2 € are two-coloured: an inner disc
+        if (c >= 100) paths.push({ d: circlePath([cx, cy], r * 0.7), cls: 'coin-core' })
+        labels.push({ ...lbl([cx, cy], euroText(c), 'middle', false), cls: 'lbl lbl-coin' })
+      }
+      extra.push([x, cy - ih / 2], [x + iw, cy + ih / 2])
+      x += iw + COINS.GAP
+    }
+    y += h + COINS.GAP
+  }
+  return finish('coins', paths, labels, extra, [], true)
+}
+
+// ---- clock (cycle 26)
+/** Clock geometry: face radius, numbers' radius, hand lengths (share of the radius). */
+export const CLOCK = { R: 84, NUM_R: 0.75, HOUR: 0.5, MINUTE: 0.82 } as const
+/** Point at `deg` degrees clockwise from 12 o'clock, radius r (screen: y down). */
+export const dial = (deg: number, r: number): Pt => [Math.sin(rad(deg)) * r, -Math.cos(rad(deg)) * r]
+/** Hand angles in degrees clockwise from 12: the hour hand moves half a degree per minute. */
+export function clockAngles(f: Pick<ClockFigure, 'hour' | 'minute'>): { hour: number; minute: number } {
+  return { hour: ((f.hour % 12) * 30 + f.minute * 0.5) % 360, minute: f.minute * 6 }
+}
+function clockModel(f: ClockFigure): FigModel {
+  const R = CLOCK.R
+  const paths: FigPath[] = [
+    { d: circlePath([0, 0], R), cls: 'clock-face' },
+    { d: circlePath([0, 0], R), cls: 'clock-rim' },
+  ]
+  // 60 minute marks; every 5th (at a number) longer and bolder
+  const small: string[] = []
+  const big: string[] = []
+  for (let i = 0; i < 60; i++) {
+    const five = i % 5 === 0
+    ;(five ? big : small).push(line(dial(i * 6, R - (five ? 11 : 6)), dial(i * 6, R - 2)))
+  }
+  paths.push({ d: small.join(' '), cls: 'clock-tick' }, { d: big.join(' '), cls: 'clock-tick clock-tick-5' })
+  const labels: FigLabel[] = []
+  for (let n = 1; n <= 12; n++) labels.push({ ...lbl(dial(n * 30, R * CLOCK.NUM_R), String(n), 'middle', false), cls: 'lbl lbl-clock' })
+  // the hands: the hour hand short and wide, the minute hand long and thin (told apart by shape,
+  // not colour); both with a short tail past the centre, like a real clock
+  const a = clockAngles(f)
+  paths.push(
+    { d: line(dial(a.hour + 180, 10), dial(a.hour, R * CLOCK.HOUR)), cls: 'hand hand-hour' },
+    { d: line(dial(a.minute + 180, 12), dial(a.minute, R * CLOCK.MINUTE)), cls: 'hand hand-minute' },
+    { d: circlePath([0, 0], 5), cls: 'pin' },
+  )
+  return finish('clock', paths, labels, [[-R, -R], [R, R]], [], true)
+}
+
 function tableModel(f: TableFigure, locale: Locale): FigModel {
   const rows = f.rows.map((r) => [r.label, localizePoint(tickText(r.value), locale)])
   return {
@@ -1315,7 +1530,11 @@ export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | nul
   if (!f) return null
   if (f.type === 'table') return tableModel(f, locale)
   const m =
-    f.type === 'bar_chart'
+    f.type === 'clock'
+      ? clockModel(f)
+      : f.type === 'coins'
+        ? coinsModel(f)
+      : f.type === 'bar_chart'
       ? barChartModel(f, locale)
       : f.type === 'pie_chart'
         ? pieChartModel(f, locale)
@@ -1379,6 +1598,8 @@ export function polyText(poly: number[]): string {
 }
 
 // ---------------------------------------------------------------- spoken description
+/** A point's name rather than its coordinates: `A`, `B′`, `P1`. */
+const isPointName = (s: string) => /^\p{Lu}[′'″\d]*$/u.test(s.trim())
 export type Translate = (key: string, params?: Record<string, string | number>) => string
 
 /** "🚌 50%", "🚗 90°": the texts printed on a chart, in drawing order (never the asked sector's). */
@@ -1450,9 +1671,45 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
         // either (cycle 20 audit). The question text carries the function when it is given.
         parts.push(t(kind <= 1 ? 'figure.graphLine' : kind === 2 ? 'figure.graphParabola' : 'figure.graphCubic'))
       }
-      if (f.points.length)
-        parts.push(t('figure.graphPoints', { list: f.points.map((p) => localizePoint(p.label ?? `(${tickText(p.x)}, ${tickText(p.y)})`, locale)).join(', ') }))
+      // a point named by a letter (A, A′; cycle 26) also gets its coordinates: a sighted player
+      // reads them off the numbered grid
+      const xy = (x: number, y: number) => localizePoint(`(${tickText(x)}, ${tickText(y)})`, locale)
+      const named = (name: string, x: number, y: number) => (isPointName(name) ? `${name} ${xy(x, y)}` : localizePoint(name, locale))
+      if (f.points.length) parts.push(t('figure.graphPoints', { list: f.points.map((p) => (p.label ? named(p.label, p.x, p.y) : xy(p.x, p.y))).join(', ') }))
+      for (const sh of f.shapes ?? []) {
+        const list = sh.points.map((q, i) => (sh.labels[i] ? `${sh.labels[i]} ${xy(q[0], q[1])}` : xy(q[0], q[1]))).join(', ')
+        parts.push(t(sh.points.length === 3 ? 'figure.gridTriangle' : 'figure.gridShape', { list }))
+      }
+      for (const ln of f.lines ?? []) parts.push(t('figure.gridLine', { eq: ln.label ?? (ln.x != null ? `x = ${tickText(ln.x)}` : `y = ${tickText(ln.y!)}`) }))
       if (f.tangent_at != null) parts.push(t('figure.graphTangent', { a: n(f.tangent_at) }))
+      break
+    }
+    // Clock (cycle 26): where the hands point, as a sighted player sees them (WCAG 1.1.1 parity),
+    // never the time itself (reading it is the task) nor a time computed from it.
+    case 'clock': {
+      name = t('figure.clock')
+      parts.push(t('figure.clockFace'))
+      const next = (f.hour % 12) + 1
+      parts.push(f.minute === 0 ? t('figure.hourHandAt', { n: f.hour }) : t('figure.hourHandBetween', { a: f.hour, b: next }))
+      const at = Math.floor(f.minute / 5) || 12
+      const k = f.minute % 5
+      parts.push(k === 0 ? t('figure.minuteHandAt', { n: at }) : t(k === 1 ? 'figure.minuteHandPast1' : 'figure.minuteHandPast', { n: at, k }))
+      break
+    }
+    // Coins (cycle 26): every coin and note as drawn, grouped; never the total (adding is the task).
+    case 'coins': {
+      name = t('figure.coins')
+      const groups: [number, number][] = []
+      for (const c of f.items) {
+        const g = groups.find((x) => x[0] === c)
+        if (g) g[1]++
+        else groups.push([c, 1])
+      }
+      for (const [c, n] of groups) {
+        const value = c >= 100 ? t(c === 100 ? 'figure.euro1' : 'figure.euros', { n: c / 100 }) : t(c === 1 ? 'figure.cent1' : 'figure.cents', { n: c })
+        const kind = c >= 500 ? 'note' : 'coin'
+        parts.push(t(n === 1 ? `figure.${kind}1` : `figure.${kind}N`, { n, v: value }))
+      }
       break
     }
     case 'lshape':

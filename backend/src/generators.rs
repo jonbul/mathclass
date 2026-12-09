@@ -8,7 +8,10 @@ use crate::session_rules::SessionRules;
 use rand::seq::SliceRandom;
 use rand::Rng;
 
+pub(crate) mod extra;
 mod interactive;
+#[cfg(test)]
+mod tests_extra;
 #[cfg(test)]
 mod tests_w12;
 mod world10;
@@ -1273,6 +1276,12 @@ gen_table! {
     "pie_charts" => world12::pie_charts,
     "probability_basic" => world12::probability_basic | interactive::stats_probability_basic,
     "combined_events" => world12::combined_events | interactive::stats_combined_events,
+    // Cycle 26: extra skills appended to worlds 2, 3, 5, 7 and 8.
+    "money_change" => extra::money_change | interactive::extra_money_change,
+    "time_clock" => extra::time_clock | interactive::extra_time_clock,
+    "measurement_units" => extra::measurement_units | interactive::extra_measurement_units,
+    "sequences" => extra::sequences | interactive::extra_sequences,
+    "transformations" => extra::transformations | interactive::extra_transformations,
 }
 
 /// One question at position `i` of an `n`-question session (difficulty rises with `i`).
@@ -1372,6 +1381,17 @@ mod tests {
                             assert_ne!(q.input, Input::Choice);
                             if q.input == Input::Ratio {
                                 assert!(parse_ratio(&q.answer).is_some(), "{key}: {q:?}");
+                            } else if q.input == Input::Time {
+                                // Cycle 26: `h:mm`, hour 1–12, in its canonical form.
+                                let m = crate::answer::parse_time(&q.answer);
+                                assert!(m.is_some(), "{key}: {q:?}");
+                                assert_eq!(crate::answer::time_str(m.unwrap()), q.answer);
+                            } else if q.input == Input::Point {
+                                // Cycle 26: `(x, y)` with ASCII minus.
+                                let p = crate::answer::parse_point(&q.answer);
+                                assert!(p.is_some(), "{key}: {q:?}");
+                                let (x, y) = p.unwrap();
+                                assert_eq!(crate::answer::point_str(x, y), q.answer);
                             } else {
                                 let v = parse_number(&q.answer).unwrap();
                                 let negatives_ok = [
@@ -1383,7 +1403,8 @@ mod tests {
                                 ]
                                 .contains(key)
                                     || crate::diagnosis::adv::KEYS.contains(key)
-                                    || *key == "range_spread";
+                                    || *key == "range_spread"
+                                    || *key == "sequences";
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -1572,7 +1593,11 @@ mod tests {
             assert!(!contains_word(&t, "0 × "), "{key}: {t:?}");
             let plus_zero = t
                 .match_indices("+ 0")
-                .any(|(i, m)| !t[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()));
+                // `+ 0.80 €` (cycle 26 money) is a decimal, not a useless zero.
+                .any(|(i, m)| {
+                    !t[i + m.len()..]
+                        .starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == ',')
+                });
             assert!(!plus_zero, "{key}: {t:?}");
         }
         assert_eq!(multiply_expl(90, 3), "90 × 3 = 270");
@@ -2980,7 +3005,9 @@ mod tests {
                     Figure::Graph { .. }
                     | Figure::BarChart { .. }
                     | Figure::Table { .. }
-                    | Figure::PieChart { .. } => unreachable!("{key}: {fig:?}"),
+                    | Figure::PieChart { .. }
+                    | Figure::Clock { .. }
+                    | Figure::Coins { .. } => unreachable!("{key}: {fig:?}"),
                     Figure::Cuboid { l, w, h, .. } => {
                         let ks = ["l", "w", "h"];
                         for (k, v) in ks.iter().zip([l, w, h]) {

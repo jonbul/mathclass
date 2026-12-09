@@ -135,6 +135,9 @@ pub struct WorldSkills {
     pub skill_ids: Vec<i32>,
     /// The user passed this world's skip exam: every skill of it is unlocked.
     pub exam_unlocked: bool,
+    /// Extra skills (cycle 26, `curriculum::EXTRA_SKILLS`) of this world: they unlock in the
+    /// chain like the others but do not gate the next world.
+    pub extra_ids: HashSet<i32>,
 }
 
 /// Stars a skill needs before the next one unlocks (2 stars = >= 80%).
@@ -145,7 +148,9 @@ pub const UNLOCK_STARS: i16 = 2;
 /// * first skill of world 1 is always unlocked;
 /// * next skill in a world unlocks when the previous one is unlocked and has >= 2 stars;
 /// * first skill of the next world unlocks when every skill of the previous world has >= 2 stars
-///   (a world without skills passes the previous world's state on);
+///   (a world without skills passes the previous world's state on); extra skills
+///   (`extra_ids`, appended to a released world in cycle 26) don't count for that, so adding
+///   one never re-locks a world a player had opened;
 /// * grandfathering: every skill in `practised` (progress row or finished session) stays
 ///   unlocked. It doesn't unlock anything after it unless it has >= 2 stars itself.
 /// * a world unlocked by exam (`exam_unlocked`) has every skill unlocked. That gives no stars:
@@ -170,7 +175,11 @@ pub fn unlocked_skills(
             prev_open = open && enough(id);
         }
         if !world.skill_ids.is_empty() {
-            world_open = world.skill_ids.iter().all(enough);
+            world_open = world
+                .skill_ids
+                .iter()
+                .filter(|id| !world.extra_ids.contains(id))
+                .all(enough);
         }
     }
     unlocked
@@ -389,6 +398,53 @@ mod tests {
             unlocked_skills(&w, &HashMap::from([(1, 1)]), &none),
             HashSet::from([1])
         );
+    }
+
+    /// Cycle 26: a skill appended at the end of a released world (an extra skill) unlocks in the
+    /// chain but never re-locks the next world.
+    #[test]
+    fn extra_skills_do_not_gate_the_next_world() {
+        let before = worlds3();
+        let mut after = worlds3();
+        // Skill 7 appended to world 1, skill 8 to world 2 (new ids, after every old one).
+        after[0].skill_ids.push(7);
+        after[0].extra_ids.insert(7);
+        after[1].skill_ids.push(8);
+        after[1].extra_ids.insert(8);
+        let none = HashSet::new();
+        // A player who had opened world 2 (and 3) keeps everything, and the extras of the
+        // worlds they finished unlock right away.
+        let stars = HashMap::from([(1, 2), (2, 2), (3, 2), (4, 2), (5, 2)]);
+        let old = unlocked_skills(&before, &stars, &none);
+        let new = unlocked_skills(&after, &stars, &none);
+        assert!(old.is_subset(&new), "{old:?} ⊄ {new:?}");
+        assert_eq!(new, HashSet::from([1, 2, 3, 4, 5, 6, 7, 8]));
+        // Opened world 2 without playing it: still open.
+        let stars = HashMap::from([(1, 2), (2, 2), (3, 2)]);
+        let new = unlocked_skills(&after, &stars, &none);
+        assert!(new.contains(&4) && new.contains(&7) && !new.contains(&5));
+        // Extras unlock only after the previous skill of their world has 2 stars.
+        let stars = HashMap::from([(1, 2), (2, 2), (3, 1)]);
+        assert!(!unlocked_skills(&after, &stars, &none).contains(&7));
+        // Stars on an extra skill don't matter for the next world either way.
+        let stars = HashMap::from([(1, 2), (2, 2), (3, 2), (7, 0)]);
+        assert!(unlocked_skills(&after, &stars, &HashSet::from([7])).contains(&4));
+        // An exam-unlocked world opens its extra skill too.
+        after[1].exam_unlocked = true;
+        let u = unlocked_skills(&after, &HashMap::new(), &none);
+        assert!(u.contains(&4) && u.contains(&5) && u.contains(&8));
+        // The same holds for every combination of stars on the old skills.
+        after[1].exam_unlocked = false;
+        for mask in 0..(1u32 << 6) {
+            let stars: HashMap<i32, i16> = (1..=6)
+                .map(|id| (id, if mask & (1 << (id - 1)) != 0 { 2 } else { 1 }))
+                .collect();
+            let old = unlocked_skills(&before, &stars, &none);
+            let new = unlocked_skills(&after, &stars, &none);
+            assert!(old.is_subset(&new), "mask {mask}: {old:?} ⊄ {new:?}");
+            let new_old_only: HashSet<i32> = new.into_iter().filter(|id| *id <= 6).collect();
+            assert_eq!(old, new_old_only, "mask {mask}");
+        }
     }
 
     #[test]

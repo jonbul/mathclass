@@ -118,6 +118,8 @@ export interface ContentUpdate {
   world_key: string | null
   /** New skills (kind "skills"; may also list the skills of a new world). */
   skill_keys: string[]
+  /** World key of each `skill_keys` entry (cycle 26: a skills update may span several worlds). */
+  skill_worlds?: string[]
   /** Already in the user's language; a full L10n object is accepted too. */
   title: string | Partial<L10n>
   body: string | Partial<L10n>
@@ -210,7 +212,7 @@ export interface Curriculum {
 }
 
 /** Which keys the answer pad should offer (optional; absent = generic numeric pad). */
-export type InputType = 'integer' | 'decimal' | 'fraction' | 'ratio' | 'choice' | 'match' | 'order' | 'number_line'
+export type InputType = 'integer' | 'decimal' | 'fraction' | 'ratio' | 'time' | 'point' | 'choice' | 'match' | 'order' | 'number_line'
 
 /** Question kinds; match / order / number_line since cycle 21 (see utils/interactive.ts). */
 export type QuestionKind = 'numeric' | 'choice' | 'match' | 'order' | 'number_line'

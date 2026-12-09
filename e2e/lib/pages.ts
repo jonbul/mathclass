@@ -18,6 +18,12 @@ export const APP_PAGES: PageDef[] = [
   // table, every pie_charts question a pie chart)
   { name: 'practice-bar-chart', path: (ids) => `/practice/${ids.read_charts}`, ready: '.qcard [data-testid="figure"]' },
   { name: 'practice-pie-chart', path: (ids) => `/practice/${ids.pie_charts}`, ready: '.qcard [data-testid="figure"]' },
+  // cycle 26: every first (typed / choice) transformations question has a grid with the point or
+  // triangle; time_clock and money_change questions show a clock / coins on some questions (time
+  // and money inputs on the others)
+  { name: 'practice-transformations', path: (ids) => `/practice/${ids.transformations}`, ready: '.qcard [data-testid="figure"]' },
+  { name: 'practice-clock', path: (ids) => `/practice/${ids.time_clock}`, ready: '.qcard' },
+  { name: 'practice-money', path: (ids) => `/practice/${ids.money_change}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

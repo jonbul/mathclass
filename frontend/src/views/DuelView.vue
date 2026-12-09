@@ -81,6 +81,7 @@ const isChoice = computed(() => question.value?.kind === 'choice' && (question.v
 /** match / order / number_line (cycle 21). */
 const iKind = computed(() => interactiveKind(question.value))
 const negatives = computed(() => negativesPossible(duel.value?.skill.world_key, question.value?.expression ?? '', duel.value?.skill.key))
+const questionSkillKey = computed(() => duel.value?.skill.key)
 const timeLeft = computed(() => msUntil(play.value?.deadline, now.value))
 // Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
 useTimeMilestones(timeLeft, computed(() => phase.value === 'question'), (ms) => t(ms >= 5 * 60_000 ? 'a11y.timeLeft5' : 'a11y.timeLeft1'))
@@ -471,6 +472,7 @@ onBeforeUnmount(() => clearInterval(clock))
         :feedback="feedback"
         :submitting="submitting"
         :negatives="negatives"
+        :skill-key="questionSkillKey"
         :active="phase === 'question' && !quitOpen"
         input-id="duel-answer"
         @submit="submit"

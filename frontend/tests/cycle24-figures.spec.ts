@@ -43,7 +43,8 @@ const TABLE = { type: 'table', categories: ['🚲', '🚌', '🚗'], values: [6,
 // ---------------------------------------------------------------- validation
 describe('statistics figures: validation', () => {
   it('knows the new types; old ones unchanged', () => {
-    expect(FIGURE_TYPES).toEqual(['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table'])
+    // later cycles append (cycle 26: clock, coins)
+    expect(FIGURE_TYPES.slice(0, 10)).toEqual(['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table'])
   })
 
   it('reads the documented fields', () => {

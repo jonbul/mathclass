@@ -154,10 +154,13 @@ mod tests {
     use std::collections::HashMap;
 
     /// The real curriculum, with ids 1.. in order.
+    /// The curriculum as an existing database has it: the 64 original skills keep ids 1..=64
+    /// and the cycle 26 extra skills get ids 65..=69, ordered at the end of their worlds.
     fn curriculum() -> Curriculum {
         let mut worlds = vec![];
         let mut skills = vec![];
         let mut id = 0;
+        let mut extra_id = 64;
         for (wi, w) in WORLDS.iter().enumerate() {
             worlds.push(WorldRow {
                 id: wi as i32 + 1,
@@ -167,7 +170,13 @@ mod tests {
                 description: SqlJson(L10n::same("")),
             });
             for (si, s) in w.skills.iter().enumerate() {
-                id += 1;
+                let id = if crate::curriculum::EXTRA_SKILLS.contains(&s.key) {
+                    extra_id += 1;
+                    extra_id
+                } else {
+                    id += 1;
+                    id
+                };
                 skills.push(SkillRow {
                     id,
                     key: s.key.into(),
@@ -203,7 +212,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "65", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "70", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -332,7 +341,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 64);
+        assert_eq!(cur.skills.len(), 69);
     }
 
     #[test]
@@ -386,7 +395,12 @@ mod tests {
         assert_eq!(v["prev"]["unlocked"], false);
         assert_eq!(v["next"]["skill_id"], 7);
         assert_eq!(v["next"]["unlocked"], true);
+        // Since cycle 26 the last skill of world 2 is money_change (id 65), open by the exam.
         let v = links(&cur, &ex, 10);
+        assert_eq!(v["next"]["skill_id"], 65);
+        assert_eq!(v["next"]["unlocked"], true);
+        let v = links(&cur, &ex, 65);
+        assert_eq!(v["prev"]["skill_id"], 10);
         assert_eq!(v["next"]["skill_id"], 11);
         assert_eq!(v["next"]["unlocked"], false);
         // Grandfathered: skill 3 practised with 0 stars stays open even though skill 2 has

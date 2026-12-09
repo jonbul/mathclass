@@ -109,6 +109,7 @@ const isChoice = computed(() => question.value?.kind === 'choice' && choices.val
 const iKind = computed(() => interactiveKind(question.value))
 const skillInfo = computed(() => (question.value?.skill_id != null ? curriculum.findSkill(question.value.skill_id) : null))
 const negatives = computed(() => negativesPossible(skillInfo.value?.world?.key ?? '', question.value?.expression ?? '', skillInfo.value?.skill?.key))
+const questionSkillKey = computed(() => skillInfo.value?.skill?.key)
 const timeLeft = computed(() => msUntil(session.value?.expires_at, now.value))
 // Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
 useTimeMilestones(timeLeft, computed(() => phase.value === 'question'), (ms) => t(ms >= 5 * 60_000 ? 'a11y.timeLeft5' : 'a11y.timeLeft1'))
@@ -483,6 +484,7 @@ onBeforeUnmount(() => clearInterval(clock))
         :feedback="feedback"
         :submitting="submitting"
         :negatives="negatives"
+        :skill-key="questionSkillKey"
         :active="phase === 'question' && !quitOpen"
         input-id="daily-answer"
         @submit="submit"
