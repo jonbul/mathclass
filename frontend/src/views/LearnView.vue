@@ -983,7 +983,8 @@ function nodeAria(s: Skill, si: number): string {
 .lesson-link {
   position: absolute;
   top: -4px;
-  left: calc(50% + 26px);
+  /* clear of the 76px node (its box ends at 50% + 38px): a full 40x40 target, never overlapped */
+  left: calc(50% + 40px);
   width: 40px;
   height: 40px;
   border-radius: 50%;

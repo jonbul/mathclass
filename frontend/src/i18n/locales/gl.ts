@@ -178,6 +178,7 @@ const gl: MessageSchema = {
     relEqual: "igual a",
   },
   a11y: {
+    mathScroll: "Expresión matemática, desprazable en horizontal",
     timeLeft5: "Quedan cinco minutos.",
     timeLeft1: "Queda un minuto.",
   },

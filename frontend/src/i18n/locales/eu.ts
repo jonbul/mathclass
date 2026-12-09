@@ -178,6 +178,7 @@ const eu: MessageSchema = {
     relEqual: "berdina",
   },
   a11y: {
+    mathScroll: "Adierazpen matematikoa, albo batera mugitu daiteke",
     timeLeft5: "Bost minutu geratzen dira.",
     timeLeft1: "Minutu bat geratzen da.",
   },

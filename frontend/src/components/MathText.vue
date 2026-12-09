@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
+import { vScrollFocus } from '@/utils/scrollFocus'
 import MathTokens from './MathTokens.vue'
 import {
   groupUnits,
@@ -27,7 +28,8 @@ import {
  * sized down a little to fit its box and scrolling sideways inside that box when still too wide.
  */
 const props = defineProps<{ text: string; locale?: Locale; display?: boolean }>()
-const { locale: uiLocale } = useI18n()
+const { locale: uiLocale, t } = useI18n()
+const scrollLabel = computed(() => t('a11y.mathScroll'))
 
 const tokens = computed<MathToken[]>(() => {
   // Decimals only when asked (prompts may contain lists like "3,4"); the percent sign always follows the locale.
@@ -42,7 +44,7 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
 </script>
 
 <template>
-  <span v-if="layout" class="m-expr-box"
+  <span v-if="layout" v-scroll-focus="scrollLabel" class="m-expr-box"
     ><span class="m-expr" :class="[layout.stacked ? 'm-stack' : 'm-flow', widthClass(layout.width)]"
       ><template v-if="layout.stacked"
         ><span v-for="(ln, li) in layout.lines" :key="li" class="m-line"
@@ -59,7 +61,7 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   ></span>
   <span v-else class="m-text"
     ><template v-for="(g, gi) in groups" :key="gi"
-      ><span v-if="g.unit" :class="unitClass(g)"><MathTokens :tokens="g.tokens" /></span
+      ><span v-if="g.unit" v-scroll-focus="scrollLabel" :class="unitClass(g)"><MathTokens :tokens="g.tokens" /></span
       ><MathTokens v-else :tokens="g.tokens" /></template
   ></span>
 </template>
@@ -246,5 +248,10 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   border-top: max(2px, 0.07em) solid currentColor;
   padding: 0.04em 0.1em 0;
   margin-top: 0.12em;
+}
+.m-expr-box:focus-visible,
+.m-unit-long:focus-visible {
+  outline: 3px solid var(--c-primary);
+  outline-offset: 2px;
 }
 </style>

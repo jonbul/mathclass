@@ -176,6 +176,7 @@ const en = {
     relEqual: "equal to",
   },
   a11y: {
+    mathScroll: "Maths expression, scrollable sideways",
     timeLeft5: "Five minutes left.",
     timeLeft1: "One minute left.",
   },

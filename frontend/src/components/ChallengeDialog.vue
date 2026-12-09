@@ -74,6 +74,16 @@ watch(
   { immediate: true },
 )
 
+// Step changes remove the focused button: move focus to the heading (step 2) or the first skill (back).
+watch(chosen, async (c, prev) => {
+  await nextTick()
+  if (c) titleEl.value?.focus()
+  else if (prev) {
+    const sel = `[data-skill="${prev.id}"]`
+    ;(dlg.value?.querySelector<HTMLElement>(sel) ?? titleEl.value)?.focus()
+  }
+})
+
 async function send() {
   if (!props.friend || !chosen.value || sending.value) return
   sending.value = true

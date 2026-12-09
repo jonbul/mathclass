@@ -178,6 +178,7 @@ const ca: MessageSchema = {
     relEqual: "igual a",
   },
   a11y: {
+    mathScroll: "Expressió matemàtica, desplaçable en horitzontal",
     timeLeft5: "Queden cinc minuts.",
     timeLeft1: "Queda un minut.",
   },
