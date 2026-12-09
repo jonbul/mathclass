@@ -1,0 +1,174 @@
+// Unit tests of the independent @deep solver (no server needed).
+// 1. The maths core (rationals, parser, polynomials, equation solving) on hand-written cases.
+// 2. Hand-written questions for tricky formats.
+// 3. fixtures/solver-cases.json: ~860 questions of every skill, kind and prompt template captured
+//    once from the generators (cycle 22) with the answer the server stored at the time; the
+//    solver must reproduce each (by value, within the documented tolerance).
+import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Poly, Q, exact, fval, parseQ, poly, solveUnknown, solveX, linear2 } from '../../lib/solver-core'
+import { SOLVER_SKILLS, solve, wrongAnswer, type Question } from '../../lib/solver'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
+const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
+
+/** All 58 skill keys of the curriculum (cycle 21). */
+const ALL_SKILLS = [
+  'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
+  'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
+  'times_tables_2_5_10', 'times_tables', 'division_facts', 'multiply_one_digit', 'division_remainder',
+  'fraction_of_shape', 'equivalent_fractions', 'simplify_fractions', 'compare_fractions', 'add_sub_fractions',
+  'decimals_fractions', 'percent_to_fraction_decimal', 'percent_of_number', 'percent_change', 'ratios',
+  'proportions', 'compare_integers', 'add_sub_integers', 'mul_div_integers', 'order_of_operations', 'powers',
+  'square_roots', 'evaluate_expressions', 'simplify_like_terms', 'one_step_equations', 'two_step_equations',
+  'equations_negatives_fractions', 'perimeter', 'area_rect_triangle', 'area_circle_circumference', 'angles',
+  'pythagoras', 'volume_cuboid', 'expand_factorise', 'quadratic_equations', 'linear_functions',
+  'function_values', 'simultaneous_equations', 'trig_ratios_right_triangle', 'find_side', 'find_angle',
+  'special_angles', 'sine_cosine_rule', 'limits_basic', 'derivative_power_rule', 'tangent_slope',
+  'stationary_points', 'integral_basic',
+]
+
+const num = (s: string) => parseQ(s)!.toNumber()
+
+test.describe('solver core @deep @unit', () => {
+  test('rationals and number parsing', () => {
+    expect(parseQ('−7/2')!.toString()).toBe('-7/2')
+    expect(parseQ('6/8')!.toString()).toBe('3/4')
+    expect(parseQ('3,5')!.toString()).toBe('7/2')
+    expect(parseQ('0.75')!.toDecimal()).toBe('0.75')
+    expect(parseQ('13/8')!.toDecimal()).toBe('1.625')
+    expect(parseQ('1/3')!.toDecimal()).toBeNull()
+    expect(parseQ('abc')).toBeNull()
+    expect(parseQ('1/0')).toBeNull()
+    expect(new Q(4n, 9n).sqrt()!.toString()).toBe('2/3')
+    expect(new Q(2n).sqrt()).toBeNull()
+  })
+
+  test('parser precedence and notation', () => {
+    expect(exact('2 + 8 ÷ 2').toString()).toBe('6')
+    expect(exact('(2 + 3) × 11').toString()).toBe('55')
+    expect(exact('5^2 + 4 × 2').toString()).toBe('33')
+    expect(exact('−2 + (−12)').toString()).toBe('-14')
+    expect(exact('28 − (−12)').toString()).toBe('40')
+    expect(exact('−6 × (−3)').toString()).toBe('18')
+    expect(exact('25% × 48').toString()).toBe('12')
+    expect(exact('√196').toString()).toBe('14')
+    expect(exact('3/4 − 3/8').toString()).toBe('3/8')
+    expect(exact('−x^2 + 2x', { vars: { x: Q.of(3) } }).toString()).toBe('-3')
+    expect(exact('5(x + 5)', { vars: { x: Q.of(-6) } }).toString()).toBe('-5')
+    expect(poly('(x + 3)(x − 5)').key()).toBe(poly('x^2 − 2x − 15').key())
+    expect(poly('(x + 4)^2').key()).toBe('16,8,1')
+    expect(fval('√3/2')).toBeCloseTo(Math.sqrt(3) / 2, 12)
+    expect(fval('sin 30°')).toBeCloseTo(0.5, 12)
+    expect(fval('tan 45°')).toBeCloseTo(1, 12)
+    expect(fval('16π')).toBeCloseTo(16 * Math.PI, 9)
+  })
+
+  test('unknowns, equations, polynomials', () => {
+    expect(solveUnknown('? − 2 = 7').toString()).toBe('9')
+    expect(solveUnknown('2/9 = 8/?').toString()).toBe('36')
+    expect(solveUnknown('2^? = 64').toString()).toBe('6')
+    expect(solveUnknown('3/4 = ?%').toString()).toBe('75')
+    expect(solveUnknown('(x + 3)(x − 5) = x^2 + ?x − 15').toString()).toBe('-2')
+    expect(solveUnknown('x^2 − 49 = (x + 7)(x − ?)').toString()).toBe('7')
+    expect(solveUnknown('6x + 15 = ?(2x + 5)').toString()).toBe('3')
+    expect(solveUnknown('4x + 3 − 6x = ?x + 3').toString()).toBe('-2')
+    expect(solveX('3(x − 2) = 12').map(String)).toEqual(['6'])
+    expect(solveX('5x + 2 = 2x − 7').map(String)).toEqual(['-3'])
+    expect(solveX('2x^2 − 3x − 2 = 0').map(String)).toEqual(['-1/2', '2'])
+    expect(solveX('x^2 + 6x = 16').map(String)).toEqual(['-8', '2'])
+    expect(linear2('2x + y = 9').map(String)).toEqual(['2', '1', '9'])
+    const f = poly('x^3 − 2x^2 + 5')
+    expect(f.derivative().at(Q.of(2)).toString()).toBe('4')
+    expect(poly('3x^2 + 1').antiderivative().at(Q.of(2)).toString()).toBe('10')
+    expect(poly('x^2 − 9').divRoot(Q.of(3)).key()).toBe(poly('x + 3').key())
+    expect(() => poly('x^2 + 1').divRoot(Q.of(1))).toThrow()
+    expect(new Poly([]).deg).toBe(-1)
+  })
+})
+
+test.describe('solver formats @deep @unit', () => {
+  const q = (o: Partial<Question> & { expression: string }): Question => ({
+    kind: 'numeric',
+    input: 'integer',
+    prompt: { en: 'Solve' },
+    choices: null,
+    ...o,
+  })
+
+  test('every curriculum skill has a solver and fixtures', () => {
+    expect([...SOLVER_SKILLS].sort()).toEqual([...ALL_SKILLS].sort())
+    for (const s of ALL_SKILLS) expect(CASES.some((c) => c.skill === s), `fixtures for ${s}`).toBeTruthy()
+    // every kind is represented
+    for (const k of ['numeric', 'choice', 'match', 'order', 'number_line'])
+      expect(CASES.some((c) => c.kind === k), k).toBeTruthy()
+  })
+
+  test('typed answers follow the input type', () => {
+    expect(solve('decimals_fractions', q({ input: 'decimal', prompt: { en: 'Write the fraction as a decimal' }, expression: '16/25 = ?' }))).toBe('0.64')
+    expect(solve('simplify_fractions', q({ input: 'fraction', expression: '8/12 = ?' }))).toBe('2/3')
+    expect(solve('ratios', q({ input: 'ratio', expression: '12:8 = ?' }))).toBe('3:2')
+    expect(solve('equations_negatives_fractions', q({ input: 'fraction', expression: '2(x + 5) = −7' }))).toBe('-17/2')
+  })
+
+  test('choices are picked by value, text or proximity', () => {
+    // minus sign U+2212 in choices
+    expect(solve('mul_div_integers', q({ kind: 'choice', input: 'choice', expression: '27 ÷ (−3) = ?', choices: ['9', '−9', '−17', '−18'] }))).toBe('−9')
+    // in terms of π
+    const circle = { type: 'circle', r: 1, labels: { d: '2 m' } }
+    expect(solve('area_circle_circumference', q({ kind: 'choice', input: 'choice', prompt: { en: 'What is the area of the circle in terms of π? (in m²)' }, expression: 'A = ?', choices: ['2π', '4π', 'π'], figure: circle }))).toBe('π')
+    // rounded value: nearest choice
+    const tri = { type: 'triangle', points: [[0, 0], [6, 0], [6, 8]], right_angle: 'B', height: false, labels: { AB: '6 cm', BC: '8 cm' }, angles: { A: 'x' } }
+    expect(solve('find_angle', q({ kind: 'choice', input: 'choice', expression: 'x = ?', choices: ['36.9', '54.1', '0.9', '53.1'], figure: tri }))).toBe('53.1')
+    // factorised forms compared as polynomials
+    expect(solve('expand_factorise', q({ kind: 'choice', input: 'choice', prompt: { en: 'Which is the factorised form?' }, expression: 'x^2 − 4x − 32', choices: ['(x + 4)(x + 8)', '(x − 4)(x + 8)', '(x − 8)(x + 4)', '(x − 8)(x − 4)'] }))).toBe('(x − 8)(x + 4)')
+    // solution sets
+    expect(solve('quadratic_equations', q({ kind: 'choice', input: 'choice', prompt: { en: 'Solve the equation. Which are the solutions?' }, expression: '2x^2 − 11x + 14 = 0', choices: ['{−7/2, −2}', '{−7/2, 2}', '{−2, 7/2}', '{2, 7/2}'] }))).toBe('{2, 7/2}')
+    // two choices with the same value are ambiguous unless one is written canonically
+    expect(() => solve('add_within_20', q({ kind: 'choice', input: 'choice', expression: '1 + 1 = ?', choices: ['3', '4'] }))).toThrow(/0 choices/)
+  })
+
+  test('interactive kinds', () => {
+    expect(solve('times_tables', q({ kind: 'match', input: 'match', expression: '', match: { left: ['7 × 8', '6 × 9', '4 × 7'], right: ['54', '28', '56'] } }))).toBe('2,0,1')
+    expect(solve('compare_fractions', q({ kind: 'order', input: 'order', expression: '', order: { items: ['3/4', '1/2', '5/6', '1/3'], direction: 'asc' } }))).toBe('3,1,0,2')
+    expect(solve('decimals_fractions', q({ kind: 'number_line', input: 'number_line', expression: '4/10', number_line: { min: '0', max: '1', step: '0.1', labels: ['0', '0.5', '1'] } }))).toBe('2/5')
+    expect(solve('special_angles', q({ kind: 'match', input: 'match', expression: '', match: { left: ['tan 30°', 'tan 60°', 'sin 45°', 'cos 60°'], right: ['√3', '√2/2', '√3/3', '1/2'] } }))).toBe('2,0,1,3')
+    expect(solve('derivative_power_rule', q({ kind: 'match', input: 'match', expression: '', match: { left: ['2x^2', 'x^2', '3x^3'], right: ['2x', '9x^2', '4x'] } }))).toBe('2,0,1')
+    // a target on a printed label is refused (the API says it never is)
+    expect(() => solve('count_to_20', q({ kind: 'number_line', input: 'number_line', expression: '★★★★★', number_line: { min: '0', max: '20', step: '1', labels: ['0', '5', '10', '15', '20'] } }))).toThrow(/label/)
+  })
+
+  test('sine rule picks the drawn triangle when two fit', () => {
+    // a = 6, c = 7, b = 3 (three sides): angle B by the cosine rule
+    const f = { type: 'triangle', points: [[0, 0], [7, 0], [1.57, 2.56]], right_angle: null, height: false, labels: { AB: '7 cm', BC: '6 cm', CA: '3 cm' }, angles: { B: 'x' } }
+    expect(solve('sine_cosine_rule', q({ input: 'decimal', expression: 'x = ?', figure: f }))).toBe('25.2')
+  })
+})
+
+test.describe('solver vs captured questions @deep @unit', () => {
+  for (const skill of ALL_SKILLS) {
+    test(`${skill}`, () => {
+      const cases = CASES.filter((c) => c.skill === skill)
+      for (const c of cases) {
+        const got = solve(skill, c)
+        const want = c.answer
+        const msg = `${skill} ${c.kind} ${JSON.stringify(c.expression)} ${c.prompt.en}: got ${got}, stored ${want}`
+        if (c.kind === 'choice' || c.kind === 'match' || c.kind === 'order' || c.input === 'ratio') {
+          expect(got.replace(/−/g, '-'), msg).toBe(want.replace(/−/g, '-'))
+        } else if (c.lowest_terms) {
+          expect(got, msg).toBe(want)
+        } else {
+          const tol = c.tolerance ? Number(c.tolerance) : 0
+          expect(Math.abs(num(got) - num(want)), msg).toBeLessThanOrEqual(tol + 1e-9)
+        }
+        // the wrong answer used by the suite is well-formed and never the stored answer
+        const wrong = wrongAnswer(skill, c)
+        expect(wrong.replace(/−/g, '-'), `wrong answer for ${msg}`).not.toBe(want.replace(/−/g, '-'))
+        if (c.kind === 'choice') expect(c.choices).toContain(wrong)
+      }
+    })
+  }
+})

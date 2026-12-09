@@ -6,6 +6,7 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
 - `src/main.rs` – startup: env config, DB connect (with retry), migrations, curriculum seed, admin seed, server.
 - `src/config.rs` – env vars: `DATABASE_URL`, `BIND_ADDR`, `APP_VERSION`, `COOKIE_SECURE`,
   `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`, `CLAUDE_STATE_DIR`, `RUST_LOG`.
+  Rate limits (cycle 22, all optional, defaults = the production values below; see "Rate limits").
 - `src/error.rs` – `AppError` → `{"error","message"}` JSON; `ApiJson` extractor (bad JSON → `validation_error`
   with a short stable message naming the field, via `serde_path_to_error`).
 - `src/auth.rs` – argon2 passwords, session tokens (sha256-hashed in DB, 30 days), cookie, extractors
@@ -124,15 +125,34 @@ docker run --rm -v "$PWD":/src -v mathclass-cargo-registry:/usr/local/cargo/regi
 ```
 Clippy: same command with `sh -c "rustup component add clippy && cargo clippy --all-targets -- -D warnings"`.
 
+## Rate limits
+In-memory, per process, sliding window (`auth::RateLimiter`). Since cycle 22 each one is
+configurable with two optional env vars, `<PREFIX>_MAX` (hits per window) and
+`<PREFIX>_WINDOW_SECS`; unset or empty = the default, which is exactly the production value.
+A value that is not a whole number between 1 and 1000000000 stops the startup (no silent
+fallback); any non-default value is logged as a warning at startup. Production
+(`deploy/docker-compose.yml`) sets none of them. Only test stacks raise them (the CI e2e
+compose override under `e2e/ci/`, so the suites can log in/register many users quickly).
+
+| Prefix | Limit (default) | Key |
+|--------|-----------------|-----|
+| `RATE_LIMIT_LOGIN` | 10 per 60 s | `POST /api/auth/login` per IP + login name; also `POST /api/auth/change-password` per user |
+| `RATE_LIMIT_REGISTER` | 10 per 60 s | `POST /api/auth/register` per IP |
+| `RATE_LIMIT_FRIEND_REQUESTS` | 30 per 3600 s | `POST /api/friends/requests` per user (every call counts) |
+| `RATE_LIMIT_DELETE_ACCOUNT` | 5 per 900 s | `DELETE /api/me` per user (every call counts) |
+| `RATE_LIMIT_EXPORT` | 10 per 600 s | `GET /api/me/export` per user |
+
+E.g. `RATE_LIMIT_LOGIN_MAX=1000`, `RATE_LIMIT_LOGIN_WINDOW_SECS=60`. Count limits that are game
+rules (20 pending friend requests, 5 open duels, 5 pending suggestions, exam cooldown) are not
+rate limits and are not configurable. Parsing and defaults: unit tests in `src/config.rs`.
+
 ## Notes
 - `best_score` is the best session score as a percentage (0–100).
 - Practice session start returns 200.
 - A wrong `current_password` on change-password returns 401 `invalid_credentials`.
 - Answers that can't be parsed as a number (numeric questions) or aren't one of the choices
   (choice questions) are rejected with 400 `validation_error` and do **not** consume the question.
-- Rate limits (in-memory, per process): login 10/min per IP+login, register 10/min per IP,
-  change-password 10/min per user, friend request creation 30/hour per user (every call counts),
-  account deletion 5/15 min per user, data export 10/10 min per user.
+- Rate limits (in-memory, per process, sliding window): see "Rate limits" below.
 - The caller's own `users` row is only locked/read through `auth::lock_caller` /
   `auth::caller_row` (a test scans the sources): a request racing an account deletion gets
   401, never 500 (cycle 16). The export closes due duels, expired exams and daily challenges

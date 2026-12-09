@@ -1,0 +1,199 @@
+name: e2e
+# End-to-end suite (e2e/, cycle 22): builds the real stack once, then runs the suites in parallel
+# jobs against throwaway stacks (self-signed cert, random DB password, raised rate limits), and
+# writes one job summary. Local equivalent against QA: ops/e2e.sh.
+on:
+  push:
+    branches: [main, "cycle-*", "hotfix-*"]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE_PROJECT: mc22ci
+  WEB_PORT: "18443"
+  BASE_URL: https://localhost:18443
+  CI_IMAGE_TAG: local
+
+jobs:
+  build:
+    name: build images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: build api
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          tags: mathclass-ci/api:local
+          load: true
+          cache-from: type=gha,scope=e2e-api
+          cache-to: type=gha,scope=e2e-api,mode=max
+      - name: build web
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          tags: mathclass-ci/web:local
+          load: true
+          cache-from: type=gha,scope=e2e-web
+          cache-to: type=gha,scope=e2e-web,mode=max
+      - name: save images
+        run: docker save mathclass-ci/api:local mathclass-ci/web:local | gzip -1 > images.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: images.tar.gz
+          retention-days: 1
+
+  unit:
+    name: e2e helpers (unit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: e2e } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx playwright test --project unit
+        env: { E2E_REPORT_DIR: reports }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-unit, path: e2e/reports/results.json, retention-days: 7 }
+
+  e2e:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: smoke-chromium, browser: chromium, args: "--project chromium --grep @smoke" }
+          - { name: smoke-firefox, browser: firefox, args: "--project firefox --grep @smoke" }
+          - { name: smoke-webkit, browser: webkit, args: "--project webkit --grep @smoke" }
+          - { name: smoke-mobile, browser: chromium, args: "--project mobile --grep @smoke" }
+          - { name: full, browser: chromium, args: "--project chromium --grep @full" }
+          - { name: i18n, browser: chromium, args: "--project chromium --grep @i18n" }
+          - { name: a11y-1, browser: chromium, args: "--project chromium --grep @a11y --shard 1/2" }
+          - { name: a11y-2, browser: chromium, args: "--project chromium --grep @a11y --shard 2/2" }
+          - { name: deep-1, browser: chromium, args: "--project deep --grep @deep --shard 1/2" }
+          - { name: deep-2, browser: chromium, args: "--project deep --grep @deep --shard 2/2" }
+    env:
+      E2E_ADMIN: "1" # the throwaway stack may have an e2e admin (admin suggestion review test)
+      E2E_REPORT_DIR: reports
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: images }
+      - name: load images and start the stack
+        run: |
+          gunzip -c images.tar.gz | docker load
+          APP_VERSION="${GITHUB_SHA::7}" e2e/ci/up.sh "$COMPOSE_PROJECT" "$WEB_PORT"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - name: install e2e dependencies and ${{ matrix.browser }}
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: seed this job's users
+        run: |
+          RUN_DIR=$(cd e2e && node seed/plan.mjs --run-id "$(node -e "console.log((Date.now()/1000|0).toString(36).slice(-4)+Math.random().toString(36).slice(2,4))")")
+          echo "E2E_RUN_DIR=$RUN_DIR" >> "$GITHUB_ENV"
+          e2e/seed/apply.sh "$RUN_DIR/seed.sql" compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml \
+            -f e2e/ci/docker-compose.ci.yml --env-file "e2e/.ci/$COMPOSE_PROJECT/ci.env"
+      - name: run ${{ matrix.name }}
+        working-directory: e2e
+        run: npx playwright test ${{ matrix.args }}
+      - name: job summary
+        if: always()
+        working-directory: e2e
+        run: |
+          node ci/summary.mjs --title "e2e ${{ matrix.name }}" --json reports/results.json --env reports/env.json >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "results-${{ matrix.name }}", path: e2e/reports/results.json, retention-days: 7 }
+      - name: upload HTML report and traces (failures)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "report-${{ matrix.name }}"
+          path: |
+            e2e/reports/html
+            e2e/reports/test-results
+          retention-days: 7
+      - name: stack logs (failures)
+        if: failure()
+        run: docker compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml -f e2e/ci/docker-compose.ci.yml --env-file "e2e/.ci/$COMPOSE_PROJECT/ci.env" logs --tail 200 api web
+      - name: tear down
+        if: always()
+        run: e2e/ci/down.sh "$COMPOSE_PROJECT" || true
+
+  load:
+    name: load (k6)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      E2E_LOAD_USERS: "50"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: images }
+      - name: load images and start the stack
+        run: |
+          gunzip -c images.tar.gz | docker load
+          e2e/ci/up.sh "$COMPOSE_PROJECT" "$WEB_PORT"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - name: seed load users
+        run: |
+          (cd e2e && npm ci)
+          RUN_DIR=$(cd e2e && node seed/plan.mjs)
+          echo "E2E_RUN_DIR=$RUN_DIR" >> "$GITHUB_ENV"
+          e2e/seed/apply.sh "$RUN_DIR/seed.sql" compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml \
+            -f e2e/ci/docker-compose.ci.yml --env-file "e2e/.ci/$COMPOSE_PROJECT/ci.env"
+      - name: k6 (grafana/k6)
+        run: |
+          if [ ! -f e2e/load/run.js ]; then echo "e2e/load/run.js missing" >&2; exit 1; fi
+          mkdir -p e2e/load/results && chmod 777 e2e/load/results
+          docker run --rm --network host \
+            -e BASE_URL -e USERS_FILE=/run/users.json -e LOGIN_EVERY=1 -e K6_INSECURE_SKIP_TLS_VERIFY=true \
+            -v "$PWD/e2e/load:/load" -v "$E2E_RUN_DIR/users.json:/run/users.json:ro" -w /load \
+            grafana/k6:0.55.0 run --summary-export /load/results/summary.json /load/run.js
+      - name: job summary
+        if: always()
+        run: node e2e/ci/summary.mjs --title "e2e load" --k6 e2e/load/results/summary.json >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-load, path: e2e/load/results/summary.json, retention-days: 7 }
+      - name: tear down
+        if: always()
+        run: e2e/ci/down.sh "$COMPOSE_PROJECT" || true
+
+  summary:
+    name: summary
+    needs: [unit, e2e, load]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: e2e/ci }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "results-*", path: results }
+      - name: write the job summary
+        run: |
+          args=()
+          for f in results/results-*/results.json; do [ -f "$f" ] && args+=(--json "$f"); done
+          [ -f results/results-load/summary.json ] && args+=(--k6 results/results-load/summary.json)
+          node e2e/ci/summary.mjs --title "MathClass e2e (${GITHUB_SHA::7})" "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: fail when a suite failed
+        if: needs.e2e.result != 'success' || needs.unit.result != 'success' || needs.load.result != 'success'
+        run: exit 1

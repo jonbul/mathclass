@@ -111,13 +111,12 @@ pub fn router(state: AppState) -> Router {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{auth::RateLimiter, config::Config};
+    use crate::config::Config;
     use axum::{
         body::{to_bytes, Body},
         http::{header, Request, StatusCode},
     };
     use serde_json::Value;
-    use std::{sync::Arc, time::Duration};
     use tower::ServiceExt;
 
     /// Router with a lazy (never connected) pool: fine for requests rejected before any query.
@@ -129,19 +128,12 @@ mod tests {
             cookie_secure: false,
             admin: None,
             claude_state_dir: "/nonexistent".into(),
+            rate_limits: crate::config::RateLimits::DEFAULT,
         };
         let pool = sqlx::postgres::PgPoolOptions::new()
             .connect_lazy(&config.database_url)
             .unwrap();
-        router(AppState {
-            pool,
-            config: Arc::new(config),
-            login_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
-            register_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(60))),
-            friend_request_limiter: Arc::new(RateLimiter::new(30, Duration::from_secs(3600))),
-            delete_account_limiter: Arc::new(RateLimiter::new(5, Duration::from_secs(900))),
-            export_limiter: Arc::new(RateLimiter::new(10, Duration::from_secs(600))),
-        })
+        router(AppState::new(pool, config))
     }
 
     async fn send(req: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Value) {

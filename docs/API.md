@@ -39,6 +39,20 @@ Auth uses an opaque session token in cookie `mc_session` (HttpOnly, SameSite=Lax
 Localized text is sent as `{"en": "...", "es": "...", "eu": "...", "ca": "...", "gl": "..."}`
 (type `L10n` below). All five fields are always present and non-empty (ca = Catalan, gl = Galician).
 
+## Rate limits (configurable since cycle 22)
+`429 rate_limited` limits (in-memory, per API process, sliding window). Defaults are the
+production values; a deployment may override each with the env vars `<PREFIX>_MAX` (requests
+per window) and `<PREFIX>_WINDOW_SECS` (whole numbers ≥ 1; unset/empty = default; an invalid
+value stops the API at startup). Only test stacks change them (the CI e2e stack raises them).
+
+| Prefix | Default | Counted per |
+|--------|---------|-------------|
+| `RATE_LIMIT_LOGIN` | 10 / 60 s | IP + login name (`POST /api/auth/login`); user for `POST /api/auth/change-password` |
+| `RATE_LIMIT_REGISTER` | 10 / 60 s | IP (`POST /api/auth/register`) |
+| `RATE_LIMIT_FRIEND_REQUESTS` | 30 / 3600 s | user (`POST /api/friends/requests`, every call counts) |
+| `RATE_LIMIT_DELETE_ACCOUNT` | 5 / 900 s | user (`DELETE /api/me`, every call counts) |
+| `RATE_LIMIT_EXPORT` | 10 / 600 s | user (`GET /api/me/export`) |
+
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>"}`
 

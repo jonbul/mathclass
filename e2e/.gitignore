@@ -1,0 +1,9 @@
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+.run/
+load/results/
+reports/
+.ci/
+reports-*/
