@@ -146,6 +146,8 @@ function rightTriangleSentence(f: TriangleFigure, t: (key: string, params?: Para
 
 /** Message keys whose parameters are already spoken text (never re-parsed as maths). */
 const PROSE_KEYS = new Set(['figure.label'])
+/** Parameters that are words (vertex / side names, chart categories and titles), never maths. */
+const PROSE_PARAMS = new Set(['side', 'p', 'name', 'names', 'glyph', 'mark', 'size'])
 
 /**
  * Text alternative of a question figure in `locale` ('' for a missing or broken figure): the
@@ -159,7 +161,8 @@ export function describeFigure(raw: unknown, locale: Locale): string {
   const spokenT: FigTranslate = (key, params) => {
     if (!params || PROSE_KEYS.has(key)) return t(key, params)
     const out: Params = {}
-    for (const [k, v] of Object.entries(params)) out[k] = typeof v === 'string' && k !== 'side' && k !== 'p' ? speakMath(v, locale) : v
+    // names and titles (chart categories, cycle 24) are words, never re-read as maths
+    for (const [k, v] of Object.entries(params)) out[k] = typeof v === 'string' && !PROSE_PARAMS.has(k) ? speakMath(v, locale) : v
     return t(key, out)
   }
   const base = figureLabel(raw, spokenT, locale)

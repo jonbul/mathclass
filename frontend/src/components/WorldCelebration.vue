@@ -6,8 +6,8 @@ import RewardIcon from '@/components/RewardIcon.vue'
 
 /**
  * A small celebration on the results screen, themed by world (cycle 21): the world's reward icons
- * rise (drops, shells, cupcakes), fall (flowers, apples, bricks), spin (coins, gears, planets) or
- * twinkle (stars, gems, bolts) once inside the results card. Decorative only; not rendered at all
+ * rise (drops, shells, cupcakes), fall (flowers, apples, bricks), spin (coins, gears, planets),
+ * twinkle (stars, gems, bolts) or roll (dice, cycle 24) once inside the results card. Decorative only; not rendered at all
  * under prefers-reduced-motion.
  */
 const props = withDefaults(defineProps<{ world?: string | null; count?: number }>(), { world: null, count: 12 })
@@ -64,6 +64,9 @@ const pieces = computed(() =>
 .cele-twinkle .piece {
   animation-name: cele-twinkle;
 }
+.cele-roll .piece {
+  animation-name: cele-roll;
+}
 @keyframes cele-rise {
   0% { opacity: 0; transform: translateY(40px) scale(0.6); }
   25% { opacity: 0.9; }
@@ -84,6 +87,14 @@ const pieces = computed(() =>
   40% { opacity: 1; transform: scale(1.2); }
   70% { opacity: 0.7; transform: scale(0.9); }
   100% { opacity: 0; transform: scale(1); }
+}
+/* dice (cycle 24): thrown in from the left, tumbling, a little bounce as they land */
+@keyframes cele-roll {
+  0% { opacity: 0; transform: translate(-70px, -30px) rotate(-200deg); }
+  25% { opacity: 0.95; }
+  60% { transform: translate(0, 6px) rotate(0deg); }
+  75% { transform: translate(6px, -6px) rotate(20deg); }
+  100% { opacity: 0; transform: translate(10px, 0) rotate(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .world-cele {

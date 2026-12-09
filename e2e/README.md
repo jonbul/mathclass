@@ -49,8 +49,8 @@ E2E_RUN_DIR=.run/<id> npx playwright test --grep @smoke
 | tag | where | what |
 |---|---|---|
 | `@smoke` | chromium, firefox, webkit, mobile (390×844 touch) | register → lesson → practice to results → XP/stars on the map → language switch (server locale) → logout/login; one question of each kind (typed, choice, match, order, number line) by tap and by keyboard, all judged right |
-| `@full` | chromium | friends (request/accept/remove), duel (challenge, accept, both play, identical questions, result), daily challenge, world exam (12/12 pass unlocks the world), mistakes ("fix my mistakes"), badges, leaderboard, quit dialog, suggestions (statuses, notice, create; admin review in CI only), /claude tab menu + roadmap groups (admin, CI only), data export, account deletion, PWA (manifest, service worker, offline page, update toast) |
-| `@i18n` | chromium | every public and app page in en/es/eu/ca/gl: no raw keys, no English where the language has its own text (compared with the frontend's message files), `<html lang>`, no i18n console warnings, Catalan without ASCII apostrophes |
+| `@full` | chromium | friends (request/accept/remove), duel (challenge, accept, both play, identical questions, result), daily challenge, world exam (12/12 pass unlocks the world), mistakes ("fix my mistakes"), badges, leaderboard, quit dialog, suggestions (statuses, notice, create; admin review in CI only), /claude tab menu + roadmap groups (admin, CI only), data export, account deletion, PWA (manifest, service worker, offline page, update toast), content-update notice + New badges (backdated `newcontent` role) |
+| `@i18n` | chromium | every public and app page (world 12 map and chart questions included) in en/es/eu/ca/gl: no raw keys, no English where the language has its own text (compared with the frontend's message files), `<html lang>`, no i18n console warnings, Catalan without ASCII apostrophes |
 | `@a11y` | chromium | axe (wcag2a/2aa/21aa/22aa) on every page + question/feedback/dialog/results states at 390 and 1280, light and dark — any serious/critical fails; no sideways scroll at 390; skip link is the first Tab stop; every Tab stop shows a focus ring; dialogs trap focus and return it on Esc; /claude tabs (admin, CI only) |
 | `@deep` | `deep` project (API) | Backend's suite: independent solver for every skill, malformed answers, anti-farming, privacy, concurrency (`tests/deep/`, `lib/solver*`) |
 | `@load` | k6 | Backend's `load/run.js`: ~50 players for 60 s, p95/error thresholds |
@@ -84,7 +84,7 @@ tests/{smoke,full,i18n,a11y,deep,unit}/
 ## Adding tests (each cycle)
 
 1. Need a user with some state? Add a role in `seed/roles.mjs` (skills by **key**, stars,
-   friends, suggestions, …) — SQL only, never new endpoints.
+   friends, suggestions, a backdated `registeredAt`, …) — SQL only, never new endpoints.
 2. Write `tests/<suite>/<feature>.spec.ts`, import `test`/`expect` from `lib/fixtures`, put the
    tag in the title (`… @full`). Use `loginAs(role)`, `pageAs(role)` for a second player,
    `apiAs(role)` for API checks, `QuestionFeed` + `playSession` to play questions.

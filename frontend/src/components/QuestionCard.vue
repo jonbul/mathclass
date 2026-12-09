@@ -16,6 +16,7 @@ import {
 import { decimalSeparator } from '@/utils/format'
 import { isCoarsePointer } from '@/utils/device'
 import MathText from '@/components/MathText.vue'
+import { choiceLabel } from '@/utils/choiceLabels'
 import FigureView from '@/components/FigureView.vue'
 import InteractiveInput from '@/components/InteractiveInput.vue'
 import { interactiveKind } from '@/utils/interactive'
@@ -43,6 +44,8 @@ const emit = defineEmits<{ submit: [answer: string]; next: [] }>()
 
 const { t } = useI18n()
 const { l, locale } = useL10n()
+/** Choice labels (cycle 24): the word to show for a raw choice ("likely" → "Probable"), or null. */
+const labelOf = (c: string) => choiceLabel(props.question, c, locale.value, (k) => t(k))
 
 const coarse = isCoarsePointer()
 const showKeypad = ref(coarse)
@@ -179,7 +182,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         @click="submit(c)"
       >
         <span v-if="!coarse" class="kbd" aria-hidden="true">{{ ci + 1 }}</span>
-        <span class="choice-val"><MathText :text="c" :locale="locale" display /></span>
+        <span class="choice-val"><span v-if="labelOf(c)" class="choice-word">{{ labelOf(c) }}</span><MathText v-else :text="c" :locale="locale" display /></span>
       </button>
     </div>
 
@@ -284,6 +287,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0.75rem;
+}
+/* a labelled choice (cycle 24): a word, not a number — normal font, smaller, wraps */
+.choice-word {
+  display: block;
+  font-family: var(--font);
+  font-size: 1.05rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .choice {
   position: relative;

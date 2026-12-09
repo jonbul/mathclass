@@ -19,6 +19,7 @@ export type RewardKind =
   | 'bolt'
   | 'shell'
   | 'planet'
+  | 'die'
 
 export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   numbers: 'flower', // meadow
@@ -32,6 +33,7 @@ export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   algebra_2: 'bolt', // function city
   trigonometry: 'shell', // lighthouse coast
   calculus: 'planet', // observatory
+  statistics: 'die', // carnival of chance (cycle 24)
 }
 
 /** The reward icon of a world key (stars for unknown worlds or none). */
@@ -59,6 +61,8 @@ const petals = Array.from({ length: 5 }, (_, k) => {
   const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5
   return circle(Number((12 + Math.cos(a) * 5.6).toFixed(2)), Number((12 + Math.sin(a) * 5.6).toFixed(2)), 4.2)
 }).join('')
+
+const pips = [circle(8, 8, 1.8), circle(12, 12, 1.8), circle(16, 16, 1.8)].join('')
 
 export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
   star: [{ d: 'M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.2-6.5L2.6 9.4l6.5-.8z', fill: '#ffc61a', stroke: '#d69e00' }],
@@ -119,10 +123,17 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
       transform: 'rotate(-18 12 12)',
     },
   ],
+  die: [
+    { d: 'M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3z', fill: '#ff4f8b', stroke: '#a3164a' },
+    { d: pips, fill: '#ffffff', stroke: '#ffffff', width: 0.6, detail: true },
+  ],
 }
 
-/** How the world celebration moves (results screen): rising, falling, spinning or twinkling. */
-export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle'
+/**
+ * How the world celebration moves (results screen): rising, falling, spinning, twinkling or (cycle
+ * 24, dice) rolling across and bouncing to a stop.
+ */
+export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll'
 export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   star: 'twinkle',
   flower: 'fall',
@@ -136,4 +147,5 @@ export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   bolt: 'twinkle',
   shell: 'rise',
   planet: 'spin',
+  die: 'roll',
 }

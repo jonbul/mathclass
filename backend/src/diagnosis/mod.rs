@@ -17,6 +17,7 @@ mod numbers;
 mod percent;
 pub mod poly;
 pub mod problem;
+pub mod stats;
 mod world10;
 mod world11;
 mod world7;
@@ -421,6 +422,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     world9::candidates(p, given, &mut out);
     world10::candidates(p, given, &mut out);
     world11::candidates(p, given, &mut out);
+    stats::candidates(p, given, &mut out);
     out
 }
 
@@ -614,6 +616,14 @@ pub const CODES: &[&str] = &[
     "limits_swapped",
     "antiderivative_not_divided",
     "differentiated_instead",
+    "median_not_sorted",
+    "mean_wrong_count",
+    "mode_median_confused",
+    "range_is_max",
+    "probability_as_count",
+    "added_not_multiplied",
+    "replacement_ignored",
+    "used_angle",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

@@ -288,7 +288,14 @@ mod tests {
         let statuses: Vec<_> = all.plans.iter().map(|p| p.status.as_str()).collect();
         assert_eq!(
             statuses,
-            ["planned", "planned", "in_progress", "idea", "someday", "done"]
+            [
+                "planned",
+                "planned",
+                "in_progress",
+                "idea",
+                "someday",
+                "done"
+            ]
         );
         // and the JSON the endpoint sends keeps them as written
         let out = serde_json::to_value(&all).unwrap();

@@ -42,6 +42,7 @@ export type Question = {
   match?: { left: string[]; right: string[] }
   order?: { items: string[]; direction: 'asc' | 'desc' }
   number_line?: { min: string; max: string; step: string; labels: string[] }
+  choice_labels?: L10n[] | null
 }
 
 /**
@@ -744,6 +745,277 @@ function compare(q: Question, value: (s: string) => number): Sol {
   return extreme(q)
 }
 
+
+// ------------------------------------------------------------------ world 12 (statistics)
+// docs/API.md "World 12 notation". Probabilities are found by listing the equally likely
+// outcomes (faces, sides, counters, degrees of a spinner) and counting the favourable ones.
+
+const LIKELIHOOD = ['impossible', 'unlikely', 'even_chance', 'likely', 'certain']
+
+/** `4, −2, ?, 7` → the numbers (the `?` left out). */
+function dataList(s: string): Q[] {
+  return s
+    .split(', ')
+    .filter((p) => p.trim() !== '?')
+    .map((p) => parseQ(p) ?? fail(`bad data value ${p}`))
+}
+
+const sumQ = (v: Q[]) => v.reduce((a, b) => a.add(b), Q.ZERO)
+const sortQ = (v: Q[]) => v.slice().sort((a, b) => a.cmp(b))
+const maxQ = (v: Q[]) => sortQ(v)[v.length - 1]
+const minQ = (v: Q[]) => sortQ(v)[0]
+
+/** The whole number right after `marker` in `text`. */
+function numberAfter(text: string, marker: string): Q {
+  const i = text.indexOf(marker)
+  if (i < 0) fail(`"${marker}" not in ${JSON.stringify(text)}`)
+  const m = /^[−-]?\d+/.exec(text.slice(i + marker.length)) ?? fail(`no number after ${marker}`)
+  return parseQ(m[0])!
+}
+
+function between(text: string, a: string, b: string): string {
+  const i = text.indexOf(a)
+  if (i < 0) fail(`"${a}" not in ${JSON.stringify(text)}`)
+  const rest = text.slice(i + a.length)
+  const j = rest.indexOf(b)
+  if (j < 0) fail(`"${b}" not after "${a}"`)
+  return rest.slice(0, j)
+}
+
+function meanMedianMode(q: Question): Sol {
+  const p = en(q)
+  const v = dataList(q.expression)
+  if (p.includes('mean of these numbers is ')) {
+    const m = numberAfter(p, 'mean of these numbers is ')
+    return { q: m.mul(Q.of(v.length + 1)).sub(sumQ(v)) }
+  }
+  if (/\bthe mean\b/.test(p)) return { q: sumQ(v).div(Q.of(v.length)) }
+  if (/\bthe median\b/.test(p)) {
+    const s = sortQ(v)
+    const k = s.length
+    return { q: k % 2 ? s[(k - 1) / 2] : s[k / 2 - 1].add(s[k / 2]).div(Q.of(2)) }
+  }
+  if (/\bthe mode\b/.test(p)) {
+    const freq = new Map<string, number>()
+    for (const x of v) freq.set(x.toString(), (freq.get(x.toString()) ?? 0) + 1)
+    const top = Math.max(...freq.values())
+    const tops = [...freq].filter(([, c]) => c === top)
+    if (top < 2 || tops.length !== 1) fail(`no single mode in ${q.expression}`)
+    return { q: parseQ(tops[0][0])! }
+  }
+  return fail(`unknown statistic: ${p}`)
+}
+
+function rangeSpread(q: Question): Sol {
+  const e = q.expression
+  const p = en(q)
+  const range = (v: Q[]) => maxQ(v).sub(minQ(v))
+  if (e.includes(': ')) {
+    const sets = e.split('; ').map((s) => {
+      const [name, d] = s.split(': ')
+      return { name, r: range(dataList(d)) }
+    })
+    const most = p.includes('most spread')
+    if (!most && !p.includes('least spread')) fail(`spread question: ${p}`)
+    const best = sets.reduce((a, b) => ((most ? b.r.cmp(a.r) > 0 : b.r.cmp(a.r) < 0) ? b : a))
+    if (sets.filter((s) => s.r.eq(best.r)).length !== 1) fail('tied ranges')
+    return { pick: (c) => c === best.name, what: `set ${best.name}` }
+  }
+  if (e.includes('?')) {
+    const v = dataList(e)
+    const r = numberAfter(p, 'range of the data is ')
+    if (p.includes('is the largest')) return { q: minQ(v).add(r) }
+    if (p.includes('is the smallest')) return { q: maxQ(v).sub(r) }
+    fail(`missing extreme: ${p}`)
+  }
+  return { q: range(dataList(e)) }
+}
+
+function readCharts(q: Question): Sol {
+  const f = q.figure ?? fail('chart without figure')
+  if (f.type !== 'bar_chart' && f.type !== 'table') fail(`figure ${f.type}`)
+  const cats: string[] = f.categories
+  const vals: number[] = f.values
+  if (f.type === 'bar_chart') {
+    // Every value must be readable from the drawing: on a tick or halfway (half glyph).
+    const unit = f.glyph_value ?? f.axis_step
+    for (const v of vals) if ((v * 2) % unit !== 0 || v > f.axis_max) fail(`unreadable bar ${v}`)
+  }
+  const body = q.expression.replace(/ = \?$/, '')
+  let total = Q.ZERO
+  let sign = 1
+  for (const t of body.split(' ')) {
+    if (t === '+') sign = 1
+    else if (t === MINUS) sign = -1
+    else {
+      const i = cats.indexOf(t)
+      if (i < 0) fail(`category ${t} not in the chart`)
+      total = total.add(Q.of(sign * vals[i]))
+    }
+  }
+  return { q: total }
+}
+
+function pieCharts(q: Question): Sol {
+  const f = q.figure ?? fail('pie without figure')
+  if (f.type !== 'pie_chart') fail(`figure ${f.type}`)
+  const sectors: { label: string; angle: number; text?: string | null }[] = f.sectors
+  if (sectors.reduce((a, s) => a + s.angle, 0) !== 360) fail('angles do not add up to 360')
+  let e = q.expression
+  let people: Q | null = null
+  const m = /^n = (\d+) → (.*)$/.exec(e)
+  if (m) {
+    people = parseQ(m[1])!
+    e = m[2]
+  }
+  const percent = e.endsWith(' = ?%')
+  const label = e.replace(/ = \?%?$/, '')
+  const mine = sectors.filter((s) => s.label === label)
+  if (!mine.length) fail(`no sector ${label}`)
+  if (mine.some((s) => s.text)) fail('the asked sector shows its value')
+  const share = new Q(mine.reduce((a, s) => a + s.angle, 0), 360)
+  if (people) return { q: share.mul(people) }
+  return { q: percent ? share.mul(Q.of(100)) : share }
+}
+
+/** Faces of one die that satisfy the English event. */
+function dieFaces(ev: string): number[] {
+  const all = [1, 2, 3, 4, 5, 6]
+  const n = (re: RegExp) => {
+    const m = re.exec(ev)
+    return m ? Number(m[1]) : null
+  }
+  if (ev === 'an even number') return all.filter((x) => x % 2 === 0)
+  if (ev === 'an odd number') return all.filter((x) => x % 2 === 1)
+  if (ev === 'a multiple of 3') return all.filter((x) => x % 3 === 0)
+  if (ev === 'a number from 1 to 6') return all
+  let k = n(/^a number greater than (\d+)$/)
+  if (k !== null) return all.filter((x) => x > k!)
+  k = n(/^a number less than (\d+)$/)
+  if (k !== null) return all.filter((x) => x < k!)
+  k = n(/^a number that is not (\d+)$/)
+  if (k !== null) return all.filter((x) => x !== k)
+  k = n(/^an? (\d+)$/)
+  if (k !== null) return all.filter((x) => x === k)
+  return fail(`unknown die event ${ev}`)
+}
+
+function askedEvent(p: string): string {
+  if (p.includes('probability of getting ')) return between(p, 'probability of getting ', '?')
+  return between(p, 'likely is it to get ', '?')
+}
+
+/** `3 🔴, 5 🟦` → one entry per counter. */
+function counters(bag: string): string[] {
+  return bag.split(', ').flatMap((p) => {
+    const m = /^(\d+) (\S+)$/.exec(p) ?? fail(`bad bag part ${p}`)
+    return Array(Number(m[1])).fill(m[2])
+  })
+}
+
+const shareOf = <T>(all: T[], ok: (o: T) => boolean) => new Q(all.filter(ok).length, all.length)
+
+function likelihoodOf(p: Q): string {
+  if (p.isZero()) return 'impossible'
+  if (p.eq(Q.ONE)) return 'certain'
+  const half = new Q(1, 2)
+  if (p.eq(half)) return 'even_chance'
+  return p.cmp(half) < 0 ? 'unlikely' : 'likely'
+}
+
+/** A probability in the asked form: `?%` → percent, "How likely" → a word. */
+function probSol(q: Question, p: Q): Sol {
+  if (en(q).includes('How likely')) {
+    // Always the five likelihood keys, in order, with their localized labels.
+    if (JSON.stringify(q.choices) !== JSON.stringify(LIKELIHOOD)) fail(`likelihood choices ${q.choices}`)
+    if (q.choice_labels?.length !== 5) fail('likelihood choices without choice_labels')
+    const w = likelihoodOf(p)
+    return { pick: (c) => c === w, what: w }
+  }
+  if (q.expression.endsWith('?%')) return { q: p.mul(Q.of(100)) }
+  return { q: p }
+}
+
+function probabilityBasic(q: Question): Sol {
+  const e = q.expression
+  if (e.startsWith('🎲 → P')) {
+    const faces = dieFaces(askedEvent(en(q)))
+    return probSol(q, new Q(faces.length, 6))
+  }
+  if (e.startsWith('🪙 → P')) {
+    const ev = askedEvent(en(q))
+    return probSol(q, shareOf(['heads', 'tails'], (s) => s === ev))
+  }
+  const bagAsk = /^(.*) → P\((\S+)\) = \?%?$/.exec(e)
+  if (bagAsk) return probSol(q, shareOf(counters(bagAsk[1]), (c) => c === bagAsk[2]))
+  const spin = /^P\((\S+)\) = \?%?$/.exec(e) ?? fail(`probability notation ${e}`)
+  const f = q.figure ?? fail('spinner without figure')
+  if (f.type !== 'pie_chart' || !f.spinner) fail('not a spinner')
+  // Every degree of the spinner is equally likely.
+  const sectors: { label: string; angle: number }[] = f.sectors
+  const fav = sectors.filter((s) => s.label === spin[1]).reduce((a, s) => a + s.angle, 0)
+  return probSol(q, new Q(fav, 360))
+}
+
+/** All outcomes of an experiment `🪙 🎲` (lists of part outcomes), or null if not one. */
+function outcomes(exp: string): string[][] | null {
+  const parts = exp.split(' ')
+  if (!parts.every((p) => p === '🪙' || p === '🎲')) return null
+  let all: string[][] = [[]]
+  for (const p of parts) {
+    const opts = p === '🪙' ? ['heads', 'tails'] : ['1', '2', '3', '4', '5', '6']
+    all = all.flatMap((o) => opts.map((x) => [...o, x]))
+  }
+  return all
+}
+
+function combinedEvents(q: Question): Sol {
+  const [exp, asked] = q.expression.split(' → ')
+  const p = en(q)
+  const all = outcomes(exp)
+  if (all) {
+    if (asked === 'n = ?') return { q: Q.of(all.length) }
+    if (asked !== 'P = ?') fail(`combined notation ${q.expression}`)
+    const ev = askedEvent(p)
+    const heads = (o: string[]) => o.filter((x) => x === 'heads').length
+    if (exp === '🪙 🎲') {
+      const [face, die] = ev.split(' and ')
+      const faces = dieFaces(die)
+      return { q: shareOf(all, (o) => o[0] === face && faces.includes(Number(o[1]))) }
+    }
+    if (exp === '🎲 🎲') {
+      if (ev === 'the same number on both dice') return { q: shareOf(all, (o) => o[0] === o[1]) }
+      const t = /^a total of (\d+)$/.exec(ev)
+      if (t) return { q: shareOf(all, (o) => Number(o[0]) + Number(o[1]) === Number(t[1])) }
+      const one = ev.replace(/ on both dice$/, '')
+      if (one === ev) fail(`two dice event ${ev}`)
+      const faces = dieFaces(one)
+      return { q: shareOf(all, (o) => faces.includes(Number(o[0])) && faces.includes(Number(o[1]))) }
+    }
+    const want: Record<string, number> = { 'two heads': 2, 'two tails': 0, 'one head and one tail': 1, 'three heads': 3 }
+    if (!(ev in want)) fail(`coin event ${ev}`)
+    return { q: shareOf(all, (o) => heads(o) === want[ev]) }
+  }
+  const bag = counters(exp)
+  if (p.includes('both are ')) {
+    const c = between(p, 'both are ', '?')
+    const putBack = !p.includes('without')
+    // Ordered pairs of draws; the same counter twice only when it goes back in the bag.
+    const pairs: [number, number][] = []
+    bag.forEach((_, i) => bag.forEach((__, j) => (putBack || i !== j) && pairs.push([i, j])))
+    return { q: shareOf(pairs, ([i, j]) => bag[i] === c && bag[j] === c) }
+  }
+  const [a, b] = between(p, 'that it is ', '?').split(' or ')
+  return { q: shareOf(bag, (x) => x === a || x === b) }
+}
+
+/** World 12 interactive items: a counter (its probability in the bag) or an experiment. */
+function statsItem(skill: string, q: Question, item: string): Q {
+  if (skill === 'combined_events') return Q.of((outcomes(item) ?? fail(`experiment ${item}`)).length)
+  const bag = q.expression.split(' → ')[0]
+  return shareOf(counters(bag), (c) => c === item)
+}
+
 const roundedTriangle: Handler = (q) => ({ approx: solveTriangle(q.figure ?? fail('no figure')), dp: 1 })
 
 /** Every skill key → its handler for typed and choice questions. */
@@ -809,6 +1081,12 @@ const HANDLERS: Record<string, Handler> = {
   tangent_slope: tangent,
   stationary_points: stationary,
   integral_basic: integral,
+  mean_median_mode: meanMedianMode,
+  range_spread: rangeSpread,
+  read_charts: readCharts,
+  pie_charts: pieCharts,
+  probability_basic: probabilityBasic,
+  combined_events: combinedEvents,
 }
 
 export const SOLVER_SKILLS = Object.keys(HANDLERS)
@@ -829,6 +1107,9 @@ function matchKey(skill: string, q: Question, item: string, left: boolean): stri
       return (left ? poly(item).derivative() : poly(item)).key()
     case 'special_angles':
       return fkey(itemValue(item))
+    case 'probability_basic':
+    case 'combined_events':
+      return left ? statsItem(skill, q, item).toString() : parseQ(item)!.toString()
     default: {
       // arithmetic, fractions, percentages: compare exact values
       const v = choiceQ(item) ?? fail(`match item ${item}`)
@@ -847,6 +1128,11 @@ function numberLineTarget(skill: string, q: Question): Q {
       return sequence(e)
     case 'fraction_of_shape':
       return (fractionOfShape(q) as { q: Q }).q
+    case 'probability_basic': {
+      // `3 🔴, 5 🟦 → P(🟦)`
+      const m = /^(.*) → P\((\S+)\)$/.exec(e) ?? fail(`number line ${e}`)
+      return shareOf(counters(m[1]), (c) => c === m[2])
+    }
     default:
       return exact(e)
   }
@@ -870,7 +1156,10 @@ export function solve(skill: string, q: Question): string {
   switch (q.kind) {
     case 'order': {
       const o = q.order ?? fail('order data missing')
-      return solveOrder(o.items.map(itemValue), o.direction === 'desc').join(',')
+      // probability_basic: counters ordered by how likely they are.
+      const value =
+        skill === 'probability_basic' ? (it: string) => statsItem(skill, q, it).toNumber() : itemValue
+      return solveOrder(o.items.map(value), o.direction === 'desc').join(',')
     }
     case 'match': {
       const m = q.match ?? fail('match data missing')

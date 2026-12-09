@@ -14,6 +14,7 @@ export type MapScene =
   | 'city'
   | 'coast'
   | 'observatory'
+  | 'fairground'
   | 'generic'
 export const MAP_SCENES: MapScene[] = [
   'meadow',
@@ -27,6 +28,7 @@ export const MAP_SCENES: MapScene[] = [
   'city',
   'coast',
   'observatory',
+  'fairground',
   'generic',
 ]
 
@@ -50,6 +52,7 @@ export const WORLD_THEMES: WorldTheme[] = [
   { name: 'crimson', icon: 'f(x)' },
   { name: 'cyan', icon: 'sin' },
   { name: 'indigo', icon: '∫' },
+  { name: 'magenta', icon: 'P(A)' },
 ]
 
 const SCENE_BY_KEY: Record<string, MapScene> = {
@@ -64,6 +67,7 @@ const SCENE_BY_KEY: Record<string, MapScene> = {
   algebra_2: 'city', // function city: roads drawn as graphs, towers, f(x) signs (cycle 13)
   trigonometry: 'coast', // lighthouse coast: beam angles, poles and their shadows (cycle 13)
   calculus: 'observatory', // space observatory: telescopes, orbits, comet curves (cycle 13)
+  statistics: 'fairground', // carnival of chance: dice, spinners, balloons, bar-chart bunting (cycle 24)
 }
 
 /** Illustrated scene for a world key; unknown (future) worlds get the generic themed map. */
@@ -83,6 +87,7 @@ const BY_KEY: Record<string, number> = {
   algebra_2: 8,
   trigonometry: 9,
   calculus: 10,
+  statistics: 11,
 }
 
 /** Theme for a world: by its key, or by its position for worlds this build doesn't know yet. */

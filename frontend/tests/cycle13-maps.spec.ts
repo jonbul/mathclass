@@ -24,8 +24,8 @@ describe('worlds 9–11: themes and scenes', () => {
     expect(new Set(themes.map((t) => t.name)).size).toBe(11)
     expect(new Set(themes.map((t) => t.icon)).size).toBe(11)
     expect(new Set(keys.map(worldScene)).size).toBe(11)
-    expect(WORLD_THEMES).toHaveLength(11)
-    expect(worldScene('statistics')).toBe('generic')
+    expect(WORLD_THEMES).toHaveLength(12)
+    expect(worldScene('probability_2')).toBe('generic')
   })
 
   it.each(NEW)('%s: deterministic layout with its own motifs', (scene) => {

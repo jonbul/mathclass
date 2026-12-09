@@ -54,6 +54,9 @@ export const MOTIFS: Record<MapScene, string[]> = {
   city: ['tower', 'parabola', 'fsign', 'car', 'tower', 'lineroad', 'streetlamp', 'parabola'],
   coast: ['lighthouse', 'sailboat', 'shadowpole', 'gull', 'buoy', 'cliff', 'sailboat', 'shadowpole'],
   observatory: ['telescope', 'orbit', 'comet', 'dome', 'planet', 'telescope', 'orbit', 'starburst'],
+  // cycle 24: carnival of chance (statistics & probability): a pie-chart Ferris wheel, dice,
+  // balloons, spinners, a striped tent, bunting whose flags form a bar chart, a bag of marbles
+  fairground: ['ferris', 'dice', 'balloons', 'spinner', 'tent', 'barflags', 'marbles', 'dice'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -202,4 +205,25 @@ export function protractorTicks(r: number): string {
     out.push(`M ${p(r)} L ${p(r - len)}`)
   }
   return out.join(' ')
+}
+
+/** Pips of a die face 1–6 (offsets from the face centre, face ±9). */
+export const DIE_PIPS: [number, number][][] = [
+  [[0, 0]],
+  [[-4.5, -4.5], [4.5, 4.5]],
+  [[-4.5, -4.5], [0, 0], [4.5, 4.5]],
+  [[-4.5, -4.5], [4.5, -4.5], [-4.5, 4.5], [4.5, 4.5]],
+  [[-4.5, -4.5], [4.5, -4.5], [0, 0], [-4.5, 4.5], [4.5, 4.5]],
+  [[-4.5, -4.5], [4.5, -4.5], [-4.5, 0], [4.5, 0], [-4.5, 4.5], [4.5, 4.5]],
+]
+
+/**
+ * Bunting of the fairground (cycle 24) that is really a bar chart: `n` flags hanging from a rope
+ * between x = −w/2 and w/2, each `heights[k]` long. Returns the flag rectangles (x, width, top,
+ * height) so the scene and the tests use the same numbers.
+ */
+export function barFlags(heights: number[], w: number, ropeY: number): { x: number; w: number; y: number; h: number }[] {
+  const n = heights.length
+  const slot = w / n
+  return heights.map((h, k) => ({ x: Number((-w / 2 + k * slot + slot * 0.15).toFixed(1)), w: Number((slot * 0.7).toFixed(1)), y: ropeY, h }))
 }

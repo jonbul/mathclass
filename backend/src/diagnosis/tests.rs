@@ -1084,6 +1084,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_w911(q, &p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_w12(q, &p, given, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -3388,4 +3391,188 @@ fn possible_codes_follow_the_question() {
     assert!(!c.contains(&"off_by_ten"), "{c:?}");
     // Unparseable → nothing claimed.
     assert!(possible_codes(&v("blob", "1")).is_empty());
+}
+
+/// World 12: the value each code claims, recomputed from the parsed data (whose answers are
+/// checked independently in `generators::tests_w12`).
+fn plausible_w12(q: &Question, p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::diagnosis::stats::{PForm, Stats as S};
+    let Problem::Stats(st) = p else { return None };
+    let g = crate::testmath::fval(&given.replace('-', "−"), None);
+    let is = |v: f64| g.is_some_and(|g| (g - v).abs() < 1e-9);
+    let fsum = |v: &[i64]| v.iter().sum::<i64>() as f64;
+    let sorted = |v: &[i64]| {
+        let mut s = v.to_vec();
+        s.sort_unstable();
+        s
+    };
+    let median = |s: &[i64]| {
+        let k = s.len();
+        if k % 2 == 1 {
+            s[k / 2] as f64
+        } else {
+            (s[k / 2 - 1] + s[k / 2]) as f64 / 2.0
+        }
+    };
+    let mode = |v: &[i64]| {
+        let f = |x: i64| v.iter().filter(|y| **y == x).count();
+        let top = v.iter().map(|x| f(*x)).max().unwrap();
+        v.iter().copied().find(|x| f(*x) == top).map(|x| x as f64)
+    };
+    Some(match (code, st) {
+        ("not_lowest_terms", _) => {
+            q.lowest_terms && problem::given_value(given) == problem::given_value(&q.answer)
+        }
+        ("mean_wrong_count", S::Mean(v)) => {
+            let k = v.len() as f64;
+            is(fsum(v) / (k - 1.0)) || is(fsum(v) / (k + 1.0))
+        }
+        ("mean_wrong_count", S::MissingMean { known, mean }) => {
+            is((*mean * known.len() as i64) as f64 - fsum(known))
+        }
+        ("median_not_sorted", S::Median(v)) => {
+            // The middle of the list as written, and the list was not sorted.
+            v != &sorted(v) && is(median(v))
+        }
+        ("mode_median_confused", S::Mean(v) | S::Median(v) | S::Mode(v)) => {
+            let s = sorted(v);
+            let mean = fsum(v) / v.len() as f64;
+            match st {
+                S::Mean(_) => is(median(&s)) || mode(v).is_some_and(is),
+                S::Median(_) => is(mean) || mode(v).is_some_and(is),
+                _ => is(median(&s)) || is(mean),
+            }
+        }
+        ("range_is_max", S::Range(v)) => is(*v.iter().max().unwrap() as f64),
+        ("range_is_max", S::Spread { sets, most }) => {
+            // The set with the largest value (not the largest range).
+            let best = sets
+                .iter()
+                .map(|(_, v)| *v.iter().max().unwrap())
+                .max()
+                .unwrap();
+            *most
+                && sets
+                    .iter()
+                    .any(|(n, v)| n == given && *v.iter().max().unwrap() == best)
+        }
+        ("wrong_operation", S::ChartSum(t)) => {
+            t.len() == 2 && t[1].0 == -1 && is((t[0].1 + t[1].1) as f64)
+        }
+        ("wrong_operation", S::Or { a, b, total }) => {
+            let t = *total as f64;
+            is((*a as f64 / t) * (*b as f64 / t))
+        }
+        ("used_angle", S::Pie { angle, .. }) => is(*angle as f64),
+        ("complement", S::Pie { angle, percent, .. }) => {
+            let rest = (360 - angle) as f64 / 360.0;
+            if *percent {
+                is(rest * 100.0)
+            } else {
+                is(rest)
+            }
+        }
+        ("part_over_part", S::Pie { angle, .. }) => is(*angle as f64 / (360 - angle) as f64),
+        ("probability_as_count", S::Prob { fav, total, .. }) => *total != 360 && is(*fav as f64),
+        ("part_over_part", S::Prob { fav, total, .. }) => is(*fav as f64 / (total - fav) as f64),
+        ("fraction_inverted", S::Prob { fav, total, .. }) => is(*total as f64 / *fav as f64),
+        ("complement", S::Prob { fav, total, form }) => {
+            *form != PForm::Percent && is((total - fav) as f64 / *total as f64)
+        }
+        ("added_not_multiplied", S::Outcomes(parts)) => is(parts.iter().sum::<i64>() as f64),
+        ("added_not_multiplied", S::Both { p1, p2 }) => {
+            let f = |r: &crate::answer::Ratio| r.num as f64 / r.den as f64;
+            is(f(p1) + f(p2))
+        }
+        ("replacement_ignored", S::Draw2 { k, total, with }) => {
+            let (k, t) = (*k as f64, *total as f64);
+            if *with {
+                is(k * (k - 1.0) / (t * (t - 1.0)))
+            } else {
+                is(k * k / (t * t))
+            }
+        }
+        _ => false,
+    })
+}
+
+/// Tries for world 12: whole numbers, fractions, decimals and the choices.
+fn tries_w12(q: &Question) -> Vec<String> {
+    if let Some(ch) = &q.choices {
+        return ch.clone();
+    }
+    let mut t: Vec<String> = (-40..=400).map(|k: i64| k.to_string()).collect();
+    let mut dens: Vec<i64> = (2..=40).collect();
+    dens.extend((7..=20).map(|n| n * n));
+    dens.extend((7..=21).map(|n| n * (n - 1)));
+    for d in dens {
+        for k in 0..=(2 * d).min(120) {
+            t.push(format!("{k}/{d}"));
+        }
+    }
+    t.extend((0..1000).map(|k| format!("{}.{}", k / 10, k % 10)));
+    t.extend((0..100).map(|k| format!("0.{k:02}")));
+    t
+}
+
+#[test]
+fn world_12_codes_are_reachable_and_true() {
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "mean_median_mode",
+            &[
+                "median_not_sorted",
+                "mean_wrong_count",
+                "mode_median_confused",
+            ],
+        ),
+        ("range_spread", &["range_is_max"]),
+        ("read_charts", &["wrong_operation"]),
+        (
+            "pie_charts",
+            &["used_angle", "complement", "part_over_part"],
+        ),
+        (
+            "probability_basic",
+            &[
+                "probability_as_count",
+                "part_over_part",
+                "fraction_inverted",
+                "complement",
+                "not_lowest_terms",
+            ],
+        ),
+        (
+            "combined_events",
+            &[
+                "added_not_multiplied",
+                "replacement_ignored",
+                "wrong_operation",
+            ],
+        ),
+    ];
+    assert_eq!(expected.len(), crate::diagnosis::stats::KEYS.len());
+    for (key, codes) in expected {
+        let mut seen = std::collections::HashSet::new();
+        for q in sessions(key, 6) {
+            let v = view(key, &q);
+            assert!(diagnose(&v, &q.answer).is_none(), "{key}: {q:?}");
+            for g in tries_w12(&q) {
+                if let Some(d) = diagnose(&v, &g) {
+                    assert!(
+                        plausible(key, &q, &g, &d),
+                        "{key}: {:?} answered {g:?} → {d:?}",
+                        q.expression
+                    );
+                    assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
+                    seen.insert(d.code);
+                }
+            }
+        }
+        for c in *codes {
+            assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
+        }
+    }
 }

@@ -135,13 +135,33 @@ pub struct InteractiveOut {
     pub order: Option<OrderData>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub number_line: Option<NumberLineData>,
+    /// Choice questions whose choices are likelihood keys (cycle 24): their localized labels,
+    /// same order as `choices`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub choice_labels: Option<Vec<crate::l10n::L10n>>,
+}
+
+/// Localized labels for `choices` when every choice is a likelihood key (docs/API.md "Choice
+/// labels"); `None` otherwise.
+pub fn choice_labels(choices: &[String]) -> Option<Vec<crate::l10n::L10n>> {
+    if choices.is_empty() {
+        return None;
+    }
+    choices
+        .iter()
+        .map(|c| crate::generators::world12::likelihood_label(c))
+        .collect()
 }
 
 /// API view of a question's stored `choices`: `(choices, interactive fields)`. Interactive
 /// questions send `choices: null` and their structured field instead.
 pub fn payload(kind: &str, choices: Option<Vec<String>>) -> (Option<Vec<String>>, InteractiveOut) {
     if !is_interactive(kind) {
-        return (choices, InteractiveOut::default());
+        let out = InteractiveOut {
+            choice_labels: choices.as_deref().and_then(choice_labels),
+            ..Default::default()
+        };
+        return (choices, out);
     }
     let mut out = InteractiveOut::default();
     match choices.as_deref().and_then(|c| decode(kind, c)) {
@@ -332,6 +352,26 @@ mod tests {
             v["number_line"],
             serde_json::json!({"min": "-2", "max": "2", "step": "1", "labels": ["-2", "0", "2"]})
         );
+    }
+
+    /// Cycle 24: likelihood-word choices carry their localized labels, in choice order.
+    #[test]
+    fn likelihood_choices_carry_labels() {
+        let keys = crate::generators::world12::LIKELIHOOD;
+        let ch: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
+        let (c, out) = payload("choice", Some(ch.clone()));
+        assert_eq!(c, Some(ch));
+        let v = serde_json::to_value(&out).unwrap();
+        let labels = v["choice_labels"].as_array().unwrap();
+        assert_eq!(labels.len(), 5);
+        assert_eq!(labels[0]["en"], "Impossible");
+        assert_eq!(labels[4]["en"], "Certain");
+        assert_eq!(labels[2]["es"], "Tan probable como no");
+        // Mixed or ordinary choices: no labels; interactive kinds: none either.
+        assert!(choice_labels(&s(&["likely", "3"])).is_none());
+        assert!(choice_labels(&[]).is_none());
+        let (_, out) = payload(ORDER, Some(s(&["asc", "3", "1", "2"])));
+        assert!(out.choice_labels.is_none());
     }
 
     #[test]

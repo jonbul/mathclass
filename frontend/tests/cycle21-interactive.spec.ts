@@ -616,7 +616,7 @@ describe('practice session with a match question', () => {
 
 // ---------------------------------------------------------------- rewards
 describe('world-themed rewards', () => {
-  const WORLDS = ['numbers', 'addition_subtraction', 'multiplication_division', 'fractions_decimals', 'percent_ratio', 'integers_powers', 'algebra_1', 'geometry', 'algebra_2', 'trigonometry', 'calculus']
+  const WORLDS = ['numbers', 'addition_subtraction', 'multiplication_division', 'fractions_decimals', 'percent_ratio', 'integers_powers', 'algebra_1', 'geometry', 'algebra_2', 'trigonometry', 'calculus', 'statistics']
 
   it('one distinct icon set per world; unknown worlds get stars', () => {
     const kinds = WORLDS.map(rewardFor)
@@ -628,7 +628,7 @@ describe('world-themed rewards', () => {
     for (const k of [...kinds, 'star' as const]) {
       expect(REWARD_SHAPES[k].length).toBeGreaterThan(0)
       for (const s of REWARD_SHAPES[k]) expect(s.d).toMatch(/^M/)
-      expect(CELEBRATION_STYLE[k]).toMatch(/^(rise|fall|spin|twinkle)$/)
+      expect(CELEBRATION_STYLE[k]).toMatch(/^(rise|fall|spin|twinkle|roll)$/)
     }
   })
 

@@ -9,6 +9,7 @@
 mod world1;
 mod world10;
 mod world11;
+mod world12;
 mod world2;
 mod world3;
 mod world4;
@@ -75,6 +76,7 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world9::LESSONS,
         world10::LESSONS,
         world11::LESSONS,
+        world12::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -163,7 +165,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 58);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 64);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -224,6 +226,15 @@ mod tests {
             .all(|c| notation_ok(&c.to_string()) || c.is_ascii_lowercase() || "θ°′∫_{}".contains(c))
     }
 
+    /// World 12 adds the language-neutral emoji of charts, counters, dice and coins.
+    fn notation_ok_stats(s: &str) -> bool {
+        s.chars().all(|c| {
+            notation_ok_adv(&c.to_string())
+                || c as u32 >= 0x1F000
+                || ['⭐', '\u{FE0F}', ';'].contains(&c)
+        })
+    }
+
     /// The value of one side of a step line: plain arithmetic, or an expression in x
     /// evaluated at `x` (when known). `None` when it is not plain maths.
     fn side_value(side: &str, x: Option<i64>) -> Option<crate::answer::Ratio> {
@@ -270,8 +281,11 @@ mod tests {
         for ls in all() {
             let ex = &ls.example;
             let adv = crate::diagnosis::adv::KEYS.contains(&ls.key);
+            let stats = crate::diagnosis::stats::KEYS.contains(&ls.key);
             assert!(
-                notation_ok(ex.expression) || (adv && notation_ok_adv(ex.expression)),
+                notation_ok(ex.expression)
+                    || (adv && notation_ok_adv(ex.expression))
+                    || (stats && notation_ok_stats(ex.expression)),
                 "{}: {}",
                 ls.key,
                 ex.expression
@@ -492,14 +506,21 @@ mod tests {
     }
 
     /// Every world 8 and 10 lesson has a figure (world 10 triangles with angle labels, except
-    /// special angles), plus the two graph lessons; the others none.
+    /// special angles), plus the two graph lessons and the two world 12 chart lessons; the
+    /// others none.
     #[test]
     fn world_8_lessons_have_figures() {
         for ls in all() {
             let in_world = |i: usize| WORLDS[i].skills.iter().any(|s| s.key == ls.key);
             let expected = in_world(7)
                 || (in_world(9) && ls.key != "special_angles")
-                || ["linear_functions", "tangent_slope"].contains(&ls.key);
+                || [
+                    "linear_functions",
+                    "tangent_slope",
+                    "read_charts",
+                    "pie_charts",
+                ]
+                .contains(&ls.key);
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
             if let Some(f) = ls.example.figure {
                 match f() {
@@ -507,6 +528,11 @@ mod tests {
                         assert_eq!(!angles.is_empty(), in_world(9), "{}", ls.key)
                     }
                     Figure::Graph { .. } => assert!(in_world(8) || in_world(10), "{}", ls.key),
+                    Figure::BarChart { .. } => assert_eq!(ls.key, "read_charts"),
+                    Figure::PieChart { spinner, .. } => {
+                        assert!(!spinner);
+                        assert_eq!(ls.key, "pie_charts")
+                    }
                     _ => assert!(in_world(7), "{}", ls.key),
                 }
             }

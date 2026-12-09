@@ -83,8 +83,55 @@ export interface GraphFigure {
   /** Draw the tangent to `poly` at this x; absent = no tangent. */
   tangent_at?: number
 }
-export type Figure = RectFigure | TriangleFigure | CircleFigure | AnglesFigure | CuboidFigure | LShapeFigure | GraphFigure
-export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph'] as const
+/** One bar / sector of a chart (cycle 24): its name (an emoji or a number), size, printed text. */
+export interface ChartItem {
+  label: string
+  /** Bar value or sector angle (degrees). Always used to draw, never printed by itself. */
+  value: number
+  /** Text printed on the drawing for it (`"90°"`, `"25%"`, `"12"`); null = nothing printed. */
+  shown: string | null
+  /** Optional localized name from the API (a string, or a message per locale); absent = emoji only. */
+  name?: Localized
+}
+/** A name as the API may send it: plain text or one text per locale. */
+export type Localized = string | Partial<Record<string, string>>
+/**
+ * Bar chart or pictogram (cycle 24, docs/API.md "Figures" → `bar_chart`): vertical bars on a scale
+ * from 0 to `max` in steps of `step`, the category under its bar, values never printed. With a
+ * `glyph` it is a pictogram: one row per category, the glyph once per `glyph_value` (a remainder
+ * is a part-glyph: its left part), and a key "⭐ = 2".
+ */
+export interface BarChartFigure {
+  type: 'bar_chart'
+  bars: ChartItem[]
+  max: number
+  step: number
+  glyph: string | null
+  glyph_value: number
+}
+/** Pie chart or spinner (cycle 24, `pie_chart`): sectors clockwise from 12 o'clock, each named. */
+export interface PieChartFigure {
+  type: 'pie_chart'
+  sectors: ChartItem[]
+  spinner: boolean
+}
+/** Frequency table (cycle 24, `table`): category | frequency, drawn as a real HTML table. */
+export interface TableFigure {
+  type: 'table'
+  rows: { label: string; value: number; name?: Localized }[]
+}
+export type Figure =
+  | RectFigure
+  | TriangleFigure
+  | CircleFigure
+  | AnglesFigure
+  | CuboidFigure
+  | LShapeFigure
+  | GraphFigure
+  | BarChartFigure
+  | PieChartFigure
+  | TableFigure
+export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table'] as const
 
 // ---------------------------------------------------------------- validation
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -167,9 +214,98 @@ export function toFigure(raw: unknown): Figure | null {
       }
     case 'graph':
       return toGraph(raw)
+    case 'bar_chart':
+      return toBarChart(raw)
+    case 'pie_chart':
+      return toPieChart(raw)
+    case 'table':
+      return toTable(raw)
     default:
       return null
   }
+}
+
+// ---- statistics figures (cycle 24)
+const label = (v: unknown): string | null =>
+  typeof v === 'number' && Number.isFinite(v) ? String(v) : typeof v === 'string' && v.trim() ? v.trim() : null
+/** Most categories / sectors drawn (the API sends 2–6 categories, 2–8 sectors). */
+export const MAX_ITEMS = 12
+/** `categories` + `values` (same length, values ≥ 0) → items; null when broken. */
+function categoryValues(raw: Record<string, unknown>): { label: string; value: number; name?: Localized }[] | null {
+  const c = raw.categories
+  const v = raw.values
+  if (!Array.isArray(c) || !Array.isArray(v) || c.length !== v.length || c.length < 1 || c.length > MAX_ITEMS) return null
+  const names = Array.isArray(raw.names) ? raw.names : Array.isArray(raw.category_names) ? raw.category_names : []
+  const out: { label: string; value: number; name?: Localized }[] = []
+  for (let i = 0; i < c.length; i++) {
+    const l = label(c[i])
+    const n = v[i]
+    if (!l || !fin(n) || n < 0) return null
+    const name = toLocalized(names[i])
+    out.push(name ? { label: l, value: n, name } : { label: l, value: n })
+  }
+  return out
+}
+/** A name given as text or as `{en, es, …}`; anything else = no name. */
+function toLocalized(v: unknown): Localized | null {
+  if (typeof v === 'string') return v.trim() ? v.trim() : null
+  if (!isObj(v)) return null
+  const out: Record<string, string> = {}
+  for (const [k, x] of Object.entries(v)) if (typeof x === 'string' && x.trim()) out[k] = x.trim()
+  return Object.keys(out).length ? out : null
+}
+/** The name in `locale` (else English, else any), null = none. Short names only are drawn. */
+export function nameOf(it: { name?: Localized }, locale: Locale): string | null {
+  const n = it.name
+  if (!n) return null
+  if (typeof n === 'string') return n
+  return n[locale] ?? n.en ?? Object.values(n)[0] ?? null
+}
+/** "🍎 apple": the emoji and its name for descriptions and data tables. */
+export const itemText = (it: ChartItem, locale: Locale): string => {
+  const n = nameOf(it, locale)
+  return n ? `${it.label} ${n}` : it.label
+}
+/** A "nice" step for a scale up to `max` (1, 2, 5 × 10ⁿ, about 5–8 ticks). */
+export function niceStep(max: number): number {
+  if (!(max > 0)) return 1
+  const raw = max / 8
+  const p = 10 ** Math.floor(Math.log10(raw))
+  for (const m of [1, 2, 5, 10]) if (m * p >= raw) return m * p
+  return 10 * p
+}
+function toBarChart(raw: Record<string, unknown>): BarChartFigure | null {
+  const items = categoryValues(raw)
+  if (!items) return null
+  const top = Math.max(...items.map((b) => b.value))
+  const glyph = label(raw.glyph)
+  const glyph_value = pos(raw.glyph_value) ? raw.glyph_value : 1
+  if (glyph && top / glyph_value > 24) return null
+  let s = pos(raw.axis_step) ? raw.axis_step : niceStep(pos(raw.axis_max) ? raw.axis_max : top)
+  let m = pos(raw.axis_max) ? raw.axis_max : Math.max(s, Math.ceil(top / s) * s)
+  // never a bar past the end of the scale; at most MAX_TICKS steps
+  if (m < top) m = Math.ceil(top / s) * s
+  while (m / s > MAX_TICKS) s *= 2
+  // the scale always ends on a tick: axis_max is a multiple of the step (also after doubling it)
+  m = Math.round(Math.ceil(m / s - 1e-9) * s * 1e6) / 1e6
+  return { type: 'bar_chart', bars: items.map((b) => ({ ...b, shown: null })), max: m, step: s, glyph, glyph_value }
+}
+function toPieChart(raw: Record<string, unknown>): PieChartFigure | null {
+  const v = raw.sectors
+  if (!Array.isArray(v) || v.length < 1 || v.length > MAX_ITEMS) return null
+  const sectors: ChartItem[] = []
+  for (const it of v) {
+    if (!isObj(it)) return null
+    const l = label(it.label)
+    if (!l || !pos(it.angle)) return null
+    const name = toLocalized(it.name)
+    sectors.push(name ? { label: l, value: it.angle, shown: label(it.text), name } : { label: l, value: it.angle, shown: label(it.text) })
+  }
+  return { type: 'pie_chart', sectors, spinner: raw.spinner === true }
+}
+function toTable(raw: Record<string, unknown>): TableFigure | null {
+  const rows = categoryValues(raw)
+  return rows ? { type: 'table', rows } : null
 }
 
 /** Most ticks per axis (a finer `step` is coarsened to a multiple so labels stay readable). */
@@ -245,10 +381,20 @@ export interface FigModel {
   outline: Pt[]
   /** Graphs: data → drawing space mapping (X = x0 + kx·x, Y = y0 − ky·y; tests invert paths). */
   frame?: { x0: number; y0: number; kx: number; ky: number }
+  /** Bar charts: drawn length per unit of value (tests measure the bars with it). */
+  unit?: number
+  /** Tables (cycle 24): category | frequency rows as text, drawn as an HTML table instead of SVG. */
+  table?: { rows: string[][]; names?: (string | null)[] }
+  /** Bar charts / pictograms (cycle 24): the data as drawn, for a visually hidden table (screen readers). */
+  data?: { glyph: string | null; rows: { label: string; name: string | null; value: string; count: string | null }[] }
+  /** Pictograms (cycle 24): the glyph, its font size and pitch, and where each copy goes (`frac` < 1 = its left part). */
+  glyph?: { text: string; size: number; pitch: number; items: { x: number; y: number; frac: number }[] }
 }
 
 /** Label font size (units) and an upper bound of one character's width at that size. */
 export const FONT = 14
+/** Small caption under a chart emoji (its localized name; CSS .lbl-cap). */
+const CAP_FONT = 12
 const CHAR_W = 8.6
 const GAP = 7
 /** Drawing box for shapes and the smallest drawn side. */
@@ -268,7 +414,14 @@ const unit = (a: Pt): Pt => {
   return [a[0] / l, a[1] / l]
 }
 const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-export const textWidth = (s: string) => [...s].length * CHAR_W
+/** Width of a label's text at FONT size (an emoji counts about one em, cycle 24). */
+export const textWidth = (s: string) => {
+  let w = 0
+  for (const ch of s.replace(/[\uFE0F\u200D]/g, '')) w += /\p{Extended_Pictographic}/u.test(ch) ? FONT * 1.15 : CHAR_W
+  return w
+}
+/** Chart category / sector names are drawn bigger (CSS .lbl-cat 19px, .lbl-sec 18px): their boxes scale with them. */
+const labelScale = (l: FigLabel) => (l.cls.includes('lbl-cat') ? 19 / FONT : l.cls.includes('lbl-sec') ? 18 / FONT : l.cls.includes('lbl-cap') ? CAP_FONT / FONT : 1)
 
 const isX = (s: string) => /^[a-zA-Z]$/.test(s.trim())
 function lbl(at: Pt, text: string, anchor: FigLabel['anchor'] = 'middle', unknown = isX(text)): FigLabel {
@@ -334,10 +487,11 @@ function finish(type: Figure['type'], paths: FigPath[], labels: FigLabel[], outl
     if (!/[AC]/.test(p.d)) for (let i = 0; i + 1 < nums.length; i += 2) take(nums[i], nums[i + 1])
   }
   for (const l of labels) {
-    const w = textWidth(l.text)
+    const k = labelScale(l)
+    const w = textWidth(l.text) * k
     const left = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - w : l.x - w / 2
-    take(left, l.y - FONT / 2 - 2)
-    take(left + w, l.y + FONT / 2 + 2)
+    take(left, l.y - (FONT * k) / 2 - 2)
+    take(left + w, l.y + (FONT * k) / 2 + 2)
   }
   const pad = 4
   const vx = Math.floor(x0 - pad)
@@ -435,9 +589,10 @@ function triangleModel(f: TriangleFigure): FigModel {
 
 /** Box of a label's text (upper bounds, see CHAR_W) grown by `m` on every side. */
 export function labelBox(l: FigLabel, m = 0): [number, number, number, number] {
-  const w = textWidth(l.text)
+  const k = labelScale(l)
+  const w = textWidth(l.text) * k
   const left = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - w : l.x - w / 2
-  return [left - m, l.y - FONT / 2 - m, left + w + m, l.y + FONT / 2 + m]
+  return [left - m, l.y - (FONT * k) / 2 - m, left + w + m, l.y + (FONT * k) / 2 + m]
 }
 const boxesOverlap = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 /** Does segment p→q cross (or lie in) the box [x0, y0, x1, y1]? (Liang–Barsky clipping) */
@@ -978,12 +1133,193 @@ function pointLabel(d: Pt, text: string, segs: [Pt, Pt][], labels: FigLabel[], d
   return best!
 }
 
+// ---- statistics (cycle 24): bar charts / pictograms, pie charts, tables
+/**
+ * Chart geometry: plot height, smallest category slot, bar width share, pictogram glyph pitch and
+ * size, pie radius, category font (emoji read better a little bigger).
+ */
+export const CHART = { PLOT_H: 168, SLOT: 46, BAR: 0.62, GLYPH: 26, GLYPH_FONT: 20, PIE_R: 74, CAT_FONT: 19 } as const
+const isUnknownText = (s: string) => /^\s*(\?|\p{L})\s*$/u.test(s)
+/** Width of a chart label drawn at `font` px. */
+export const chartTextWidth = (s: string, font: number = FONT) => (textWidth(s) * font) / FONT
+const circlePath = (c: Pt, r: number) => `M ${f1(c[0] - r)} ${f1(c[1])} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`
+
+/** A category name under a bar / before a pictogram row (drawn at CHART.CAT_FONT). */
+function catLabel(at: Pt, text: string, anchor: FigLabel['anchor']): FigLabel {
+  return { ...lbl(at, text, anchor, false), cls: 'lbl lbl-cat' }
+}
+
+/** Every k-th scale tick gets its number, so neighbouring numbers never touch. */
+function labelEvery(f: BarChartFigure): number {
+  return Math.max(1, Math.ceil((FONT + 3) / (f.step * (CHART.PLOT_H / f.max))))
+}
+/** The step between written tick numbers of a bar chart (not always the grid step). */
+export function labelledStep(f: BarChartFigure): number {
+  return Math.round(f.step * labelEvery(f) * 1e6) / 1e6
+}
+/** A small caption (the localized name) under / beside a category emoji. */
+function capLabel(at: Pt, text: string, anchor: FigLabel['anchor']): FigLabel {
+  return { ...lbl(at, text, anchor, false), cls: 'lbl lbl-cap' }
+}
+
+function barChartModel(f: BarChartFigure, locale: Locale): FigModel {
+  const { PLOT_H, SLOT, BAR, GLYPH, CAT_FONT } = CHART
+  const n = f.bars.length
+  const paths: FigPath[] = []
+  const labels: FigLabel[] = []
+  const extra: Pt[] = []
+  if (!f.glyph) {
+    // vertical bars: categories under the bars, scale on the left
+    const names = f.bars.map((b) => nameOf(b, locale))
+    const slot = Math.max(SLOT, ...f.bars.map((b) => chartTextWidth(b.label, CAT_FONT) + 12), ...names.map((n) => (n ? chartTextWidth(n, CAP_FONT) + 8 : 0)))
+    const W = n * slot
+    const H = PLOT_H
+    const unit = H / f.max
+    paths.push({ d: poly([[0, 0], [W, 0], [W, H], [0, H]]), cls: 'plot' })
+    const ticks: number[] = []
+    for (let v = 0; v <= f.max + 1e-9; v += f.step) ticks.push(Math.round(v * 1e6) / 1e6)
+    for (const v of ticks) if (v > 0) paths.push({ d: line([0, H - v * unit], [W, H - v * unit]), cls: 'grid' })
+    // every k-th tick number, so neighbouring numbers never touch
+    const every = labelEvery(f)
+    ticks.forEach((v, j) => {
+      const y = H - v * unit
+      paths.push({ d: line([-5, y], [0, y]), cls: 'tick' })
+      if (j % every === 0 || j === ticks.length - 1) labels.push({ ...lbl([-9, y], tickText(v), 'end', false), cls: 'lbl lbl-tick' })
+    })
+    // the top tick always has its number: drop the one just below it if they would touch
+    const tl = labels.filter((l) => l.cls.includes('lbl-tick'))
+    if (tl.length >= 2 && tl[tl.length - 2].y - tl[tl.length - 1].y < FONT + 3) labels.splice(labels.indexOf(tl[tl.length - 2]), 1)
+    f.bars.forEach((b, i) => {
+      const cx = (i + 0.5) * slot
+      const half = (slot * BAR) / 2
+      const top = H - b.value * unit
+      if (b.value > 0) paths.push({ d: poly([[cx - half, H], [cx - half, top], [cx + half, top], [cx + half, H]]), cls: 'bar' })
+      labels.push(catLabel([cx, H + 17], b.label, 'middle'))
+      if (names[i]) labels.push(capLabel([cx, H + 37], names[i]!, 'middle'))
+    })
+    paths.push({ d: line([0, 0], [0, H]), cls: 'axis' }, { d: line([0, H], [W, H]), cls: 'axis' })
+    const m = finish('bar_chart', paths, labels, [[-5, 0], [W, H + 30]], extra, true)
+    m.unit = unit
+    m.data = dataRows(f, locale)
+    return m
+  }
+  // pictogram: one row per category, the glyph once per glyph_value, part of one for the rest
+  const names = f.bars.map((b) => nameOf(b, locale))
+  const rowH = GLYPH + 8 + (names.some(Boolean) ? 10 : 0)
+  const labelW = Math.max(...f.bars.map((b, i) => Math.max(chartTextWidth(b.label, CAT_FONT), names[i] ? chartTextWidth(names[i]!, CAP_FONT) : 0)))
+  const glyphs: { x: number; y: number; frac: number }[] = []
+  let maxCount = 1
+  f.bars.forEach((b, i) => {
+    const y = i * rowH + rowH / 2
+    if (names[i]) {
+      labels.push(catLabel([-10, y - 7], b.label, 'end'), capLabel([-10, y + 11], names[i]!, 'end'))
+    } else labels.push(catLabel([-10, y], b.label, 'end'))
+    const c = b.value / f.glyph_value
+    maxCount = Math.max(maxCount, Math.ceil(c - 1e-9))
+    for (let j = 0; j < Math.ceil(c - 1e-9); j++) glyphs.push({ x: GLYPH / 2 + j * GLYPH, y, frac: Math.round(Math.min(1, c - j) * 1000) / 1000 })
+  })
+  const H = n * rowH
+  paths.push({ d: line([0, 0], [0, H]), cls: 'axis' })
+  // key: ⭐ = 2
+  const key = { x: GLYPH / 2, y: H + 22, frac: 1 }
+  glyphs.push(key)
+  labels.push({ ...lbl([GLYPH + 6, key.y], `= ${tickText(f.glyph_value)}`, 'start', false), cls: 'lbl lbl-key' })
+  paths.push({ d: poly([[-labelW - 14, H + 6], [Math.max(maxCount * GLYPH, 120), H + 6]], false), cls: 'key-rule' })
+  const m = finish('bar_chart', paths, labels, [[-labelW - 14, 0], [maxCount * GLYPH, H + 36]], [], true)
+  m.unit = GLYPH / f.glyph_value
+  m.glyph = { text: f.glyph!, size: CHART.GLYPH_FONT, pitch: GLYPH, items: glyphs }
+  m.data = dataRows(f, locale)
+  return m
+}
+
+/** What a sighted reader can read off a bar chart / pictogram, one row per category. */
+function dataRows(f: BarChartFigure, locale: Locale): NonNullable<FigModel['data']> {
+  return {
+    glyph: f.glyph,
+    rows: f.bars.map((b) => ({
+      label: b.label,
+      name: nameOf(b, locale),
+      value: localizePoint(tickText(b.value), locale),
+      count: f.glyph ? localizePoint(tickText(Math.round((b.value / f.glyph_value) * 100) / 100), locale) : null,
+    })),
+  }
+}
+
+/** Point at `deg` degrees clockwise from 3 o'clock (screen: y down), radius r. */
+const clock = (deg: number, r: number): Pt => [Math.cos(rad(deg)) * r, Math.sin(rad(deg)) * r]
+
+function pieChartModel(f: PieChartFigure, locale: Locale): FigModel {
+  const R = CHART.PIE_R
+  const total = f.sectors.reduce((a, s) => a + s.value, 0)
+  const paths: FigPath[] = []
+  const labels: FigLabel[] = []
+  let a = -90
+  const caps: { at: Pt; text: string; anchor: FigLabel['anchor']; main: FigLabel }[] = []
+  f.sectors.forEach((s, i) => {
+    const sweep = (s.value / total) * 360
+    const cls = `sec sec-${i % 8}`
+    if (sweep >= 359.999) paths.push({ d: circlePath([0, 0], R), cls })
+    else {
+      const p0 = clock(a, R)
+      const p1 = clock(a + sweep, R)
+      paths.push({ d: `M 0 0 L ${f1(p0[0])} ${f1(p0[1])} A ${R} ${R} 0 ${sweep > 180 ? 1 : 0} 1 ${f1(p1[0])} ${f1(p1[1])} Z`, cls })
+    }
+    const b = a + sweep / 2
+    const text = s.shown ? `${s.label} ${s.shown}` : s.label
+    const cos = Math.cos(rad(b))
+    const sin = Math.sin(rad(b))
+    const anchor: FigLabel['anchor'] = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle'
+    const at = clock(b, R + 15)
+    if (anchor === 'middle') at[1] += sin > 0 ? 11 : -11
+    paths.push({ d: line(clock(b, R * 0.7), clock(b, R + 7)), cls: 'leader' })
+    const main: FigLabel = { ...lbl(at, text, anchor, false), cls: 'lbl lbl-sec' }
+    labels.push(main)
+    const nm = nameOf(s, locale)
+    if (nm) caps.push({ at, text: nm, anchor, main })
+    a += sweep
+  })
+  // labels on the same side never overlap: push them apart vertically (top to bottom)
+  for (const side of ['start', 'end', 'middle'] as const) {
+    const group = labels.filter((l) => l.anchor === side).sort((p, q) => p.y - q.y)
+    for (let i = 1; i < group.length; i++) {
+      const min = group[i - 1].y + CHART.CAT_FONT + 4 + (caps.some((c) => c.main === group[i - 1]) ? CAP_FONT + 2 : 0)
+      if (group[i].y < min) group[i].y = Math.round(min * 10) / 10
+    }
+  }
+  // the name under its sector's label (after the push, so it follows its label)
+  for (const c of caps) labels.push(capLabel([c.main.x, c.main.y + CHART.CAT_FONT / 2 + CAP_FONT / 2 + 1], c.text, c.anchor))
+  if (f.spinner) {
+    // the spinner's pointer (an arrow from the centre, pointing up-right) and its pin
+    paths.push({ d: poly([[-4, 6], [R * 0.42, -R * 0.42], [6, -4]]), cls: 'pointer' }, { d: circlePath([0, 0], 6), cls: 'pin' })
+  }
+  return finish('pie_chart', paths, labels, [[-R, -R], [R, R]], [], true)
+}
+
+function tableModel(f: TableFigure, locale: Locale): FigModel {
+  const rows = f.rows.map((r) => [r.label, localizePoint(tickText(r.value), locale)])
+  return {
+    type: 'table',
+    viewBox: '0 0 0 0',
+    width: 0,
+    height: 0,
+    paths: [],
+    labels: rows.flat().map((t) => ({ x: 0, y: 0, text: t, anchor: 'start' as const, cls: 'lbl' })),
+    outline: [],
+    table: { rows, ...(f.rows.some((r) => r.name) ? { names: f.rows.map((r) => nameOf(r, locale)) } : {}) },
+  }
+}
+
 /** Render model of a figure, labels in the locale's decimal notation; null = draw nothing. */
 export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | null {
   const f = toFigure(raw)
   if (!f) return null
+  if (f.type === 'table') return tableModel(f, locale)
   const m =
-    f.type === 'rect'
+    f.type === 'bar_chart'
+      ? barChartModel(f, locale)
+      : f.type === 'pie_chart'
+        ? pieChartModel(f, locale)
+        : f.type === 'rect'
       ? rectModel(f)
       : f.type === 'triangle'
         ? triangleModel(f)
@@ -1045,6 +1381,31 @@ export function polyText(poly: number[]): string {
 // ---------------------------------------------------------------- spoken description
 export type Translate = (key: string, params?: Record<string, string | number>) => string
 
+/** "🚌 50%", "🚗 90°": the texts printed on a chart, in drawing order (never the asked sector's). */
+function shownParts(items: ChartItem[], t: Translate, locale: Locale): string[] {
+  return items
+    .filter((it) => it.shown)
+    .map((it) => {
+      const shown = localizeDecimals(it.shown!, locale)
+      return isUnknownText(shown) ? t('figure.valueUnknown', { name: it.label, mark: shown }) : t('figure.valueOf', { name: it.label, v: shown })
+    })
+}
+
+/** Well-known fractions of a circle, as message keys. */
+const SECTOR_FRACTIONS: [number, number, string][] = [[1, 2, 'sizeHalf'], [1, 3, 'sizeThird'], [2, 3, 'sizeTwoThirds'], [1, 4, 'sizeQuarter'], [3, 4, 'sizeThreeQuarters']]
+/** "🚶 a quarter": each sector's size as drawn (a fraction word or about N percent); sectors with a printed text are skipped. */
+function sectorSizes(f: PieChartFigure, t: Translate, locale: Locale): string[] {
+  const total = f.sectors.reduce((a, s) => a + s.value, 0)
+  return f.sectors
+    .filter((s) => !s.shown)
+    .map((s) => {
+      const frac = s.value / total
+      const known = SECTOR_FRACTIONS.find(([a, b]) => Math.abs(frac - a / b) < 0.004)
+      const size = known ? t(`figure.${known[2]}`) : t('figure.sizePercent', { n: Math.round(frac * 100) })
+      return t('figure.sectorSize', { name: itemText(s, locale), size })
+    })
+}
+
 /** aria-label of a figure ("Rectangle: width 8 cm, height 5 cm. The outline is highlighted."). */
 export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): string {
   const f = toFigure(raw)
@@ -1098,6 +1459,31 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       name = t('figure.lshape')
       for (const k of L_EDGES) if (f.labels?.[k]) parts.push(t(`figure.edge_${k}`, { v: v(f.labels[k]!) }))
       break
+    // Statistics (cycle 24/25): what the chart is, its categories (with their names), the scale
+    // as labelled, and what a sighted reader can read off the drawing: sector sizes (WCAG 1.1.1).
+    // Bar heights and pictogram counts are in the figure's hidden data table (FigureView). Never
+    // anything the drawing does not show (no computed answers, no equations).
+    case 'bar_chart': {
+      name = t(f.glyph ? 'figure.pictogram' : 'figure.barChart')
+      parts.push(t('figure.categories', { names: f.bars.map((b) => itemText(b, locale)).join(', ') }))
+      if (f.glyph) parts.push(t('figure.glyphKey', { glyph: f.glyph, v: v(tickText(f.glyph_value)) }))
+      else parts.push(t('figure.scale', { max: v(tickText(f.max)), step: v(tickText(labelledStep(f))) }))
+      break
+    }
+    case 'pie_chart': {
+      name = t(f.spinner ? 'figure.spinner' : 'figure.pieChart')
+      parts.push(t('figure.sectors', { names: f.sectors.map((b) => itemText(b, locale)).join(', ') }))
+      const equal = f.sectors.length > 1 && f.sectors.every((x) => Math.abs(x.value - f.sectors[0].value) < 1e-9)
+      if (equal) parts.push(t('figure.equalSectors'))
+      else parts.push(...sectorSizes(f, t, locale))
+      parts.push(...shownParts(f.sectors, t, locale))
+      break
+    }
+    case 'table': {
+      name = t('figure.table')
+      parts.push(t('figure.tableSize', { rows: f.rows.length }))
+      break
+    }
     case 'angles': {
       const x = f.unknown ?? 'x'
       name = t(`figure.angles_${f.kind}`)

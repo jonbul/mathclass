@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapScene } from '@/utils/worlds'
-import { gearPath, roadGraph, slicePath } from '@/utils/scenery'
+import { barFlags, gearPath, roadGraph, slicePath } from '@/utils/scenery'
 
 /**
  * Header banner of a world (cycle 9): a small landscape strip that says where you are before the
@@ -12,6 +12,9 @@ const GEAR = gearPath(10, 15, 11)
 const GEAR_SMALL = gearPath(7, 9, 6.5)
 /** Function city (cycle 13): the road is the graph of y = x², its vertex on the ground. */
 const BANNER_ROAD = roadGraph('parabola', 220, 40, 16)
+/** Fairground (cycle 24): bunting flags of different lengths (a bar chart) and a pie-slice wheel. */
+const BANNER_FLAGS = barFlags([10, 16, 7, 20, 12, 18, 9, 14, 22, 11, 15, 8], 360, 12).map((b) => ({ ...b, x: b.x + 200 }))
+const FERRIS = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 20))
 </script>
 
 <template>
@@ -259,6 +262,37 @@ const BANNER_ROAD = roadGraph('parabola', 220, 40, 16)
       <circle cx="200" cy="14" r="4" class="w" />
     </template>
 
+    <template v-else-if="scene === 'fairground'">
+      <!-- carnival of chance (cycle 24): bar-chart bunting, a pie-chart Ferris wheel, a tent, dice -->
+      <path d="M0 60 Q100 50 200 58 T400 56 V76 H0z" class="b" />
+      <path d="M0 8 Q100 22 200 10 T400 12" class="ln f" stroke-width="1.5" />
+      <rect v-for="(b, i) in BANNER_FLAGS" :key="`f${i}`" :x="b.x" :y="b.y" :width="b.w" :height="b.h" rx="1" :class="['c', 'a', 'd'][i % 3]" />
+      <g transform="translate(80 38)">
+        <path d="M-14 22 L0 0 L14 22" class="ln f" stroke-width="3" />
+        <path v-for="(sl, i) in FERRIS" :key="`w${i}`" :d="sl" :class="['c', 'd', 'a', 'w', 'e', 'b'][i]" />
+        <circle r="3" class="f" />
+      </g>
+      <g transform="translate(230 60)">
+        <path d="M-30 0 L-22 -24 L0 -38 L22 -24 L30 0z" class="w" />
+        <path d="M-22 -24 L0 -38 L-9 0 H-30z M0 -38 L9 0 H20 L22 -24z" class="c" />
+        <path d="M-6 0 L0 -16 L6 0z" class="f" />
+        <path d="M0 -38 V-48" class="ln f" stroke-width="2" />
+        <path d="M0 -48 l11 3 -11 3z" class="d" />
+      </g>
+      <g transform="translate(318 62) rotate(-10)">
+        <rect x="-9" y="-18" width="18" height="18" rx="4" class="w" />
+        <circle cx="-4" cy="-13" r="1.9" class="f" />
+        <circle cx="0" cy="-9" r="1.9" class="f" />
+        <circle cx="4" cy="-5" r="1.9" class="f" />
+      </g>
+      <g transform="translate(150 30)">
+        <path d="M0 8 Q-2 20 2 32" class="ln f" stroke-width="1" />
+        <ellipse cx="0" cy="0" rx="7" ry="9" class="c" />
+        <path d="M10 10 Q12 20 8 30" class="ln f" stroke-width="1" />
+        <ellipse cx="11" cy="2" rx="7" ry="9" class="a" />
+      </g>
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -342,6 +376,7 @@ const BANNER_ROAD = roadGraph('parabola', 220, 40, 16)
 .bn-city { --bsky: #efeafd; --sa: #7a6fd0; --sb: #b9b2e6; --sc: #e0344f; --sd: #ffc226; --se: #6e6a80; --sf: #4a4560; --grid: rgba(90, 70, 160, 0.14); }
 .bn-coast { --bsky: #def2fc; --sa: #3fa45b; --sb: #efdcae; --sc: #e8434f; --sd: #ffc226; --se: #9aa3b5; --sf: #555a70; --water: #7cc8f0; }
 .bn-observatory { --bsky: #e6e6fb; --sa: #5b5fd6; --sb: #c9cbf2; --sc: #ff7a59; --sd: #ffc226; --se: #a9add6; --sf: #44477a; }
+.bn-fairground { --bsky: #ffeaf5; --sa: #2fa3e0; --sb: #8fe0b0; --sc: #e8336f; --sd: #ffc226; --se: #c99a6a; --sf: #6a4a7a; }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -361,6 +396,7 @@ const BANNER_ROAD = roadGraph('parabola', 220, 40, 16)
 :root[data-theme='dark'] .bn-city { --bsky: #17152b; --sa: #4b4490; --sb: #3a3566; --sc: #c8304a; --sd: #e0b040; --se: #3a3652; --sf: #9a95b8; --grid: rgba(200, 190, 255, 0.1); }
 :root[data-theme='dark'] .bn-coast { --bsky: #101a36; --sa: #2c7a4a; --sb: #5a4e34; --sc: #c8384a; --sd: #ffd95a; --se: #5d6378; --sf: #a3abc6; --water: #1b4f80; }
 :root[data-theme='dark'] .bn-observatory { --bsky: #0b0c28; --sa: #6a6fe0; --sb: #2b2d5c; --sc: #e06a4a; --sd: #ffd95a; --se: #3a3d80; --sf: #a3a8e0; }
+:root[data-theme='dark'] .bn-fairground { --bsky: #1e0f24; --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0; }
 :root[data-theme='dark'] .banner .beam { opacity: 0.7; }
 :root[data-theme='dark'] .bn-generic { --bsky: #18163a; }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { MAP, type MapScene } from '@/utils/worlds'
-import { gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, slicePath, type Decor } from '@/utils/scenery'
+import { barFlags, DIE_PIPS, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, slicePath, type Decor } from '@/utils/scenery'
 
 /**
  * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
@@ -15,12 +15,13 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
+const NO_FLIP = new Set(['barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
   balance: 1.2, bench: 1.15, crane: 1.2, blocks: 1.2, setsquare: 1.2, protractor: 1.2,
   tower: 1.2, parabola: 1.15, lineroad: 1.15, lighthouse: 1.25, shadowpole: 1.15, cliff: 1.15, orbit: 1.15, dome: 1.2, telescope: 1.2,
+  ferris: 1.2, tent: 1.2, barflags: 1.15, spinner: 1.2,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -57,6 +58,18 @@ const ROAD_PARABOLA = roadGraph('parabola', 44, 32)
 const ROAD_LINE = roadGraph('line', 44, 32)
 const ORBIT = orbitPath(26, 11)
 const COMET = 'M -26 18 Q -2 14 22 -14'
+/** Fairground (cycle 24): a 6-seat Ferris wheel (pie slices), a 4-part spinner, bar-chart bunting. */
+const FERRIS = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 21))
+const FERRIS_SEATS = Array.from({ length: 6 }, (_, k) => {
+  const a = (k / 6) * Math.PI * 2 - Math.PI / 2
+  return [Number((Math.cos(a) * 24).toFixed(1)), Number((Math.sin(a) * 24).toFixed(1))]
+})
+const SPINNER = Array.from({ length: 4 }, (_, k) => slicePath(k, 4, 15))
+const BAR_FLAGS = [
+  [10, 18, 8, 22, 14],
+  [16, 9, 20, 12, 6],
+  [8, 14, 22, 16, 11],
+].map((h) => barFlags(h, 56, -14))
 const waveLine = computed(() => {
   const s = L.value.seaY
   if (s == null) return ''
@@ -548,6 +561,71 @@ const waveLine = computed(() => {
         <path d="M-13 0 A13 13 0 0 1 13 0" transform="rotate(-16)" class="c-c" />
       </template>
       <path v-else-if="d.kind === 'starburst'" d="M0 -14 Q2 -2 14 0 Q2 2 0 14 Q-2 2 -14 0 Q-2 -2 0 -14z M18 -14 Q19 -10 23 -9 Q19 -8 18 -4 Q17 -8 13 -9 Q17 -10 18 -14z" class="c-d twinkle" />
+      <!-- carnival of chance (statistics & probability, cycle 24) -->
+      <template v-else-if="d.kind === 'ferris'">
+        <!-- a Ferris wheel whose seats split it like a pie chart -->
+        <path d="M-16 30 L0 2 L16 30 M-20 30 h40" class="ln k-f" stroke-width="2.5" />
+        <g class="spin">
+          <path v-for="(sl, j) in FERRIS" :key="j" :d="sl" :class="['c-c', 'c-d', 'c-a', 'c-b', 'c-e', 'c-w'][j]" />
+          <circle r="22" class="ln k-f" stroke-width="2" />
+        </g>
+        <circle r="3" class="c-f" />
+        <circle v-for="(c, j) in FERRIS_SEATS" :key="`s${j}`" :cx="c[0]" :cy="c[1]" r="2.6" class="c-d lit" />
+      </template>
+      <template v-else-if="d.kind === 'dice'">
+        <ellipse cx="2" cy="15" rx="22" ry="3.5" class="c-shadow" />
+        <g transform="translate(-9 3) rotate(-12)">
+          <rect x="-9" y="-9" width="18" height="18" rx="4" class="c-w" />
+          <rect x="-9" y="-9" width="18" height="18" rx="4" class="ln k-f" stroke-width="1.6" />
+          <circle v-for="(p, j) in DIE_PIPS[d.v % 6]" :key="j" :cx="p[0]" :cy="p[1]" r="1.9" class="c-k" />
+        </g>
+        <g transform="translate(11 0) rotate(14)">
+          <rect x="-9" y="-9" width="18" height="18" rx="4" class="c-c" />
+          <circle v-for="(p, j) in DIE_PIPS[(d.v + 2) % 6]" :key="j" :cx="p[0]" :cy="p[1]" r="1.9" class="c-w" />
+        </g>
+      </template>
+      <g v-else-if="d.kind === 'balloons'" class="bob">
+        <path d="M-9 -4 Q-4 10 0 22 M0 -10 V22 M10 -2 Q5 10 0 22" class="ln k-f" stroke-width="1.2" />
+        <ellipse cx="-10" cy="-12" rx="8" ry="10" class="c-c" />
+        <ellipse cx="10" cy="-10" rx="8" ry="10" class="c-a" />
+        <ellipse cx="0" cy="-20" rx="8" ry="10" class="c-d" />
+        <path d="M-13 -17 q2 -3 4 -3 M-3 -25 q2 -3 4 -3" class="ln k-w o6" stroke-width="1.6" />
+      </g>
+      <template v-else-if="d.kind === 'spinner'">
+        <!-- a spinner split into quarters with its arrow: chances you can see -->
+        <path d="M0 16 V26 M-9 26 h18" class="ln k-f" stroke-width="2.5" />
+        <path v-for="(sl, j) in SPINNER" :key="j" :d="sl" :class="['c-c', 'c-a', 'c-d', 'c-b'][j]" />
+        <circle r="16" class="ln k-f" stroke-width="1.8" />
+        <g class="spin-rev">
+          <path d="M0 -13 L2.6 0 H-2.6z" class="c-k" />
+          <path d="M0 13 L2.6 0 H-2.6z" class="c-f o5" />
+        </g>
+        <circle r="2.4" class="c-k" />
+      </template>
+      <template v-else-if="d.kind === 'tent'">
+        <path d="M-26 18 L-20 -4 L0 -18 L20 -4 L26 18z" class="c-w" />
+        <path d="M-20 -4 L0 -18 L-8 18 H-26z M0 -18 L8 18 H18 L20 -4z" class="c-c" />
+        <path d="M-5 18 L0 2 L5 18z" class="c-f" />
+        <path d="M0 -18 V-28" class="ln k-f" stroke-width="1.8" />
+        <path d="M0 -28 l10 3 -10 3z" class="c-d" />
+      </template>
+      <template v-else-if="d.kind === 'barflags'">
+        <!-- bunting whose flags are a little bar chart -->
+        <path d="M-30 -16 V20 M30 -16 V20" class="ln k-f" stroke-width="2.5" />
+        <path d="M-30 -14 H30" class="ln k-f" stroke-width="1.4" />
+        <rect v-for="(b, j) in BAR_FLAGS[d.v % BAR_FLAGS.length]" :key="j" :x="b.x" :y="b.y" :width="b.w" :height="b.h" rx="1.2" :class="j % 2 ? 'c-a' : 'c-c'" />
+        <path d="M-30 20 H30" class="ln k-k o5" stroke-width="1.5" />
+      </template>
+      <template v-else-if="d.kind === 'marbles'">
+        <!-- a bag of coloured marbles (probability without replacement) -->
+        <path d="M-15 16 Q-20 -2 -8 -8 L-10 -14 H10 L8 -8 Q20 -2 15 16z" class="c-e" />
+        <path d="M-9 -9 H9" class="ln k-f" stroke-width="2" />
+        <circle cx="-6" cy="-15" r="4" class="c-c" />
+        <circle cx="3" cy="-17" r="4" class="c-a" />
+        <circle cx="9" cy="-12" r="3.5" class="c-d" />
+        <circle cx="-22" cy="14" r="3.5" class="c-a" />
+        <circle cx="21" cy="15" r="3" class="c-c" />
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -726,6 +804,10 @@ const waveLine = computed(() => {
   --sa: #5b5fd6; --sb: #c9cbf2; --sc: #ff7a59; --sd: #ffc226; --se: #a9add6; --sf: #44477a;
   --pad: #ffffff; --pad-line: #b8bcf0;
 }
+.sc-fairground {
+  --sa: #2fa3e0; --sb: #8fe0b0; --sc: #e8336f; --sd: #ffc226; --se: #c99a6a; --sf: #6a4a7a;
+  --pad: #fff0f7; --pad-line: #f4a6cc;
+}
 .sc-generic {
   --sa: var(--w-main); --sb: var(--w-soft); --sc: var(--c-pink); --sd: var(--c-yellow); --se: #c9c3d8; --sf: #9a93b2;
   --pad: var(--w-soft); --pad-line: var(--w-main);
@@ -785,6 +867,10 @@ const waveLine = computed(() => {
 :root[data-theme='dark'] .sc-observatory {
   --sa: #6a6fe0; --sb: #3a3d80; --sc: #e06a4a; --sd: #ffd95a; --se: #4a4e86; --sf: #a3a8e0;
   --pad: #23255a; --pad-line: #4a4fa0;
+}
+:root[data-theme='dark'] .sc-fairground {
+  --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0;
+  --pad: #3a1d36; --pad-line: #7a3a6a;
 }
 :root[data-theme='dark'] .sc-generic {
   --se: #5d587e; --sf: #423d63;

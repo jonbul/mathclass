@@ -1214,6 +1214,127 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "statistics",
+        title: [
+            "Statistics & probability",
+            "Estadística y probabilidad",
+            "Estatistika eta probabilitatea",
+            "Estadística i probabilitat",
+            "Estatística e probabilidade",
+        ],
+        description: [
+            "Read data and charts, and work out how likely things are.",
+            "Lee datos y gráficos, y calcula lo probable que es algo.",
+            "Irakurri datuak eta grafikoak, eta kalkulatu zerbait zenbateraino den probablea.",
+            "Llegeix dades i gràfics, i calcula com de probable és una cosa.",
+            "Le datos e gráficos, e calcula o probable que é algo.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "mean_median_mode",
+                title: [
+                    "Mean, median and mode",
+                    "Media, mediana y moda",
+                    "Batez bestekoa, mediana eta moda",
+                    "Mitjana, mediana i moda",
+                    "Media, mediana e moda",
+                ],
+                description: [
+                    "The average, the middle value and the most common value of a list.",
+                    "La media, el valor central y el valor más frecuente de una lista.",
+                    "Zerrenda baten batez bestekoa, erdiko balioa eta balio ohikoena.",
+                    "La mitjana, el valor central i el valor més freqüent d’una llista.",
+                    "A media, o valor central e o valor máis frecuente dunha lista.",
+                ],
+            },
+            SkillDef {
+                key: "range_spread",
+                title: [
+                    "Range and spread",
+                    "Recorrido y dispersión",
+                    "Ibiltartea eta sakabanatzea",
+                    "Recorregut i dispersió",
+                    "Percorrido e dispersión",
+                ],
+                description: [
+                    "How spread out the data is: largest minus smallest.",
+                    "Lo dispersos que están los datos: mayor menos menor.",
+                    "Datuak zenbateraino dauden sakabanatuta: handiena ken txikiena.",
+                    "Com de disperses són les dades: el més gran menys el més petit.",
+                    "O dispersos que están os datos: maior menos menor.",
+                ],
+            },
+            SkillDef {
+                key: "read_charts",
+                title: [
+                    "Bar charts and tables",
+                    "Gráficos de barras y tablas",
+                    "Barra-grafikoak eta taulak",
+                    "Gràfics de barres i taules",
+                    "Gráficos de barras e táboas",
+                ],
+                description: [
+                    "Read bar charts, pictograms and tables.",
+                    "Lee gráficos de barras, pictogramas y tablas.",
+                    "Irakurri barra-grafikoak, piktogramak eta taulak.",
+                    "Llegeix gràfics de barres, pictogrames i taules.",
+                    "Le gráficos de barras, pictogramas e táboas.",
+                ],
+            },
+            SkillDef {
+                key: "pie_charts",
+                title: [
+                    "Pie charts",
+                    "Gráficos de sectores",
+                    "Sektore-grafikoak",
+                    "Gràfics de sectors",
+                    "Gráficos de sectores",
+                ],
+                description: [
+                    "Fractions, percentages and amounts from a pie chart.",
+                    "Fracciones, porcentajes y cantidades a partir de un gráfico de sectores.",
+                    "Zatikiak, ehunekoak eta kopuruak sektore-grafiko batetik.",
+                    "Fraccions, percentatges i quantitats a partir d’un gràfic de sectors.",
+                    "Fraccións, porcentaxes e cantidades a partir dun gráfico de sectores.",
+                ],
+            },
+            SkillDef {
+                key: "probability_basic",
+                title: [
+                    "Probability",
+                    "Probabilidad",
+                    "Probabilitatea",
+                    "Probabilitat",
+                    "Probabilidade",
+                ],
+                description: [
+                    "Dice, coins, spinners and bags: how likely is it?",
+                    "Dados, monedas, ruletas y bolsas: ¿qué probabilidad hay?",
+                    "Dadoak, txanponak, erruletak eta poltsak: zer probabilitate dago?",
+                    "Daus, monedes, ruletes i bosses: quina probabilitat hi ha?",
+                    "Dados, moedas, ruletas e bolsas: que probabilidade hai?",
+                ],
+            },
+            SkillDef {
+                key: "combined_events",
+                title: [
+                    "Combined events",
+                    "Sucesos compuestos",
+                    "Gertaera konposatuak",
+                    "Esdeveniments compostos",
+                    "Sucesos compostos",
+                ],
+                description: [
+                    "Two things at once: count the outcomes and multiply probabilities.",
+                    "Dos cosas a la vez: cuenta los resultados y multiplica probabilidades.",
+                    "Bi gauza aldi berean: zenbatu emaitzak eta biderkatu probabilitateak.",
+                    "Dues coses alhora: compta els resultats i multiplica probabilitats.",
+                    "Dúas cousas á vez: conta os resultados e multiplica probabilidades.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -1300,7 +1421,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 11 + 2 * 58);
+        assert_eq!(n, 2 * 12 + 2 * 64);
     }
 
     #[test]
@@ -1354,7 +1475,8 @@ mod tests {
                 "geometry",
                 "algebra_2",
                 "trigonometry",
-                "calculus"
+                "calculus",
+                "statistics"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -1599,6 +1721,69 @@ mod tests {
             for id in &worlds[wi].skill_ids {
                 stars.insert(*id, 2);
             }
+        }
+    }
+
+    #[test]
+    fn world_12_has_the_planned_skills() {
+        let w = &WORLDS[11];
+        assert_eq!(w.key, "statistics");
+        let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "mean_median_mode",
+                "range_spread",
+                "read_charts",
+                "pie_charts",
+                "probability_basic",
+                "combined_events"
+            ]
+        );
+        assert_eq!(w.title[3], "Estadística i probabilitat");
+        assert_eq!(w.title[4], "Estatística e probabilidade");
+        assert_eq!(WORLDS.len(), 12);
+    }
+
+    /// World 11 → 12 opens with the 2-star rule (every skill of world 11 at ≥2 stars).
+    #[test]
+    fn unlock_chain_reaches_world_12() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(11) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
+        let first12 = worlds[11].skill_ids[0];
+        let last11 = *worlds[10].skill_ids.last().unwrap();
+        stars.insert(last11, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&first12));
+        stars.insert(last11, 2);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(&first12) && !u.contains(&worlds[11].skill_ids[1]));
+        // The chain goes on inside world 12.
+        for (k, id) in worlds[11].skill_ids.iter().enumerate() {
+            let u = unlocked_skills(&worlds, &stars, &none);
+            assert!(u.contains(id), "skill {k} of world 12");
+            stars.insert(*id, 2);
         }
     }
 }

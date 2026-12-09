@@ -151,7 +151,7 @@ function worldBlock(themeName: string, isDark: boolean): Record<string, string> 
 }
 
 describe('world map colours: AA in both themes', () => {
-  const NAMES = ['violet', 'teal', 'orange', 'pink', 'green', 'blue', 'plum', 'ochre', 'crimson', 'cyan', 'indigo']
+  const NAMES = ['violet', 'teal', 'orange', 'pink', 'green', 'blue', 'plum', 'ochre', 'crimson', 'cyan', 'indigo', 'magenta']
   for (const isDark of [false, true]) {
     const tokens = isDark ? dark : light
     it.each(NAMES)(`${isDark ? 'dark' : 'light'} %s: node numbers, kicker and lesson icon`, (name) => {

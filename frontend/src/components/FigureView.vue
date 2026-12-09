@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
 import { figureModel } from '@/utils/figure'
 import { describeFigure } from '@/utils/speech'
 
 /**
- * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid, L-shape or (cycle 13)
- * a coordinate graph drawn as
+ * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid, L-shape, (cycle 13)
+ * a coordinate graph or (cycle 24) a bar chart / pictogram, pie chart or data table, drawn as
  * SVG from the API's `figure` JSON (utils/figure.ts does the geometry). Colours come from CSS
  * classes and theme tokens (light / dark), never inline styles. One `role="img"` with a full
  * spoken description; the drawing's own texts are hidden from screen readers. Unknown or broken
@@ -17,26 +17,74 @@ const props = withDefaults(defineProps<{ figure?: unknown; locale?: Locale; size
   locale: undefined,
   size: 'md',
 })
-const { locale: uiLocale } = useI18n()
+const { locale: uiLocale, t } = useI18n()
 const loc = computed(() => props.locale ?? (uiLocale.value as Locale))
 const model = computed(() => figureModel(props.figure, loc.value))
 /** Text alternative in the figure's language (cycle 20: utils/speech `describeFigure`). */
 const label = computed(() => (model.value ? describeFigure(props.figure, loc.value) : ''))
+/** Unique ids for the pictogram clip paths (several figures can be on one page). */
+const uid = `fig${useId()}`.replace(/[^\w-]/g, '')
+const partGlyphs = computed(() => model.value?.glyph?.items.filter((g) => g.frac < 1) ?? [])
+/** A message in the figure's language (table headers). */
+const tl = (key: string, params: Record<string, unknown> = {}) => t(key, params, { locale: loc.value })
+/** Id of the visually hidden data table (bar charts and pictograms): the figure is described by it. */
+const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 </script>
 
 <template>
   <figure v-if="model" class="fig" :class="[`fig-${size}`, `fig-${model.type}`]" data-testid="figure" :data-type="model.type">
+    <!-- a frequency table (cycle 24) is a real table: screen readers move through its cells -->
+    <table v-if="model.table" class="fig-table">
+      <caption class="sr-only">{{ label }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ tl('figure.tableCategory') }}</th>
+          <th scope="col">{{ tl('figure.tableFrequency') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(r, i) in model.table.rows" :key="`r${i}`">
+          <th scope="row" class="fig-cat">
+            {{ r[0] }}
+            <span v-if="model.table.names?.[i]" class="fig-cap">{{ model.table.names[i] }}</span>
+          </th>
+          <td>{{ r[1] }}</td>
+        </tr>
+      </tbody>
+    </table>
     <svg
+      v-else
       class="fig-svg"
       :viewBox="model.viewBox"
       :width="model.width"
       :height="model.height"
       role="img"
       :aria-label="label"
+      :aria-describedby="dataId"
       focusable="false"
       preserveAspectRatio="xMidYMid meet"
     >
       <path v-for="(p, i) in model.paths" :key="`p${i}`" :d="p.d" :class="p.cls" />
+      <!-- pictogram glyphs (cycle 24): a part-glyph keeps only its left part (clip) -->
+      <template v-if="model.glyph">
+        <defs>
+          <clipPath v-for="(g, i) in partGlyphs" :id="`${uid}-g${i}`" :key="`c${i}`">
+            <rect :x="g.x - model.glyph.pitch / 2" :y="g.y - model.glyph.pitch / 2" :width="model.glyph.pitch * g.frac" :height="model.glyph.pitch" />
+          </clipPath>
+        </defs>
+        <text
+          v-for="(g, i) in model.glyph.items"
+          :key="`g${i}`"
+          :x="g.x"
+          :y="g.y"
+          text-anchor="middle"
+          dominant-baseline="central"
+          class="glyph-t"
+          :font-size="model.glyph.size"
+          :clip-path="g.frac < 1 ? `url(#${uid}-g${partGlyphs.indexOf(g)})` : undefined"
+          aria-hidden="true"
+        >{{ model.glyph.text }}</text>
+      </template>
       <text
         v-for="(l, i) in model.labels"
         :key="`t${i}`"
@@ -48,6 +96,22 @@ const label = computed(() => (model.value ? describeFigure(props.figure, loc.val
         aria-hidden="true"
       >{{ l.text }}</text>
     </svg>
+    <!-- the drawn values as a table for screen readers (WCAG 1.1.1); the drawing stays as it is -->
+    <table v-if="model.data && dataId" :id="dataId" class="sr-only" data-testid="figure-data">
+      <caption>{{ tl('figure.dataCaption') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ tl('figure.tableCategory') }}</th>
+          <th scope="col">{{ tl('figure.tableValue') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(r, i) in model.data.rows" :key="`d${i}`">
+          <th scope="row">{{ r.name ? `${r.label} ${r.name}` : r.label }}</th>
+          <td>{{ r.count != null ? `${r.count} × ${model.data.glyph} = ${r.value}` : r.value }}</td>
+        </tr>
+      </tbody>
+    </table>
   </figure>
 </template>
 
@@ -74,6 +138,17 @@ const label = computed(() => (model.value ? describeFigure(props.figure, loc.val
   --fig-curve: var(--c-primary);
   --fig-tangent: var(--c-pink-ink);
   --fig-pt: var(--c-ink);
+  /* statistics (cycle 24): bars, pictogram symbols and pie sectors. Every sector is also named on
+     the drawing (label + leader line), so no information depends on colour alone. */
+  --fig-bar: color-mix(in srgb, var(--c-primary) 70%, var(--c-card));
+  --fig-s0: #6c8cff;
+  --fig-s1: #ffb547;
+  --fig-s2: #3cc48a;
+  --fig-s3: #ff7a8a;
+  --fig-s4: #b48cff;
+  --fig-s5: #4cc9e0;
+  --fig-s6: #e6d24a;
+  --fig-s7: #c9a27a;
 }
 :root[data-theme='dark'] .fig {
   --fig-fill: color-mix(in srgb, var(--c-card) 85%, #fff);
@@ -86,6 +161,15 @@ const label = computed(() => (model.value ? describeFigure(props.figure, loc.val
   --fig-grid: color-mix(in srgb, var(--c-ink) 18%, var(--c-card));
   --fig-curve: color-mix(in srgb, var(--c-primary) 70%, #fff);
   --fig-tangent: var(--c-pink);
+  --fig-bar: color-mix(in srgb, var(--c-primary) 75%, #fff);
+  --fig-s0: #4a63c9;
+  --fig-s1: #c98a2a;
+  --fig-s2: #2a9468;
+  --fig-s3: #c95466;
+  --fig-s4: #8462cc;
+  --fig-s5: #2f97ab;
+  --fig-s6: #a8992a;
+  --fig-s7: #96765a;
 }
 .fig-svg {
   display: block;
@@ -215,5 +299,97 @@ const label = computed(() => (model.value ? describeFigure(props.figure, loc.val
   font-style: italic;
   font-size: 16px;
   font-weight: 900;
+}
+/* ---- statistics (cycle 24) */
+.bar {
+  fill: var(--fig-bar);
+  stroke: var(--fig-ink);
+  stroke-width: 1.5;
+}
+.glyph-t {
+  font-family: var(--font);
+}
+.key-rule {
+  fill: none;
+  stroke: var(--fig-grid);
+  stroke-width: 1;
+}
+.sec {
+  stroke: var(--c-card);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.sec-0 { fill: var(--fig-s0); }
+.sec-1 { fill: var(--fig-s1); }
+.sec-2 { fill: var(--fig-s2); }
+.sec-3 { fill: var(--fig-s3); }
+.sec-4 { fill: var(--fig-s4); }
+.sec-5 { fill: var(--fig-s5); }
+.sec-6 { fill: var(--fig-s6); }
+.sec-7 { fill: var(--fig-s7); }
+.leader {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.pointer {
+  fill: var(--fig-ink);
+  stroke: var(--c-card);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.pin {
+  fill: var(--fig-ink);
+  stroke: var(--c-card);
+  stroke-width: 2;
+}
+.fig-bar_chart .lbl-tick {
+  stroke: var(--c-card);
+}
+.lbl-cat {
+  font-family: var(--font);
+  font-size: 19px;
+  font-weight: 800;
+}
+.lbl-cap {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lbl-sec {
+  font-family: var(--font);
+  font-size: 18px;
+  font-weight: 800;
+}
+.lbl-key {
+  font-family: var(--font);
+  font-weight: 800;
+}
+.fig-table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  background: var(--c-card);
+}
+.fig-table th,
+.fig-table td {
+  border: 2px solid var(--c-line-strong);
+  padding: 0.35rem 0.9rem;
+  text-align: center;
+  font-weight: 800;
+}
+.fig-table thead th {
+  background: var(--c-surface-2);
+  font-weight: 900;
+}
+.fig-table .fig-cat {
+  font-size: 1.25rem;
+}
+.fig-cap {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--c-ink-soft);
 }
 </style>

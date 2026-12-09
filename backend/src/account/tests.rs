@@ -235,6 +235,8 @@ fn migrations_parse_every_foreign_key() {
         .collect();
     let expected = [
         "auth_sessions",
+        "content_opened",
+        "content_update_seen",
         "daily_challenges",
         "duel_answers",
         "duel_plays",
@@ -510,6 +512,11 @@ fn export_queries_read_only_the_callers_rows() {
         }
         assert!(!flat.contains("JOIN users u"), "{flat}");
     }
+    // Cycle 24: the content-update state is exported, own rows only.
+    assert!(EXPORT_UPDATES_SEEN_SQL.contains("FROM content_update_seen WHERE user_id = $1"));
+    assert!(EXPORT_OPENED_SQL.contains("FROM content_opened WHERE user_id = $1"));
+    assert!(DELETE_ACCOUNT_SQL.contains(&"DELETE FROM content_update_seen WHERE user_id = $1"));
+    assert!(DELETE_ACCOUNT_SQL.contains(&"DELETE FROM content_opened WHERE user_id = $1"));
     // The suggestions export never names the reviewer.
     assert!(!EXPORT_SUGGESTIONS_SQL.contains("reviewed_by"));
     // Cycle 19: the applied fields are exported; the internal seen marker is not.

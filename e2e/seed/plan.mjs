@@ -66,6 +66,12 @@ export async function plan({ runId = newRunId(), admin = false, loadUsers = 0 } 
     sql.push(
       `INSERT INTO users (email, username, password_hash, locale, theme, is_admin) VALUES (${q(email)}, ${q(username)}, ${q(hash)}, ${q(def.locale ?? 'en')}, ${q(def.theme ?? 'system')}, ${def.admin ? 'TRUE' : 'FALSE'});`,
     )
+    if (def.registeredAt) {
+      // backdated account (cycle 24): registered before a content update was released, so it
+      // gets the "New in MathClass" notice and the New badges (docs/API.md "Content updates")
+      if (!/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(def.registeredAt)) throw new Error(`bad registeredAt: ${def.registeredAt}`)
+      sql.push(`UPDATE users SET created_at = ${q(def.registeredAt)}::timestamptz WHERE username = ${q(username)};`)
+    }
     if (token) {
       sql.push(
         `INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (${q(sha256(token))}, ${uid(role)}, now() + interval '2 days');`,

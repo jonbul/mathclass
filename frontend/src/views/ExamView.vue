@@ -233,6 +233,7 @@ async function resume(examId: string) {
       prompt: q.prompt ?? { en: '', es: '', eu: '', ca: '', gl: '' },
       expression: q.expression,
       choices: q.choices ?? null,
+      choice_labels: q.choice_labels ?? null,
       figure: q.figure ?? null,
     })),
   }
@@ -306,6 +307,8 @@ async function submit(answer: string) {
         match: q.match ?? null,
         order: q.order ?? null,
         number_line: q.number_line ?? null,
+        choices: q.choices ?? null,
+        choice_labels: q.choice_labels ?? null,
         your_answer: value,
         correct_answer: r.correct_answer,
         correct: r.correct,

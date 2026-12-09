@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
 import { interactiveKind, matchRows, numberLineTicks, orderItems, tickIndexOf, type InteractiveLike } from '@/utils/interactive'
+import { choiceLabel, type ChoiceLabelled } from '@/utils/choiceLabels'
 import MathText from '@/components/MathText.vue'
 import NumberLineTrack from '@/components/NumberLineTrack.vue'
 
@@ -10,11 +11,12 @@ import NumberLineTrack from '@/components/NumberLineTrack.vue'
  * An answer as the player sees it in feedback and reviews: plain maths for typed / choice
  * questions; for the interactive kinds (cycle 21) the arrangement it encodes — the pairs of a
  * match ("3 × 4 ↔ 12"), the items of an order in that order, a number line with the value
- * marked. An answer that does not decode falls back to its text.
+ * marked. A labelled choice (cycle 24) shows its label. An answer that does not decode falls back
+ * to its text.
  */
 const props = defineProps<{
   answer: string
-  question?: InteractiveLike | null
+  question?: (InteractiveLike & ChoiceLabelled) | null
   locale: Locale
   /** Marks the arrangement as the correct one (green) or a wrong one (red). */
   tone?: 'right' | 'wrong' | ''
@@ -27,6 +29,8 @@ const items = computed(() => (kind.value === 'order' ? orderItems(props.question
 const ticks = computed(() => (kind.value === 'number_line' ? numberLineTicks(props.question!.number_line!) : []))
 const tick = computed(() => tickIndexOf(ticks.value, props.answer))
 const desc = computed(() => props.question?.order?.direction === 'desc')
+/** A labelled choice (cycle 24): the word in the user's language instead of the raw key. */
+const word = computed(() => (kind.value ? null : choiceLabel(props.question, props.answer, props.locale, (k) => t(k))))
 </script>
 
 <template>
@@ -48,6 +52,7 @@ const desc = computed(() => props.question?.order?.direction === 'desc')
     <span class="av-value"><MathText :text="answer" :locale="locale" /></span>
     <NumberLineTrack class="av-track" :ticks="ticks" :locale="locale" :marker="tick" :marker-state="tone || ''" compact />
   </span>
+  <span v-else-if="word" class="av-word" data-testid="answer-word">{{ word }}</span>
   <MathText v-else :text="answer" :locale="locale" />
 </template>
 

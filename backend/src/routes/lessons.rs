@@ -97,6 +97,8 @@ pub async fn get_lesson(
     let cur = load_curriculum(&st.pool).await?;
     let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     let skill = accessible_skill(&cur, &progress, &skill_id)?;
+    // Cycle 24: opening the lesson opens the skill (clears its `is_new`).
+    crate::content_updates::mark_skill_opened(&st.pool, user.id, &skill.key).await?;
     Ok(Json(lesson_response(&cur, &progress, skill)?))
 }
 
@@ -132,6 +134,7 @@ pub async fn mark_seen(
         .bind(skill.id)
         .execute(&st.pool)
         .await?;
+    crate::content_updates::mark_skill_opened(&st.pool, user.id, &skill.key).await?;
     Ok(Json(SeenOut {
         skill_id: skill.id,
         lesson_seen: true,
@@ -200,7 +203,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "59", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "65", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -329,7 +332,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 58);
+        assert_eq!(cur.skills.len(), 64);
     }
 
     #[test]
