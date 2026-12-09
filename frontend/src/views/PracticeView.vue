@@ -767,11 +767,11 @@ onBeforeUnmount(() => {
               </p>
               <div v-if="!feedback.correct && iKind" class="fb-detail" data-testid="fb-arrangement">
                 <p class="fb-arr-title">{{ t('interactive.correctArrangement') }}</p>
-                <AnswerView :answer="feedback.correct_answer" :question="question" :locale="locale" tone="right" />
+                <AnswerView :answer="feedback.correct_answer ?? ''" :question="question" :locale="locale" tone="right" />
               </div>
               <p v-else-if="!feedback.correct" class="fb-detail">
                 <i18n-t keypath="practice.correctAnswer" tag="span" scope="global">
-                  <template #answer><MathText :text="feedback.correct_answer" :locale="locale" /></template>
+                  <template #answer><MathText :text="feedback.correct_answer ?? ''" :locale="locale" /></template>
                 </i18n-t>
               </p>
               <div v-if="!feedback.correct && feedback.diagnosis && l(feedback.diagnosis.message)" class="why-box">
