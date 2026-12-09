@@ -45,7 +45,11 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
 
 <template>
   <span v-if="layout" v-scroll-focus="scrollLabel" class="m-expr-box"
-    ><span class="m-expr" :class="[layout.stacked ? 'm-stack' : 'm-flow', widthClass(layout.width)]"
+    ><span v-if="layout.counting" class="m-count" data-testid="m-count"
+      ><span v-for="(row, ri) in layout.counting" :key="ri" class="m-count-row"
+        ><span v-for="(grp, gi) in row" :key="gi" class="m-count-group">{{ grp }}</span></span
+      ></span
+    ><span v-else class="m-expr" :class="[layout.stacked ? 'm-stack' : 'm-flow', widthClass(layout.width)]"
       ><template v-if="layout.stacked"
         ><span v-for="(ln, li) in layout.lines" :key="li" class="m-line"
           ><template v-if="ln.lhs !== undefined"
@@ -110,6 +114,24 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   align-items: baseline;
   column-gap: 0.4em;
   row-gap: 0.15em;
+}
+/* counting objects: tidy groups of 5 (two per row) that wrap instead of scrolling */
+.m-count {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: 0.15em;
+  font-size: min(1em, calc(100cqi / 11));
+  line-height: 1.2;
+}
+.m-count-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.6em;
+}
+.m-count-group {
+  white-space: nowrap;
 }
 /* two or more equations: one per line, aligned on "=" */
 .m-stack {

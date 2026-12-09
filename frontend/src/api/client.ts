@@ -78,6 +78,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'admin_cannot_delete',
   'confirm_mismatch',
   'no_mistakes',
+  'invalid_answer',
   'suggestion_wrong_state',
   'network',
 ]

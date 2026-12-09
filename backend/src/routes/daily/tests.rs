@@ -129,9 +129,9 @@ fn last_practised_and_world_index_are_mapped() {
 
 #[test]
 fn answers_have_no_hints() {
-    let v = serde_json::to_value(daily_answer_out(false, "85".into(), 3, 2)).unwrap();
+    let v = serde_json::to_value(daily_answer_out(false, 3, 2)).unwrap();
     assert_eq!(v["correct"], false);
-    assert_eq!(v["correct_answer"], "85");
+    assert!(v["correct_answer"].is_null());
     assert!(v["explanation"].is_null() && v["diagnosis"].is_null());
     assert_eq!(
         (v["answered"].as_i64(), v["correct_count"].as_i64()),

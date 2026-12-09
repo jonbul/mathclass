@@ -418,7 +418,8 @@ mod tests {
                     assert!(qs.iter().any(|(s, _)| s == id), "{}: skill {id}", w.key);
                 }
                 for (_, q) in &qs {
-                    assert!(!q.expression.is_empty());
+                    // Match/order questions (cycle 21) may have no expression.
+                    assert!(!q.expression.is_empty() || q.input.is_interactive());
                     assert!(!q.answer.is_empty());
                 }
             }

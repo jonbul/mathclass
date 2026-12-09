@@ -98,6 +98,10 @@ pub enum AppError {
     /// 400: `confirm` is not the account's username (since cycle 15).
     #[error("type your username to confirm")]
     ConfirmMismatch,
+    /// 400: a malformed answer to an interactive question (since cycle 21; the question is not
+    /// consumed).
+    #[error("{0}")]
+    InvalidAnswer(String),
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -149,6 +153,7 @@ impl AppError {
             Self::SuggestionWrongState(_) => "suggestion_wrong_state",
             Self::AdminCannotDelete => "admin_cannot_delete",
             Self::ConfirmMismatch => "confirm_mismatch",
+            Self::InvalidAnswer(_) => "invalid_answer",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -157,9 +162,10 @@ impl AppError {
 
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::Validation(_) | Self::CannotFriendSelf | Self::ConfirmMismatch => {
-                StatusCode::BAD_REQUEST
-            }
+            Self::Validation(_)
+            | Self::CannotFriendSelf
+            | Self::ConfirmMismatch
+            | Self::InvalidAnswer(_) => StatusCode::BAD_REQUEST,
             Self::InvalidCredentials | Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::PasswordChangeRequired
             | Self::Forbidden(_)
@@ -649,6 +655,12 @@ mod tests {
                 AppError::NoMistakes,
                 StatusCode::CONFLICT,
                 "no_mistakes",
+                None,
+            ),
+            (
+                AppError::InvalidAnswer("bad".into()),
+                StatusCode::BAD_REQUEST,
+                "invalid_answer",
                 None,
             ),
         ];

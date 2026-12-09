@@ -7,6 +7,7 @@ use crate::{
     figure::Figure,
     game,
     generators::{self, Kind, QUESTIONS_PER_SESSION},
+    interactive::{self, InteractiveOut},
     l10n::L10n,
     mistakes::{self as mk, TopicKey},
     progress::{load_curriculum, load_progress},
@@ -40,10 +41,14 @@ pub struct QuestionOut {
     expression: String,
     choices: Option<Vec<String>>,
     figure: Option<Figure>,
+    /// `match` / `order` / `number_line` (cycle 21), only for that kind.
+    #[serde(flatten)]
+    interactive: InteractiveOut,
 }
 
 impl QuestionOut {
     pub(crate) fn new(id: Uuid, index: i32, q: generators::Question) -> Self {
+        let (choices, interactive) = interactive::payload(q.kind.as_str(), q.choices);
         Self {
             id,
             index,
@@ -51,8 +56,9 @@ impl QuestionOut {
             input: q.input.as_str(),
             prompt: q.prompt,
             expression: q.expression,
-            choices: q.choices,
+            choices,
             figure: q.figure,
+            interactive,
         }
     }
 }
@@ -162,7 +168,8 @@ pub struct AnswerReq {
 #[derive(Serialize)]
 pub struct AnswerOut {
     pub(crate) correct: bool,
-    pub(crate) correct_answer: String,
+    /// `null` in exam, daily and duel runs (answers are revealed only in the review).
+    pub(crate) correct_answer: Option<String>,
     /// Decimals follow the language (cycle 15).
     #[serde(serialize_with = "crate::l10n::ser_locale_decimals_opt")]
     pub(crate) explanation: Option<L10n>,
@@ -204,16 +211,15 @@ pub(crate) fn question_input(kind: &str, input: Option<&str>) -> Input {
         })
 }
 
-/// The submitted answer as text (trimmed; numbers accepted), 1–64 characters.
+/// The submitted answer as text (trimmed; numbers accepted), at most 64 characters. May be empty
+/// here: [`check_stored`] rejects an empty answer by the question's kind (interactive →
+/// `invalid_answer`, others → `validation_error`).
 pub(crate) fn given_answer(v: &Value) -> AppResult<String> {
     let given = match v {
         Value::String(s) => s.trim().to_string(),
         Value::Number(n) => n.to_string(),
         _ => return Err(AppError::validation("answer must be a string")),
     };
-    if given.is_empty() {
-        return Err(AppError::validation("answer must not be empty"));
-    }
     if given.chars().count() > 64 {
         return Err(AppError::validation("answer is too long"));
     }
@@ -223,6 +229,24 @@ pub(crate) fn given_answer(v: &Value) -> AppResult<String> {
 /// Checks an answer against a stored question: `(correct, diagnosis)`. Malformed answers →
 /// `validation_error` (the question is not consumed).
 pub(crate) fn check_stored(q: &QuestionRow, given: &str) -> AppResult<(bool, Option<Diagnosis>)> {
+    // Interactive questions (cycle 21) first, before any numeric parsing: malformed →
+    // 400 `invalid_answer`, no diagnosis.
+    if interactive::is_interactive(&q.kind) {
+        if given.is_empty() {
+            return Err(AppError::InvalidAnswer("answer must not be empty".into()));
+        }
+        let correct = interactive::check(
+            &q.kind,
+            q.choices.as_ref().map(|c| c.0.as_slice()),
+            &q.answer,
+            given,
+        )
+        .map_err(|m| AppError::InvalidAnswer(m.to_string()))?;
+        return Ok((correct, None));
+    }
+    if given.is_empty() {
+        return Err(AppError::validation("answer must not be empty"));
+    }
     let figure = stored_figure(q.figure.clone());
     let correct = check_answer_tol(
         question_input(&q.kind, q.input.as_deref()),
@@ -353,7 +377,7 @@ pub async fn answer(
 
     Ok(Json(AnswerResp::Practice(AnswerOut {
         correct,
-        correct_answer: q.answer,
+        correct_answer: Some(q.answer),
         explanation: q.explanation.map(|e| e.0),
         diagnosis,
         answered,
@@ -420,7 +444,7 @@ async fn answer_mistakes(
     Ok(Json(AnswerResp::Mistakes {
         base: AnswerOut {
             correct,
-            correct_answer: q.answer,
+            correct_answer: Some(q.answer),
             explanation: q.explanation.map(|e| e.0),
             diagnosis,
             answered,
@@ -535,6 +559,9 @@ pub struct ReviewQuestionOut {
     pub(crate) expression: String,
     pub(crate) choices: Option<Vec<String>>,
     pub(crate) figure: Option<Figure>,
+    /// `match` / `order` / `number_line` (cycle 21), only for that kind.
+    #[serde(flatten)]
+    pub(crate) interactive: InteractiveOut,
     pub(crate) your_answer: Option<String>,
     pub(crate) correct_answer: Option<String>,
     pub(crate) correct: Option<bool>,
@@ -587,6 +614,7 @@ pub(crate) fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> 
         _ => None,
     };
     let show = finished || answered;
+    let (choices, interactive) = interactive::payload(&r.kind, r.choices.map(|c| c.0));
     ReviewQuestionOut {
         id: r.id,
         index: r.idx,
@@ -594,8 +622,9 @@ pub(crate) fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> 
         input: input.as_str(),
         prompt: r.prompt.0,
         expression: r.expression,
-        choices: r.choices.map(|c| c.0),
+        choices,
         figure,
+        interactive,
         your_answer: r.user_answer,
         correct_answer: show.then_some(r.answer),
         correct,
@@ -994,7 +1023,7 @@ mod tests {
     fn mistakes_answers_carry_their_topic() {
         let base = || AnswerOut {
             correct: true,
-            correct_answer: "85".into(),
+            correct_answer: Some("85".into()),
             explanation: None,
             diagnosis: None,
             answered: 1,
@@ -1126,7 +1155,7 @@ mod tests {
 
         let out = AnswerOut {
             correct: false,
-            correct_answer: "0.75".into(),
+            correct_answer: Some("0.75".into()),
             explanation: Some(L10n::same("3 ÷ 4 = 0.75")),
             diagnosis: Some(Diagnosis {
                 code: "decimal_place",
@@ -1263,7 +1292,7 @@ mod tests {
         assert!(q("85").is_none());
         let v = serde_json::to_value(AnswerOut {
             correct: false,
-            correct_answer: "85".into(),
+            correct_answer: Some("85".into()),
             explanation: None,
             diagnosis: Some(d),
             answered: 1,
@@ -1273,7 +1302,7 @@ mod tests {
         assert_eq!(v["diagnosis"]["code"], "forgot_carry");
         let v = serde_json::to_value(AnswerOut {
             correct: true,
-            correct_answer: "85".into(),
+            correct_answer: Some("85".into()),
             explanation: None,
             diagnosis: None,
             answered: 1,

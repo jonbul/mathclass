@@ -264,7 +264,9 @@ fn questions_only_come_from_unlocked_skills() {
         assert_eq!(qs.len(), DAILY_QUESTIONS);
         for (id, q) in &qs {
             assert!(unlocked.contains(id), "locked skill {id}");
-            assert!(!q.expression.is_empty() && !q.answer.is_empty());
+            // Match/order questions (cycle 21) may have no expression.
+            assert!(!q.answer.is_empty());
+            assert!(!q.expression.is_empty() || q.input.is_interactive());
         }
     }
 }

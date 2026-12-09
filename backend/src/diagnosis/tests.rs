@@ -23,6 +23,8 @@ fn sessions(key: &str, seeds: u64) -> Vec<Question> {
             let mut rng = StdRng::seed_from_u64(s);
             generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap()
         })
+        // Interactive questions (cycle 21) have no diagnosis.
+        .filter(|q| !q.input.is_interactive())
         .collect()
 }
 

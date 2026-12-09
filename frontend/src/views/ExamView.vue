@@ -31,6 +31,8 @@ import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import MathText from '@/components/MathText.vue'
 import FigureView from '@/components/FigureView.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
+import AnswerView from '@/components/AnswerView.vue'
+import { enrichReview, instructionKey, interactiveKind } from '@/utils/interactive'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 
@@ -92,6 +94,8 @@ const missed = computed(() => outcomes.value.filter((o) => o === false).length)
 const isLast = computed(() => outcomes.value.every((o, i) => o !== null || i === idx.value))
 const choices = computed(() => question.value?.choices ?? [])
 const isChoice = computed(() => question.value?.kind === 'choice' && choices.value.length > 0)
+/** match / order / number_line (cycle 21). */
+const iKind = computed(() => interactiveKind(question.value))
 const skillOf = computed(() => (question.value?.skill_id != null ? curriculum.findSkill(question.value.skill_id)?.skill ?? null : null))
 const negatives = computed(() => negativesPossible(props.worldKey, question.value?.expression ?? '', skillOf.value?.key))
 
@@ -221,8 +225,11 @@ async function resume(examId: string) {
       id: q.id ?? String(i),
       index: q.index ?? i,
       skill_id: q.skill_id,
-      kind: q.kind === 'choice' && q.choices?.length ? 'choice' : 'numeric',
+      kind: interactiveKind(q) ?? (q.kind === 'choice' && q.choices?.length ? 'choice' : 'numeric'),
       input: q.input ?? null,
+      match: q.match ?? null,
+      order: q.order ?? null,
+      number_line: q.number_line ?? null,
       prompt: q.prompt ?? { en: '', es: '', eu: '', ca: '', gl: '' },
       expression: q.expression,
       choices: q.choices ?? null,
@@ -282,7 +289,11 @@ async function submit(answer: string) {
     const r = await api.examAnswer(exam.value.exam_id, { question_id: q.id, answer: value })
     feedback.value = r
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
-    announce(feedbackAnnouncement(tt, locale.value, r))
+    announce(
+      feedbackAnnouncement(tt, locale.value, r, {
+        hideAnswer: true,
+      }),
+    )
     answers.value = [
       ...answers.value,
       {
@@ -291,6 +302,10 @@ async function submit(answer: string) {
         prompt: q.prompt,
         expression: q.expression,
         figure: q.figure ?? null,
+        kind: q.kind,
+        match: q.match ?? null,
+        order: q.order ?? null,
+        number_line: q.number_line ?? null,
         your_answer: value,
         correct_answer: r.correct_answer,
         correct: r.correct,
@@ -328,10 +343,13 @@ function next() {
       tt,
       idx.value + 1,
       total.value,
-      // typed questions put focus in the answer box: the announcement also reads the question
-      question.value && question.value.kind !== 'choice'
-        ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
-        : null,
+      // typed questions put focus in the answer box: the announcement also reads the question;
+      // interactive ones (focus on the question) add how to answer
+      question.value && iKind.value
+        ? { locale: locale.value, instruction: t(instructionKey(question.value)!) }
+        : question.value && question.value.kind !== 'choice'
+          ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
+          : null,
     ),
   )
 }
@@ -369,7 +387,7 @@ async function loadReview(id: string) {
   reviewLoading.value = true
   try {
     const r = await api.examReview(id)
-    if (r.questions.length) review.value = r.questions
+    if (r.questions.length) review.value = enrichReview(r.questions, exam.value?.questions ?? [])
   } catch {
     /* the answers given on this device are shown instead */
   } finally {
@@ -607,7 +625,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <p v-if="!coarse" class="kbd-hint">
+      <p v-if="!coarse && !iKind" class="kbd-hint">
         {{ isChoice ? t('practice.keyboardHintChoice', { n: choices.length }) : t('practice.keyboardHint') }}
       </p>
 
@@ -684,18 +702,18 @@ onBeforeUnmount(() => {
           <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
             <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
             <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>
+            <template v-if="m.expression"><p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p></template>
             <dl class="ri-answers">
               <div class="ri-yours">
                 <dt>{{ t('review.yourAnswer') }}</dt>
                 <dd :class="{ struck: !!m.your_answer }">
-                  <MathText v-if="m.your_answer" :text="m.your_answer" :locale="locale" />
+                  <AnswerView v-if="m.your_answer" :answer="m.your_answer" :question="m" :locale="locale" tone="wrong" />
                   <span v-else class="no-answer">{{ t('review.noAnswer') }}</span>
                 </dd>
               </div>
               <div class="ri-correct">
                 <dt>{{ t('review.correctAnswer') }}</dt>
-                <dd><MathText :text="m.correct_answer ?? '—'" :locale="locale" /></dd>
+                <dd><AnswerView :answer="m.correct_answer ?? '—'" :question="m" :locale="locale" tone="right" /></dd>
               </div>
             </dl>
             <div v-if="m.diagnosis && l(m.diagnosis.message)" class="why-box">

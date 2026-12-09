@@ -1,0 +1,494 @@
+//! Cycle 21: invariants of the interactive variants, checked against an independent re-solver
+//! (`crate::testmath`) for every eligible skill, every position and many seeds.
+
+use super::*;
+use crate::answer::check_answer_tol;
+use crate::curriculum::WORLDS;
+use crate::generators::{
+    generate, generate_at, has_interactive, GENERATOR_KEYS, QUESTIONS_PER_SESSION,
+};
+use crate::interactive::{self as ia, decode, line_ticks};
+use crate::session_rules::{question_fingerprint, same_answer, SessionRules};
+use crate::testmath::{
+    close, deriv, func, fval, item_value, solve_linear, solve_match, solve_order, tick_of,
+};
+use rand::{rngs::StdRng, SeedableRng};
+
+type Variant = fn(&mut StdRng, usize, usize) -> Question;
+
+/// The final skill → kinds mapping (docs/API.md "Interactive questions").
+const MAPPING: &[(&str, &[&str])] = &[
+    ("count_to_20", &["number_line"]),
+    ("before_after", &["number_line"]),
+    ("compare_numbers", &["order"]),
+    ("place_value", &["order"]),
+    ("times_tables_2_5_10", &["match"]),
+    ("times_tables", &["match"]),
+    ("division_facts", &["match"]),
+    ("fraction_of_shape", &["number_line"]),
+    ("equivalent_fractions", &["match"]),
+    ("compare_fractions", &["order"]),
+    ("decimals_fractions", &["order", "number_line"]),
+    ("percent_to_fraction_decimal", &["match"]),
+    ("compare_integers", &["order"]),
+    ("add_sub_integers", &["number_line"]),
+    ("powers", &["order"]),
+    ("square_roots", &["order"]),
+    ("evaluate_expressions", &["match"]),
+    ("one_step_equations", &["match"]),
+    ("function_values", &["match"]),
+    ("special_angles", &["match"]),
+    ("derivative_power_rule", &["match"]),
+];
+
+fn variant(key: &str) -> Variant {
+    match key {
+        "count_to_20" => count_to_20,
+        "before_after" => before_after,
+        "compare_numbers" => compare_numbers,
+        "place_value" => place_value,
+        "times_tables_2_5_10" => times_tables_2_5_10,
+        "times_tables" => times_tables,
+        "division_facts" => division_facts,
+        "fraction_of_shape" => fraction_of_shape,
+        "equivalent_fractions" => equivalent_fractions,
+        "compare_fractions" => compare_fractions,
+        "decimals_fractions" => decimals_fractions,
+        "percent_to_fraction_decimal" => percent_to_fraction_decimal,
+        "compare_integers" => compare_integers,
+        "add_sub_integers" => add_sub_integers,
+        "powers" => powers,
+        "square_roots" => square_roots,
+        "evaluate_expressions" => evaluate_expressions,
+        "one_step_equations" => one_step_equations,
+        "function_values" => function_values,
+        "special_angles" => special_angles,
+        "derivative_power_rule" => derivative_power_rule,
+        _ => panic!("no variant for {key}"),
+    }
+}
+
+/// Every interactive question of every eligible skill: `(key, position, question)`.
+fn all_variants(seeds: u64) -> Vec<(&'static str, usize, Question)> {
+    let mut out = Vec::new();
+    for (key, _) in MAPPING {
+        let f = variant(key);
+        for seed in 0..seeds {
+            let mut rng = StdRng::seed_from_u64(seed);
+            for i in 0..QUESTIONS_PER_SESSION {
+                out.push((*key, i, f(&mut rng, i, QUESTIONS_PER_SESSION)));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn mapping_matches_the_generator_table() {
+    for key in GENERATOR_KEYS {
+        assert_eq!(
+            has_interactive(key),
+            MAPPING.iter().any(|(k, _)| k == key),
+            "{key}"
+        );
+    }
+    for (key, _) in MAPPING {
+        assert!(
+            WORLDS.iter().flat_map(|w| w.skills).any(|s| s.key == *key),
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn every_variant_makes_its_kinds() {
+    let qs = all_variants(60);
+    for (key, kinds) in MAPPING {
+        for k in *kinds {
+            assert!(
+                qs.iter()
+                    .any(|(kk, _, q)| kk == key && q.kind.as_str() == *k),
+                "{key}: never {k}"
+            );
+        }
+        assert!(qs
+            .iter()
+            .filter(|(kk, _, _)| kk == key)
+            .all(|(_, _, q)| kinds.contains(&q.kind.as_str())));
+    }
+}
+
+/// Independent value of each match item: (left values, right values, tolerance).
+fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>, f64) {
+    let v = |s: &String| item_value(s).unwrap_or_else(|| panic!("{key}: cannot read {s:?}"));
+    if key == "derivative_power_rule" {
+        // f′ at a sample point vs the right function there.
+        let t = 1.37;
+        let right: Vec<f64> = m.right.iter().map(|g| func(g)(t)).collect();
+        let left = m.left.iter().map(|f| deriv(&func(f), t)).collect();
+        return (left, right, 1e-6);
+    }
+    let right: Vec<f64> = m.right.iter().map(v).collect();
+    let left: Vec<f64> = match key {
+        "evaluate_expressions" => {
+            let x = item_value(q.expression.strip_prefix("x = ").unwrap()).unwrap();
+            m.left.iter().map(|e| fval(e, Some(x)).unwrap()).collect()
+        }
+        "one_step_equations" => m.left.iter().map(|e| solve_linear(e).unwrap()).collect(),
+        "function_values" => {
+            let body = q.expression.strip_prefix("f(x) = ").unwrap();
+            m.left
+                .iter()
+                .map(|c| {
+                    let a = item_value(c.strip_prefix("f(").unwrap().strip_suffix(')').unwrap());
+                    fval(body, a).unwrap()
+                })
+                .collect()
+        }
+        _ => m.left.iter().map(v).collect(),
+    };
+    (left, right, 1e-9)
+}
+
+fn solve_match_tol(left: &[f64], right: &[f64], tol: f64) -> Option<Vec<usize>> {
+    let snap: Vec<f64> = left
+        .iter()
+        .map(|l| {
+            right
+                .iter()
+                .copied()
+                .find(|r| close(*l, *r, tol))
+                .unwrap_or(*l)
+        })
+        .collect();
+    solve_match(&snap, right)
+}
+
+/// Independent value to place on the number line.
+fn line_target(key: &str, q: &Question) -> f64 {
+    let e = &q.expression;
+    match key {
+        "count_to_20" => e.chars().filter(|c| *c == '★').count() as f64,
+        "before_after" => {
+            if let Some(x) = e.strip_suffix(", ?") {
+                item_value(x).unwrap() + 1.0
+            } else {
+                item_value(e.strip_prefix("?, ").unwrap()).unwrap() - 1.0
+            }
+        }
+        "fraction_of_shape" => {
+            let k = e.chars().filter(|c| *c == '■').count() as f64;
+            k / e.chars().count() as f64
+        }
+        _ => item_value(e).unwrap_or_else(|| panic!("{key}: cannot read {e:?}")),
+    }
+}
+
+fn idx(s: &str) -> Vec<usize> {
+    s.split(',').map(|p| p.parse().unwrap()).collect()
+}
+
+#[test]
+fn interactive_questions_are_valid_and_solved_independently() {
+    for (key, i, q) in all_variants(150) {
+        let ctx = format!("{key} #{i}: {q:?}");
+        assert_eq!(q.input.as_str(), q.kind.as_str(), "{ctx}");
+        assert!(
+            q.figure.is_none() && q.tolerance.is_none() && !q.lowest_terms,
+            "{ctx}"
+        );
+        let choices = q.choices.as_deref().unwrap();
+        let data = decode(q.kind.as_str(), choices).unwrap_or_else(|| panic!("{ctx}"));
+        // The stored answer is right, by the same check the API runs.
+        assert_eq!(
+            check_answer_tol(q.input, false, &q.answer, &q.answer, Some(choices), None),
+            Ok(true),
+            "{ctx}"
+        );
+        // Explanation in all 5 languages; Catalan apostrophes are typographic.
+        let ex = q.explanation.as_ref().unwrap();
+        for t in ex.all().into_iter().chain(q.prompt.all()) {
+            assert!(!t.trim().is_empty(), "{ctx}");
+        }
+        assert!(
+            !ex.ca.contains('\'') && !q.prompt.ca.contains('\''),
+            "{ctx}"
+        );
+        match data {
+            Interactive::Match(m) => {
+                let n = m.left.len();
+                assert!((3..=4).contains(&n) && m.right.len() == n, "{ctx}");
+                let mut l = m.left.clone();
+                l.sort();
+                l.dedup();
+                let mut r = m.right.clone();
+                r.sort();
+                r.dedup();
+                assert!(l.len() == n && r.len() == n, "duplicate items {ctx}");
+                let (lv, rv, tol) = match_keys(key, &q, &m);
+                // One solution, and it is the stored one.
+                let sol =
+                    solve_match_tol(&lv, &rv, tol).unwrap_or_else(|| panic!("not unique {ctx}"));
+                assert_eq!(idx(&q.answer), sol, "{ctx}");
+                // No two right items with the same value.
+                for a in 0..n {
+                    for b in a + 1..n {
+                        assert!(!close(rv[a], rv[b], 1e-9), "equal right values {ctx}");
+                    }
+                }
+                // Right never in partner order.
+                assert_ne!(sol, (0..n).collect::<Vec<_>>(), "identity {ctx}");
+                // Another arrangement is wrong, a malformed one is rejected.
+                let mut other = sol.clone();
+                other.swap(0, 1);
+                let other: Vec<String> = other.iter().map(usize::to_string).collect();
+                assert_eq!(
+                    ia::check(ia::MATCH, Some(choices), &q.answer, &other.join(",")),
+                    Ok(false)
+                );
+                assert!(ia::check(ia::MATCH, Some(choices), &q.answer, "0").is_err());
+            }
+            Interactive::Order(o) => {
+                let n = o.items.len();
+                assert!((3..=5).contains(&n), "{ctx}");
+                let vals: Vec<f64> = o
+                    .items
+                    .iter()
+                    .map(|s| item_value(s).unwrap_or_else(|| panic!("{s:?} {ctx}")))
+                    .collect();
+                let desc = o.direction == "desc";
+                assert!(desc || o.direction == "asc");
+                let sol = solve_order(&vals, desc).unwrap_or_else(|| panic!("tie {ctx}"));
+                assert_eq!(idx(&q.answer), sol, "{ctx}");
+                // Not already sorted (either way).
+                assert_ne!(sol, (0..n).collect::<Vec<_>>(), "sorted {ctx}");
+                assert_ne!(sol, (0..n).rev().collect::<Vec<_>>(), "sorted {ctx}");
+                assert_eq!(q.prompt, order_prompt(desc));
+                let mut rev = sol.clone();
+                rev.reverse();
+                let rev: Vec<String> = rev.iter().map(usize::to_string).collect();
+                assert_eq!(
+                    ia::check(ia::ORDER, Some(choices), &q.answer, &rev.join(",")),
+                    Ok(false)
+                );
+            }
+            Interactive::NumberLine(nl) => {
+                let (_, _, ticks) = line_ticks(&nl).unwrap_or_else(|| panic!("bad line {ctx}"));
+                assert!(ticks <= ia::MAX_TICKS, "{ctx}");
+                let (min, step) = (item_value(&nl.min).unwrap(), item_value(&nl.step).unwrap());
+                let max = item_value(&nl.max).unwrap();
+                let target = line_target(key, &q);
+                assert!(close(item_value(&q.answer).unwrap(), target, 1e-9), "{ctx}");
+                let k = tick_of(min, step, ticks as usize, target)
+                    .unwrap_or_else(|| panic!("off tick {ctx}"));
+                assert!(k < ticks as usize);
+                // Labels: min and max always, never the target, each on a tick.
+                assert!(
+                    nl.labels.contains(&nl.min) && nl.labels.contains(&nl.max),
+                    "{ctx}"
+                );
+                for l in &nl.labels {
+                    let v = item_value(l).unwrap();
+                    assert!(!close(v, target, 1e-9), "target is a label {ctx}");
+                    assert!(tick_of(min, step, ticks as usize, v).is_some(), "{ctx}");
+                }
+                assert!(min < target && target < max, "{ctx}");
+                // Equivalent writings of the target are right; a label is wrong.
+                assert_eq!(
+                    ia::check(ia::NUMBER_LINE, Some(choices), &q.answer, &nl.min),
+                    Ok(false)
+                );
+                assert!(ia::check(ia::NUMBER_LINE, Some(choices), &q.answer, "1/1000").is_err());
+            }
+        }
+    }
+}
+
+/// The answer is not leaked by the shuffle: every partner position / first item position shows
+/// up, none dominates.
+#[test]
+fn shuffles_do_not_leak_the_answer() {
+    let qs = all_variants(200);
+    let mut first = [0usize; 5];
+    let mut total = 0;
+    for (_, _, q) in &qs {
+        if q.kind == Kind::Match || q.kind == Kind::Order {
+            first[idx(&q.answer)[0]] += 1;
+            total += 1;
+        }
+    }
+    assert!(total > 1000);
+    for c in first.iter().take(3) {
+        let share = *c as f64 / total as f64;
+        assert!(share > 0.15 && share < 0.5, "{first:?}");
+    }
+}
+
+#[test]
+fn sessions_mix_interactive_questions() {
+    for key in GENERATOR_KEYS {
+        let mut count = 0;
+        let mut total = 0;
+        for seed in 0..300u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let qs = generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap();
+            let inter: Vec<bool> = qs
+                .iter()
+                .map(|q| ia::is_interactive(q.kind.as_str()))
+                .collect();
+            let n = inter.iter().filter(|b| **b).count();
+            if has_interactive(key) {
+                assert!(n >= 1, "{key} seed {seed}: no interactive question");
+                // Never more than 2 in a row (in fact never 2).
+                assert!(
+                    !inter.windows(3).any(|w| w.iter().all(|b| *b)),
+                    "{key} seed {seed}: 3 in a row"
+                );
+            } else {
+                assert_eq!(n, 0, "{key}");
+            }
+            count += n;
+            total += qs.len();
+        }
+        if has_interactive(key) {
+            let share = count as f64 / total as f64;
+            assert!((0.2..=0.35).contains(&share), "{key}: {share}");
+        }
+    }
+}
+
+#[test]
+fn slot_positions() {
+    let mut rng = StdRng::seed_from_u64(3);
+    for _ in 0..200 {
+        assert!(slot(&mut rng, 2) && slot(&mut rng, 6) && slot(&mut rng, 10));
+        for i in [1, 3, 5, 7, 9] {
+            assert!(!slot(&mut rng, i));
+        }
+    }
+    let hits = (0..4000).filter(|_| slot(&mut rng, 4)).count();
+    assert!((800..1200).contains(&hits), "{hits}");
+}
+
+/// Session rules: a match/order answer is never "the same" as a numeric one (`1,0` is not 1),
+/// identity includes the items regardless of their shuffled order.
+#[test]
+fn session_rules_treat_index_answers_as_opaque() {
+    assert!(!same_answer("match", "1,0", "numeric", "1"));
+    assert!(!same_answer("numeric", "1.0", "order", "1,0"));
+    assert!(!same_answer("match", "1,0", "order", "1,0"));
+    assert!(same_answer("match", "2,0,1", "match", "2,0,1"));
+    assert!(!same_answer("match", "2,0,1", "match", "1,2,0"));
+    // Number-line answers are numbers: 3/4 and 0.75 are the same answer.
+    assert!(same_answer("number_line", "3/4", "numeric", "0.75"));
+    assert!(same_answer("numeric", "1/2", "numeric", "0.5"));
+
+    let mut rng = StdRng::seed_from_u64(1);
+    let m = times_tables(&mut rng, 2, 10);
+    let mut numeric = generate_at("count_to_20", &mut rng, 1, 10).unwrap();
+    // A numeric answer that a decimal-comma reading of the match answer would equal.
+    let first: String = m.answer.split(',').next().unwrap().to_string();
+    numeric.answer = format!("{first}.{}", m.answer.split(',').nth(1).unwrap());
+    let mut rules = SessionRules::new();
+    rules.accept(&m);
+    assert!(
+        !rules.repeats_last_answer(&numeric),
+        "{} vs {}",
+        m.answer,
+        numeric.answer
+    );
+    let mut rules = SessionRules::new();
+    rules.accept(&numeric);
+    assert!(!rules.repeats_last_answer(&m));
+    // Same items in another shuffle = the same question; same answer = a repeat answer.
+    let mut shuffled = m.clone();
+    let Some(Interactive::Match(md)) = decode("match", m.choices.as_deref().unwrap()) else {
+        panic!()
+    };
+    let rev = Interactive::Match(ia::MatchData {
+        left: md.left.iter().rev().cloned().collect(),
+        right: md.right.iter().rev().cloned().collect(),
+    });
+    shuffled.choices = Some(rev.encode());
+    assert_eq!(question_fingerprint(&m), question_fingerprint(&shuffled));
+    let mut rules = SessionRules::new();
+    rules.accept(&m);
+    assert!(rules.is_repeat(&shuffled));
+    assert!(rules.repeats_last_answer(&m));
+    // Other items: a different question even with the same prompt and empty expression.
+    let other = times_tables(&mut StdRng::seed_from_u64(99), 2, 10);
+    assert_eq!(other.expression, m.expression);
+    assert_ne!(question_fingerprint(&m), question_fingerprint(&other));
+}
+
+/// Daily challenges and duels store what was generated once; the same seed gives the same
+/// interactive questions (identical data for both duel players / a resumed challenge).
+#[test]
+fn generation_is_deterministic_per_seed() {
+    for (key, _) in MAPPING {
+        for seed in 0..20u64 {
+            let a = generate(key, &mut StdRng::seed_from_u64(seed), 10).unwrap();
+            let b = generate(key, &mut StdRng::seed_from_u64(seed), 10).unwrap();
+            for (x, y) in a.iter().zip(&b) {
+                assert_eq!(
+                    (x.kind, &x.choices, &x.answer, &x.expression, &x.prompt),
+                    (y.kind, &y.choices, &y.answer, &y.expression, &y.prompt)
+                );
+            }
+        }
+    }
+}
+
+/// Exams, daily challenges and mistakes sessions pick questions at chosen positions: the
+/// interactive kinds reach them.
+#[test]
+fn interactive_questions_reach_every_session_kind() {
+    use crate::daily::{self, SkillInfo};
+    use crate::mistakes::{self, Topic, TopicKey};
+    use chrono::Utc;
+    let mut exam = false;
+    for seed in 0..100u64 {
+        let skills: Vec<(i32, String)> = WORLDS[2]
+            .skills
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (i as i32, s.key.to_string()))
+            .collect();
+        let qs = crate::exam::generate_exam(&skills, &mut StdRng::seed_from_u64(seed)).unwrap();
+        exam |= qs.iter().any(|(_, q)| ia::is_interactive(q.kind.as_str()));
+    }
+    assert!(exam, "no interactive exam question");
+    let pool = vec![SkillInfo {
+        id: 1,
+        key: "times_tables".into(),
+        world_index: 2,
+        stars: 1,
+        last_practised: None,
+    }];
+    let daily = (0..100u64).any(|seed| {
+        daily::generate(&pool, Utc::now(), &mut StdRng::seed_from_u64(seed))
+            .unwrap()
+            .iter()
+            .any(|(_, q)| q.kind == Kind::Match)
+    });
+    assert!(daily, "no interactive daily question");
+    // A wrong interactive answer is a topic with no code at its position: retried with
+    // interactive questions.
+    let topic = Topic {
+        key: TopicKey::new(1, None),
+        count: 1,
+        last_seen: Utc::now(),
+        position: 2,
+        seen: vec![],
+        order: 0,
+        fixed_progress: 0,
+    };
+    let topics = vec![("compare_integers".to_string(), topic)];
+    let retried = (0..50u64).any(|seed| {
+        mistakes::generate_session(&topics, &mut StdRng::seed_from_u64(seed))
+            .unwrap()
+            .iter()
+            .any(|p| p.question.kind == Kind::Order)
+    });
+    assert!(retried, "no interactive mistakes question");
+}

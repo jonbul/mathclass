@@ -213,6 +213,59 @@ fn same_position_sessions_keep_the_rules_for_every_skill() {
     }
 }
 
+/// QA cycle 21: in an eligible skill positions 2 and 6 are always interactive (also after the
+/// session rules regenerated them: a tiny pool must not fall back to a plain question) and
+/// two interactive questions are never adjacent.
+#[test]
+fn interactive_positions_survive_the_rules_for_every_skill() {
+    let mut eligible = 0;
+    for key in GENERATOR_KEYS
+        .iter()
+        .filter(|k| generators::has_interactive(k))
+    {
+        eligible += 1;
+        for count in [QUESTIONS_PER_SESSION, DUEL_QUESTIONS] {
+            for seed in 0..300 {
+                let mut rng = StdRng::seed_from_u64(seed);
+                let qs = generators::generate(key, &mut rng, count).unwrap();
+                let inter: Vec<bool> = qs.iter().map(|q| q.input.is_interactive()).collect();
+                for p in [2, 6] {
+                    assert!(
+                        inter[p],
+                        "{key} seed {seed} n {count}: position {p} {inter:?}"
+                    );
+                }
+                assert!(
+                    !inter.windows(2).any(|w| w[0] && w[1]),
+                    "{key} seed {seed}: adjacent {inter:?}"
+                );
+            }
+        }
+    }
+    assert!(eligible > 20);
+    // Same-position sessions (daily, mistakes): every question asked at position 2 or 6 of an
+    // eligible skill stays interactive, however often it is regenerated.
+    for key in GENERATOR_KEYS
+        .iter()
+        .filter(|k| generators::has_interactive(k))
+    {
+        for pos in [2, 6] {
+            for seed in 0..100 {
+                let mut rng = StdRng::seed_from_u64(seed);
+                let mut rules = SessionRules::new();
+                for _ in 0..daily::DAILY_QUESTIONS {
+                    let q = rules
+                        .next_at(pos, QUESTIONS_PER_SESSION, |p| {
+                            generators::generate_at(key, &mut rng, p, QUESTIONS_PER_SESSION)
+                        })
+                        .unwrap();
+                    assert!(q.input.is_interactive(), "{key} pos {pos} seed {seed}");
+                }
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------------ session kinds
 
 #[test]

@@ -17,6 +17,8 @@ import { decimalSeparator } from '@/utils/format'
 import { isCoarsePointer } from '@/utils/device'
 import MathText from '@/components/MathText.vue'
 import FigureView from '@/components/FigureView.vue'
+import InteractiveInput from '@/components/InteractiveInput.vue'
+import { interactiveKind } from '@/utils/interactive'
 
 /**
  * One question of an exam-style screen (world exams, cycle 11; friend duels, cycle 12): prompt,
@@ -34,6 +36,8 @@ const props = defineProps<{
   active: boolean
   /** id of the answer input (the label points at it). */
   inputId?: string
+  /** The answer already given (resumed interactive questions show their arrangement). */
+  given?: string | null
 }>()
 const emit = defineEmits<{ submit: [answer: string]; next: [] }>()
 
@@ -52,6 +56,8 @@ const id = computed(() => props.inputId ?? 'q-answer')
 const decimalKey = computed(() => decimalSeparator(locale.value))
 const choices = computed(() => props.question.choices ?? [])
 const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
+/** match / order / number_line (cycle 21). */
+const iKind = computed(() => interactiveKind(props.question))
 const inputType = computed(() => props.question.input ?? null)
 const keypadInfo = computed(() => keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: props.negatives }))
 const hintText = computed(() => {
@@ -71,7 +77,7 @@ watch(
 function submit(answer: string) {
   if (props.feedback || props.submitting) return
   const value = answer.trim()
-  if (!isChoice.value && !isSubmittable(value)) {
+  if (!isChoice.value && !iKind.value && !isSubmittable(value)) {
     inputHint.value = t('practice.empty')
     inputEl.value?.focus({ preventScroll: true })
     return
@@ -83,7 +89,7 @@ function submit(answer: string) {
 /** Focus the question (choices) or the answer box, never scrolling the page. */
 function focus() {
   nextTick(() => {
-    if (isChoice.value) questionEl.value?.focus({ preventScroll: true })
+    if (isChoice.value || iKind.value) questionEl.value?.focus({ preventScroll: true })
     else inputEl.value?.focus({ preventScroll: true })
   })
 }
@@ -127,10 +133,10 @@ function onKey(e: KeyboardEvent) {
     if (interactive) return
     e.preventDefault()
     if (props.feedback) emit('next')
-    else if (!isChoice.value) submit(input.value)
+    else if (!isChoice.value && !iKind.value) submit(input.value)
     return
   }
-  if (props.feedback || tag === 'INPUT') return
+  if (props.feedback || tag === 'INPUT' || iKind.value) return
   if (isChoice.value && /^[1-9]$/.test(e.key)) {
     const c = choices.value[Number(e.key) - 1]
     if (c !== undefined) {
@@ -160,7 +166,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <section class="qcard card" :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }">
     <h1 :id="`${id}-prompt`" ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
     <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-    <p :id="`${id}-expr`" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
+    <p :id="`${id}-expr`" v-if="question.expression || !iKind" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
     <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
       <button
@@ -176,6 +182,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <span class="choice-val"><MathText :text="c" :locale="locale" display /></span>
       </button>
     </div>
+
+    <InteractiveInput
+      v-else-if="iKind"
+      :question="question"
+      :feedback="feedback"
+      :submitting="submitting"
+      :given="given"
+      :id-base="id"
+      :reveal="false"
+      @submit="submit"
+    />
 
     <form v-else class="answer-form" novalidate @submit.prevent="submit(input)">
       <label :for="id" class="sr-only">{{ t('practice.yourAnswer') }}</label>

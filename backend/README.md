@@ -71,6 +71,12 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   are stored per session question (migration `0008_question_figure.sql`).
 - `src/testmath.rs` (tests only) – floating-point evaluator, numeric derivative and Simpson
   integral used to verify worlds 9–11 generators, lesson steps and diagnosis claims independently.
+- `src/interactive.rs` (cycle 21) – interactive kinds `match` / `order` / `number_line`: their
+  data travels in the existing `choices` JSON column (no migration; decoded per `kind`), the API
+  payload fields, the checker (dispatched on the kind before any numeric parsing: `"1,0"` is an
+  index list, never a decimal; malformed → 400 `invalid_answer`, question not consumed) and the
+  session-rule identity. Variants live in `src/generators/interactive.rs` (`slot`: positions 2, 6
+  always, 0/4/8 one time in 4), re-solved independently in its tests via `src/testmath.rs`.
 - `src/answer.rs` – answer parsing (ints, decimals `.`/`,`, fractions, negatives, ratios `a:b`),
   comparison and `check_answer_tol` (per-question `input` type + `lowest_terms` flag + optional
   tolerance `|given − answer| ≤ tolerance`).

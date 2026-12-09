@@ -426,6 +426,10 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
 
 /// Diagnose a wrong answer. `None` when the answer is correct, malformed, or no heuristic fits.
 pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
+    // Interactive questions (cycle 21) have no mistake heuristics.
+    if q.input.is_interactive() {
+        return None;
+    }
     if check_answer_tol(
         q.input,
         q.lowest_terms,
@@ -478,6 +482,9 @@ pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
 /// from the right one, plus `not_lowest_terms` when lowest terms are required.
 pub fn possible_codes(q: &QuestionView) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
+    if q.input.is_interactive() {
+        return out;
+    }
     if q.input == Input::Choice {
         for c in q.choices.unwrap_or_default() {
             if let Some(d) = diagnose(q, c) {

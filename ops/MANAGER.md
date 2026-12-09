@@ -51,5 +51,7 @@ it on Sonnet. Small fixes (QA minors, wording, layout) → Sonnet. Keep agent re
 Content updates (owner): whenever a cycle adds a world or skills, players must be notified (one-time
 notice on Learn + 'New' badge on the map) via the content-updates list.
 
+QA automation (owner, 2026-12-09, from cycle 22): once the CI e2e suite exists, the Tester first reads the CI e2e/axe/load results for the cycle commit, then spends its effort only on exploratory testing of the new feature, and saves that cycle's new scripts into the suite (repo tests). Don't re-run by hand what CI already covers.
+
 Rules: never commit secrets (`.state/`, `*.env`). Never add chat/messaging between users.
 DB migrations are additive only (release data must survive). Release only rebuilds after QA PASS.

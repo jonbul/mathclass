@@ -8,6 +8,8 @@ import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
 import type { Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
+import RewardIcon from '@/components/RewardIcon.vue'
+import { rewardFor } from '@/utils/rewards'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import {
   MAP,
@@ -198,7 +200,7 @@ function nodeAria(s: Skill, si: number): string {
             <h2 :id="`world-${w.id}`" tabindex="-1">{{ l(w.title) }}</h2>
             <p class="world-desc">{{ l(w.description) }}</p>
             <p class="world-stars">
-              <span aria-hidden="true">★</span>
+              <RewardIcon :kind="rewardFor(w.key)" :size="18" class="world-reward" />
               {{ t('learn.worldStars', { n: worldStars(w), total: w.skills.length * 3 }) }}
             </p>
             <p v-if="!w.unlocked" class="world-locked-hint">{{ t('learn.lockedWorld') }}</p>
@@ -279,7 +281,7 @@ function nodeAria(s: Skill, si: number): string {
                 <div class="node-label" aria-hidden="true">
                   <span class="node-title">{{ l(s.title) }}</span>
                   <span class="node-meta">
-                    <StarRow :stars="s.stars" :size="18" />
+                    <StarRow :stars="s.stars" :size="18" :world="w.key" />
                     <span v-if="s.best_time_ms != null" class="node-time">⏱ {{ formatDuration(s.best_time_ms) }}</span>
                   </span>
                 </div>
@@ -766,8 +768,8 @@ function nodeAria(s: Skill, si: number): string {
   font-weight: 800;
   color: var(--c-yellow-ink);
 }
-.world-stars span {
-  color: var(--c-yellow);
+.world-reward {
+  vertical-align: -3px;
 }
 .world-locked-hint {
   margin: 0.5rem 0 0;

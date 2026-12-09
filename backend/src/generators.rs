@@ -8,6 +8,7 @@ use crate::session_rules::SessionRules;
 use rand::seq::SliceRandom;
 use rand::Rng;
 
+mod interactive;
 mod world10;
 mod world11;
 mod world4;
@@ -21,6 +22,10 @@ mod world9;
 pub enum Kind {
     Numeric,
     Choice,
+    /// Interactive kinds (cycle 21), see `crate::interactive`.
+    Match,
+    Order,
+    NumberLine,
 }
 
 impl Kind {
@@ -28,6 +33,9 @@ impl Kind {
         match self {
             Kind::Numeric => "numeric",
             Kind::Choice => "choice",
+            Kind::Match => crate::interactive::MATCH,
+            Kind::Order => crate::interactive::ORDER,
+            Kind::NumberLine => crate::interactive::NUMBER_LINE,
         }
     }
 }
@@ -37,6 +45,8 @@ pub struct Question {
     pub kind: Kind,
     pub prompt: L10n,
     pub expression: String,
+    /// Choice questions: the options. Interactive questions (cycle 21): the encoded structured
+    /// data (see `crate::interactive`), never sent as `choices`.
     pub choices: Option<Vec<String>>,
     pub answer: String,
     pub explanation: Option<L10n>,
@@ -1162,56 +1172,75 @@ fn division_remainder<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize) -> Quest
 
 type GenFn = fn(&mut dyn rand::RngCore, usize, usize) -> Question;
 
+/// `"key" => generator` or `"key" => generator | interactive_variant` (cycle 21: the variant is
+/// used at the positions picked by `interactive::slot`).
 macro_rules! gen_table {
-    ($($key:literal => $f:path),* $(,)?) => {
+    (@call $r:ident, $i:ident, $n:ident, $f:path) => { $f($r, $i, $n) };
+    (@call $r:ident, $i:ident, $n:ident, $f:path, $g:path) => {
+        if interactive::slot($r, $i) { $g($r, $i, $n) } else { $f($r, $i, $n) }
+    };
+    (@has) => { false };
+    (@has $g:path) => { true };
+    ($($key:literal => $f:path $(| $g:path)?),* $(,)?) => {
         /// Skill keys that have a generator.
         #[cfg_attr(not(test), allow(dead_code))]
         pub const GENERATOR_KEYS: &[&str] = &[$($key),*];
         fn lookup(key: &str) -> Option<GenFn> {
             match key {
-                $($key => Some(|r: &mut dyn rand::RngCore, i: usize, n: usize| $f(r, i, n)),)*
+                $($key => Some(|r: &mut dyn rand::RngCore, i: usize, n: usize| {
+                    gen_table!(@call r, i, n, $f $(, $g)?)
+                }),)*
                 _ => None,
+            }
+        }
+        /// Whether the skill has interactive variants (cycle 21).
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub fn has_interactive(key: &str) -> bool {
+            match key {
+                $($key => gen_table!(@has $($g)?),)*
+                _ => false,
             }
         }
     };
 }
 
 gen_table! {
-    "count_to_20" => count_to_20,
-    "before_after" => before_after,
-    "compare_numbers" => compare_numbers,
-    "place_value" => place_value,
+    "count_to_20" => count_to_20 | interactive::count_to_20,
+    "before_after" => before_after | interactive::before_after,
+    "compare_numbers" => compare_numbers | interactive::compare_numbers,
+    "place_value" => place_value | interactive::place_value,
     "skip_counting" => skip_counting,
     "add_within_20" => add_within_20,
     "sub_within_20" => sub_within_20,
     "add_within_100" => add_within_100,
     "sub_within_100" => sub_within_100,
     "missing_number" => missing_number,
-    "times_tables_2_5_10" => times_tables_2_5_10,
-    "times_tables" => times_tables,
-    "division_facts" => division_facts,
+    "times_tables_2_5_10" => times_tables_2_5_10 | interactive::times_tables_2_5_10,
+    "times_tables" => times_tables | interactive::times_tables,
+    "division_facts" => division_facts | interactive::division_facts,
     "multiply_one_digit" => multiply_one_digit,
     "division_remainder" => division_remainder,
-    "fraction_of_shape" => world4::fraction_of_shape,
-    "equivalent_fractions" => world4::equivalent_fractions,
+    "fraction_of_shape" => world4::fraction_of_shape | interactive::fraction_of_shape,
+    "equivalent_fractions" => world4::equivalent_fractions | interactive::equivalent_fractions,
     "simplify_fractions" => world4::simplify_fractions,
-    "compare_fractions" => world4::compare_fractions,
+    "compare_fractions" => world4::compare_fractions | interactive::compare_fractions,
     "add_sub_fractions" => world4::add_sub_fractions,
-    "decimals_fractions" => world4::decimals_fractions,
-    "percent_to_fraction_decimal" => world5::percent_to_fraction_decimal,
+    "decimals_fractions" => world4::decimals_fractions | interactive::decimals_fractions,
+    "percent_to_fraction_decimal" => world5::percent_to_fraction_decimal
+        | interactive::percent_to_fraction_decimal,
     "percent_of_number" => world5::percent_of_number,
     "percent_change" => world5::percent_change,
     "ratios" => world5::ratios,
     "proportions" => world5::proportions,
-    "compare_integers" => world6::compare_integers,
-    "add_sub_integers" => world6::add_sub_integers,
+    "compare_integers" => world6::compare_integers | interactive::compare_integers,
+    "add_sub_integers" => world6::add_sub_integers | interactive::add_sub_integers,
     "mul_div_integers" => world6::mul_div_integers,
     "order_of_operations" => world6::order_of_operations,
-    "powers" => world6::powers,
-    "square_roots" => world6::square_roots,
-    "evaluate_expressions" => world7::evaluate_expressions,
+    "powers" => world6::powers | interactive::powers,
+    "square_roots" => world6::square_roots | interactive::square_roots,
+    "evaluate_expressions" => world7::evaluate_expressions | interactive::evaluate_expressions,
     "simplify_like_terms" => world7::simplify_like_terms,
-    "one_step_equations" => world7::one_step_equations,
+    "one_step_equations" => world7::one_step_equations | interactive::one_step_equations,
     "two_step_equations" => world7::two_step_equations,
     "equations_negatives_fractions" => world7::equations_negatives_fractions,
     "perimeter" => world8::perimeter,
@@ -1223,15 +1252,15 @@ gen_table! {
     "expand_factorise" => world9::expand_factorise,
     "quadratic_equations" => world9::quadratic_equations,
     "linear_functions" => world9::linear_functions,
-    "function_values" => world9::function_values,
+    "function_values" => world9::function_values | interactive::function_values,
     "simultaneous_equations" => world9::simultaneous_equations,
     "trig_ratios_right_triangle" => world10::trig_ratios_right_triangle,
     "find_side" => world10::find_side,
     "find_angle" => world10::find_angle,
-    "special_angles" => world10::special_angles,
+    "special_angles" => world10::special_angles | interactive::special_angles,
     "sine_cosine_rule" => world10::sine_cosine_rule,
     "limits_basic" => world11::limits_basic,
-    "derivative_power_rule" => world11::derivative_power_rule,
+    "derivative_power_rule" => world11::derivative_power_rule | interactive::derivative_power_rule,
     "tangent_slope" => world11::tangent_slope,
     "stationary_points" => world11::stationary_points,
     "integral_basic" => world11::integral_basic,
@@ -1291,7 +1320,10 @@ mod tests {
                 let qs = generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap();
                 assert_eq!(qs.len(), QUESTIONS_PER_SESSION);
                 for q in &qs {
-                    assert!(!q.expression.is_empty());
+                    assert!(
+                        !q.expression.is_empty() || matches!(q.kind, Kind::Match | Kind::Order),
+                        "{key}: {q:?}"
+                    );
                     if NEW_KEYS.contains(key) {
                         assert!(q.explanation.is_some(), "{key}: no explanation {q:?}");
                     }
@@ -1344,6 +1376,13 @@ mod tests {
                                     || crate::diagnosis::adv::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
+                        }
+                        // Cycle 21: checked in depth in `interactive::tests`.
+                        Kind::Match | Kind::Order | Kind::NumberLine => {
+                            assert!(has_interactive(key), "{key}");
+                            assert_eq!(q.input.as_str(), q.kind.as_str());
+                            let ch = q.choices.as_deref().unwrap();
+                            assert!(crate::interactive::decode(q.kind.as_str(), ch).is_some());
                         }
                     }
                 }
@@ -1546,6 +1585,9 @@ mod tests {
         for seed in 0..100u64 {
             let mut rng = StdRng::seed_from_u64(seed);
             for q in generate("place_value", &mut rng, QUESTIONS_PER_SESSION).unwrap() {
+                if q.input.is_interactive() {
+                    continue;
+                }
                 let x: i64 = q.expression.parse().unwrap();
                 if x >= 100 && q.prompt.en.contains("ten") {
                     seen += 1;
@@ -1693,12 +1735,15 @@ mod tests {
         assert_eq!(crate::diagnosis::geometry::pi_term(16), "16π");
     }
 
+    /// The classic (typed / choice) questions of many sessions; the interactive ones (cycle
+    /// 21) are checked in `interactive::tests`.
     fn sessions(key: &str, seeds: u64) -> Vec<Question> {
         (0..seeds)
             .flat_map(|seed| {
                 let mut rng = StdRng::seed_from_u64(seed);
                 generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap()
             })
+            .filter(|q| !q.input.is_interactive())
             .collect()
     }
 
@@ -3447,6 +3492,10 @@ mod independent_w911 {
             for seed in 0..60 {
                 let mut rng = StdRng::seed_from_u64(seed);
                 for q in generate(key, &mut rng, super::QUESTIONS_PER_SESSION).unwrap() {
+                    // Interactive questions: re-solved in `interactive::tests`.
+                    if q.input.is_interactive() {
+                        continue;
+                    }
                     let ok = checker(key, &q);
                     assert!(
                         ok(&q.answer),

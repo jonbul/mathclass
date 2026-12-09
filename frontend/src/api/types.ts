@@ -41,6 +41,7 @@ export type ErrorCode =
   | 'admin_cannot_delete' // cycle 15: DELETE /me by the admin (403)
   | 'confirm_mismatch' // cycle 15: DELETE /me `confirm` is not the username (400)
   | 'no_mistakes' // cycle 16: POST /mistakes/start with no open topic (409)
+  | 'invalid_answer' // cycle 21: malformed match / order / number_line answer (400; question not consumed)
   | 'suggestion_wrong_state' // cycle 19: review/mark applied in the wrong state (409)
   | 'network' // client-side: request never reached the server / no JSON
 
@@ -163,8 +164,7 @@ export interface ExamFinishResult {
 
 export interface ExamReviewQuestion extends ReviewQuestion {
   skill_id?: number
-  /** Not documented for the review; used when present to resume choice questions. */
-  kind?: 'numeric' | 'choice'
+  /** Used when present to resume choice / interactive questions. */
   choices?: string[] | null
   input?: InputType | null
 }
@@ -189,12 +189,40 @@ export interface Curriculum {
 }
 
 /** Which keys the answer pad should offer (optional; absent = generic numeric pad). */
-export type InputType = 'integer' | 'decimal' | 'fraction' | 'ratio' | 'choice'
+export type InputType = 'integer' | 'decimal' | 'fraction' | 'ratio' | 'choice' | 'match' | 'order' | 'number_line'
 
-export interface Question {
+/** Question kinds; match / order / number_line since cycle 21 (see utils/interactive.ts). */
+export type QuestionKind = 'numeric' | 'choice' | 'match' | 'order' | 'number_line'
+
+/** `kind: "match"`: relate each left item to one right item (3–4 each, `right` shuffled). */
+export interface MatchData {
+  left: string[]
+  right: string[]
+}
+/** `kind: "order"`: sort the items (3–5, shuffled, all distinct). */
+export interface OrderData {
+  items: string[]
+  direction: 'asc' | 'desc'
+}
+/** `kind: "number_line"`: place the value on a tick (min + k·step); `labels` = printed tick values. */
+export interface NumberLineData {
+  min: string
+  max: string
+  step: string
+  labels: string[]
+}
+
+/** The structured data of the interactive kinds (absent / null for the classic ones). */
+export interface InteractiveFields {
+  match?: MatchData | null
+  order?: OrderData | null
+  number_line?: NumberLineData | null
+}
+
+export interface Question extends InteractiveFields {
   id: string
   index: number
-  kind: 'numeric' | 'choice'
+  kind: QuestionKind
   prompt: L10n
   expression: string
   choices: string[] | null
@@ -283,7 +311,8 @@ export interface Diagnosis {
 
 export interface AnswerResult {
   correct: boolean
-  correct_answer: string
+  /** null in exam / daily / duel (the answers are only revealed in the end-of-run review). */
+  correct_answer: string | null
   explanation: L10n | null
   answered: number
   correct_count: number
@@ -331,10 +360,14 @@ export interface LessonNeighbour {
   unlocked: boolean
 }
 
-/** One question of `GET /sessions/{id}/review`. */
-export interface ReviewQuestion {
+/**
+ * One question of `GET /sessions/{id}/review`. Interactive questions (cycle 21) also carry their
+ * `kind` and structured data, so the review can show the arrangement of both answers.
+ */
+export interface ReviewQuestion extends InteractiveFields {
   id?: string
   index?: number
+  kind?: QuestionKind
   prompt?: L10n | null
   expression: string
   /** Drawing of the question (cycle 10). */
