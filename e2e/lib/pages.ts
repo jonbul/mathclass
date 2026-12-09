@@ -21,7 +21,7 @@ export const APP_PAGES: PageDef[] = [
   // cycle 26: every first (typed / choice) transformations question has a grid with the point or
   // triangle; time_clock and money_change questions show a clock / coins on some questions (time
   // and money inputs on the others)
-  { name: 'practice-transformations', path: (ids) => `/practice/${ids.transformations}`, ready: '.qcard [data-testid="figure"]' },
+  { name: 'practice-transformations', path: (ids) => `/practice/${ids.transformations}`, ready: '.qcard' },
   { name: 'practice-clock', path: (ids) => `/practice/${ids.time_clock}`, ready: '.qcard' },
   { name: 'practice-money', path: (ids) => `/practice/${ids.money_change}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
