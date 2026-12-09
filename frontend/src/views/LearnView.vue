@@ -775,8 +775,8 @@ function nodeAria(s: Skill, si: number): string {
   color: var(--c-ink-soft);
 }
 .world.locked .world-badge {
-  background: var(--c-locked);
-  box-shadow: 0 4px 0 var(--c-locked-ink);
+  background: var(--c-locked-badge);
+  box-shadow: 0 4px 0 var(--c-locked-badge-shadow);
 }
 .world.locked :deep(.banner),
 .world.locked :deep(.scenery) {

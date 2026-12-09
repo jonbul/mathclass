@@ -89,3 +89,29 @@ describe('ChallengeDialog focus between steps', () => {
     expect((document.activeElement as HTMLElement).dataset.skill).toBe('1')
   })
 })
+
+describe('locked world badge contrast (QA round 3)', () => {
+  const lum = (hex: string) => {
+    const c = hex.replace('#', '').match(/../g)!.map((h) => parseInt(h, 16) / 255)
+    const l = c.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+  }
+  const ratio = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+    return (x + 0.05) / (y + 0.05)
+  }
+
+  it('white badge glyph on the locked badge colour is at least 4.5:1 in light and dark', () => {
+    const css = src('src/styles/main.css')
+    const values = [...css.matchAll(/--c-locked-badge:\s*(#[0-9a-fA-F]{6})/g)].map((m) => m[1])
+    expect(values.length).toBe(2)
+    for (const v of values) expect(ratio('#ffffff', v)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('LearnView paints locked badges with the contrast-safe token', () => {
+    const vue = src('src/views/LearnView.vue')
+    const rule = vue.match(/\.world\.locked \.world-badge \{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    expect(rule![1]).toContain('var(--c-locked-badge)')
+  })
+})

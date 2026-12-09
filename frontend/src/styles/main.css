@@ -54,6 +54,9 @@
   --c-locked: #b9b5cc;
   --c-locked-soft: #e7e5ef;
   --c-locked-ink: #6b6684;
+  /* locked world badge: white glyph needs >= 4.5:1 (axe color-contrast) */
+  --c-locked-badge: #6b6684;
+  --c-locked-badge-shadow: #4a4660;
   --c-star-empty: #e6e2f3;
   --c-star-empty-line: #cfc9e6;
   --c-dots: rgba(91, 61, 245, 0.09);
@@ -129,6 +132,8 @@
   --c-locked: #5c5788;
   --c-locked-soft: #2a2650;
   --c-locked-ink: #b4aee0;
+  --c-locked-badge: #5c5788;
+  --c-locked-badge-shadow: #b4aee0;
   --c-star-empty: #3a3566;
   --c-star-empty-line: #4d4785;
   --c-dots: rgba(170, 150, 255, 0.07);
