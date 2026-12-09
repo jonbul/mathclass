@@ -313,6 +313,7 @@ fn daily_sessions_keep_the_rules() {
                 world_index: *wi,
                 stars,
                 last_practised: None,
+                exam_world: false,
             }];
             for seed in 0..SESSIONS / 4 {
                 let mut rng = StdRng::seed_from_u64(seed);
@@ -337,6 +338,7 @@ fn daily_sessions_keep_the_rules() {
                     world_index: all[i].0,
                     stars: pick.gen_range(0..=3),
                     last_practised: None,
+                    exam_world: false,
                 }
             })
             .collect();

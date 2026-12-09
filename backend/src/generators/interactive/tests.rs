@@ -520,6 +520,7 @@ fn interactive_questions_reach_every_session_kind() {
         world_index: 2,
         stars: 1,
         last_practised: None,
+        exam_world: false,
     }];
     let daily = (0..100u64).any(|seed| {
         daily::generate(&pool, Utc::now(), &mut StdRng::seed_from_u64(seed))

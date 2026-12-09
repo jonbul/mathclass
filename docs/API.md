@@ -1518,7 +1518,9 @@ Sunday of March and 25 h on the last Sunday of October). The day is written `YYY
 
 Rules:
 - **8 questions**, mixed from skills the player has **unlocked** (the curriculum unlock rule;
-  never a locked skill), made by the same generators, answer checker, tolerance and figures as
+  never a locked skill) **and already studied** (since cycle 25, suggestion #10: practised at
+  least once, earned stars, or in a world opened by a passed exam — an unlocked skill the player
+  hasn't started never comes up; if nothing is studied yet, the unlocked skills are used), made by the same generators, answer checker, tolerance and figures as
   practice. Generated **once**, at the first `start` of the day, and stored: resuming or reloading
   always gives the same questions in the same order.
 - Mix (server-side, documented for QA): skills with < 3 stars are *learning* skills, 3-star skills

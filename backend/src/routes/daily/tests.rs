@@ -85,22 +85,21 @@ fn pool_follows_the_unlock_rule_with_stars_and_exams() {
     let cur = curriculum();
     let w1 = cur.world_skill_ids(1);
     let w2 = cur.world_skill_ids(2);
-    // 2 stars on every world-1 skill → world 1 + first skill of world 2.
+    // 2 stars on every world-1 skill → world 1 + first skill of world 2 are unlocked, but the
+    // first skill of world 2 is not started yet, so it stays out of the challenge (#10).
     let stars: Vec<(i32, i16)> = w1.iter().map(|id| (*id, 2)).collect();
     let p = progress(&stars, &[]);
     let ids: HashSet<i32> = pool_for(&cur, &p).iter().map(|s| s.id).collect();
-    let expected: HashSet<i32> = w1.iter().copied().chain([w2[0]]).collect();
+    let expected: HashSet<i32> = w1.iter().copied().collect();
     assert_eq!(ids, expected);
-    assert_eq!(ids, cur.unlocked(&p));
+    assert!(cur.unlocked(&p).contains(&w2[0]) && !ids.contains(&w2[0]));
     // Stars are carried into the mix.
-    assert!(pool_for(&cur, &p)
-        .iter()
-        .all(|s| s.stars == if w1.contains(&s.id) { 2 } else { 0 }));
+    assert!(pool_for(&cur, &p).iter().all(|s| s.stars == 2));
     // A passed exam opens its world for the challenge too.
     let p = progress(&[(1, 0)], &[3]);
     let ids: HashSet<i32> = pool_for(&cur, &p).iter().map(|s| s.id).collect();
     assert!(cur.world_skill_ids(3).iter().all(|id| ids.contains(id)));
-    assert_eq!(ids, cur.unlocked(&p));
+    assert!(ids.is_subset(&cur.unlocked(&p)));
     // Never a locked skill, whatever the draw.
     let pool = pool_for(&cur, &p);
     let unlocked = cur.unlocked(&p);

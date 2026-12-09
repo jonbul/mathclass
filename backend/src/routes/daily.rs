@@ -47,6 +47,7 @@ pub(crate) fn skill_infos(
                 .unwrap_or(usize::MAX),
             stars: progress.get(&s.id).map_or(0, |p| p.stars),
             last_practised: last_practised.get(&s.id).copied(),
+            exam_world: progress.exam_worlds.contains(&s.world_id),
         })
         .collect()
 }
