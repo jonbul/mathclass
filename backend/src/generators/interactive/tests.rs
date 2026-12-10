@@ -50,6 +50,9 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("line_equations", &["match"]),
     ("vectors_basic", &["match"]),
     ("vector_length_dot", &["match"]),
+    ("powers_exponent_rules", &["match"]),
+    ("log_basics", &["match"]),
+    ("exponential_equations", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -86,6 +89,9 @@ fn variant(key: &str) -> Variant {
         "line_equations" => coord_line_equations,
         "vectors_basic" => coord_vectors_basic,
         "vector_length_dot" => coord_vector_length_dot,
+        "powers_exponent_rules" => exp_powers,
+        "log_basics" => exp_logs,
+        "exponential_equations" => exp_equations,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -304,6 +310,32 @@ fn coord_item(key: &str, q: &Question, s: &str, left: bool) -> f64 {
     }
 }
 
+/// World 14 left items: a power or a logarithm evaluated, or `2^x = 8` solved by bisection
+/// (both sides increase or decrease with x at different rates, one crossing in [−20, 20]).
+fn explog_item(key: &str, s: &str) -> f64 {
+    if key != "exponential_equations" {
+        return fval(s, None).unwrap_or_else(|| panic!("{key}: {s:?}"));
+    }
+    let (l, r) = s.split_once(" = ").unwrap();
+    let f = |x: f64| fval(l, Some(x)).unwrap() - fval(r, Some(x)).unwrap();
+    let (mut lo, mut hi) = (-20.0, 20.0);
+    assert!(f(lo) * f(hi) < 0.0, "{s}");
+    for _ in 0..200 {
+        let mid = (lo + hi) / 2.0;
+        if f(lo) * f(mid) <= 0.0 {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    let x = (lo + hi) / 2.0;
+    // Snap to the nearest fraction with a small denominator.
+    (1..=12)
+        .map(|d| (x * d as f64).round() / d as f64)
+        .find(|v| (v - x).abs() < 1e-9)
+        .unwrap_or(x)
+}
+
 /// Independent value of each match item: (left values, right values, tolerance).
 fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>, f64) {
     if crate::diagnosis::coords::KEYS.contains(&key) {
@@ -314,6 +346,11 @@ fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>
             .map(|s| coord_item(key, q, s, false))
             .collect();
         return (left, right, 1e-6);
+    }
+    if crate::diagnosis::explog::KEYS.contains(&key) {
+        let right = m.right.iter().map(|s| item_value(s).unwrap()).collect();
+        let left = m.left.iter().map(|s| explog_item(key, s)).collect();
+        return (left, right, 1e-9);
     }
     if crate::curriculum::EXTRA_SKILLS.contains(&key) {
         let f = |v: &Vec<String>| v.iter().map(|s| extra_item(key, q, s)).collect();

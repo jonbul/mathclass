@@ -12,6 +12,7 @@ mod world10;
 mod world11;
 mod world12;
 mod world13;
+mod world14;
 mod world2;
 mod world3;
 mod world4;
@@ -85,6 +86,7 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world11::LESSONS,
         world12::LESSONS,
         world13::LESSONS,
+        world14::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -173,7 +175,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 74);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 79);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -296,6 +298,16 @@ mod tests {
             .all(|c| notation_ok(&c.to_string()) || c.is_ascii_alphabetic() || "|·⊥∥".contains(c))
     }
 
+    /// World 14 adds letters, log subscripts, `…` and `∞` (cycle 28).
+    fn notation_ok_explog(s: &str) -> bool {
+        s.chars().all(|c| {
+            notation_ok(&c.to_string())
+                || c.is_ascii_alphabetic()
+                || ('\u{2080}'..='\u{2089}').contains(&c)
+                || "…∞".contains(c)
+        })
+    }
+
     #[test]
     fn examples_are_correct_and_use_the_practice_notation() {
         for ls in all() {
@@ -304,12 +316,14 @@ mod tests {
             let stats = crate::diagnosis::stats::KEYS.contains(&ls.key);
             let extra = crate::diagnosis::extra::KEYS.contains(&ls.key);
             let coords = crate::diagnosis::coords::KEYS.contains(&ls.key);
+            let explog = crate::diagnosis::explog::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
                     || (adv && notation_ok_adv(ex.expression))
                     || (stats && notation_ok_stats(ex.expression))
                     || (extra && notation_ok_extra(ex.expression))
-                    || (coords && notation_ok_coords(ex.expression)),
+                    || (coords && notation_ok_coords(ex.expression))
+                    || (explog && notation_ok_explog(ex.expression)),
                 "{}: {}",
                 ls.key,
                 ex.expression
@@ -551,7 +565,8 @@ mod tests {
                     "time_clock",
                 ]
                 .contains(&ls.key)
-                || in_world(12);
+                || in_world(12)
+                || ls.key == "growth_decay";
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
             if let Some(f) = ls.example.figure {
                 match f() {
@@ -559,7 +574,11 @@ mod tests {
                         assert_eq!(!angles.is_empty(), in_world(9), "{}", ls.key)
                     }
                     Figure::Graph { .. } => assert!(
-                        in_world(8) || in_world(10) || in_world(12) || ls.key == "transformations",
+                        in_world(8)
+                            || in_world(10)
+                            || in_world(12)
+                            || ls.key == "transformations"
+                            || ls.key == "growth_decay",
                         "{}",
                         ls.key
                     ),

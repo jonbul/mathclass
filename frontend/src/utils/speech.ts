@@ -9,7 +9,7 @@
 import type { Locale } from '@/api/types'
 import { i18n } from '@/i18n'
 import { figureLabel, toFigure, type TriangleFigure, type Translate as FigTranslate } from '@/utils/figure'
-import { localizeDecimals, parseMath, prettyMinus, spokenToken } from '@/utils/math'
+import { localizeDecimals, parseMath, prettyMinus, spokenToken, SUPER_TO_PLAIN } from '@/utils/math'
 
 type Params = Record<string, string | number>
 /** A translator bound to one locale (not the UI one), for text built outside components. */
@@ -71,11 +71,12 @@ function symbolWord(text: string, i: number, t: (key: string, params?: Params) =
 const SYMBOL_RE = new RegExp(`[${Object.keys(SYMBOL_WORDS).join('').replace(/[-\\\]^]/g, '\\$&')}]`, 'g')
 
 /** Plain text with every operator symbol spoken as a word. A hyphen counts only as a minus sign. */
-const SUPER_DIGITS: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '−' }
+const SUPER_DIGITS: Record<string, string> = SUPER_TO_PLAIN
 
 export function speakSymbols(text: string, t: (key: string, params?: Params) => string): string {
   return text
-    .replace(/(\p{L})([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/gu, (_m, base: string, sup: string) => {
+    // a letter with Unicode superscripts: x², a⁻², aⁿ, aᵐ (cycle 28)
+    .replace(/(\p{L})([⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿᵐˣ]+)/gu, (_m, base: string, sup: string) => {
       const exp = [...sup].map((c) => SUPER_DIGITS[c]).join('')
       if (exp === '2') return t('math.squared', { base })
       if (exp === '3') return t('math.cubed', { base })

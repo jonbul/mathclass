@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { MAP, type MapScene } from '@/utils/worlds'
-import { barFlags, compassRose, DIE_PIPS, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, seaChart, slicePath, vectorArrow, type Decor } from '@/utils/scenery'
+import { barFlags, compassRose, DIE_PIPS, doublingTree, growthTrail, halvingSquare, logScaleMarks, starPath, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, seaChart, slicePath, vectorArrow, type Decor } from '@/utils/scenery'
 
 /**
  * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
@@ -15,7 +15,7 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
+const NO_FLIP = new Set(['growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
@@ -23,6 +23,7 @@ const SCALE: Record<string, number> = {
   tower: 1.2, parabola: 1.15, lineroad: 1.15, lighthouse: 1.25, shadowpole: 1.15, cliff: 1.15, orbit: 1.15, dome: 1.2, telescope: 1.2,
   ferris: 1.2, tent: 1.2, barflags: 1.15, spinner: 1.2,
   compassrose: 1.2, vectorship: 1.15, beacon: 1.2, sonar: 1.15, seachart: 1.15, cargo: 1.15,
+  growthtrail: 1.15, doublingtree: 1.2, glacier: 1.15, halvingsquare: 1.15, summithut: 1.2, starseq: 1.15, logsign: 1.15,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -78,6 +79,18 @@ const BAR_FLAGS = [
 const ROSE = compassRose(19)
 const SHIP_ARROW = vectorArrow(24, -13, 16, -4, 6)
 const CHARTS = [0, 1, 2].map((v) => seaChart(v, 8, -16, 10))
+/**
+ * Mountain observatory of growth (cycle 28): a trail climbing like y = 2^x (a flag wherever the
+ * height has doubled), a tree whose branches double at every fork, a square cut into halves of
+ * halves (1/2 + 1/4 + … fills it), a signpost on a logarithmic scale, stars growing ×1.5 each.
+ */
+const TRAIL = growthTrail(4, 12, 1.6, -24, 16)
+const TREE = doublingTree(3, 13)
+const HALVES = halvingSquare(36, 6, -18, -18)
+const LOG_MARKS = logScaleMarks(11, 15)
+const STAR_SEQ = [2.4, 3.6, 5.4, 8.1].map((r, k) => starPath(r, -22 + k * 13 + (k > 2 ? 3 : 0), 10 - k * 7))
+/** Glacier blocks melting by halves: heights 16, 8, 4, 2. */
+const GLACIER = [16, 8, 4, 2].map((h, k) => ({ x: -24 + k * 12, y: 14 - h, h }))
 const waveLine = computed(() => {
   const s = L.value.seaY
   if (s == null) return ''
@@ -710,6 +723,68 @@ const waveLine = computed(() => {
         <rect x="1" y="-12" width="17" height="13" rx="1" class="c-c" />
         <path d="M-22 4 v9 M-18 4 v9 M-14 4 v9 M-4 4 v9 M0 4 v9 M4 4 v9 M14 4 v9 M18 4 v9 M22 4 v9 M-13 -10 v9 M-9 -10 v9 M-5 -10 v9 M5 -10 v9 M9 -10 v9 M13 -10 v9" class="ln k-k o5" stroke-width="0.8" />
       </template>
+      <!-- mountain observatory of growth (exponentials, logarithms & series, cycle 28) -->
+      <template v-else-if="d.kind === 'growthtrail'">
+        <!-- a slope and a trail that climbs like y = 2^x: each flag is twice as high as the one before -->
+        <path d="M-30 18 L-30 16 Q10 14 28 -14 L30 18z" class="c-e o6" />
+        <path :d="TRAIL.d" class="ln k-c" stroke-width="3" stroke-dasharray="5 3" />
+        <circle v-for="(f, j) in TRAIL.flags.slice(0, 4)" :key="j" :cx="f[0]" :cy="f[1]" r="2.2" class="c-d" />
+        <path :d="`M ${TRAIL.flags[4][0]} ${TRAIL.flags[4][1]} v -12`" class="ln k-f" stroke-width="1.8" />
+        <path :d="`M ${TRAIL.flags[4][0]} ${TRAIL.flags[4][1] - 12} l 9 3 -9 3z`" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'doublingtree'">
+        <!-- 1 trunk, 2 branches, 4, then 8 leafy tips: doubling at every fork -->
+        <g transform="translate(0 18)">
+          <ellipse cx="0" cy="0" rx="20" ry="3" class="c-shadow" />
+          <path :d="TREE.d" class="ln k-f" stroke-width="2.4" />
+          <g class="sway">
+            <circle v-for="(t, j) in TREE.tips" :key="j" :cx="t[0]" :cy="t[1]" r="4.2" class="c-a" />
+          </g>
+        </g>
+      </template>
+      <template v-else-if="d.kind === 'glacier'">
+        <!-- a glacier melting by halves: 16, 8, 4, 2 -->
+        <path d="M-30 14 L-20 -12 L-6 -4 L4 -18 L30 14z" class="c-e o5" />
+        <rect v-for="(g, j) in GLACIER" :key="j" :x="g.x" :y="g.y" width="11" :height="g.h" rx="1.5" class="c-b" />
+        <rect v-for="(g, j) in GLACIER" :key="`o${j}`" :x="g.x" :y="g.y" width="11" :height="g.h" rx="1.5" class="ln k-a" stroke-width="1" />
+        <path d="M-27 18 q12 -3 24 0 t24 0 t12 0" class="ln k-foam" stroke-width="2" />
+        <circle cx="-18" cy="19" r="1.4" class="c-water drip" />
+      </template>
+      <template v-else-if="d.kind === 'halvingsquare'">
+        <!-- 1/2 + 1/4 + 1/8 + … : each piece is half of what is left, together they fill the square -->
+        <rect x="-19" y="-19" width="38" height="38" rx="2" class="c-w" />
+        <rect v-for="(r, j) in HALVES" :key="j" :x="r.x" :y="r.y" :width="r.w" :height="r.h" :class="['c-a', 'c-d', 'c-c', 'c-b', 'c-a', 'c-d'][j]" />
+        <rect x="-18" y="-18" width="36" height="36" class="ln k-f" stroke-width="1.4" />
+        <text x="-9" y="4" class="txt t-sm">½</text>
+        <text x="9" y="-6" class="txt t-sm">¼</text>
+      </template>
+      <template v-else-if="d.kind === 'summithut'">
+        <!-- a little observatory on the summit, its telescope pointing at the stars -->
+        <path d="M-30 18 L-12 -4 L-2 4 L10 -8 L30 18z" class="c-e" />
+        <path d="M-12 -4 l4 5 l-3 1 l-5 -2z M10 -8 l5 6 l-4 0 l-4 -3z" class="c-w" />
+        <rect x="-10" y="-14" width="20" height="14" rx="1" class="c-w" />
+        <path d="M-12 -14 a12 12 0 0 1 24 0z" class="c-b" />
+        <path d="M-1 -25 h3 v11 h-3z" class="c-f" />
+        <path d="M2 -20 L16 -30" class="ln k-f" stroke-width="3" />
+        <rect x="-3" y="-8" width="6" height="8" rx="1" class="c-d lit" />
+        <path :d="STAR_SEQ[1]" class="c-d twinkle" transform="translate(30 -38)" />
+      </template>
+      <template v-else-if="d.kind === 'starseq'">
+        <!-- stars growing in a geometric sequence (each 1.5 times the one before) -->
+        <path v-for="(st, j) in STAR_SEQ" :key="j" :d="st" class="c-d" :class="j === 3 ? 'twinkle' : ''" />
+        <path d="M-22 10 Q0 6 17 -14" class="ln k-f o5" stroke-width="1" stroke-dasharray="2 3" />
+      </template>
+      <template v-else-if="d.kind === 'logsign'">
+        <!-- a signpost on a logarithmic scale: 1, 10, 100, 1000 equally spaced -->
+        <path d="M-12 22 V-26" class="ln k-f" stroke-width="2.6" />
+        <rect x="-8" y="-26" width="30" height="46" rx="3" class="c-w" />
+        <rect x="-8" y="-26" width="30" height="46" rx="3" class="ln k-f" stroke-width="1.4" />
+        <path d="M-2 -20 V16" class="ln k-c" stroke-width="1.6" />
+        <g v-for="m in LOG_MARKS" :key="m.label">
+          <path :d="`M -5 ${m.y} H1`" class="ln k-c" stroke-width="1.6" />
+          <text x="11" :y="m.y + 3" class="txt t-sm">{{ m.label }}</text>
+        </g>
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -896,6 +971,10 @@ const waveLine = computed(() => {
   --sa: #2f7fc1; --sb: #a9d8f2; --sc: #e8434f; --sd: #ffc226; --se: #8a9bb0; --sf: #2c4f8f;
   --water: #9fd8f5; --foam: #4aa3d6; --pad: #ffffff; --pad-line: #9cc6ea;
 }
+.sc-summit {
+  --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e;
+  --water: #8fcdef; --foam: #6fb6e0; --pad: #ffffff; --pad-line: #e6b59c;
+}
 .sc-generic {
   --sa: var(--w-main); --sb: var(--w-soft); --sc: var(--c-pink); --sd: var(--c-yellow); --se: #c9c3d8; --sf: #9a93b2;
   --pad: var(--w-soft); --pad-line: var(--w-main);
@@ -964,6 +1043,10 @@ const waveLine = computed(() => {
   --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #5d6c84; --sf: #a9c2ee;
   --water: #1b4f80; --foam: rgba(150, 200, 255, 0.6); --pad: #1a2d4e; --pad-line: #3d6596;
 }
+:root[data-theme='dark'] .sc-summit {
+  --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #5a5470; --sf: #c9b8e6;
+  --water: #1f5a86; --foam: rgba(150, 210, 255, 0.6); --pad: #2e2238; --pad-line: #7a4e3e;
+}
 :root[data-theme='dark'] .sc-generic {
   --se: #5d587e; --sf: #423d63;
 }
@@ -994,6 +1077,7 @@ const waveLine = computed(() => {
   .bob,
   .drift,
   .voyage,
+  .drip,
   .twinkle {
     transform-box: fill-box;
     transform-origin: 50% 100%;
@@ -1024,6 +1108,10 @@ const waveLine = computed(() => {
   .voyage {
     animation: voyage 5s ease-in-out infinite alternate;
   }
+  /* summit (cycle 28): melt water drips from the glacier */
+  .drip {
+    animation: drip 2.6s ease-in infinite;
+  }
   .swing {
     transform-box: view-box;
     transform-origin: 0 0;
@@ -1052,6 +1140,11 @@ const waveLine = computed(() => {
 @keyframes voyage {
   from { transform: translate(0, 0); }
   to { transform: translate(7.4px, -4px); }
+}
+@keyframes drip {
+  0% { opacity: 0; transform: translateY(-6px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(4px); }
 }
 @keyframes swing {
   from { transform: rotate(-8deg); }

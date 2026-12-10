@@ -109,6 +109,9 @@ pub enum Figure {
         /// Arrows (cycle 27, additive).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         vectors: Vec<GraphVector>,
+        /// Sampled curves (cycle 28, additive).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        curves: Vec<GraphCurve>,
     },
     /// A bar chart, or a pictogram when `glyph` is set (cycle 24). Values are never printed.
     BarChart {
@@ -187,6 +190,12 @@ pub struct GraphVector {
     pub to: [f64; 2],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+}
+
+/// A curve on a graph (cycle 28): a polyline through `points` (`[x, y]`, x increasing).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphCurve {
+    pub points: Vec<[f64; 2]>,
 }
 
 /// One pie-chart sector: its label, its angle in whole degrees and an optional printed text
@@ -335,6 +344,7 @@ mod tests {
             polygons: vec![],
             circles: vec![],
             vectors: vec![],
+            curves: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -358,6 +368,7 @@ mod tests {
             polygons: vec![],
             circles: vec![],
             vectors: vec![],
+            curves: vec![],
         };
         let bv = serde_json::to_value(&bare).unwrap();
         assert!(bv.get("poly").is_none() && bv.get("tangent_at").is_none());
@@ -413,6 +424,7 @@ mod tests {
             }],
             circles: vec![],
             vectors: vec![],
+            curves: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -467,6 +479,7 @@ mod tests {
                     label: None,
                 },
             ],
+            curves: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),

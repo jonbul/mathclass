@@ -104,6 +104,33 @@ pub const UPDATES: &[UpdateDef] = &[
             "Distancias e puntos medios, ecuacións de rectas, circunferencias no plano, vectores e o produto escalar: agárdante cinco habilidades novas despois do Mundo 12.",
         ],
     },
+    UpdateDef {
+        id: "2026-12-world-14",
+        date: "2026-12-10",
+        kind: "world",
+        world_key: "exp_log",
+        skill_keys: &[
+            "powers_exponent_rules",
+            "log_basics",
+            "exponential_equations",
+            "growth_decay",
+            "series_sums",
+        ],
+        title: [
+            "New in MathClass: World 14 — Exponentials, logarithms & series",
+            "Novedad en MathClass: Mundo 14 — Exponenciales, logaritmos y series",
+            "Berria MathClassen: 14. mundua — Esponentzialak, logaritmoak eta serieak",
+            "Novetat a MathClass: Món 14 — Exponencials, logaritmes i sèries",
+            "Novidade en MathClass: Mundo 14 — Exponenciais, logaritmos e series",
+        ],
+        body: [
+            "Exponent rules, logarithms, exponential equations, growth and decay, and series: five new skills are waiting for you after World 13.",
+            "Reglas de los exponentes, logaritmos, ecuaciones exponenciales, crecimiento y decrecimiento, y series: te esperan cinco habilidades nuevas después del Mundo 13.",
+            "Berretzaileen arauak, logaritmoak, ekuazio esponentzialak, hazkundea eta beherakada, eta serieak: bost trebetasun berri zure zain 13. munduaren ondoren.",
+            "Regles dels exponents, logaritmes, equacions exponencials, creixement i decreixement, i sèries: t’esperen cinc habilitats noves després del Món 13.",
+            "Regras dos expoñentes, logaritmos, ecuacións exponenciais, crecemento e decrecemento, e series: agárdante cinco habilidades novas despois do Mundo 13.",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -355,6 +382,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-world-14",
                 "2026-12-world-13",
                 "2026-12-extra-skills",
                 "2026-12-world-12"
@@ -414,11 +442,40 @@ mod tests {
         assert!(v["title"]["eu"].is_string() && v["body"]["gl"].is_string());
     }
 
-    /// Cycle 27: the World 13 entry is the newest, a `world` entry for all five skills.
+    /// Cycle 28: the World 14 entry is the newest, a `world` entry for all five skills.
+    #[test]
+    fn world_14_update_entry() {
+        let u = find("2026-12-world-14").unwrap();
+        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(u.kind, "world");
+        assert_eq!(u.world_key, "exp_log");
+        assert!(u.title[0].contains("World 14"));
+        assert!(u.body[3].contains('’') && !u.body[3].contains('\''));
+        assert!(!u.title[3].contains('\''));
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(v["skill_worlds"], serde_json::json!(vec!["exp_log"; 5]));
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert_eq!(w, HashSet::from(["exp_log"]));
+        assert_eq!(s.len(), 5);
+        let opened = opened_rows(&["exp_log".to_string()], &["log_basics".to_string()]);
+        assert_eq!(opened.len(), 2);
+        let (w, s) = new_keys(&active, &opened);
+        assert!(w.is_empty() && s.len() == 4 && !s.contains("log_basics"));
+        // Every skill of the entry belongs to world 14, in curriculum order.
+        let keys: Vec<&str> = crate::curriculum::WORLDS[13]
+            .skills
+            .iter()
+            .map(|s| s.key)
+            .collect();
+        assert_eq!(u.skill_keys, keys.as_slice());
+    }
+
+    /// Cycle 27: the World 13 entry (newest until cycle 28), a `world` entry for all five skills.
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));

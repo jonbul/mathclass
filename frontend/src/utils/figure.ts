@@ -90,6 +90,14 @@ export interface GraphFigure {
   circles?: GraphCircle[]
   /** Vector arrows on the grid (cycle 27, `vectors`): tail → tip, optional name (`u`, `AB`). */
   vectors?: GraphVector[]
+  /**
+   * Sampled curves (cycle 28, `curves`: world 14 growth and decay): a polyline through the points
+   * in order (x increasing), drawn like `poly`, clipped to the window.
+   */
+  curves?: GraphCurve[]
+}
+export interface GraphCurve {
+  points: [number, number][]
 }
 export interface GraphCircle {
   cx: number
@@ -387,6 +395,8 @@ export const MAX_TICKS = 16
 const range = (v: unknown): [number, number] | null =>
   Array.isArray(v) && v.length >= 2 && fin(v[0]) && fin(v[1]) && v[0] < v[1] ? [v[0], v[1]] : null
 
+/** Most points of one sampled curve (docs/API.md says at most 81; a little room). */
+export const MAX_CURVE_POINTS = 201
 function toGraph(raw: Record<string, unknown>): GraphFigure | null {
   const xr = range(raw.x_range)
   const yr = range(raw.y_range)
@@ -462,6 +472,19 @@ function toGraph(raw: Record<string, unknown>): GraphFigure | null {
       const l = name(vv.label)
       if (l) g.label = l
       ;(f.vectors ??= []).push(g)
+    }
+  }
+  // cycle 28 (world 14): sampled curves, `[[x, y], …]` with x increasing (a point that breaks the
+  // order or is not a number drops the whole curve: never draw a wrong shape)
+  if (Array.isArray(raw.curves)) {
+    for (const c of raw.curves.slice(0, 4)) {
+      const pts = isObj(c) ? c.points : null
+      if (!Array.isArray(pts) || pts.length < 2 || pts.length > MAX_CURVE_POINTS) continue
+      const q = pts.map(ptOf)
+      if (q.some((p) => !p)) continue
+      const ok = (q as [number, number][]).every((p, i, a) => i === 0 || p[0] > a[i - 1][0])
+      if (!ok) continue
+      ;(f.curves ??= []).push({ points: q as [number, number][] })
     }
   }
   return f
@@ -1118,6 +1141,31 @@ export function curveRuns(poly: number[], xr: [number, number], yr: [number, num
   return runs
 }
 
+/**
+ * A polyline in data space clipped to the box [x0, y0, x1, y1] (cycle 28, sampled curves): runs of
+ * points inside it; a run that leaves the window ends exactly on its edge.
+ */
+export function polylineRuns(pts: Pt[], box: [number, number, number, number]): Pt[][] {
+  const runs: Pt[][] = []
+  let run: Pt[] = []
+  for (let i = 1; i < pts.length; i++) {
+    const seg = clipSegment(pts[i - 1], pts[i], box)
+    if (!seg) {
+      if (run.length > 1) runs.push(run)
+      run = []
+      continue
+    }
+    const last = run[run.length - 1]
+    if (!last || Math.hypot(last[0] - seg[0][0], last[1] - seg[0][1]) > 1e-9) {
+      if (run.length > 1) runs.push(run)
+      run = [seg[0]]
+    }
+    run.push(seg[1])
+  }
+  if (run.length > 1) runs.push(run)
+  return runs
+}
+
 /** Points on a drawn circle (cycle 27). */
 export const CIRCLE_SAMPLES = 96
 /** Stroke width of a drawn circle in px (keep in step with `.gcircle` in FigureView.vue). */
@@ -1244,6 +1292,12 @@ function graphModel(f: GraphFigure): FigModel {
         segs.push(c)
       }
     }
+  }
+  // sampled curves (cycle 28): the polyline clipped to the window, drawn like `poly`
+  for (const c of f.curves ?? []) {
+    const runs = polylineRuns(c.points, [xmin, ymin, xmax, ymax]).map((r) => r.map(S))
+    if (runs.length) paths.push({ d: runs.map((r) => poly(r, false)).join(' '), cls: 'curve' })
+    for (const r of runs) for (let i = 1; i < r.length; i++) segs.push([r[i - 1], r[i]])
   }
   // polygons and mirror lines (cycle 26, transformations)
   const corners: { at: Pt; name: string }[] = []
@@ -1781,6 +1835,13 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
         // intercept or a value read off the curve, and sighted learners do not see the equation
         // either (cycle 20 audit). The question text carries the function when it is given.
         parts.push(t(kind <= 1 ? 'figure.graphLine' : kind === 2 ? 'figure.graphParabola' : 'figure.graphCubic'))
+      }
+      // sampled curves (cycle 28): only the shape as drawn, rising or falling (first vs last
+      // point) — never a value read off the curve (reading it is the task)
+      for (const c of f.curves ?? []) {
+        const a = c.points[0][1]
+        const b = c.points[c.points.length - 1][1]
+        parts.push(t(b > a ? 'figure.graphCurveRising' : b < a ? 'figure.graphCurveFalling' : 'figure.graphCurveFlat'))
       }
       // a point named by a letter (A, A′; cycle 26) also gets its coordinates: a sighted player
       // reads them off the numbered grid

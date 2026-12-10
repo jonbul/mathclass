@@ -4,6 +4,9 @@
  * `(x^2 − 9)/(x − 3)` (bracketed numerator over bracketed denominator), `√3/2` (= (√3)/2),
  * `lim x→3` (limit with its approach underneath), `∫_0^2` (definite integral with its limits),
  * `sin` / `cos` / `tan` (spoken as sine…), `f′` (derivative prime, spoken "f prime").
+ * Since cycle 28 (world 14): fractional exponents `8^(2/3)` (a small stacked fraction up high),
+ * negative ones `2^(−3)` / `2⁻³`, logarithms `log_2 8` / `log₂(8)` / `log_b(x)` / `log 100` / `ln e`
+ * (spoken "log base 2 of 8"), subscripts `S_n` / `a₁` / `S_∞`, roots `∛8`, `∜16`.
  * Everything else (π, °, θ, `{−5, 3}`, `f(x)`) stays plain text. Rendering lives in
  * components/MathText.vue (pure HTML + classes — no inline styles, no eval: CSP-safe).
  */
@@ -14,21 +17,35 @@ export type MathToken =
   | { type: 'text'; text: string }
   | { type: 'frac'; num: string; den: string }
   | { type: 'pow'; base: string; exp: string }
-  | { type: 'sqrt'; arg: string }
+  | { type: 'sqrt'; arg: string; index?: 3 | 4 }
   | { type: 'bar'; shaded: number; total: number; text: string }
   | { type: 'lim'; v: string; to: string }
   | { type: 'int'; lo: string; hi: string }
   | { type: 'fn'; name: 'sin' | 'cos' | 'tan' }
   | { type: 'prime'; f: string }
+  /** World 14 (cycle 28): `log₂`, `log_2`, `log_b`, plain `log` (base 10) and `ln`; `arg` = its argument (`8`, `x`, `?`, `(1/8)`). */
+  | { type: 'log'; name: 'log' | 'ln'; base: string; arg?: string }
+  /** World 14 (cycle 28): a subscript after one letter, `S_n`, `S_10`, `a₁`, `S_∞` (series sums, terms). */
+  | { type: 'sub'; base: string; sub: string }
 
 const NUM = String.raw`\d+(?:[.,]\d+)?`
 /** A parenthesised group without nested parentheses: `(−2)`, `(2/3)`, `(x^2 − 9)`. */
 const GROUP = String.raw`\([^()]*\)`
+/** A group that may hold one more group inside (a power base such as `(a^(−2))`, cycle 28). */
+const GROUP2 = String.raw`\((?:[^()]|\([^()]*\))*\)`
 const SIGNED_INT = String.raw`[−-]?\d+`
-const SUPERS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻'
-const SUPER_TO_PLAIN: Record<string, string> = {
+const SUPERS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿᵐˣ'
+export const SUPER_TO_PLAIN: Record<string, string> = {
   '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '−',
+  'ⁿ': 'n', 'ᵐ': 'm', 'ˣ': 'x',
 }
+const SUBS = '₀₁₂₃₄₅₆₇₈₉ₙ'
+const SUB_TO_PLAIN: Record<string, string> = {
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n',
+}
+const fromSubs = (s: string) => [...s].map((c) => SUB_TO_PLAIN[c] ?? c).join('')
+/** A logarithm's base after `_`: a whole number, one letter or a bracket (`log_(1/2)`). */
+const LOG_BASE = String.raw`\d+|\p{L}(?!\p{L})|${GROUP}`
 
 const PATTERN = new RegExp(
   [
@@ -36,18 +53,27 @@ const PATTERN = new RegExp(
     String.raw`∫_(?<lo>${SIGNED_INT})\^(?<hi>${SIGNED_INT})`,
     // limit: lim x→3, lim x→−1
     String.raw`lim\s*(?<lv>\p{L})\s?→\s?(?<la>[−-]?${NUM}|∞)`,
+    // logarithms (cycle 28, world 14): log_2 8, log₂(8), log_b(x), log 100 (base 10), ln e; a
+    // bracket right after the name is its argument
+    // (docs/API.md "World 14 notation": `log₂ 8`, `log₂ (1/8)`, `log₂ ?`); the argument after one
+    // space — a whole number, one letter, `?` or a bracket — belongs to the logarithm
+    String.raw`(?<![\p{L}])(?<lg>log|ln)(?:_(?<lgb>${LOG_BASE})|(?<lgs>[${SUBS}]+))?(?:\s?(?<lga>${GROUP}|${NUM}(?![.,]?\d)|\?)|\s(?<lgl>\p{L}(?![\p{L}(])))`,
+    // a logarithm with its base but no simple argument (`log₂ √2`, "the log₂ of"), or `log`/`ln` before a root
+    String.raw`(?<![\p{L}])(?<lgn>log|ln)(?:_(?<lgnb>${LOG_BASE})|(?<lgns>[${SUBS}]+)|(?=\s?√))(?![\p{L}\d])`,
+    // a subscript after one letter: S_n, S_10, a_1, S_∞, a₁, Sₙ (cycle 28: series and terms)
+    String.raw`(?<![\p{L}])(?<sb>\p{L})(?:_(?<sbs>\d+|\p{L}(?!\p{L})|∞)|(?<sbu>[${SUBS}]+))`,
     // bracketed numerator over bracketed denominator: (x^2 − 9)/(x − 3)
     String.raw`(?<gn>${GROUP})\s?\/\s?(?<gd>${GROUP})`,
     // a symbolic power over a bracket or a whole number: x^(n + 1)/(n + 1), x^n/n (cycle 14)
     String.raw`(?<!\p{L})(?<pn>\p{L}\^(?:\([^()]*\p{L}[^()]*\)|\p{L}(?!\p{L})))\s?\/\s?(?<pd>${GROUP}|\d+(?![\d.,]))`,
     // a root over a whole number: √3/2 means (√3)/2 (the root covers only the number after it)
     String.raw`(?<![\d.,?/])(?<rn>√\d+)\/(?<rd>\d+)(?![\d?/]|[.,]\d)`,
-    // square root argument
-    String.raw`√\s?(?<sq>${NUM}|\?|${GROUP})`,
+    // square root argument; cube and fourth roots ∛ ∜ (cycle 28: a^(1/3) written as a root)
+    String.raw`(?<rt>[√∛∜])\s?(?<sq>${NUM}|\?|${GROUP})`,
     // power base and exponent (caret form); a letter base may follow a coefficient (2x^2). Since
     // cycle 14 the exponent may also be symbolic: one letter (x^n) or a bracketed expression
     // (x^(n − 1), x^(n + 1)) — the brackets are dropped in the superscript.
-    String.raw`(?<pb>${NUM}|\?|${GROUP}|(?<!\p{L})\p{L})\^(?<pe>${GROUP}|[−-]?\d+|\?|\p{L}(?!\p{L}))`,
+    String.raw`(?<pb>${NUM}|\?|${GROUP2}|(?<!\p{L})\p{L})\^(?<pe>${GROUP}|[−-]?\d+|\?|\p{L}(?!\p{L}))`,
     // power base and exponent (Unicode superscripts)
     String.raw`(?<ub>${NUM}|\?|${GROUP})(?<ue>[${SUPERS}]+)`,
     // numerator, denominator — whole numbers only, not part of a decimal or a longer run
@@ -64,6 +90,15 @@ const PATTERN = new RegExp(
 )
 
 const unwrapGroup = (s: string) => s.replace(/^\((.*)\)$/, '$1')
+
+/**
+ * A fractional exponent (cycle 28, world 14: `8^(2/3)`, `16^(−1/2)`, `x^(1/2)`): [numerator,
+ * denominator] (the sign stays with the numerator), drawn as a small stacked fraction; else null.
+ */
+export function expFraction(exp: string): [string, string] | null {
+  const m = /^\s*([−-]?\s?(?:\d+|\p{L}))\s?\/\s?(\d+|\p{L})\s*$/u.exec(exp)
+  return m ? [m[1].replace('-', '−').replace(/\s/g, ''), m[2]] : null
+}
 
 export function parseMath(text: string): MathToken[] {
   const out: MathToken[] = []
@@ -83,7 +118,16 @@ export function parseMath(text: string): MathToken[] {
     else if (g.gn !== undefined) out.push({ type: 'frac', num: unwrapGroup(g.gn), den: unwrapGroup(g.gd) })
     else if (g.pn !== undefined) out.push({ type: 'frac', num: g.pn, den: unwrapGroup(g.pd) })
     else if (g.rn !== undefined) out.push({ type: 'frac', num: g.rn, den: g.rd })
-    else if (g.sq !== undefined) out.push({ type: 'sqrt', arg: g.sq })
+    else if (g.lg !== undefined || g.lgn !== undefined) {
+      const sub = g.lgb ?? g.lgnb
+      const subU = g.lgs ?? g.lgns
+      const base = sub !== undefined ? unwrapGroup(sub) : subU !== undefined ? fromSubs(subU) : ''
+      out.push({ type: 'log', name: (g.lg ?? g.lgn) as 'log' | 'ln', base, ...((g.lga ?? g.lgl) !== undefined ? { arg: g.lga ?? g.lgl } : {}) })
+    } else if (g.sb !== undefined) out.push({ type: 'sub', base: g.sb, sub: g.sbs ?? fromSubs(g.sbu) })
+    else if (g.sq !== undefined) {
+      const index = g.rt === '∛' ? 3 : g.rt === '∜' ? 4 : undefined
+      out.push(index ? { type: 'sqrt', arg: g.sq, index } : { type: 'sqrt', arg: g.sq })
+    }
     else if (g.pb !== undefined) out.push({ type: 'pow', base: g.pb, exp: g.pe.replace(/^\((.*)\)$/, '$1').replace('-', '−') })
     else if (g.ub !== undefined) out.push({ type: 'pow', base: g.ub, exp: [...g.ue].map((c) => SUPER_TO_PLAIN[c]).join('') })
     else if (g.bar !== undefined) {
@@ -164,13 +208,25 @@ export function spokenToken(tk: MathToken, t: Translate, plain: (s: string) => s
     }
     case 'pow': {
       const base = spokenMath(tk.base, t, plain)
-      const exp = plain(tk.exp).trim()
-      if (exp === '2') return t('math.squared', { base })
-      if (exp === '3') return t('math.cubed', { base })
-      return t('math.power', { base, exp })
+      if (tk.exp.trim() === '2') return t('math.squared', { base })
+      if (tk.exp.trim() === '3') return t('math.cubed', { base })
+      // a fractional exponent (cycle 28) is read as a fraction: "8 to the power of 1 over 3"
+      return t('math.power', { base, exp: spokenMath(tk.exp, t, plain).trim() })
     }
-    case 'sqrt':
-      return t('math.sqrt', { x: spokenMath(tk.arg.replace(/^\((.*)\)$/, '$1'), t, plain) })
+    case 'sqrt': {
+      const x = spokenMath(tk.arg.replace(/^\((.*)\)$/, '$1'), t, plain)
+      return t(tk.index === 3 ? 'math.cbrt' : tk.index === 4 ? 'math.root4' : 'math.sqrt', { x })
+    }
+    case 'log': {
+      // "log base 2 of 8" (cycle 28); plain `log` = base 10, `ln` = natural logarithm. With the
+      // argument in one message: Basque puts it first ("8-ren 2 oinarriko logaritmoa").
+      const b = spokenMath(tk.base, t, plain).trim()
+      const key = tk.name === 'ln' ? 'math.ln' : tk.base ? 'math.logBase' : 'math.log'
+      if (tk.arg === undefined) return t(key, { b })
+      return t(`${key}Of`, { b, x: spokenMath(unwrapGroup(tk.arg), t, plain).trim() })
+    }
+    case 'sub':
+      return t('math.sub', { base: tk.base, s: plain(tk.sub).trim() })
     case 'bar':
       return t(tk.shaded === 1 ? 'math.barOne' : 'math.bar', { n: String(tk.total), k: String(tk.shaded) })
     case 'lim':
@@ -201,7 +257,7 @@ const OPS = new Set(['=', '+', '−', '-', '×', '÷', '·', '<', '>', '≤', '�
 /** Words that may follow an operand without an operator: units, `dx`. */
 const SUFFIX = /^(?:mm|cm|km|m|kg|g|cm²|m²|cm³|m³|°|€|%|dx)[.,;:!?)\]]*$/u
 /** Function names and units that are allowed letter runs inside an operand. */
-const NAMES = /sin|cos|tan|lim|dx|mm|cm|km|kg/gu
+const NAMES = /sin|cos|tan|lim|log|ln|dx|mm|cm|km|kg/gu
 /** Spaces where a line may break (no-break spaces stay glued). */
 const BREAKABLE_WS = /([^\S\u00a0\u202f]+)/u
 
@@ -245,10 +301,19 @@ export function tokensWidth(tokens: MathToken[]): number {
         w += 0.8 * Math.max(textWidth(tk.num), textWidth(tk.den)) + 0.4
         break
       case 'pow':
-        w += textWidth(tk.base) + 0.6 * tk.exp.length
+        // a stacked fractional exponent (cycle 28) is as wide as its wider half
+        w += textWidth(tk.base) + 0.6 * (expFraction(tk.exp) ? Math.max(...expFraction(tk.exp)!.map((p) => p.length)) + 0.6 : tk.exp.length)
         break
       case 'sqrt':
-        w += 1 + textWidth(tk.arg.replace(/^\((.*)\)$/, '$1'))
+        w += 1 + (tk.index ? 0.4 : 0) + textWidth(tk.arg.replace(/^\((.*)\)$/, '$1'))
+        break
+      case 'log':
+        // "log" in the letter font is wider than three digits; the base is a small subscript
+        // (+ the gap before an argument without brackets)
+        w += (tk.name === 'ln' ? 1.8 : 2.6) + 0.6 * tk.base.length + 0.2 + (tk.arg !== undefined ? textWidth(tk.arg) + (tk.arg.startsWith('(') ? 0 : 0.35) : 0)
+        break
+      case 'sub':
+        w += textWidth(tk.base) + 0.6 * tk.sub.length + 0.1
         break
       case 'bar':
         w += tk.text.length
@@ -318,7 +383,8 @@ export function groupUnits(tokens: MathToken[]): MathGroup[] {
       cur.prefix = false
     } else {
       cur.math = true
-      if (p.type !== 'fn' && p.type !== 'lim' && p.type !== 'int') cur.prefix = false
+      // a logarithm without a bracket (`log₂ 8`) is a prefix of its argument, like `sin`
+      if (p.type !== 'fn' && p.type !== 'lim' && p.type !== 'int' && !(p.type === 'log' && p.arg === undefined)) cur.prefix = false
     }
   }
   for (const tk of tokens) {

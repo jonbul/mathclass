@@ -27,6 +27,9 @@ export const APP_PAGES: PageDef[] = [
   // cycle 27: world 13 — every typed / choice distance_midpoint question has a graph with the
   // points A and B (the skill has no interactive questions), so the first question has a figure
   { name: 'practice-coordinates', path: (ids) => `/practice/${ids.distance_midpoint}`, ready: '.qcard' },
+  // cycle 28: world 14 — every log_basics question uses logarithms with subscript bases (`log₂ 8`,
+  // `log₂ (1/8)`), typed with fraction / negative answers, or a match of logarithms and values
+  { name: 'practice-logarithms', path: (ids) => `/practice/${ids.log_basics}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

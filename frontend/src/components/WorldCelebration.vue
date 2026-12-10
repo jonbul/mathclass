@@ -7,7 +7,7 @@ import RewardIcon from '@/components/RewardIcon.vue'
 /**
  * A small celebration on the results screen, themed by world (cycle 21): the world's reward icons
  * rise (drops, shells, cupcakes), fall (flowers, apples, bricks), spin (coins, gears, planets),
- * twinkle (stars, gems, bolts), roll (dice, cycle 24) or swing to a stop (compasses, cycle 27) once inside the results card. Decorative only; not rendered at all
+ * twinkle (stars, gems, bolts), roll (dice, cycle 24) swing to a stop (compasses, cycle 27) or grow by doubling (snowflakes, cycle 28) once inside the results card. Decorative only; not rendered at all
  * under prefers-reduced-motion.
  */
 const props = withDefaults(defineProps<{ world?: string | null; count?: number }>(), { world: null, count: 12 })
@@ -70,6 +70,10 @@ const pieces = computed(() =>
 .cele-swing .piece {
   animation-name: cele-swing;
 }
+.cele-grow .piece {
+  animation-name: cele-grow;
+  animation-timing-function: linear;
+}
 @keyframes cele-rise {
   0% { opacity: 0; transform: translateY(40px) scale(0.6); }
   25% { opacity: 0.9; }
@@ -107,6 +111,15 @@ const pieces = computed(() =>
   60% { transform: rotate(12deg); }
   80% { opacity: 0.8; transform: rotate(-4deg); }
   100% { opacity: 0; transform: rotate(0deg); }
+}
+/* snowflakes (cycle 28): exponential growth — the size doubles at every equal time step */
+@keyframes cele-grow {
+  0% { opacity: 0; transform: scale(0.25); }
+  10% { opacity: 0.95; }
+  25% { transform: scale(0.5); }
+  50% { transform: scale(1); }
+  75% { opacity: 0.9; transform: scale(2); }
+  100% { opacity: 0; transform: scale(2) rotate(30deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .world-cele {

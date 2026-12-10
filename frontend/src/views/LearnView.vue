@@ -512,6 +512,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-soft: #e3ecf8;
   --w-dark: #1d3d70;
 }
+.theme-copper {
+  --w-main: #b9552c;
+  --w-node: #a34a25;
+  --w-shadow: #5a2510;
+  --w-soft: #fbe9df;
+  --w-dark: #8a3a18;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -603,6 +610,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-shadow: #0f1f3d;
   --w-soft: #172440;
   --w-dark: #b5cdf5;
+}
+:root[data-theme='dark'] .theme-copper {
+  --w-main: #f0a07a;
+  --w-node: #b9552c;
+  --w-shadow: #4a1e0c;
+  --w-soft: #3a2018;
+  --w-dark: #ffc4a6;
 }
 
 /*
@@ -707,6 +721,13 @@ function nodeAria(s: Skill, si: number): string {
   --path-dot: #2c5fa8;
   --path-dash: 10 6;
 }
+.scene-summit {
+  --g1: #fdf3ec;
+  --g2: #eef4fa;
+  --path-bg: #f2cdb8;
+  --path-dot: #b9552c;
+  --path-dash: 4 10;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -781,6 +802,12 @@ function nodeAria(s: Skill, si: number): string {
   --g2: #10223f;
   --path-bg: #1d3a62;
   --path-dot: #7ea8ec;
+}
+:root[data-theme='dark'] .scene-summit {
+  --g1: #1c1426;
+  --g2: #141c2e;
+  --path-bg: #4a2c22;
+  --path-dot: #f0a07a;
 }
 :root[data-theme='dark'] .scene-observatory {
   --g1: #0e0f2e;
@@ -1002,6 +1029,14 @@ function nodeAria(s: Skill, si: number): string {
 :root[data-theme='dark'] .scene-harbour {
   --g-tex: linear-gradient(rgba(150, 200, 255, 0.08) 1px, transparent 1px),
     linear-gradient(90deg, rgba(150, 200, 255, 0.08) 1px, transparent 1px);
+}
+/* summit (cycle 28): the contour lines of a mountain map */
+.scene-summit {
+  --g-tex: repeating-radial-gradient(circle at 50% 120%, transparent 0 22px, rgba(185, 85, 44, 0.08) 22px 23px);
+  --g-tex-size: auto;
+}
+:root[data-theme='dark'] .scene-summit {
+  --g-tex: repeating-radial-gradient(circle at 50% 120%, transparent 0 22px, rgba(240, 160, 122, 0.07) 22px 23px);
 }
 :root[data-theme='dark'] .scene-fairground {
   --g-tex: repeating-linear-gradient(135deg, rgba(255, 122, 176, 0.06) 0 10px, transparent 10px 20px);

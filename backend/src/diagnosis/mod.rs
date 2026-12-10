@@ -11,6 +11,7 @@ pub mod adv;
 pub mod algebra;
 pub mod coords;
 pub mod eval;
+pub mod explog;
 pub mod extra;
 mod fractions;
 pub mod geometry;
@@ -440,6 +441,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     stats::candidates(p, given, &mut out);
     extra::candidates(p, given, &mut out);
     coords::candidates(p, given, &mut out);
+    explog::candidates(p, given, &mut out);
     out
 }
 
@@ -668,6 +670,24 @@ pub const CODES: &[&str] = &[
     "radius_squared",
     "vector_reversed",
     "dot_cross_multiplied",
+    "exponents_multiplied",
+    "exponents_divided",
+    "power_exponents_added",
+    "negative_exponent_negated",
+    "log_as_quotient",
+    "log_base_argument_swapped",
+    "log_product_added",
+    "log_quotient_subtracted",
+    "exponent_equation_divided",
+    "base_not_rewritten",
+    "log_equation_multiplied",
+    "linear_instead_of_exponential",
+    "simple_instead_of_compound",
+    "factor_as_rate",
+    "sum_not_halved",
+    "nth_term_as_sum",
+    "terms_miscounted",
+    "infinite_sum_plus_r",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

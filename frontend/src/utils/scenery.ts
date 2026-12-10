@@ -61,6 +61,12 @@ export const MOTIFS: Record<MapScene, string[]> = {
   // their vector arrows, a beacon whose beams are straight lines, sonar circles around a point,
   // a sea chart where two moves add up (vector addition), an anchor, cargo stacked on a grid
   harbour: ['compassrose', 'vectorship', 'beacon', 'sonar', 'anchor', 'seachart', 'vectorship', 'cargo'],
+  // cycle 28: mountain observatory of growth (exponentials, logarithms & series): a trail that
+  // climbs like y = 2^x with flags where the height doubles, a tree whose branches double at each
+  // fork, a glacier melting by halves, a square cut in halves of halves (1/2 + 1/4 + … → 1), a
+  // signpost with a logarithmic scale (1, 10, 100, 1000 equally spaced), stars growing in a
+  // geometric sequence, a little summit observatory
+  summit: ['growthtrail', 'doublingtree', 'glacier', 'halvingsquare', 'summithut', 'starseq', 'logsign', 'doublingtree'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -286,4 +292,89 @@ export function seaChart(v: number, cell: number, x0: number, y0: number) {
   const b = vectorArrow(w[0] * cell, -w[1] * cell, a.tip[0], a.tip[1], 5)
   const sum = vectorArrow((u[0] + w[0]) * cell, -(u[1] + w[1]) * cell, x0, y0, 5)
   return { u, v: w, arrows: [a, b], sum }
+}
+
+// ---- mountain observatory of growth (cycle 28, world 14)
+
+/**
+ * The growth trail (cycle 28): y = a·2^x drawn in screen space from x = 0 to x = `steps` (one step =
+ * `dx` px), starting `y0` px above the base line and doubling every step (screen y up = negative).
+ * `flags` = the points at whole steps, where the height has doubled again.
+ */
+export function growthTrail(steps: number, dx: number, y0: number, x0 = 0, base = 0): { d: string; flags: [number, number][] } {
+  const pts: string[] = []
+  const N = steps * 6
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * steps
+    pts.push(`${(x0 + t * dx).toFixed(1)} ${(base - y0 * 2 ** t).toFixed(1)}`)
+  }
+  const flags = Array.from({ length: steps + 1 }, (_, k) => [Number((x0 + k * dx).toFixed(1)), Number((base - y0 * 2 ** k).toFixed(1))] as [number, number])
+  return { d: `M ${pts.join(' L ')}`, flags }
+}
+
+/**
+ * A doubling tree (cycle 28): a trunk that forks in two at every level, so level k has 2^k
+ * branches; `tips` = the 2^levels branch ends (where the leaves go). Screen space, trunk foot at 0,0.
+ */
+export function doublingTree(levels: number, trunk: number): { d: string; tips: [number, number][] } {
+  const segs: string[] = []
+  let ends: [number, number, number][] = [[0, -trunk, -Math.PI / 2]]
+  segs.push(`M 0 0 L 0 ${-trunk}`)
+  let len = trunk * 0.72
+  for (let k = 0; k < levels; k++) {
+    const next: [number, number, number][] = []
+    const spread = 0.55 - k * 0.06
+    for (const [x, y, a] of ends) {
+      for (const da of [-spread, spread]) {
+        const b = a + da
+        const nx = x + Math.cos(b) * len
+        const ny = y + Math.sin(b) * len
+        segs.push(`M ${x.toFixed(1)} ${y.toFixed(1)} L ${nx.toFixed(1)} ${ny.toFixed(1)}`)
+        next.push([nx, ny, b])
+      }
+    }
+    ends = next
+    len *= 0.7
+  }
+  return { d: segs.join(' '), tips: ends.map(([x, y]) => [Number(x.toFixed(1)), Number(y.toFixed(1))] as [number, number]) }
+}
+
+/**
+ * The halving square (cycle 28): a `size` square cut into pieces of 1/2, 1/4, 1/8 … of it (each
+ * piece half of what is left, alternating vertical and horizontal cuts), `n` pieces; together they
+ * fill 1 − 1/2^n of the square — the infinite geometric series 1/2 + 1/4 + … = 1. Top-left at x0, y0.
+ */
+export function halvingSquare(size: number, n: number, x0 = 0, y0 = 0): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = []
+  let x = x0
+  let y = y0
+  let w = size
+  let h = size
+  for (let k = 0; k < n; k++) {
+    if (k % 2 === 0) {
+      out.push({ x, y, w: w / 2, h })
+      x += w / 2
+      w /= 2
+    } else {
+      out.push({ x, y, w, h: h / 2 })
+      y += h / 2
+      h /= 2
+    }
+  }
+  return out.map((r) => ({ x: Number(r.x.toFixed(2)), y: Number(r.y.toFixed(2)), w: Number(r.w.toFixed(2)), h: Number(r.h.toFixed(2)) }))
+}
+
+/** Marks of the logarithmic signpost (cycle 28): 1, 10, 100, 1000 equally spaced (log₁₀), `gap` px apart. */
+export function logScaleMarks(gap: number, y0 = 0): { y: number; label: string }[] {
+  return [1, 10, 100, 1000].map((v) => ({ y: Number((y0 - Math.log10(v) * gap).toFixed(1)), label: String(v) }))
+}
+
+/** Five-pointed star of outer radius r centred at x, y (one path). */
+export function starPath(r: number, x = 0, y = 0): string {
+  const pts = Array.from({ length: 10 }, (_, k) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 5
+    const rr = k % 2 ? r * 0.45 : r
+    return `${(x + Math.cos(a) * rr).toFixed(1)} ${(y + Math.sin(a) * rr).toFixed(1)}`
+  })
+  return `M ${pts.join(' L ')} Z`
 }
