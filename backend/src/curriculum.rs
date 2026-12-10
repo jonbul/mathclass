@@ -1540,6 +1540,110 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "exp_log",
+        title: [
+            "Exponentials, logarithms & series",
+            "Exponenciales, logaritmos y series",
+            "Esponentzialak, logaritmoak eta serieak",
+            "Exponencials, logaritmes i sèries",
+            "Exponenciais, logaritmos e series",
+        ],
+        description: [
+            "Powers that grow fast, the logarithms that undo them, and sums that go on and on.",
+            "Potencias que crecen deprisa, los logaritmos que las deshacen y sumas que no se acaban.",
+            "Azkar hazten diren berreturak, haiek desegiten dituzten logaritmoak eta amaitzen ez diren baturak.",
+            "Potències que creixen de pressa, els logaritmes que les desfan i sumes que no s’acaben.",
+            "Potencias que medran axiña, os logaritmos que as desfán e sumas que non rematan.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "powers_exponent_rules",
+                title: [
+                    "Exponent rules",
+                    "Reglas de los exponentes",
+                    "Berretzaileen arauak",
+                    "Regles dels exponents",
+                    "Regras dos expoñentes",
+                ],
+                description: [
+                    "Multiply, divide and raise powers; negative and fractional exponents.",
+                    "Multiplica, divide y eleva potencias; exponentes negativos y fraccionarios.",
+                    "Biderkatu, zatitu eta berretu berreturak; berretzaile negatiboak eta zatikiak.",
+                    "Multiplica, divideix i eleva potències; exponents negatius i fraccionaris.",
+                    "Multiplica, divide e eleva potencias; expoñentes negativos e fraccionarios.",
+                ],
+            },
+            SkillDef {
+                key: "log_basics",
+                title: [
+                    "Logarithms",
+                    "Logaritmos",
+                    "Logaritmoak",
+                    "Logaritmes",
+                    "Logaritmos",
+                ],
+                description: [
+                    "Which power gives the number, and the rules of logarithms.",
+                    "Qué potencia da el número, y las reglas de los logaritmos.",
+                    "Zein berreturak ematen duen zenbakia, eta logaritmoen arauak.",
+                    "Quina potència dona el nombre, i les regles dels logaritmes.",
+                    "Que potencia dá o número, e as regras dos logaritmos.",
+                ],
+            },
+            SkillDef {
+                key: "exponential_equations",
+                title: [
+                    "Exponential equations",
+                    "Ecuaciones exponenciales",
+                    "Ekuazio esponentzialak",
+                    "Equacions exponencials",
+                    "Ecuacións exponenciais",
+                ],
+                description: [
+                    "Find the unknown exponent, and solve simple logarithm equations.",
+                    "Halla el exponente desconocido y resuelve ecuaciones logarítmicas sencillas.",
+                    "Aurkitu berretzaile ezezaguna eta ebatzi ekuazio logaritmiko errazak.",
+                    "Troba l’exponent desconegut i resol equacions logarítmiques senzilles.",
+                    "Acha o expoñente descoñecido e resolve ecuacións logarítmicas sinxelas.",
+                ],
+            },
+            SkillDef {
+                key: "growth_decay",
+                title: [
+                    "Growth and decay",
+                    "Crecimiento y decrecimiento",
+                    "Hazkundea eta beherakada",
+                    "Creixement i decreixement",
+                    "Crecemento e decrecemento",
+                ],
+                description: [
+                    "Doubling, halving and compound interest over time.",
+                    "Duplicar, reducir a la mitad e interés compuesto con el tiempo.",
+                    "Bikoiztu, erdira jaitsi eta interes konposatua denboran zehar.",
+                    "Duplicar, reduir a la meitat i interès compost amb el temps.",
+                    "Duplicar, reducir á metade e xuro composto co tempo.",
+                ],
+            },
+            SkillDef {
+                key: "series_sums",
+                title: [
+                    "Series",
+                    "Series",
+                    "Serieak",
+                    "Sèries",
+                    "Series",
+                ],
+                description: [
+                    "Add up arithmetic and geometric sequences, even forever.",
+                    "Suma progresiones aritméticas y geométricas, incluso infinitas.",
+                    "Batu segida aritmetikoak eta geometrikoak, baita amaigabeak ere.",
+                    "Suma progressions aritmètiques i geomètriques, fins i tot infinites.",
+                    "Suma progresións aritméticas e xeométricas, mesmo infinitas.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -1626,7 +1730,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 13 + 2 * 74);
+        assert_eq!(n, 2 * 14 + 2 * 79);
     }
 
     #[test]
@@ -1682,7 +1786,8 @@ mod tests {
                 "trigonometry",
                 "calculus",
                 "statistics",
-                "coordinates"
+                "coordinates",
+                "exp_log"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -2070,7 +2175,7 @@ mod tests {
         );
         assert_eq!(w.title[3], "Estadística i probabilitat");
         assert_eq!(w.title[4], "Estatística e probabilidade");
-        assert_eq!(WORLDS.len(), 13);
+        assert_eq!(WORLDS.len(), 14);
     }
 
     /// World 11 → 12 opens with the 2-star rule (every skill of world 11 at ≥2 stars).
@@ -2174,6 +2279,69 @@ mod tests {
         for (k, id) in worlds[12].skill_ids.iter().enumerate() {
             let u = unlocked_skills(&worlds, &stars, &none);
             assert!(u.contains(id), "skill {k} of world 13");
+            stars.insert(*id, 2);
+        }
+    }
+    #[test]
+    fn world_14_has_the_planned_skills() {
+        let w = &WORLDS[13];
+        assert_eq!(w.key, "exp_log");
+        let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "powers_exponent_rules",
+                "log_basics",
+                "exponential_equations",
+                "growth_decay",
+                "series_sums"
+            ]
+        );
+        assert_eq!(w.title[0], "Exponentials, logarithms & series");
+        assert!(!w.description[3].contains('\''));
+        for s in w.skills {
+            assert!(!s.title[3].contains('\'') && !s.description[3].contains('\''));
+        }
+        assert!(w.skills.iter().all(|s| !EXTRA_SKILLS.contains(&s.key)));
+    }
+
+    /// World 13 → 14 opens with the 2-star rule (every skill of world 13 at ≥2 stars).
+    #[test]
+    fn unlock_chain_reaches_world_14() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(13) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
+        let first14 = worlds[13].skill_ids[0];
+        let last13 = *worlds[12].skill_ids.last().unwrap();
+        stars.insert(last13, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&first14));
+        stars.insert(last13, 2);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(&first14) && !u.contains(&worlds[13].skill_ids[1]));
+        for (k, id) in worlds[13].skill_ids.iter().enumerate() {
+            let u = unlocked_skills(&worlds, &stars, &none);
+            assert!(u.contains(id), "skill {k} of world 14");
             stars.insert(*id, 2);
         }
     }

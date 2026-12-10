@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapScene } from '@/utils/worlds'
-import { barFlags, compassRose, gearPath, roadGraph, slicePath, vectorArrow } from '@/utils/scenery'
+import { barFlags, compassRose, doublingTree, gearPath, growthTrail, roadGraph, slicePath, starPath, vectorArrow } from '@/utils/scenery'
 
 /**
  * Header banner of a world (cycle 9): a small landscape strip that says where you are before the
@@ -22,6 +22,10 @@ const SEA_GRID = [
   ...Array.from({ length: 17 }, (_, k) => `M ${150 + k * 16} 50 V76`),
   ...[54, 62, 70].map((y) => `M150 ${y} H400`),
 ].join(' ')
+/** Mountain observatory of growth (cycle 28): the y = 2^x trail up the slope, a doubling tree, stars ×1.5. */
+const BANNER_TRAIL = growthTrail(5, 22, 1.4, 150, 70)
+const BANNER_TREE = doublingTree(3, 11)
+const BANNER_STARS = [1.8, 2.7, 4, 6].map((r, k) => starPath(r, 30 + k * 18, 30 - k * 5))
 </script>
 
 <template>
@@ -337,6 +341,37 @@ const SEA_GRID = [
       </g>
     </template>
 
+    <template v-else-if="scene === 'summit'">
+      <!-- mountain observatory of growth (cycle 28): snowy peaks and a glacier melting by halves, a
+           trail that climbs like y = 2^x with a flag at every doubling, a doubling tree, stars that
+           grow in a geometric sequence, the observatory dome on the summit -->
+      <path d="M120 76 L200 30 L236 50 L290 8 L400 70 V76z" class="e" />
+      <path d="M290 8 L304 20 L296 22 L290 18 L282 24 L276 18z M200 30 L210 36 L203 38 L196 34z" class="w" />
+      <g>
+        <rect x="318" y="50" width="14" height="16" rx="1.5" class="b" />
+        <rect x="333" y="58" width="14" height="8" rx="1.5" class="b" />
+        <rect x="348" y="62" width="14" height="4" rx="1.5" class="b" />
+        <rect x="363" y="64" width="14" height="2" rx="1" class="b" />
+      </g>
+      <path d="M0 66 Q100 58 200 66 T400 68 V76 H0z" class="a" />
+      <path :d="BANNER_TRAIL.d" class="ln c" stroke-width="2.5" stroke-dasharray="5 3" />
+      <circle v-for="(f, j) in BANNER_TRAIL.flags.slice(0, 5)" :key="j" :cx="f[0]" :cy="f[1]" r="2" class="d" />
+      <g :transform="`translate(${BANNER_TRAIL.flags[5][0]} ${BANNER_TRAIL.flags[5][1]})`">
+        <path d="M0 0 V-11" class="ln k" stroke-width="1.6" />
+        <path d="M0 -11 l8 2.5 -8 2.5z" class="c" />
+      </g>
+      <g transform="translate(290 8)">
+        <path d="M-9 0 a9 9 0 0 1 18 0z" class="b" />
+        <path d="M-1 -9 h2.5 v9 h-2.5z" class="f" />
+        <path d="M1 -6 L12 -14" class="ln k" stroke-width="2.2" />
+      </g>
+      <g transform="translate(70 68)">
+        <path :d="BANNER_TREE.d" class="ln k" stroke-width="2" />
+        <circle v-for="(t, j) in BANNER_TREE.tips" :key="j" :cx="t[0]" :cy="t[1]" r="3.4" class="a2" />
+      </g>
+      <path v-for="(st, j) in BANNER_STARS" :key="j" :d="st" class="d" />
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -423,6 +458,7 @@ const SEA_GRID = [
 .bn-observatory { --bsky: #e6e6fb; --sa: #5b5fd6; --sb: #c9cbf2; --sc: #ff7a59; --sd: #ffc226; --se: #a9add6; --sf: #44477a; }
 .bn-fairground { --bsky: #ffeaf5; --sa: #2fa3e0; --sb: #8fe0b0; --sc: #e8336f; --sd: #ffc226; --se: #c99a6a; --sf: #6a4a7a; }
 .bn-harbour { --bsky: #e2f2fc; --sa: #2f7fc1; --sb: #a9d8f2; --sc: #e8434f; --sd: #ffc226; --se: #b8c2cf; --sf: #2c4f8f; --water: #8fd0f2; --grid: rgba(255, 255, 255, 0.55); }
+.bn-summit { --bsky: #fdeee4; --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e; }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -444,6 +480,7 @@ const SEA_GRID = [
 :root[data-theme='dark'] .bn-observatory { --bsky: #0b0c28; --sa: #6a6fe0; --sb: #2b2d5c; --sc: #e06a4a; --sd: #ffd95a; --se: #3a3d80; --sf: #a3a8e0; }
 :root[data-theme='dark'] .bn-fairground { --bsky: #1e0f24; --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0; }
 :root[data-theme='dark'] .bn-harbour { --bsky: #0c1630; --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #3c4a62; --sf: #a9c2ee; --water: #1b4f80; --grid: rgba(150, 200, 255, 0.18); }
+:root[data-theme='dark'] .bn-summit { --bsky: #1a1226; --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #4a4460; --sf: #c9b8e6; }
 :root[data-theme='dark'] .banner .beam { opacity: 0.7; }
 :root[data-theme='dark'] .banner .beam-line { stroke: #ffe680; }
 :root[data-theme='dark'] .bn-generic { --bsky: #18163a; }

@@ -24,6 +24,7 @@ fn grid(
         polygons: vec![],
         circles,
         vectors,
+        curves: vec![],
     }
 }
 

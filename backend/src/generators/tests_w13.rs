@@ -313,6 +313,7 @@ fn check_figure(key: &str, q: &Question) {
         polygons,
         circles,
         vectors,
+        ..
     } = f
     else {
         panic!("not a graph {ctx}")

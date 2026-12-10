@@ -15,8 +15,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 74 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
- *  world 13 since cycle 27). */
+/** All 79 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+ *  world 13 since cycle 27, world 14 since cycle 28). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -33,6 +33,7 @@ const ALL_SKILLS = [
   'mean_median_mode', 'range_spread', 'read_charts', 'pie_charts', 'probability_basic', 'combined_events',
   'money_change', 'time_clock', 'measurement_units', 'sequences', 'transformations',
   'distance_midpoint', 'line_equations', 'circles_plane', 'vectors_basic', 'vector_length_dot',
+  'powers_exponent_rules', 'log_basics', 'exponential_equations', 'growth_decay', 'series_sums',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()
@@ -216,6 +217,56 @@ test.describe('solver formats @deep @unit', () => {
     expect(m('line_equations', '', ['y = 2x + 1', 'y = −3x'], ['−3', '2'])).toBe('1,0')
     expect(m('vectors_basic', 'u = (3, −1), v = (2, 4)', ['u + v', 'u − v', '2u'], ['(6, −2)', '(5, 3)', '(1, −5)'])).toBe('1,2,0')
     expect(m('vector_length_dot', '', ['(3, 4)', '(−6, 8)'], ['10', '5'])).toBe('1,0')
+  })
+
+  test('world 14 shapes (cycle 28)', () => {
+    const w = (skill: string, input: string, en: string, e: string, choices?: string[]) =>
+      solve(skill, q({ kind: choices ? 'choice' : 'numeric', input: choices ? 'choice' : input, prompt: { en }, expression: e, choices: choices ?? null }))
+    expect(w('powers_exponent_rules', 'integer', '', '2^3 × 2^4 = 2^?')).toBe('7')
+    expect(w('powers_exponent_rules', 'integer', '', '5^8 ÷ 5^2 = 5^?')).toBe('6')
+    expect(w('powers_exponent_rules', 'integer', '', '(3^2)^3 = 3^?')).toBe('6')
+    expect(w('powers_exponent_rules', 'integer', '', '(a^2)^3 × a^(−4) = a^?')).toBe('2')
+    expect(w('powers_exponent_rules', 'integer', '', 'a^3 × a^(−5) = a^?')).toBe('-2')
+    expect(w('powers_exponent_rules', 'fraction', '', '2^(−3) = ?')).toBe('1/8')
+    expect(w('powers_exponent_rules', 'fraction', '', '(2/3)^(−2) = ?')).toBe('9/4')
+    expect(w('powers_exponent_rules', 'fraction', '', '16^(−3/4) = ?')).toBe('1/8')
+    expect(w('powers_exponent_rules', '', '', '27^(2/3) = ?', ['18', '9', '3', '1/9'])).toBe('9')
+    expect(w('log_basics', 'fraction', '', 'log₂ 8 = ?')).toBe('3')
+    expect(w('log_basics', 'fraction', '', 'log₁₀ 1000 = ?')).toBe('3')
+    expect(w('log_basics', 'fraction', '', 'log₂ (1/8) = ?')).toBe('-3')
+    expect(w('log_basics', 'fraction', '', 'log₉ 3 = ?')).toBe('1/2')
+    expect(w('log_basics', 'fraction', '', 'log₃ (9^4) = ?')).toBe('8')
+    expect(w('log_basics', 'integer', '', 'log₂ 4 + log₂ 8 = log₂ ?')).toBe('32')
+    expect(w('log_basics', 'integer', '', 'log₂ 40 − log₂ 5 = log₂ ?')).toBe('8')
+    expect(w('log_basics', 'fraction', '', 'log₆ 4 + log₆ 9 = ?')).toBe('2')
+    expect(w('log_basics', 'fraction', '', 'log₈ 32 = ?')).toBe('5/3')
+    expect(w('log_basics', '', 'Which expression is equal to log₂ 7?', 'log₂ 7 = ?', ['ln 2 ÷ ln 7', 'ln 7 ÷ ln 2', 'ln 7 − ln 2', '7 ÷ 2'])).toBe('ln 7 ÷ ln 2')
+    expect(w('exponential_equations', 'fraction', '', '2^x = 32 → x = ?')).toBe('5')
+    expect(w('exponential_equations', 'fraction', '', '4^x = 8 → x = ?')).toBe('3/2')
+    expect(w('exponential_equations', 'fraction', '', '9^x = 1/27 → x = ?')).toBe('-3/2')
+    expect(w('exponential_equations', 'fraction', '', '2^(x + 1) = 16 → x = ?')).toBe('3')
+    expect(w('exponential_equations', 'fraction', '', '8^x = 4^(x + 1) → x = ?')).toBe('2')
+    expect(w('exponential_equations', 'fraction', '', 'log₂ x = 5 → x = ?')).toBe('32')
+    expect(w('exponential_equations', 'fraction', '', 'log₃ x = −2 → x = ?')).toBe('1/9')
+    expect(w('exponential_equations', 'fraction', '', 'log₂ (x − 1) = 3 → x = ?')).toBe('9')
+    expect(w('exponential_equations', '', 'Solve the equation. Choose the exact value of x.', '3^x = 7 → x = ?', ['log₇ 3', 'log₃ 7', '7/3', 'log₃ 4'])).toBe('log₃ 7')
+    expect(w('growth_decay', 'integer', '', 'N(t) = 300 × 2^t → N(4) = ?')).toBe('4800')
+    expect(w('growth_decay', 'integer', '', 'm(t) = 640 × (1/2)^t → m(3) = ?')).toBe('80')
+    expect(w('growth_decay', 'integer', '', 'A(t) = 2000 × 1.1^t → A(2) = ?')).toBe('2420')
+    expect(w('growth_decay', 'decimal', '', 'A(t) = 500 × 1.08^t → A(2) = ?')).toBe('583.2')
+    expect(w('growth_decay', 'decimal', 'Round to 1 decimal place.', 'm(t) = 200 × 0.9^t → m(5) = ?')).toBe('118.1')
+    expect(w('growth_decay', 'integer', '', 'A(t) = 500 × 0.85^t → ?%')).toBe('15')
+    expect(w('growth_decay', 'integer', '', 'N(t) = 300 × 2^t, N(t) = 4800 → t = ?')).toBe('4')
+    expect(w('series_sums', 'integer', '', '3, 7, 11, … → S(10) = ?')).toBe('210')
+    expect(w('series_sums', 'integer', '', '20, 17, 14, … → S(12) = ?')).toBe('42')
+    expect(w('series_sums', 'integer', '', '5 + 8 + 11 + … + 50 = ?')).toBe('440')
+    expect(w('series_sums', 'integer', '', '2, 6, 18, … → S(5) = ?')).toBe('242')
+    expect(w('series_sums', 'fraction', '', '9, −3, 1, … → S(∞) = ?')).toBe('27/4')
+    const m = (skill: string, left: string[], right: string[]) =>
+      solve(skill, q({ kind: 'match', input: 'match', expression: '', match: { left, right } }))
+    expect(m('powers_exponent_rules', ['2^(−3)', '27^(1/3)', '5^0'], ['1', '1/8', '3'])).toBe('1,2,0')
+    expect(m('log_basics', ['log₂ 8', 'log₉ 3'], ['1/2', '3'])).toBe('1,0')
+    expect(m('exponential_equations', ['2^x = 8', '4^x = 1/2'], ['−1/2', '3'])).toBe('1,0')
   })
 
   test('sine rule picks the drawn triangle when two fit', () => {

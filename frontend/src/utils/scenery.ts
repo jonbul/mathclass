@@ -61,6 +61,12 @@ export const MOTIFS: Record<MapScene, string[]> = {
   // their vector arrows, a beacon whose beams are straight lines, sonar circles around a point,
   // a sea chart where two moves add up (vector addition), an anchor, cargo stacked on a grid
   harbour: ['compassrose', 'vectorship', 'beacon', 'sonar', 'anchor', 'seachart', 'vectorship', 'cargo'],
+  // cycle 28: mountain observatory of growth (exponentials, logarithms & series): a trail that
+  // climbs like y = 2^x with flags where the height doubles, a tree whose branches double at each
+  // fork, a glacier melting by halves, a square cut in halves of halves (1/2 + 1/4 + … → 1), a
+  // signpost with a logarithmic scale (1, 10, 100, 1000 equally spaced), stars growing in a
+  // geometric sequence, a little summit observatory
+  summit: ['growthtrail', 'doublingtree', 'glacier', 'halvingsquare', 'summithut', 'starseq', 'logsign', 'doublingtree'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -80,6 +86,39 @@ export function riverPath(y: number, h: number, width: number, seed: number): st
   return `${top} ${bottom}`
 }
 
+/** Half-size of the box a gutter sprite is assumed to fill (scene units). */
+export const DECOR_HALF = 26
+
+/**
+ * Boxes (x0, y0, x1, y1; scene space) that scenery must stay clear of: every node circle, its
+ * lesson button (40px, right of the circle) and its label. Exported so a test can check clearance.
+ */
+export function protectedBoxes(count: number): [number, number, number, number][] {
+  const out: [number, number, number, number][] = []
+  for (let i = 0; i < Math.max(0, count); i++) {
+    const cx = nodeX(i) + SHIFT
+    const cy = nodeY(i)
+    out.push([cx - 44, cy - 44, cx + 44, cy + 50], [cx + 38, cy - 46, cx + 86, cy], [cx - 75, cy + 44, cx + 75, cy + 100])
+  }
+  return out
+}
+
+const hits = (x: number, y: number, b: number[], m = DECOR_HALF) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - m < b[3]
+
+/** Nearest free spot for a sprite wanted at (x, y): same place if clear, else nudged up/down, then outwards. */
+function clearSpot(x: number, y: number, boxes: number[][], placed: { x: number; y: number }[], width: number) {
+  const free = (px: number, py: number) =>
+    px - DECOR_HALF >= 0 && px + DECOR_HALF <= width && !boxes.some((b) => hits(px, py, b)) && !placed.some((d) => Math.abs(d.x - px) < 2 * DECOR_HALF && Math.abs(d.y - py) < 2 * DECOR_HALF)
+  if (free(x, y)) return { x, y }
+  const dir = x < width / 2 ? -1 : 1
+  for (let dx = 0; dx <= 120; dx += 12) {
+    for (let dy = 0; dy <= 100; dy += 10) {
+      for (const sy of dy === 0 ? [1] : [-1, 1]) if (free(x + dir * dx, y + sy * dy)) return { x: x + dir * dx, y: y + sy * dy }
+    }
+  }
+  return { x, y }
+}
+
 export function sceneLayout(scene: MapScene, count: number): SceneLayout {
   const n = Math.max(0, count)
   const height = pathHeight(Math.max(1, n))
@@ -89,6 +128,7 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
   const motifs = MOTIFS[scene] ?? MOTIFS.generic
 
   const decor: Decor[] = []
+  const boxes = protectedBoxes(n)
   const night: SceneLayout['night'] = []
   let k = 0
   for (let i = 0; i < n; i++) {
@@ -110,7 +150,8 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
         continue
       }
       const kind = list[(k + i) % list.length]
-      decor.push({ kind, x: Math.round(s.x), y: Math.round(s.y), v: k % 5, flip: rand(k + 11) > 0.5 })
+      const at = clearSpot(Math.round(s.x), Math.round(s.y), boxes, decor, width)
+      decor.push({ kind, x: Math.round(at.x), y: Math.round(at.y), v: k % 5, flip: rand(k + 11) > 0.5 })
       k++
     }
     night.push({ x: Math.round(130 + rand(i * 5 + 9) * 90), y: Math.round(y - 30 + rand(i * 3 + 2) * 60), v: i % 3 })
@@ -286,4 +327,89 @@ export function seaChart(v: number, cell: number, x0: number, y0: number) {
   const b = vectorArrow(w[0] * cell, -w[1] * cell, a.tip[0], a.tip[1], 5)
   const sum = vectorArrow((u[0] + w[0]) * cell, -(u[1] + w[1]) * cell, x0, y0, 5)
   return { u, v: w, arrows: [a, b], sum }
+}
+
+// ---- mountain observatory of growth (cycle 28, world 14)
+
+/**
+ * The growth trail (cycle 28): y = a·2^x drawn in screen space from x = 0 to x = `steps` (one step =
+ * `dx` px), starting `y0` px above the base line and doubling every step (screen y up = negative).
+ * `flags` = the points at whole steps, where the height has doubled again.
+ */
+export function growthTrail(steps: number, dx: number, y0: number, x0 = 0, base = 0): { d: string; flags: [number, number][] } {
+  const pts: string[] = []
+  const N = steps * 6
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * steps
+    pts.push(`${(x0 + t * dx).toFixed(1)} ${(base - y0 * 2 ** t).toFixed(1)}`)
+  }
+  const flags = Array.from({ length: steps + 1 }, (_, k) => [Number((x0 + k * dx).toFixed(1)), Number((base - y0 * 2 ** k).toFixed(1))] as [number, number])
+  return { d: `M ${pts.join(' L ')}`, flags }
+}
+
+/**
+ * A doubling tree (cycle 28): a trunk that forks in two at every level, so level k has 2^k
+ * branches; `tips` = the 2^levels branch ends (where the leaves go). Screen space, trunk foot at 0,0.
+ */
+export function doublingTree(levels: number, trunk: number): { d: string; tips: [number, number][] } {
+  const segs: string[] = []
+  let ends: [number, number, number][] = [[0, -trunk, -Math.PI / 2]]
+  segs.push(`M 0 0 L 0 ${-trunk}`)
+  let len = trunk * 0.72
+  for (let k = 0; k < levels; k++) {
+    const next: [number, number, number][] = []
+    const spread = 0.55 - k * 0.06
+    for (const [x, y, a] of ends) {
+      for (const da of [-spread, spread]) {
+        const b = a + da
+        const nx = x + Math.cos(b) * len
+        const ny = y + Math.sin(b) * len
+        segs.push(`M ${x.toFixed(1)} ${y.toFixed(1)} L ${nx.toFixed(1)} ${ny.toFixed(1)}`)
+        next.push([nx, ny, b])
+      }
+    }
+    ends = next
+    len *= 0.7
+  }
+  return { d: segs.join(' '), tips: ends.map(([x, y]) => [Number(x.toFixed(1)), Number(y.toFixed(1))] as [number, number]) }
+}
+
+/**
+ * The halving square (cycle 28): a `size` square cut into pieces of 1/2, 1/4, 1/8 … of it (each
+ * piece half of what is left, alternating vertical and horizontal cuts), `n` pieces; together they
+ * fill 1 − 1/2^n of the square — the infinite geometric series 1/2 + 1/4 + … = 1. Top-left at x0, y0.
+ */
+export function halvingSquare(size: number, n: number, x0 = 0, y0 = 0): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = []
+  let x = x0
+  let y = y0
+  let w = size
+  let h = size
+  for (let k = 0; k < n; k++) {
+    if (k % 2 === 0) {
+      out.push({ x, y, w: w / 2, h })
+      x += w / 2
+      w /= 2
+    } else {
+      out.push({ x, y, w, h: h / 2 })
+      y += h / 2
+      h /= 2
+    }
+  }
+  return out.map((r) => ({ x: Number(r.x.toFixed(2)), y: Number(r.y.toFixed(2)), w: Number(r.w.toFixed(2)), h: Number(r.h.toFixed(2)) }))
+}
+
+/** Marks of the logarithmic signpost (cycle 28): 1, 10, 100, 1000 equally spaced (log₁₀), `gap` px apart. */
+export function logScaleMarks(gap: number, y0 = 0): { y: number; label: string }[] {
+  return [1, 10, 100, 1000].map((v) => ({ y: Number((y0 - Math.log10(v) * gap).toFixed(1)), label: String(v) }))
+}
+
+/** Five-pointed star of outer radius r centred at x, y (one path). */
+export function starPath(r: number, x = 0, y = 0): string {
+  const pts = Array.from({ length: 10 }, (_, k) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 5
+    const rr = k % 2 ? r * 0.45 : r
+    return `${(x + Math.cos(a) * rr).toFixed(1)} ${(y + Math.sin(a) * rr).toFixed(1)}`
+  })
+  return `M ${pts.join(' L ')} Z`
 }

@@ -1097,6 +1097,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_coords(&p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_explog(&p, given, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -4158,4 +4161,348 @@ fn coords_diagnoses_bracket_negatives_and_catch_endpoint_slips() {
         }
     }
     assert!(perp > 0 && as_m > 0 && half > 0, "{perp} {as_m} {half}");
+}
+
+// ------------------------------------------------------------------ world 14 (cycle 28)
+
+/// Truth check of a World 14 diagnosis: the given answer really is what the named mistake
+/// produces, recomputed here in floating point from the question's numbers.
+fn plausible_explog(p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::diagnosis::explog::{ExpLog as E, LogKind};
+    use crate::testmath::fval;
+    let Problem::ExpLog(c) = p else { return None };
+    let g =
+        problem::given_value(&given.replace('\u{2212}', "-")).map(|r| r.num as f64 / r.den as f64);
+    let is = |v: f64| g.is_some_and(|g| (g - v).abs() < 1e-9 * v.abs().max(1.0));
+    let fv = |r: crate::answer::Ratio| r.num as f64 / r.den as f64;
+    let text = given.trim();
+    Some(match (c, code) {
+        (E::Product { m, n }, "exponents_multiplied") => is((m * n) as f64),
+        (E::Combo { m, n, k }, "exponents_multiplied") => is((m * n * k) as f64),
+        (E::Quotient { m, n }, "exponents_divided") => is(*m as f64 / *n as f64),
+        (E::Power { m, n }, "power_exponents_added") => is((m + n) as f64),
+        (E::Combo { m, n, k }, "power_exponents_added") => is((m + n + k) as f64),
+        (E::Value { base, e }, "negative_exponent_negated") => {
+            fv(*e) < 0.0 && is(-fv(*base).powf(-fv(*e)))
+        }
+        (E::Value { base, e }, "fraction_inverted") => fv(*e) < 0.0 && is(fv(*base).powf(-fv(*e))),
+        (E::Value { base, e }, "multiplied_base_exponent") => is(fv(*base) * fv(*e)),
+        (
+            E::Log {
+                b,
+                x,
+                kind: LogKind::Plain,
+            },
+            "log_as_quotient",
+        ) => is(fv(*x) / *b as f64),
+        (
+            E::Log {
+                b,
+                x,
+                kind: LogKind::Plain,
+            },
+            "log_base_argument_swapped",
+        ) => is((*b as f64).ln() / fv(*x).ln()),
+        (
+            E::Log {
+                b,
+                x,
+                kind: LogKind::Plain,
+            },
+            "wrong_sign",
+        ) => fv(*x) < 1.0 && is(-(fv(*x).ln() / (*b as f64).ln())),
+        (E::ProductArg { x, y }, "log_product_added") => is((x + y) as f64),
+        (E::QuotientArg { x, y }, "log_quotient_subtracted") => is((x - y) as f64),
+        (E::ChangeBase { b, c }, "log_base_argument_swapped") => {
+            fval(text, None).is_some_and(|v| (v - (*b as f64).ln() / (*c as f64).ln()).abs() < 1e-9)
+        }
+        (E::ChangeBase { b, c }, "log_as_quotient") => {
+            fval(text, None).is_some_and(|v| (v - *c as f64 / *b as f64).abs() < 1e-9)
+        }
+        (E::ExpEq { b, s: 0, c }, "exponent_equation_divided") => is(fv(*c) / *b as f64),
+        (E::ExpEqChoice { b, c }, "exponent_equation_divided") => is(*c as f64 / *b as f64),
+        (E::ExpEqChoice { b, c }, "log_base_argument_swapped") => {
+            fval(text, None).is_some_and(|v| (v - (*b as f64).ln() / (*c as f64).ln()).abs() < 1e-9)
+        }
+        (E::Time { a, f, target }, "exponent_equation_divided") => {
+            is(*target as f64 / *a as f64 / fv(*f))
+        }
+        // b = g^i, c = g^j: the answer j/i given as j (i > 1).
+        (E::ExpEq { b, s: 0, c }, "base_not_rewritten") => g.is_some_and(|j| {
+            (2..=*b).any(|base| {
+                let i = (*b as f64).ln() / (base as f64).ln();
+                (i - i.round()).abs() < 1e-9
+                    && i.round() > 1.0
+                    && ((base as f64).powf(j) - fv(*c)).abs() < 1e-9
+            })
+        }),
+        (E::ExpEq { b, s, c }, "moved_without_sign_change") => {
+            is(fv(*c).ln() / (*b as f64).ln() + *s as f64)
+        }
+        (E::ExpEq { b, s, c }, "wrong_sign") => {
+            let x = fv(*c).ln() / (*b as f64).ln() - *s as f64;
+            x.abs() > 1e-9 && is(-x)
+        }
+        (E::ExpEq { b, s: 0, c }, "fraction_inverted") => {
+            let x = fv(*c).ln() / (*b as f64).ln();
+            (x - x.round()).abs() > 1e-9 && is(1.0 / x)
+        }
+        (E::LogEq { b, s, k }, "log_equation_multiplied") => is((b * k - s) as f64),
+        (E::LogEq { b, s, k }, "moved_without_sign_change") => {
+            is((*b as f64).powi(*k as i32) + *s as f64)
+        }
+        (E::Growth { a, f, t, .. }, "linear_instead_of_exponential") => {
+            is(*a as f64 * fv(*f) * *t as f64)
+        }
+        (E::Growth { a, f, t, .. }, "simple_instead_of_compound") => {
+            is(*a as f64 * (1.0 + *t as f64 * (fv(*f) - 1.0)))
+        }
+        (E::Rate { f }, "factor_as_rate") => is(100.0 * fv(*f)),
+        (E::Arith { a, d, n }, "sum_not_halved") => is((n * (2 * a + (n - 1) * d)) as f64),
+        (E::Written { a, d, l }, "sum_not_halved") => is((((l - a) / d + 1) * (a + l)) as f64),
+        (E::Written { a, d, l }, "terms_miscounted") => is((((l - a) / d) * (a + l)) as f64 / 2.0),
+        (E::Arith { a, d, n }, "nth_term_as_sum") => is((a + (n - 1) * d) as f64),
+        (E::Geo { a, r, n }, "nth_term_as_sum") => is((a * r.pow(*n as u32 - 1)) as f64),
+        (E::Infinite { a, r }, "infinite_sum_plus_r") => is(*a as f64 / (1.0 + fv(*r))),
+        _ => return Some(false),
+    })
+}
+
+#[test]
+fn cycle_28_codes_fire_on_generated_questions() {
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "powers_exponent_rules",
+            &[
+                "exponents_multiplied",
+                "exponents_divided",
+                "power_exponents_added",
+                "negative_exponent_negated",
+                "fraction_inverted",
+                "multiplied_base_exponent",
+            ],
+        ),
+        (
+            "log_basics",
+            &[
+                "log_as_quotient",
+                "log_base_argument_swapped",
+                "wrong_sign",
+                "log_product_added",
+                "log_quotient_subtracted",
+            ],
+        ),
+        (
+            "exponential_equations",
+            &[
+                "exponent_equation_divided",
+                "base_not_rewritten",
+                "log_equation_multiplied",
+                "moved_without_sign_change",
+                "log_base_argument_swapped",
+                "wrong_sign",
+                "fraction_inverted",
+            ],
+        ),
+        (
+            "growth_decay",
+            &[
+                "linear_instead_of_exponential",
+                "simple_instead_of_compound",
+                "factor_as_rate",
+                "exponent_equation_divided",
+            ],
+        ),
+        (
+            "series_sums",
+            &[
+                "sum_not_halved",
+                "nth_term_as_sum",
+                "terms_miscounted",
+                "infinite_sum_plus_r",
+            ],
+        ),
+    ];
+    assert_eq!(expected.len(), crate::diagnosis::explog::KEYS.len());
+    for (key, codes) in expected {
+        let mut seen = std::collections::HashSet::new();
+        for q in sessions(key, 12) {
+            let v = view(key, &q);
+            assert!(diagnose(&v, &q.answer).is_none(), "{key}: {q:?}");
+            for g in tries_extra(&q) {
+                if let Some(d) = diagnose(&v, &g) {
+                    assert!(
+                        plausible(key, &q, &g, &d),
+                        "{key}: {:?} answered {g:?} → {d:?}",
+                        q.expression
+                    );
+                    for t in d.message.all() {
+                        assert!(!t.contains('\''), "{t}");
+                        for op in [
+                            "+ \u{2212}",
+                            "\u{2212} \u{2212}",
+                            "\u{d7} \u{2212}",
+                            "\u{f7} \u{2212}",
+                        ] {
+                            assert!(!t.contains(op), "{key}: {t}");
+                        }
+                        assert!(!t.contains("{}"), "{t}");
+                    }
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
+                    seen.insert(d.code);
+                }
+            }
+        }
+        for c in *codes {
+            assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
+        }
+    }
+}
+
+#[test]
+fn cycle_28_right_answers_in_other_forms_are_not_mistakes() {
+    use Input::*;
+    for (key, expr, prompt, ans, input, given) in [
+        (
+            "exponential_equations",
+            "4^x = 8 → x = ?",
+            "Solve the equation for x.",
+            "3/2",
+            Fraction,
+            "6/4",
+        ),
+        (
+            "exponential_equations",
+            "4^x = 8 → x = ?",
+            "Solve the equation for x.",
+            "3/2",
+            Fraction,
+            "1.5",
+        ),
+        (
+            "log_basics",
+            "log₉ 3 = ?",
+            "Work out the logarithm.",
+            "1/2",
+            Fraction,
+            "0.5",
+        ),
+        (
+            "series_sums",
+            "9, −3, 1, … → S(∞) = ?",
+            "Find the sum to infinity.",
+            "27/4",
+            Fraction,
+            "6.75",
+        ),
+    ] {
+        assert!(
+            case(key, expr, prompt, ans, input, false, given).is_none(),
+            "{key}: {given}"
+        );
+    }
+    // A constructed mistake of each family.
+    let d = case(
+        "log_basics",
+        "log₂ 4 + log₂ 8 = log₂ ?",
+        "",
+        "32",
+        Integer,
+        false,
+        "12",
+    )
+    .unwrap();
+    assert_eq!(d.code, "log_product_added");
+    let d = case(
+        "powers_exponent_rules",
+        "2^3 × 2^4 = 2^?",
+        "",
+        "7",
+        Integer,
+        false,
+        "12",
+    )
+    .unwrap();
+    assert_eq!(d.code, "exponents_multiplied");
+    let d = case(
+        "series_sums",
+        "3, 7, 11, … → S(10) = ?",
+        "",
+        "210",
+        Integer,
+        false,
+        "420",
+    )
+    .unwrap();
+    assert_eq!(d.code, "sum_not_halved");
+    assert!(d.message.en.contains("210"), "{}", d.message.en);
+}
+
+#[test]
+fn cycle_28_exponential_equation_sign_and_fraction_mistakes() {
+    use Input::*;
+    let code = |expr: &str, ans: &str, given: &str| {
+        case(
+            "exponential_equations",
+            expr,
+            "Solve the equation for x.",
+            ans,
+            Fraction,
+            false,
+            given,
+        )
+        .map(|d| d.code)
+    };
+    assert_eq!(code("8^x = 32 → x = ?", "5/3", "-5/3"), Some("wrong_sign"));
+    assert_eq!(
+        code("8^x = 1/32 → x = ?", "-5/3", "5/3"),
+        Some("wrong_sign")
+    );
+    assert_eq!(
+        code("4^x = 8 → x = ?", "3/2", "2/3"),
+        Some("fraction_inverted")
+    );
+    assert_eq!(code("4^x = 8 → x = ?", "3/2", "3/2"), None);
+    let _ = Integer;
+}
+
+#[test]
+fn cycle_28_explanations_use_equals_for_exact_values_and_read_naturally() {
+    use Input::*;
+    let d = case(
+        "growth_decay",
+        "N(t) = 150 × 3^t → N(2) = ?",
+        "Find N(2).",
+        "1350",
+        Integer,
+        false,
+        "900",
+    )
+    .unwrap();
+    assert_eq!(d.code, "linear_instead_of_exponential");
+    for t in d.message.all() {
+        assert!(t.contains("= 1350") && !t.contains('≈'), "{t}");
+    }
+    for (expr, ans, given) in [
+        ("10^(−2) = ?", "1/100", "100"),
+        ("(2/3)^(−2) = ?", "9/4", "4/9"),
+    ] {
+        let d = case(
+            "powers_exponent_rules",
+            expr,
+            "Work out the value.",
+            ans,
+            Fraction,
+            false,
+            given,
+        )
+        .unwrap();
+        assert_eq!(d.code, "fraction_inverted", "{expr}");
+        for t in d.message.all() {
+            assert!(!t.contains("is the power with"), "{t}");
+            assert!(!t.contains("es la potencia con"), "{t}");
+        }
+        assert!(d.message.en.contains("With the positive exponent"));
+    }
 }

@@ -1507,6 +1507,8 @@ pub(super) use world12::{
     combined_events as stats_combined_events, mean_median_mode as stats_mean_median_mode,
     probability_basic as stats_probability_basic,
 };
+mod world14;
+pub(super) use world14::{equations as exp_equations, logs as exp_logs, powers as exp_powers};
 mod world13;
 pub(super) use world13::{
     line_equations as coord_line_equations, vector_length_dot as coord_vector_length_dot,

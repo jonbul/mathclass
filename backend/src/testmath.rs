@@ -32,6 +32,26 @@ pub fn symbolic_powers_ok(t: &str) -> Result<(), String> {
         let ctx: String = c[i.saturating_sub(6)..(i + 12).min(c.len())]
             .iter()
             .collect();
+        // World 14 (cycle 28, docs/API.md "World 14 notation"): a number (or a bracketed
+        // fraction) to the power x or t: `2^x`, `(1/2)^t`, `1.1^t`, `2^(x + 1)`, `2^(3x)`.
+        if i >= 1 && (c[i - 1].is_ascii_digit() || c[i - 1] == ')') {
+            let rest: String = c[i + 1..].iter().collect();
+            let ok = if let Some(r) = rest.strip_prefix('(') {
+                let inner: String = r.chars().take_while(|x| *x != ')').collect();
+                r.len() > inner.len()
+                    && inner.chars().any(|x| x == 'x' || x == 't')
+                    && inner
+                        .chars()
+                        .all(|x| x.is_ascii_digit() || "xt +−".contains(x))
+            } else {
+                let after = c.get(i + 2).copied();
+                matches!(next, Some('x' | 't'))
+                    && !after.is_some_and(|a| a.is_alphanumeric() || a == '(' || a == '^')
+            };
+            if ok {
+                continue;
+            }
+        }
         let base_ok = i >= 1 && c[i - 1].is_alphabetic() && (i < 2 || !c[i - 2].is_alphabetic());
         if !base_ok {
             return Err(format!("base of {ctx:?}"));
@@ -139,6 +159,24 @@ pub fn fval(s: &str, x: Option<f64>) -> Option<f64> {
                     self.i += 1;
                     return Some(f(d.to_radians()));
                 }
+            }
+            // Cycle 28: `log₂ 8` (base in subscript digits) and `ln 7`.
+            if self.starts("log") {
+                self.i += 3;
+                let mut b = 0u32;
+                let mut digits = 0;
+                while let Some(d) = self.peek().filter(|c| ('₀'..='₉').contains(c)) {
+                    b = b * 10 + (d as u32 - '₀' as u32);
+                    self.i += 1;
+                    digits += 1;
+                }
+                (digits > 0).then_some(())?;
+                let v = self.atom()?;
+                return Some(v.ln() / (b as f64).ln());
+            }
+            if self.starts("ln") {
+                self.i += 2;
+                return Some(self.atom()?.ln());
             }
             match self.peek()? {
                 '(' => {

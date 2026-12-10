@@ -260,7 +260,10 @@ world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12
 every world from 2 on also has a skip exam). Since cycle 27: `coordinates` (world 13, "Coordinate
 geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `vectors_basic`,
 `vector_length_dot`), appended after world 12; it opens when every skill of world 12 has ≥2 stars
-(or by its own skip exam).
+(or by its own skip exam). Since cycle 28: `exp_log` (world 14, "Exponentials, logarithms &
+series": `powers_exponent_rules`, `log_basics`, `exponential_equations`, `growth_decay`,
+`series_sums`), appended after world 13; it opens when every skill of world 13 has ≥2 stars (or
+by its own skip exam).
 
 ## Content updates (since cycle 24)
 Whenever a world or skills are added, players are told once ("New in MathClass: …") and the new
@@ -293,9 +296,13 @@ Entries so far: `2026-12-world-12` (world 12) and, since cycle 26, `2026-12-extr
 their worlds). Since cycle 27: `2026-12-world-13` (`kind: "world"`, `date` `2026-12-10`,
 `world_key` `coordinates`, `skill_keys` `["distance_midpoint", "line_equations",
 "circles_plane", "vectors_basic", "vector_length_dot"]`, `skill_worlds` five times
-`"coordinates"`; title "New in MathClass: World 13 — Coordinate geometry & vectors"). It is the
-newest entry: a player who has not seen any notice gets `[world-13, extra-skills, world-12]` in
-that order (newest first).
+`"coordinates"`; title "New in MathClass: World 13 — Coordinate geometry & vectors"). Since
+cycle 28: `2026-12-world-14` (`kind: "world"`, `date` `2026-12-10`, `world_key` `exp_log`,
+`skill_keys` `["powers_exponent_rules", "log_basics", "exponential_equations", "growth_decay",
+"series_sums"]`, `skill_worlds` five times `"exp_log"`; title "New in MathClass: World 14 —
+Exponentials, logarithms & series"). It is the newest entry: a player who has not seen any notice
+gets `[world-14, world-13, extra-skills, world-12]` in that order (newest first; one notice is
+shown at a time, the newest).
 
 - `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
   updates released after the caller registered that the caller has not marked seen. Usually `[]`
@@ -489,6 +496,11 @@ Every skill has a hand-written lesson (all five languages).
   `vectors`). Examples and step expressions use the "World 13 notation"
   (`A(1, 2), B(4, 6) → AB = ?`, `AB = √(3^2 + 4^2) = √25 = 5`, `m = (8 − 2) ÷ (3 − 1) = 3`,
   `u + v = (3 + 2, −1 + 4) = (5, 3)`, `u · v = 2 × 4 + 3 × (−1) = 5`).
+  Since cycle 28 (world 14) only the `growth_decay` example has a figure: a `graph` with the
+  curve in `curves` and its start point; the other world 14 examples have `null`. Examples and
+  step expressions use the "World 14 notation" (`2^3 × 2^4 = 2^?`, `2^3 × 2^4 = 2^(3 + 4) =
+  2^7`, `log₂ 8 = 3 because 2^3 = 8` (as text), `4^x = 8 → 2^(2x) = 2^3 → 2x = 3 → x = 3/2`,
+  `N(4) = 300 × 2^4 = 300 × 16 = 4800`, `S(10) = 10 × (3 + 39) ÷ 2 = 210`).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
   follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
@@ -498,7 +510,10 @@ Every skill has a hand-written lesson (all five languages).
 - Symbolic powers in prose (lessons, explanations, diagnosis messages; since cycle 14) only use
   `x^n`, `x^(n − 1)` and `x^(n + 1)` (one-letter base not glued to a word, U+2212 minus inside the
   brackets; e.g. `a·x^n becomes n·a·x^(n − 1)`, `x^n → x^(n + 1) ÷ (n + 1)`): render the exponent
-  as a superscript (brackets dropped).
+  as a superscript (brackets dropped). Since cycle 28 world 14 prose (lessons, explanations,
+  diagnosis messages) also uses the powers of the "World 14 notation": a number or `a` raised to
+  `x`, `t`, `n` or a bracketed exponent (`2^(3x)`, `2^(x + 1)`, `27^(1/3)`, `2^(−3)`,
+  `(1/2)^t`), and logarithms `log₂ 8` — render them the same way as in expressions.
 
 ## Practice sessions
 - `POST /api/skills/{skill_id}/sessions` (auth, skill must be unlocked else 403 `forbidden`) →
@@ -565,6 +580,16 @@ Every skill has a hand-written lesson (all five languages).
   vector `(x, y)`, written like a point); `vector_length_dot` → `integer` (a length, a dot
   product or the value of `k`; dot products and `k` may be negative) or `decimal` (a length
   rounded to 1 decimal place). Every world 13 skill also sends `choice` questions.
+  World 14 (since cycle 28, see "World 14 notation"): `powers_exponent_rules` → `integer` (a
+  missing exponent `… = 2^?`, may be negative) or `fraction` (a value: whole number or fraction,
+  e.g. `1/8`, `9/4`); `log_basics` → `fraction` (a logarithm: whole, negative or a fraction such
+  as `1/2`, `5/3`) or `integer` (a missing argument `… = log₂ ?`); `exponential_equations` →
+  `fraction` (x: whole, negative or a fraction such as `3/2`, `-3/2`, `1/9`); `growth_decay` →
+  `integer` (an exact amount, a number of periods `t`, or a percentage `?%`) or `decimal` (an
+  amount rounded to 1 decimal place, the prompt says so; tolerance 0.05); `series_sums` →
+  `integer` (a finite sum, may be negative) or `fraction` (a sum to infinity such as `27/4`). All
+  `fraction` answers are compared by value (lowest terms **not** required; `3/2` = `6/4` = `1.5`);
+  offer `-` and `/` for every world 14 skill. Every world 14 skill also sends `choice` questions.
   **Choice labels (since cycle 24)**: a `choice` question may carry `"choice_labels": [L10n, …]`
   (same length and order as `choices`): show the label in the user's language instead of the raw
   choice string, but still **send the raw choice string** as the answer (it is also what
@@ -595,7 +620,10 @@ Every skill has a hand-written lesson (all five languages).
   `graph` with the circle (`circles`) and its centre `C`, and "radius from the centre and a point"
   questions a `graph` with `C` and `P`; `vectors_basic` and `vector_length_dot` questions a `graph`
   with the given vectors as arrows (`vectors`) or the given points; the other world 13 questions
-  (equations to read, parallel/perpendicular slopes, inside/on/outside) have `null`).
+  (equations to read, parallel/perpendicular slopes, inside/on/outside) have `null`; since
+  cycle 28, world 14: the exact-value `growth_decay` questions `N(t) = … → N(4) = ?` (not the
+  rounded ones, not `?%`, not `t = ?`) have a `graph` with the curve in `curves` (see "Figures");
+  every other world 14 question has `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -854,6 +882,72 @@ Every skill has a hand-written lesson (all five languages).
     `u = (2, 3), v = (k, −4), u ⊥ v → k = ?` (the k that makes the dot product 0, whole); a choice
     `u = (2, 3), v ⊥ u → v = ?` ("Which vector is perpendicular to u?", choices are vectors
     `(3, −2)`, exactly one with dot product 0).
+  **World 14 notation** (since cycle 28, "Exponentials, logarithms & series"). Used in
+  `expression`, `choices`, match items, explanations, diagnosis messages and lesson
+  expressions (U+2212 minus everywhere, `.` decimals in expressions):
+  - **Powers** in caret form. A whole exponent ≥ 0 is written bare: `2^5`, `a^3`, `7^0`. A
+    negative or fractional exponent, or one with a letter and more than one character, is in
+    brackets: `2^(−3)`, `27^(1/3)`, `8^(−2/3)`, `2^(x + 1)`, `2^(3x)`, `2^(2x + 2)`; a bare
+    letter exponent stays bare: `2^x`, `1.1^t`. A base that is a fraction or a negative number is
+    in brackets: `(2/3)^2`, `(1/2)^(−3)`, `(1/2)^t`; a decimal base is bare: `1.1^t`, `0.9^t`;
+    the letter `a` is "any positive number". A power of a power: `(3^2)^3`, `(a^(−2))^3`.
+    Multiplication `×`, division `÷` (never `·` between powers). `?` as an exponent asks for it:
+    `2^3 × 2^4 = 2^?`, `(a^2)^3 × a^(−4) = a^?` (the answer is the exponent). Render the caret
+    exponent as a superscript (the brackets of a bracketed exponent dropped; a fractional
+    exponent `1/3` as a small superscript fraction or as a root — the client's choice); read
+    aloud "2 to the power of minus 3", "27 to the power of 1 over 3" (per language).
+  - **Logarithms**: `log` + the base in Unicode subscript digits (U+2080–U+2089) + one space +
+    the argument: `log₂ 8`, `log₁₀ 1000`, `log₉ 3`, `log₂₅ 5`. The argument is a whole number,
+    a letter (`log₂ x`), or in brackets: a fraction `log₂ (1/8)`, a power `log₃ (9^4)`, an
+    expression `log₂ (x − 1)`. A missing argument is `?`: `log₂ 4 + log₂ 8 = log₂ ?`. Render the
+    base as a subscript; read aloud "log base 2 of 8" ("logaritmo en base 2 de 8", "8ren 2 oinarriko
+    logaritmoa", "logaritme en base 2 de 8", "logaritmo en base 2 de 8"). `ln` (natural logarithm,
+    `ln 7`, read "natural log of 7") and `ln 7 ÷ ln 2` appear **only as choices** (change of base;
+    no calculator needed); the number `e` is never used.
+  - **Functions of time** (`growth_decay`): `N(t) = 300 × 2^t`, `m(t) = 640 × (1/2)^t`,
+    `A(t) = 2000 × 1.1^t` (one letter, `(t)`, `=`, the start amount, `×`, the factor `^t`).
+  - **Series**: the first terms of a sequence and `…` (U+2026) — `3, 7, 11, … → S(10) = ?`
+    (`S(n)` = the sum of the first n terms) and `8, 4, 2, … → S(∞) = ?` (the sum to infinity);
+    a written-out sum `5 + 8 + 11 + … + 50 = ?` (all its terms, from the first to the last).
+  Shapes (the expression ends with ` → … = ?` or ` = ?`; the prompt says what to do):
+  - `powers_exponent_rules`: `2^3 × 2^4 = 2^?`, `5^8 ÷ 5^2 = 5^?`, `(3^2)^3 = 3^?` (bases 2, 3,
+    5, 7, 10 or `a`; easiest level whole exponents ≥ 1; then negative exponents
+    `a^3 × a^(−5) = a^?`, `(a^(−2))^3 = a^?`; hardest `(a^2)^3 × a^(−4) = a^?`) — prompt "Write
+    the result as a single power: what is the missing exponent?", `input: "integer"`; values
+    `2^(−3) = ?`, `(2/3)^(−2) = ?`, `10^(−2) = ?` (middle level) and `27^(1/3) = ?`,
+    `8^(2/3) = ?`, `16^(−3/4) = ?` (hardest) — prompt "Work out the value.", `input: "fraction"`
+    (`1/8`, `9/4`, `3`). Choices are numbers (`1/8`, `−8`, `8`, `−1/8`).
+  - `log_basics`: `log₂ 8 = ?`, `log₁₀ 1000 = ?` (easiest; bases 2, 3, 4, 5, 10, value 0–5);
+    `log₂ (1/8) = ?` (negative), `log₉ 3 = ?` (`1/2`), `log₃ (9^4) = ?` (power rule),
+    `log₂ 4 + log₂ 8 = log₂ ?`, `log₂ 40 − log₂ 5 = log₂ ?` (product / quotient rule, the missing
+    argument, `integer`); hardest also `log₆ 4 + log₆ 9 = ?`, `log₂ 40 − log₂ 5 = ?` (a whole
+    value), `log₈ 32 = ?` (`5/3`: both are powers of 2) and the change-of-base choice
+    `log₂ 7 = ?` ("Which expression is equal to log₂ 7?", choices `ln 7 ÷ ln 2`, `ln 2 ÷ ln 7`,
+    `ln 7 − ln 2`, `7 ÷ 2`, compared as text). Prompt "Work out the logarithm." / "Use the rules
+    of logarithms: what is the missing number?".
+  - `exponential_equations`: `2^x = 32 → x = ?` (easiest); `4^x = 8 → x = ?` (rewrite both
+    sides with the same base: `3/2`), `9^x = 1/27 → x = ?` (`-3/2`), `2^(x + 1) = 16 → x = ?`,
+    `log₂ x = 5 → x = ?` (`32`), `log₃ x = −2 → x = ?` (`1/9`); hardest `8^x = 4^(x + 1) → x = ?`,
+    `log₂ (x − 1) = 3 → x = ?`, and the choice `3^x = 7 → x = ?` ("Solve. Which is the exact
+    value of x?", choices `log₃ 7`, `log₇ 3`, `7/3`, `log₃ 4`, compared as text; exactly one is
+    right). Prompt "Solve for x.".
+  - `growth_decay`: the value at a time `N(t) = 300 × 2^t → N(4) = ?` (the prompt tells the story:
+    "A colony of 300 bacteria doubles every hour. N(t) is the number of bacteria after t hours.
+    How many are there after 4 hours?"; factors `2`, `3`, `(1/2)` on the easiest level with whole
+    results; then percentage factors over 2 periods `A(t) = 2000 × 1.1^t → A(2) = ?` (factors
+    1.1, 1.2, 1.3, 0.9, 0.8, 0.7; whole results); hardest level `m(t) = 200 × 0.9^t → m(5) = ?`
+    with "… Round to 1 decimal place." (`decimal`, tolerance 0.05; factors 1.02–1.08 and
+    0.85–0.98)); the percentage per period `A(t) = 500 × 1.08^t → ?%` ("By what percentage does
+    A grow each year?" / "… decrease each year?"; the answer is positive: 8 for 1.08, 15 for
+    0.85); the time `N(t) = 300 × 2^t, N(t) = 4800 → t = ?` ("After how many hours …?", a whole
+    number). Units are in the prompt only.
+  - `series_sums`: arithmetic `3, 7, 11, … → S(10) = ?` (easiest; three first terms shown),
+    decreasing or negative `20, 17, 14, … → S(12) = ?`, the written-out sum
+    `5 + 8 + 11 + … + 50 = ?` (count the terms first) and geometric `2, 6, 18, … → S(5) = ?`
+    (ratio 2, 3 or −2; whole sums); hardest also the sum to infinity `8, 4, 2, … → S(∞) = ?`,
+    `9, −3, 1, … → S(∞) = ?` (ratio between −1 and 1, `fraction` answer such as `27/4`, three
+    whole first terms). Prompts "Find the sum of the first 10 terms." / "Find the sum." / "Find
+    the sum to infinity.". The n-th term itself is never asked (that is `sequences`).
 
   **Interactive questions (since cycle 21).** Besides typing and choosing, a question can ask to
   **match** (relate items), **order** (sort items) or **place a value on a number line**. They
@@ -929,6 +1023,13 @@ Every skill has a hand-written lesson (all five languages).
     left `u + v`, `u − v`, `2u`, …, right the vectors `(5, 3)`, "Match each calculation with its
     vector."); `vector_length_dot` → match (left vectors `(3, 4)`, right their lengths `5`,
     "Match each vector with its length."). Items use the "World 13 notation".
+    Since cycle 28: `powers_exponent_rules` → match (left powers `2^(−3)`, `27^(1/3)`, `5^0`,
+    right their values `1/8`, `3`, `1`, "Match each power with its value."); `log_basics` → match
+    (left `log₂ 8`, `log₁₀ 100`, `log₉ 3`, right `3`, `2`, `1/2`, "Match each logarithm with its
+    value."); `exponential_equations` → match (left equations `2^x = 8`, `3^x = 1/9`, right the
+    solutions `3`, `−2`, "Match each equation with its solution x."). All values different;
+    items use the "World 14 notation". `growth_decay` and `series_sums` have no interactive
+    questions.
     Mix in these skills: positions 2 and 6 of a 10-question session are always interactive and
     positions 0, 4 and 8 are interactive 1 time in 4 (about 1 question in 4; never two
     interactive questions in a row; every 10-question session of such a skill has at least
@@ -1110,6 +1211,25 @@ Every skill has a hand-written lesson (all five languages).
   | `radius_squared` | (since cycle 27) circle: gave r^2 (the number on the right) instead of its square root |
   | `vector_reversed` | (since cycle 27) vector: subtracted the wrong way round (A − B instead of B − A, or v − u instead of u − v) |
   | `dot_cross_multiplied` | (since cycle 27) dot product: multiplied x by y crosswise (x₁·y₂ + y₁·x₂) instead of x₁·x₂ + y₁·y₂ |
+  | `exponents_multiplied` | (since cycle 28) a^m × a^n: the exponents multiplied instead of added (2^3 × 2^4 → 2^12) |
+  | `exponents_divided` | (since cycle 28) a^m ÷ a^n: the exponents divided instead of subtracted (5^8 ÷ 5^2 → 5^4) |
+  | `power_exponents_added` | (since cycle 28) (a^m)^n: the exponents added instead of multiplied ((3^2)^3 → 3^5) |
+  | `negative_exponent_negated` | (since cycle 28) a negative exponent read as a negative number (2^(−3) → −8 instead of 1/8) |
+  | `fraction_exponent_multiplied` | (since cycle 28) a fractional exponent multiplied by the base (27^(1/3) → 27 × 1/3 = 9 instead of the cube root 3) |
+  | `log_as_quotient` | (since cycle 28) log_b x worked out as x ÷ b (log₂ 8 → 4) |
+  | `log_base_argument_swapped` | (since cycle 28) base and argument of the logarithm swapped (log₉ 3 → 2 instead of 1/2; the choice `ln 2 ÷ ln 7` or `log₇ 3`) |
+  | `log_product_added` | (since cycle 28) product rule: the arguments added instead of multiplied (log₂ 4 + log₂ 8 = log₂ 12) |
+  | `log_quotient_subtracted` | (since cycle 28) quotient rule: the arguments subtracted instead of divided (log₂ 40 − log₂ 5 = log₂ 35) |
+  | `exponent_equation_divided` | (since cycle 28) b^x = c solved as x = c ÷ b (2^x = 32 → 16; the choice `7/3` for 3^x = 7) |
+  | `base_not_rewritten` | (since cycle 28) only one side rewritten with the common base (4^x = 8 → x = 3 from 8 = 2^3, but 4 = 2^2 was forgotten) |
+  | `log_equation_multiplied` | (since cycle 28) log_b x = k solved as x = b × k instead of b^k (log₂ x = 5 → 10) |
+  | `linear_instead_of_exponential` | (since cycle 28) growth/decay worked as start × factor × t instead of start × factor^t |
+  | `simple_instead_of_compound` | (since cycle 28) percentage growth/decay added t times on the start amount (simple interest) instead of compounding |
+  | `factor_as_rate` | (since cycle 28) the growth factor given as the percentage (1.08 → 108% or 1.08 instead of 8%; 0.85 → 85% instead of 15%) |
+  | `sum_not_halved` | (since cycle 28) arithmetic series: n × (first + last) without dividing by 2 |
+  | `nth_term_as_sum` | (since cycle 28) gave the n-th term instead of the sum of the first n terms |
+  | `terms_miscounted` | (since cycle 28) written-out arithmetic sum: one term too few counted ((last − first) ÷ d terms instead of that + 1) |
+  | `infinite_sum_plus_r` | (since cycle 28) sum to infinity: a ÷ (1 + r) instead of a ÷ (1 − r) |
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
@@ -1135,6 +1255,11 @@ Every skill has a hand-written lesson (all five languages).
   `forgot_square_root` (Δx² + Δy² without the square root), `coordinates_swapped` (a point or
   vector written as (y, x)), `rise_run_swapped` (slope as Δx ÷ Δy), `wrong_sign` (a slope with
   the wrong sign), `intercept_sign_error` (b = y + m·x).
+  Existing codes also used in world 14 (since cycle 28): `fraction_inverted` (a negative power
+  given as its reciprocal: 2^(−3) → 8), `wrong_sign` (the logarithm of a fraction with the wrong
+  sign: log₂ (1/8) → 3), `multiplied_base_exponent` (base × exponent: 27^(2/3) → 18),
+  `moved_without_sign_change` (a shift kept its sign: 2^(x + 1) = 16 → x = 5;
+  log₂ (x − 1) = 3 → x = 7).
 - **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
   `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
   width); the text to write on the drawing is in `labels`, already formatted and
@@ -1234,6 +1359,23 @@ Every skill has a hand-written lesson (all five languages).
     `"v"`) written next to the middle of the arrow. Screen-reader text: each circle's centre and
     radius, each arrow's label, start and end (what is drawn); never a computed answer (no sum
     of vectors, length or dot product is drawn).
+    Since cycle 28 (additive, optional, absent = none; used by world 14 `growth_decay`):
+    `"curves": [{"points": [[0, 300], [0.25, 356.76], [0.5, 424.26], …]}]` — a smooth curve
+    through the points in order (a sampled polyline, x increasing, at most 81 points, numbers
+    rounded to 2 decimal places, all inside the window), drawn like `poly` (solid, same style).
+    It is an exponential curve y = start × factor^x sampled every 0.25 from x = 0. For an
+    exact-value question (`N(t) = a × f^t → N(k) = ?`) the curve stops at x = k − 1, strictly
+    before the asked time, and `x_range` ends there too (`[0, k − 1]`), so the curve shows the
+    trend of the first periods and the asked value can never be read from it: no curve point at
+    x ≥ k − 0.5, and the `y_range` top and `y_step` are chosen so that no tick equals the answer
+    and the window top does not bracket it closely. The answer value appears in no figure field.
+    Lesson figures (no question) draw the full curve over the window, stopped at the top of the
+    window if it leaves it. These graphs have `x_step` 1 and `y_range` `[0, Y]` with `y_step` a
+    round number (Y ÷ `y_step` ≤ 10); the axes carry numbered, evenly scaled ticks. `points`
+    then holds only the start point (0, start), unlabelled.
+    Screen-reader text: the window, "a curve rising" / "a curve falling" (compare the first and
+    last points), and the drawn `points`; never the y-value of any other point of the curve (in
+    particular not at the asked time).
   - `clock` (since cycle 26) — an analogue clock: `{"type":"clock","hour":3,"minute":40}`.
     `hour` 1–12, `minute` 0–59. A round 12-hour face with the numbers 1–12 and 60 minute marks
     (the 5-minute marks longer), a short hour hand at `(hour mod 12 + minute/60) × 30°` and a long
@@ -1320,6 +1462,11 @@ Every skill has a hand-written lesson (all five languages).
     rounded to 1 decimal (√34 = 5.83… → `"5.8"`), tolerance 0.05 (5.8, 5.83 right; 5.9 wrong).
     Slopes are compared by value (`-2/4` = `-1/2` = `-0.5`, lowest terms **not** required;
     `correct_answer` in lowest terms); points coordinate by coordinate.
+  - World 14 (since cycle 28): exact, except `growth_decay` amounts whose prompt says "round
+    to 1 decimal place": `correct_answer` = the exact amount rounded to 1 decimal (200 × 0.9^5 =
+    118.098 → `"118.1"`), tolerance 0.05 (118.1, 118.098 right; 118.2 wrong). Fractions are
+    compared by value (`3/2` = `6/4` = `1.5`, lowest terms not required; `correct_answer` in
+    lowest terms).
   - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =
     `3.50`), times on the 12-hour face (see `time` above), points coordinate by coordinate.
   - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says

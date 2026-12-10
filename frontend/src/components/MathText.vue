@@ -258,6 +258,47 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   vertical-align: super;
   margin-left: 0.04em;
 }
+/* a fractional exponent (cycle 28): a small stacked fraction raised beside the base */
+.m-exp-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  font-size: 0.56em;
+  line-height: 1.05;
+  vertical-align: 0.75em;
+  margin-left: 0.08em;
+}
+.m-exp-num {
+  padding: 0 0.12em 0.04em;
+  border-bottom: max(1.5px, 0.09em) solid currentColor;
+}
+.m-exp-den {
+  padding: 0.04em 0.12em 0;
+}
+/* logarithm base and series subscripts (cycle 28) */
+.m-log,
+.m-subs {
+  white-space: nowrap;
+}
+.m-sub {
+  font-size: 0.62em;
+  line-height: 0;
+  vertical-align: -0.3em;
+  margin-left: 0.03em;
+}
+.m-log-name + .m-log-arg {
+  margin-left: 0.22em;
+}
+.m-log .m-sub + .m-log-arg {
+  margin-left: 0.14em;
+}
+.m-root-index {
+  align-self: flex-start;
+  font-size: 0.55em;
+  line-height: 1;
+  margin-right: -0.3em;
+}
 .m-bar {
   white-space: nowrap;
   letter-spacing: 0.04em;

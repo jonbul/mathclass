@@ -21,6 +21,7 @@ export type RewardKind =
   | 'planet'
   | 'die'
   | 'compass'
+  | 'snowflake'
 
 export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   numbers: 'flower', // meadow
@@ -36,6 +37,7 @@ export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   calculus: 'planet', // observatory
   statistics: 'die', // carnival of chance (cycle 24)
   coordinates: 'compass', // harbour of navigation (cycle 27)
+  exp_log: 'snowflake', // mountain observatory of growth (cycle 28)
 }
 
 /** The reward icon of a world key (stars for unknown worlds or none). */
@@ -67,6 +69,25 @@ const petals = Array.from({ length: 5 }, (_, k) => {
 /** Compass (cycle 27): a round case with a two-coloured needle, north (red) pointing up-right. */
 const needleN = 'M12 12L10.4 11.1 15.6 4.8 13.6 12.9z'
 const needleS = 'M12 12L13.6 12.9 8.4 19.2 10.4 11.1z'
+
+/**
+ * Snowflake (cycle 28): six arms, each with a pair of side branches — the same shape again at a
+ * smaller scale, like a geometric series — around a filled hexagon.
+ */
+const f2 = (n: number) => Number(n.toFixed(2))
+const flakeArms = Array.from({ length: 6 }, (_, k) => {
+  const a = -Math.PI / 2 + (k * Math.PI) / 3
+  const p = (r: number, da = 0) => `${f2(12 + Math.cos(a + da) * r)} ${f2(12 + Math.sin(a + da) * r)}`
+  const at = (r: number) => [12 + Math.cos(a) * r, 12 + Math.sin(a) * r]
+  const [bx, by] = at(6)
+  const br = (s: number) => `${f2(bx + Math.cos(a + s) * 3.4)} ${f2(by + Math.sin(a + s) * 3.4)}`
+  return `M${p(2.6)}L${p(10)}M${f2(bx)} ${f2(by)}L${br(Math.PI / 4)}M${f2(bx)} ${f2(by)}L${br(-Math.PI / 4)}`
+}).join('')
+export const FLAKE_ARMS = 6
+const flakeHex = `M${Array.from({ length: 6 }, (_, k) => {
+  const a = (k * Math.PI) / 3
+  return `${f2(12 + Math.cos(a) * 3.2)} ${f2(12 + Math.sin(a) * 3.2)}`
+}).join('L')}z`
 
 const pips = [circle(8, 8, 1.8), circle(12, 12, 1.8), circle(16, 16, 1.8)].join('')
 
@@ -139,14 +160,19 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
     { d: needleS, fill: '#5d6c84', stroke: '#3c4a62', width: 0.6, detail: true },
     { d: needleN, fill: '#e8434f', stroke: '#a8202b', width: 0.6 },
   ],
+  snowflake: [
+    { d: flakeArms, fill: null, stroke: '#3a8fd0', width: 2.2 },
+    { d: flakeHex, fill: '#bfe6ff', stroke: '#3a8fd0', width: 1.2, detail: true },
+  ],
 }
 
 /**
  * How the world celebration moves (results screen): rising, falling, spinning, twinkling, (cycle
  * 24, dice) rolling across and bouncing to a stop, or (cycle 27, compasses) swinging back and forth
- * until the needle settles.
+ * until the needle settles, or (cycle 28, snowflakes) growing exponentially: doubling in size at
+ * equal time steps.
  */
-export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll' | 'swing'
+export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll' | 'swing' | 'grow'
 export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   star: 'twinkle',
   flower: 'fall',
@@ -162,4 +188,5 @@ export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   planet: 'spin',
   die: 'roll',
   compass: 'swing',
+  snowflake: 'grow',
 }

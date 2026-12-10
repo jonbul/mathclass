@@ -16,10 +16,13 @@ mod tests_extra;
 mod tests_w12;
 #[cfg(test)]
 mod tests_w13;
+#[cfg(test)]
+mod tests_w14;
 mod world10;
 mod world11;
 pub(crate) mod world12;
 pub(crate) mod world13;
+pub(crate) mod world14;
 mod world4;
 mod world5;
 mod world6;
@@ -1291,6 +1294,12 @@ gen_table! {
     "circles_plane" => world13::circles_plane,
     "vectors_basic" => world13::vectors_basic | interactive::coord_vectors_basic,
     "vector_length_dot" => world13::vector_length_dot | interactive::coord_vector_length_dot,
+    // Cycle 28: world 14, exponentials, logarithms & series.
+    "powers_exponent_rules" => world14::powers_exponent_rules | interactive::exp_powers,
+    "log_basics" => world14::log_basics | interactive::exp_logs,
+    "exponential_equations" => world14::exponential_equations | interactive::exp_equations,
+    "growth_decay" => world14::growth_decay,
+    "series_sums" => world14::series_sums,
 }
 
 /// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
@@ -1422,7 +1431,8 @@ mod tests {
                                     || crate::diagnosis::adv::KEYS.contains(key)
                                     || *key == "range_spread"
                                     || *key == "sequences"
-                                    || crate::diagnosis::coords::KEYS.contains(key);
+                                    || crate::diagnosis::coords::KEYS.contains(key)
+                                    || crate::diagnosis::explog::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -1611,7 +1621,10 @@ mod tests {
             assert!(!contains_word(&t, "0 × "), "{key}: {t:?}");
             // World 13 midpoints write both terms of each sum, even a zero (`(8 + 0) ÷ 2`).
             let midpoint = key.starts_with("distance_midpoint") && t.starts_with("M = ((");
+            // World 14 arithmetic sums write first + last, even a last term of 0.
+            let series = key.starts_with("series_sums") && t.contains(" × (");
             let plus_zero = !midpoint
+                && !series
                 && t.match_indices("+ 0")
                     // `+ 0.80 €` (cycle 26 money) is a decimal, not a useless zero.
                     .any(|(i, m)| {

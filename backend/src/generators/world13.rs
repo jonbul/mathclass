@@ -130,6 +130,7 @@ fn graph(points: &[(&str, P)], circles: &[(P, i64)], vectors: &[(P, P, Option<&s
                 label: l.map(String::from),
             })
             .collect(),
+        curves: vec![],
     }
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { spokenToken, type MathToken } from '@/utils/math'
+import { expFraction, spokenToken, type MathToken } from '@/utils/math'
 import { speakSymbols, symbolSegments, tidySpoken } from '@/utils/speech'
 import MathText from './MathText.vue'
 
@@ -31,7 +31,17 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
       ><span class="m-num"><MathText :text="tk.num" /></span><span class="m-den"><MathText :text="tk.den" /></span></span
     >
     <span v-else-if="tk.type === 'pow'" class="m-pow" role="img" :aria-label="label(tk)"
-      ><span class="m-base"><MathText :text="tk.base" /></span><sup class="m-exp">{{ tk.exp }}</sup></span
+      ><span class="m-base"><MathText :text="tk.base" /></span
+      ><sup v-if="expFraction(tk.exp)" class="m-exp m-exp-frac" data-testid="m-exp-frac"
+        ><span class="m-exp-num">{{ expFraction(tk.exp)![0] }}</span><span class="m-exp-den">{{ expFraction(tk.exp)![1] }}</span></sup
+      ><sup v-else class="m-exp">{{ tk.exp }}</sup></span
+    >
+    <span v-else-if="tk.type === 'log'" class="m-log" role="img" :aria-label="label(tk)"
+      ><span class="m-log-name">{{ tk.name }}</span><sub v-if="tk.base" class="m-sub">{{ tk.base }}</sub
+      ><span v-if="tk.arg !== undefined" class="m-log-arg"><MathText :text="tk.arg" /></span></span
+    >
+    <span v-else-if="tk.type === 'sub'" class="m-subs" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true">{{ tk.base }}<sub class="m-sub">{{ tk.sub }}</sub></span></span
     >
     <span v-else-if="tk.type === 'bar'" class="m-bar" role="img" :aria-label="label(tk)"
       ><span aria-hidden="true">{{ tk.text }}</span></span
@@ -51,7 +61,7 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
       ><span aria-hidden="true">{{ tk.f }}<span class="m-prime-mark m-prime-glyph">′</span></span></span
     >
     <span v-else-if="tk.type === 'sqrt'" class="m-sqrt" role="img" :aria-label="label(tk)"
-      ><span class="m-rad" aria-hidden="true">√</span><span class="m-arg"><MathText :text="unwrap(tk.arg)" /></span></span
+      ><sup v-if="tk.index" class="m-root-index" aria-hidden="true">{{ tk.index }}</sup><span class="m-rad" aria-hidden="true">√</span><span class="m-arg"><MathText :text="unwrap(tk.arg)" /></span></span
     >
   </template>
 </template>

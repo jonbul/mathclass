@@ -82,10 +82,14 @@ const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'on
  */
 export const SIGNED_ALGEBRA_SKILLS: readonly string[] = ['evaluate_expressions', 'simplify_like_terms', 'equations_negatives_fractions', 'sequences']
 
-/** Worlds 9–11 (cycle 13) and world 13 (cycle 27: slopes, vector components, dot products): every typed answer may be negative (docs/API.md "Practice sessions"). */
-export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus', 'coordinates']
-/** …except world 10's rounded lengths and angles, which are always positive. */
-export const UNSIGNED_SKILLS: readonly string[] = ['find_side', 'find_angle', 'sine_cosine_rule']
+/**
+ * Worlds 9–11 (cycle 13), world 13 (cycle 27: slopes, vector components, dot products) and world
+ * 14 (cycle 28: negative exponents, logarithms below 1, series with negative terms): every typed
+ * answer may be negative (docs/API.md "Practice sessions").
+ */
+export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus', 'coordinates', 'exp_log']
+/** …except world 10's rounded lengths and angles and world 14's amounts that grow or decay (always positive). */
+export const UNSIGNED_SKILLS: readonly string[] = ['find_side', 'find_angle', 'sine_cosine_rule', 'growth_decay']
 
 /**
  * Could the answer be negative? World 6 (integers), the signed world-7 skills (an unknown skill of
@@ -112,7 +116,8 @@ export function inputHintKey(input: InputType | null | undefined, negatives: boo
     case 'decimal':
       return 'practice.hintDecimal'
     case 'fraction':
-      return 'practice.hintFraction'
+      // a fraction that may be negative or whole (cycle 28: world 14 logarithms, exponents, x)
+      return negatives ? 'practice.hintFractionSigned' : 'practice.hintFraction'
     case 'ratio':
       return 'practice.hintRatio'
     case 'time':

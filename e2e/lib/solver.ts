@@ -36,6 +36,7 @@ import {
   solveExtra,
 } from './solver-extra'
 import { COORD_SKILLS, coordItemKey, coordMatches, coordTyped, solveCoords } from './solver-coords'
+import { EXPLOG_SKILLS, expLogItemKey, expLogMatches, expLogTyped, solveExpLog } from './solver-explog'
 
 export { SolverError } from './solver-core'
 
@@ -1101,7 +1102,8 @@ const HANDLERS: Record<string, Handler> = {
 
 // Cycle 26 skills: lib/solver-extra.ts (clock times, points, formulas as answers).
 // World 13 (cycle 27): lib/solver-coords.ts (points, vectors, lines and circles as answers).
-export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS, ...COORD_SKILLS]
+// World 14 (cycle 28): lib/solver-explog.ts (powers, logarithms, growth and series).
+export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS, ...COORD_SKILLS, ...EXPLOG_SKILLS]
 
 // ------------------------------------------------------------------ interactive kinds
 
@@ -1110,6 +1112,7 @@ function matchKey(skill: string, q: Question, item: string, left: boolean): stri
   const ctx = q.expression.trim()
   if (EXTRA_SKILLS.includes(skill)) return extraItemKey(skill, q, item)
   if (COORD_SKILLS.includes(skill)) return coordItemKey(skill, q, item, left)
+  if (EXPLOG_SKILLS.includes(skill)) return expLogItemKey(skill, item, left)
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1200,6 +1203,13 @@ export function solve(skill: string, q: Question): string {
     const sol = solveCoords(skill, q)
     if (q.kind !== 'choice') return coordTyped(sol, q.input)
     const hits = (q.choices ?? fail('choice question without choices')).filter((c) => coordMatches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
+  if (EXPLOG_SKILLS.includes(skill)) {
+    const sol = solveExpLog(skill, q)
+    if (q.kind !== 'choice') return expLogTyped(sol, q.input)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => expLogMatches(sol, c))
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }

@@ -167,7 +167,7 @@ fn raw_generation_breaks_the_rules() {
 /// Practice and duel sessions of every skill (positions 0..=9, easy to hard).
 #[test]
 fn practice_and_duel_sessions_keep_the_rules_for_every_skill() {
-    assert_eq!(GENERATOR_KEYS.len(), 74);
+    assert_eq!(GENERATOR_KEYS.len(), 79);
     for key in GENERATOR_KEYS.iter().filter(|k| possible(k)) {
         for (count, kind) in [
             (QUESTIONS_PER_SESSION, "practice"),
