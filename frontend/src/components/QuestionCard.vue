@@ -294,7 +294,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0.75rem;
 }
-/* long choices (cycle 28): wider cells, or one per row, so the text keeps a readable size, unclipped */
+/* long choices (cycle 27): wider cells, or one per row, so the text keeps a readable size, unclipped */
 .choices.choices-wide {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
 }

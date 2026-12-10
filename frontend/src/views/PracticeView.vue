@@ -40,6 +40,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import MathText from '@/components/MathText.vue'
 import { choiceLabel } from '@/utils/choiceLabels'
+import { choicesLayout } from '@/utils/math'
 import FigureView from '@/components/FigureView.vue'
 import InteractiveInput from '@/components/InteractiveInput.vue'
 import AnswerView from '@/components/AnswerView.vue'
@@ -158,6 +159,8 @@ const isLast = computed(() => idx.value >= (session.value?.questions.length ?? 0
 const answeredCount = computed(() => outcomes.value.length)
 const correctSoFar = computed(() => outcomes.value.filter(Boolean).length)
 const choices = computed(() => question.value?.choices ?? [])
+// long choices (cycle 27 QA): wider cells or one per row, same as QuestionCard
+const choicesClass = computed(() => `choices-${choicesLayout(choices.value.filter((c) => !labelOf(c)))}`)
 const isChoice = computed(() => question.value?.kind === 'choice' && choices.value.length > 0)
 /** match / order / number_line (cycle 21): answered with InteractiveInput instead of the box. */
 const iKind = computed(() => interactiveKind(question.value))
@@ -671,7 +674,7 @@ onBeforeUnmount(() => {
         <p id="answer-expr" v-if="question.expression || !iKind" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
         <!-- Multiple choice -->
-        <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
+        <div v-if="isChoice" class="choices" :class="choicesClass" role="group" :aria-label="t('practice.chooseAnswer')">
           <button
             v-for="(c, ci) in choices"
             :key="c + ci"
@@ -1230,6 +1233,12 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0.75rem;
+}
+.choices.choices-wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.choices.choices-long {
+  grid-template-columns: 1fr;
 }
 /* a labelled choice (cycle 24): a word, not a number — normal font, smaller, wraps */
 .choice-word {
