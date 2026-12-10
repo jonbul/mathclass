@@ -22,6 +22,7 @@ export type RewardKind =
   | 'die'
   | 'compass'
   | 'snowflake'
+  | 'boat'
 
 export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   numbers: 'flower', // meadow
@@ -38,6 +39,7 @@ export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   statistics: 'die', // carnival of chance (cycle 24)
   coordinates: 'compass', // harbour of navigation (cycle 27)
   exp_log: 'snowflake', // mountain observatory of growth (cycle 28)
+  adv_calculus: 'boat', // river delta of change (cycle 29)
 }
 
 /** The reward icon of a world key (stars for unknown worlds or none). */
@@ -88,6 +90,15 @@ const flakeHex = `M${Array.from({ length: 6 }, (_, k) => {
   const a = (k * Math.PI) / 3
   return `${f2(12 + Math.cos(a) * 3.2)} ${f2(12 + Math.sin(a) * 3.2)}`
 }).join('L')}z`
+
+/**
+ * Paper boat (cycle 29, river delta of change): a folded hull, a triangular sail and the water
+ * line under it, a gentle curve — the boat that finds its best route across the delta.
+ */
+const boatHull = 'M3 13.5h18l-3.4 4.6H6.4z'
+const boatSail = 'M12.6 3v9.4H5.4z'
+const boatJib = 'M13.6 5.4l5 7H13.6z'
+const boatWave = 'M2 20.6q2.5-1.6 5 0t5 0 5 0 5 0'
 
 const pips = [circle(8, 8, 1.8), circle(12, 12, 1.8), circle(16, 16, 1.8)].join('')
 
@@ -164,15 +175,22 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
     { d: flakeArms, fill: null, stroke: '#3a8fd0', width: 2.2 },
     { d: flakeHex, fill: '#bfe6ff', stroke: '#3a8fd0', width: 1.2, detail: true },
   ],
+  boat: [
+    { d: boatWave, fill: null, stroke: '#2f8fc4', width: 1.4, detail: true },
+    { d: boatSail, fill: '#fff6dc', stroke: '#6a7a1c', width: 1.1 },
+    { d: boatJib, fill: '#ffd36b', stroke: '#6a7a1c', width: 1.1, detail: true },
+    { d: boatHull, fill: '#7d9a2a', stroke: '#4a5c12', width: 1.2 },
+  ],
 }
 
 /**
  * How the world celebration moves (results screen): rising, falling, spinning, twinkling, (cycle
  * 24, dice) rolling across and bouncing to a stop, or (cycle 27, compasses) swinging back and forth
  * until the needle settles, or (cycle 28, snowflakes) growing exponentially: doubling in size at
- * equal time steps.
+ * equal time steps, or (cycle 29, paper boats) sailing along a curve, always pointing along its
+ * tangent (the slope of the route at that moment).
  */
-export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll' | 'swing' | 'grow'
+export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll' | 'swing' | 'grow' | 'sail'
 export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   star: 'twinkle',
   flower: 'fall',
@@ -189,4 +207,20 @@ export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   die: 'roll',
   compass: 'swing',
   snowflake: 'grow',
+  boat: 'sail',
+}
+
+/**
+ * The sailing route of the boat celebration (cycle 29): keyframes along y = −k·x·(1 − x) (a
+ * parabolic arc, in px), each with the boat turned to the tangent's angle (atan of dy/dx), so the
+ * bow always points where the route goes. Used to check WorldCelebration's `cele-sail` keyframes.
+ */
+export function sailKeyframes(width = 60, height = 28, steps = 4): { pct: number; x: number; y: number; deg: number }[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps
+    const x = width * t
+    const y = -4 * height * t * (1 - t)
+    const slope = (-4 * height * (1 - 2 * t)) / width
+    return { pct: Math.round(t * 100), x: Math.round(x) || 0, y: Math.round(y) || 0, deg: Math.round((Math.atan(slope) * 180) / Math.PI) || 0 }
+  })
 }

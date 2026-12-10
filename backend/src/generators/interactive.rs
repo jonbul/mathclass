@@ -1509,6 +1509,10 @@ pub(super) use world12::{
 };
 mod world14;
 pub(super) use world14::{equations as exp_equations, logs as exp_logs, powers as exp_powers};
+mod world15;
+pub(super) use world15::{
+    chain as calc_chain, integrals as calc_integrals, products as calc_products,
+};
 mod world13;
 pub(super) use world13::{
     line_equations as coord_line_equations, vector_length_dot as coord_vector_length_dot,

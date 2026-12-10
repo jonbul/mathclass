@@ -37,6 +37,7 @@ import {
 } from './solver-extra'
 import { COORD_SKILLS, coordItemKey, coordMatches, coordTyped, solveCoords } from './solver-coords'
 import { EXPLOG_SKILLS, expLogItemKey, expLogMatches, expLogTyped, solveExpLog } from './solver-explog'
+import { ADVCALC_SKILLS, advCalcItemKey, advCalcMatches, advCalcTyped, solveAdvCalc } from './solver-advcalc'
 
 export { SolverError } from './solver-core'
 
@@ -1103,7 +1104,8 @@ const HANDLERS: Record<string, Handler> = {
 // Cycle 26 skills: lib/solver-extra.ts (clock times, points, formulas as answers).
 // World 13 (cycle 27): lib/solver-coords.ts (points, vectors, lines and circles as answers).
 // World 14 (cycle 28): lib/solver-explog.ts (powers, logarithms, growth and series).
-export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS, ...COORD_SKILLS, ...EXPLOG_SKILLS]
+// World 15 (cycle 29): lib/solver-advcalc.ts (derivatives, optima, areas, differential equations).
+export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS, ...COORD_SKILLS, ...EXPLOG_SKILLS, ...ADVCALC_SKILLS]
 
 // ------------------------------------------------------------------ interactive kinds
 
@@ -1113,6 +1115,7 @@ function matchKey(skill: string, q: Question, item: string, left: boolean): stri
   if (EXTRA_SKILLS.includes(skill)) return extraItemKey(skill, q, item)
   if (COORD_SKILLS.includes(skill)) return coordItemKey(skill, q, item, left)
   if (EXPLOG_SKILLS.includes(skill)) return expLogItemKey(skill, item, left)
+  if (ADVCALC_SKILLS.includes(skill)) return advCalcItemKey(skill, item, left, q.match?.right ?? [])
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1210,6 +1213,13 @@ export function solve(skill: string, q: Question): string {
     const sol = solveExpLog(skill, q)
     if (q.kind !== 'choice') return expLogTyped(sol, q.input)
     const hits = (q.choices ?? fail('choice question without choices')).filter((c) => expLogMatches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
+  if (ADVCALC_SKILLS.includes(skill)) {
+    const sol = solveAdvCalc(skill, q)
+    if (q.kind !== 'choice') return advCalcTyped(sol, q.input)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => advCalcMatches(sol, c))
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }

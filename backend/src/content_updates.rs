@@ -131,6 +131,33 @@ pub const UPDATES: &[UpdateDef] = &[
             "Regras dos expoñentes, logaritmos, ecuacións exponenciais, crecemento e decrecemento, e series: agárdante cinco habilidades novas despois do Mundo 13.",
         ],
     },
+    UpdateDef {
+        id: "2026-12-world-15",
+        date: "2026-12-10",
+        kind: "world",
+        world_key: "adv_calculus",
+        skill_keys: &[
+            "product_quotient_rule",
+            "chain_rule",
+            "optimisation",
+            "area_under_curve",
+            "differential_equations_intro",
+        ],
+        title: [
+            "New in MathClass: World 15 — Advanced calculus",
+            "Novedad en MathClass: Mundo 15 — Cálculo avanzado",
+            "Berria MathClassen: 15. mundua — Kalkulu aurreratua",
+            "Novetat a MathClass: Món 15 — Càlcul avançat",
+            "Novidade en MathClass: Mundo 15 — Cálculo avanzado",
+        ],
+        body: [
+            "Product and quotient rules, the chain rule, optimisation, areas under curves and differential equations: five new skills are waiting for you after World 14.",
+            "Reglas del producto y del cociente, regla de la cadena, optimización, áreas bajo curvas y ecuaciones diferenciales: te esperan cinco habilidades nuevas después del Mundo 14.",
+            "Biderkaduraren eta zatiduraren erregelak, katearen erregela, optimizazioa, kurben azpiko azalerak eta ekuazio diferentzialak: bost trebetasun berri zure zain 14. munduaren ondoren.",
+            "Regles del producte i del quocient, regla de la cadena, optimització, àrees sota corbes i equacions diferencials: t’esperen cinc habilitats noves després del Món 14.",
+            "Regras do produto e do cociente, regra da cadea, optimización, áreas baixo curvas e ecuacións diferenciais: agárdante cinco habilidades novas despois do Mundo 14.",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -382,6 +409,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-world-15",
                 "2026-12-world-14",
                 "2026-12-world-13",
                 "2026-12-extra-skills",
@@ -442,11 +470,46 @@ mod tests {
         assert!(v["title"]["eu"].is_string() && v["body"]["gl"].is_string());
     }
 
-    /// Cycle 28: the World 14 entry is the newest, a `world` entry for all five skills.
+    /// Cycle 29: the World 15 entry is the newest, a `world` entry for all five skills.
+    #[test]
+    fn world_15_update_entry() {
+        let u = find("2026-12-world-15").unwrap();
+        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(u.kind, "world");
+        assert_eq!(u.world_key, "adv_calculus");
+        assert!(u.title[0].contains("World 15"));
+        assert!(u.body[3].contains('’') && !u.body[3].contains('\''));
+        assert!(!u.title[3].contains('\''));
+        for t in u.title.iter().chain(u.body.iter()) {
+            assert!(!t.trim().is_empty());
+        }
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(
+            v["skill_worlds"],
+            serde_json::json!(vec!["adv_calculus"; 5])
+        );
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert_eq!(w, HashSet::from(["adv_calculus"]));
+        assert_eq!(s.len(), 5);
+        let opened = opened_rows(&["adv_calculus".to_string()], &["chain_rule".to_string()]);
+        assert_eq!(opened.len(), 2);
+        let (w, s) = new_keys(&active, &opened);
+        assert!(w.is_empty() && s.len() == 4 && !s.contains("chain_rule"));
+        // Every skill of the entry belongs to world 15, in curriculum order.
+        let keys: Vec<&str> = crate::curriculum::WORLDS[14]
+            .skills
+            .iter()
+            .map(|s| s.key)
+            .collect();
+        assert_eq!(u.skill_keys, keys.as_slice());
+    }
+
+    /// Cycle 28: the World 14 entry (newest until cycle 29), a `world` entry for all five skills.
     #[test]
     fn world_14_update_entry() {
         let u = find("2026-12-world-14").unwrap();
-        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "exp_log");
         assert!(u.title[0].contains("World 14"));
@@ -475,7 +538,7 @@ mod tests {
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapScene } from '@/utils/worlds'
-import { barFlags, compassRose, doublingTree, gearPath, growthTrail, roadGraph, slicePath, starPath, vectorArrow } from '@/utils/scenery'
+import { barFlags, compassRose, doublingTree, gearPath, growthTrail, riemannStrips, roadGraph, slicePath, starPath, tangentBridge, vectorArrow } from '@/utils/scenery'
 
 /**
  * Header banner of a world (cycle 9): a small landscape strip that says where you are before the
@@ -26,6 +26,9 @@ const SEA_GRID = [
 const BANNER_TRAIL = growthTrail(5, 22, 1.4, 150, 70)
 const BANNER_TREE = doublingTree(3, 11)
 const BANNER_STARS = [1.8, 2.7, 4, 6].map((r, k) => starPath(r, 30 + k * 18, 30 - k * 5))
+/** River delta of change (cycle 29): a bridge tangent to the curved bank, a field cut into strips under a curve. */
+const BANNER_BRIDGE = tangentBridge(0.02, 14, 34, 24, 200, 52)
+const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0.1 + 0.8 * t)), 20, 66)
 </script>
 
 <template>
@@ -372,6 +375,31 @@ const BANNER_STARS = [1.8, 2.7, 4, 6].map((r, k) => starPath(r, 30 + k * 18, 30 
       <path v-for="(st, j) in BANNER_STARS" :key="j" :d="st" class="d" />
     </template>
 
+    <template v-else-if="scene === 'delta'">
+      <!-- river delta of change (cycle 29): channels fanning out to the sea, a plank bridge tangent to
+           the curved bank, a field under a curve cut into strips, a reservoir filling, a paper boat
+           on its dashed best route -->
+      <path d="M0 60 Q120 50 200 58 T400 56 V76 H0z" class="b" />
+      <path d="M150 76 Q190 60 200 40 Q210 60 250 76z M120 76 Q170 66 196 50 M280 76 Q230 66 204 50" class="water" />
+      <path d="M120 76 Q170 66 196 50 M280 76 Q230 66 204 50" class="ln foam" stroke-width="3" />
+      <path :d="BANNER_BRIDGE.bank" class="ln a" stroke-width="4" />
+      <path :d="`M ${BANNER_BRIDGE.bridge[0][0]} ${BANNER_BRIDGE.bridge[0][1]} L ${BANNER_BRIDGE.bridge[1][0]} ${BANNER_BRIDGE.bridge[1][1]}`" class="ln c" stroke-width="3.5" />
+      <circle :cx="BANNER_BRIDGE.touch[0]" :cy="BANNER_BRIDGE.touch[1]" r="2.4" class="d" />
+      <rect v-for="(r, j) in BANNER_STRIPS" :key="j" :x="r.x" :y="r.y" :width="r.w - 1" :height="r.h" :class="j % 2 ? 'a' : 'a2'" />
+      <g transform="translate(330 40)">
+        <rect x="0" y="0" width="34" height="30" rx="3" class="w" />
+        <rect x="2" y="14" width="30" height="14" class="water" />
+        <rect x="0" y="0" width="34" height="30" rx="3" class="ln k" stroke-width="2" />
+        <path d="M-10 6 h10" class="ln k" stroke-width="3" />
+      </g>
+      <path d="M262 70 L312 46" class="ln k o5" stroke-width="1.5" stroke-dasharray="3 3" />
+      <g transform="translate(284 60)">
+        <path d="M-8 2 h16 l-3 4 h-10z" class="a" />
+        <path d="M0 -10 v11 h-8z" class="w" />
+        <path d="M1 -8 l6 9 h-6z" class="d" />
+      </g>
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -459,6 +487,7 @@ const BANNER_STARS = [1.8, 2.7, 4, 6].map((r, k) => starPath(r, 30 + k * 18, 30 
 .bn-fairground { --bsky: #ffeaf5; --sa: #2fa3e0; --sb: #8fe0b0; --sc: #e8336f; --sd: #ffc226; --se: #c99a6a; --sf: #6a4a7a; }
 .bn-harbour { --bsky: #e2f2fc; --sa: #2f7fc1; --sb: #a9d8f2; --sc: #e8434f; --sd: #ffc226; --se: #b8c2cf; --sf: #2c4f8f; --water: #8fd0f2; --grid: rgba(255, 255, 255, 0.55); }
 .bn-summit { --bsky: #fdeee4; --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e; }
+.bn-delta { --bsky: #eef7e6; --sa: #3f8f4a; --sb: #e6dcae; --sc: #d0602c; --sd: #ffc94a; --se: #b6ab8a; --sf: #3e4a1a; --water: #8fd2ea; }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -479,6 +508,7 @@ const BANNER_STARS = [1.8, 2.7, 4, 6].map((r, k) => starPath(r, 30 + k * 18, 30 
 :root[data-theme='dark'] .bn-coast { --bsky: #101a36; --sa: #2c7a4a; --sb: #5a4e34; --sc: #c8384a; --sd: #ffd95a; --se: #5d6378; --sf: #a3abc6; --water: #1b4f80; }
 :root[data-theme='dark'] .bn-observatory { --bsky: #0b0c28; --sa: #6a6fe0; --sb: #2b2d5c; --sc: #e06a4a; --sd: #ffd95a; --se: #3a3d80; --sf: #a3a8e0; }
 :root[data-theme='dark'] .bn-fairground { --bsky: #1e0f24; --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0; }
+:root[data-theme='dark'] .bn-delta { --bsky: #101a12; --sa: #4f8f3a; --sb: #3d4a26; --sc: #e08a4c; --sd: #e6c14a; --se: #5a6650; --sf: #cfe39a; --water: #1d4f6e; }
 :root[data-theme='dark'] .bn-harbour { --bsky: #0c1630; --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #3c4a62; --sf: #a9c2ee; --water: #1b4f80; --grid: rgba(150, 200, 255, 0.18); }
 :root[data-theme='dark'] .bn-summit { --bsky: #1a1226; --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #4a4460; --sf: #c9b8e6; }
 :root[data-theme='dark'] .banner .beam { opacity: 0.7; }

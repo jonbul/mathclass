@@ -112,6 +112,9 @@ pub enum Figure {
         /// Sampled curves (cycle 28, additive).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         curves: Vec<GraphCurve>,
+        /// Shaded regions (cycle 29, additive).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        areas: Vec<GraphArea>,
     },
     /// A bar chart, or a pictogram when `glyph` is set (cycle 24). Values are never printed.
     BarChart {
@@ -195,6 +198,15 @@ pub struct GraphVector {
 /// A curve on a graph (cycle 28): a polyline through `points` (`[x, y]`, x increasing).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphCurve {
+    pub points: Vec<[f64; 2]>,
+}
+
+/// A shaded region on a graph (cycle 29): the closed polygon through `points`, between the
+/// x-limits `from` and `to`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphArea {
+    pub from: f64,
+    pub to: f64,
     pub points: Vec<[f64; 2]>,
 }
 
@@ -345,6 +357,7 @@ mod tests {
             circles: vec![],
             vectors: vec![],
             curves: vec![],
+            areas: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -369,6 +382,7 @@ mod tests {
             circles: vec![],
             vectors: vec![],
             curves: vec![],
+            areas: vec![],
         };
         let bv = serde_json::to_value(&bare).unwrap();
         assert!(bv.get("poly").is_none() && bv.get("tangent_at").is_none());
@@ -425,6 +439,7 @@ mod tests {
             circles: vec![],
             vectors: vec![],
             curves: vec![],
+            areas: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -480,6 +495,7 @@ mod tests {
                 },
             ],
             curves: vec![],
+            areas: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),

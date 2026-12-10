@@ -38,6 +38,8 @@ const EXTRA_SKILLS = { time_clock: 0, money_change: 0, transformations: 0 }
 const WORLD13_SKILLS = { distance_midpoint: 0 }
 /** World 14 (cycle 28): log_basics questions show logarithms with subscript bases (@i18n, @a11y). */
 const WORLD14_SKILLS = { log_basics: 0 }
+/** World 15 (cycle 29): area_under_curve questions show a graph with shaded regions and integrals (@i18n, @a11y). */
+const WORLD15_SKILLS = { area_under_curve: 0 }
 
 /** @param {{ loadUsers?: number }} [opts] */
 export function buildRoles({ loadUsers = 0 } = {}) {
@@ -89,16 +91,19 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     // cycle 28: an old account (before the world 14 release) with world 14 unlocked: it gets all
     // four notices, world 14's first (newest first)
     newworld14: { registeredAt: '2026-01-01', worldsDone: 13, lessonsSeen: true },
+    // cycle 29: an old account (before the world 15 release) with world 15 unlocked: it gets all
+    // five notices, world 15's first (newest first)
+    newworld15: { registeredAt: '2026-01-01', worldsDone: 14, lessonsSeen: true },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
     // world 12 chart skills unlocked (cycle 24): the map and a chart question are checked too
-    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS }, lessonsSeen: true }
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS }, lessonsSeen: true }
   }
   // @a11y
   for (const c of A11Y_COMBOS) {
     roles[`a11y_${c}`] = {
-      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS },
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS },
       lessonsSeen: true,
       theme: c.endsWith('d') ? 'dark' : 'light',
       friendsWith: [],
@@ -109,7 +114,7 @@ export function buildRoles({ loadUsers = 0 } = {}) {
   roles.a11y_friend = { friendsWith: A11Y_COMBOS.map((c) => `a11y_${c}`) }
   // @deep (Backend agent's API suite): plain users, add more or richer roles as needed
   for (let i = 1; i <= 8; i++) roles[`deep_${i}`] = {}
-  roles.deep_all = { worldsDone: 14, lessonsSeen: true } // World 13 since cycle 27, World 14 since cycle 28
+  roles.deep_all = { worldsDone: 15, lessonsSeen: true } // World 13 since cycle 27, World 14 since cycle 28, World 15 since cycle 29
   // @deep: daily challenge mixing every world; two friends (every skill unlocked) for duels
   roles.deep_daily = { worldsDone: 12, lessonsSeen: true }
   roles.deep_duel_a = { worldsDone: 12, lessonsSeen: true, friendsWith: ['deep_duel_b'] }

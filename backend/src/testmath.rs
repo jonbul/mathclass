@@ -52,6 +52,32 @@ pub fn symbolic_powers_ok(t: &str) -> Result<(), String> {
                 continue;
             }
         }
+        // World 15 (cycle 29, docs/API.md "World 15 notation"): `e^(3x)`, `e^(−2x)`,
+        // `e^(3x − 1)`, `e^(kx)` (Euler's number to a bracketed exponent in x), and a power of a
+        // bracket to the n (`(ax + b)^n`).
+        if i >= 1 && c[i - 1] == 'e' && (i < 2 || !c[i - 2].is_alphabetic()) {
+            let rest: String = c[i + 1..].iter().collect();
+            if let Some(r) = rest.strip_prefix('(') {
+                let inner: String = r.chars().take_while(|x| *x != ')').collect();
+                if r.len() > inner.len()
+                    && inner.contains('x')
+                    && inner
+                        .chars()
+                        .all(|x| x.is_ascii_digit() || "xk +−.".contains(x))
+                {
+                    continue;
+                }
+            }
+        }
+        if i >= 1 && c[i - 1] == ')' {
+            let rest: String = c[i + 1..].iter().collect();
+            let after = c.get(i + 2).copied();
+            let bare_n = next == Some('n')
+                && !after.is_some_and(|a| a.is_alphanumeric() || a == '(' || a == '^');
+            if bare_n || rest.starts_with("(n − 1)") {
+                continue;
+            }
+        }
         let base_ok = i >= 1 && c[i - 1].is_alphabetic() && (i < 2 || !c[i - 2].is_alphabetic());
         if !base_ok {
             return Err(format!("base of {ctx:?}"));
@@ -120,7 +146,8 @@ pub fn fval(s: &str, x: Option<f64>) -> Option<f64> {
                         self.i += 1;
                         v /= self.pow()?;
                     }
-                    Some('x') | Some('(') => v *= self.pow()?,
+                    // Cycle 29: also `3e^(3x)` and `2√(2x + 1)`.
+                    Some('x') | Some('(') | Some('e') | Some('√') => v *= self.pow()?,
                     _ => return Some(v),
                 }
             }
@@ -188,7 +215,16 @@ pub fn fval(s: &str, x: Option<f64>) -> Option<f64> {
                 }
                 '√' => {
                     self.i += 1;
+                    // Cycle 29: `√(2x + 1)` covers the bracket.
+                    if self.peek() == Some('(') {
+                        return Some(self.atom()?.sqrt());
+                    }
                     Some(self.number()?.sqrt())
+                }
+                // Cycle 29: Euler's number (`e^(3x)`).
+                'e' => {
+                    self.i += 1;
+                    Some(std::f64::consts::E)
                 }
                 'x' => {
                     self.i += 1;
@@ -346,6 +382,17 @@ mod tests {
         assert!(close(simpson(&|x| 3.0 * x * x + 1.0, 0.0, 2.0), 10.0, 1e-9));
         assert!(close(deriv(&|x| x * x * x, 2.0), 12.0, 1e-6));
         assert_eq!(fval("m", None), None);
+        // Cycle 29: roots of brackets, Euler's number, natural logarithms of brackets.
+        assert!(close(fval("√(2x + 1)", Some(4.0)).unwrap(), 3.0, 1e-12));
+        assert!(close(
+            fval("2 ÷ (2√(2x + 1))", Some(4.0)).unwrap(),
+            1.0 / 3.0,
+            1e-12
+        ));
+        assert!(close(fval("3e^(3x)", Some(0.0)).unwrap(), 3.0, 1e-12));
+        assert!(close(fval("ln(2x + 1)", Some(0.0)).unwrap(), 0.0, 1e-12));
+        assert!(close(fval("−e^(−2x)/2", Some(0.0)).unwrap(), -0.5, 1e-12));
+        assert!(close(fval("12(3x + 1)^3", Some(0.0)).unwrap(), 12.0, 1e-12));
     }
 }
 
@@ -359,6 +406,8 @@ fn symbolic_power_forms() {
         "x^n",
         "V = a × a × a = a^3",
         "V = side × side × side = side³",
+        "f′(x) = 3e^(3x), e^(−2x), e^(3x − 1), e^(kx), e^x, e^u",
+        "(ax + b)^n → n(ax + b)^(n − 1)",
     ] {
         assert_eq!(symbolic_powers_ok(ok), Ok(()), "{ok}");
     }

@@ -7,6 +7,10 @@
  * Since cycle 28 (world 14): fractional exponents `8^(2/3)` (a small stacked fraction up high),
  * negative ones `2^(−3)` / `2⁻³`, logarithms `log_2 8` / `log₂(8)` / `log_b(x)` / `log 100` / `ln e`
  * (spoken "log base 2 of 8"), subscripts `S_n` / `a₁` / `S_∞`, roots `∛8`, `∜16`.
+ * Since cycle 29 (world 15): second derivatives `f″(x)` / `y″`, a prime with its argument (`f′(2)`
+ * spoken "f prime of 2"), Leibniz notation `dy/dx`, `d²y/dx²`, `d/dx (…)` (stacked, spoken "d y by
+ * d x"), integral limits that are fractions, decimals or letters (`∫_0^(1/2)`, `∫_1^k`, `∫₀²`), the
+ * indefinite `∫ (…) dx`, nested roots `√(2(x + 1))` and `e^(kx)`.
  * Everything else (π, °, θ, `{−5, 3}`, `f(x)`) stays plain text. Rendering lives in
  * components/MathText.vue (pure HTML + classes — no inline styles, no eval: CSP-safe).
  */
@@ -20,9 +24,13 @@ export type MathToken =
   | { type: 'sqrt'; arg: string; index?: 3 | 4 }
   | { type: 'bar'; shaded: number; total: number; text: string }
   | { type: 'lim'; v: string; to: string }
+  /** A definite integral ∫ with its limits; both '' for the indefinite `∫ (…) dx` (cycle 29). */
   | { type: 'int'; lo: string; hi: string }
   | { type: 'fn'; name: 'sin' | 'cos' | 'tan' }
-  | { type: 'prime'; f: string }
+  /** `f′`, `f″` (cycle 29: `order` 2), with the bracket right after it as `arg` (`f′(2)`). */
+  | { type: 'prime'; f: string; order?: 2; arg?: string }
+  /** Leibniz notation (cycle 29): `dy/dx` (f = 'y', v = 'x'), `d²y/dx²` (order 2), the operator `d/dx` (f = ''). */
+  | { type: 'deriv'; f: string; v: string; order: 1 | 2 }
   /** World 14 (cycle 28): `log₂`, `log_2`, `log_b`, plain `log` (base 10) and `ln`; `arg` = its argument (`8`, `x`, `?`, `(1/8)`). */
   | { type: 'log'; name: 'log' | 'ln'; base: string; arg?: string }
   /** World 14 (cycle 28): a subscript after one letter, `S_n`, `S_10`, `a₁`, `S_∞` (series sums, terms). */
@@ -36,7 +44,6 @@ const GROUP = String.raw`\([^()]*\)`
 const nestedGroup = (depth: number): string =>
   depth <= 0 ? String.raw`\([^()]*\)` : String.raw`\((?:[^()]|${nestedGroup(depth - 1)})*\)`
 const GROUP2 = nestedGroup(8)
-const SIGNED_INT = String.raw`[−-]?\d+`
 const SUPERS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿᵐˣ'
 export const SUPER_TO_PLAIN: Record<string, string> = {
   '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '−',
@@ -44,16 +51,28 @@ export const SUPER_TO_PLAIN: Record<string, string> = {
 }
 const SUBS = '₀₁₂₃₄₅₆₇₈₉ₙ'
 const SUB_TO_PLAIN: Record<string, string> = {
-  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n',
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n', '₋': '−',
 }
+const fromSupers = (s: string) => [...s].map((c) => SUPER_TO_PLAIN[c] ?? c).join('')
+/**
+ * An integral limit after `_` or `^` (cycle 29): a number (maybe negative or decimal), one letter
+ * (`k`, `a`), `∞`, or a bracket (`(1/2)`, `(−3/2)`); the brackets are dropped when drawn.
+ */
+const INT_LIM = String.raw`[−-]?\d+(?:[.,]\d+)?|\p{L}(?![\p{L}\d])|∞|\([^()]*\)`
 const fromSubs = (s: string) => [...s].map((c) => SUB_TO_PLAIN[c] ?? c).join('')
 /** A logarithm's base after `_`: a whole number, one letter or a bracket (`log_(1/2)`). */
 const LOG_BASE = String.raw`\d+|\p{L}(?!\p{L})|${GROUP}`
 
 const PATTERN = new RegExp(
   [
-    // definite integral ∫_a^b (limits: whole numbers, maybe negative)
-    String.raw`∫_(?<lo>${SIGNED_INT})\^(?<hi>${SIGNED_INT})`,
+    // definite integral ∫_a^b (limits: numbers, maybe negative; since cycle 29 also fractions in
+    // brackets, decimals, letters) and ∫₀² (Unicode sub/superscript limits, cycle 29)
+    String.raw`∫_(?<lo>${INT_LIM})\^(?<hi>${INT_LIM})`,
+    String.raw`∫(?<lou>[₀₁₂₃₄₅₆₇₈₉₋]+)(?<hiu>[${SUPERS}]+)`,
+    // the indefinite integral ∫ (…) dx (cycle 29)
+    String.raw`(?<ii>∫)(?![_₀₁₂₃₄₅₆₇₈₉₋])`,
+    // Leibniz notation (cycle 29): dy/dx, d²y/dx², d^2y/dx^2, the operator d/dx
+    String.raw`(?<![\p{L}\d])d(?<d2>²|\^2)?(?<dy>\p{L})?\/d(?<dv>\p{L})(?:²|\^2)?(?![\p{L}\d])`,
     // limit: lim x→3, lim x→−1
     String.raw`lim\s*(?<lv>\p{L})\s?→\s?(?<la>[−-]?${NUM}|∞)`,
     // logarithms (cycle 28, world 14): log_2 8, log₂(8), log_b(x), log 100 (base 10), ln e; a
@@ -66,13 +85,20 @@ const PATTERN = new RegExp(
     // a subscript after one letter: S_n, S_10, a_1, S_∞, a₁, Sₙ (cycle 28: series and terms)
     String.raw`(?<![\p{L}])(?<sb>\p{L})(?:_(?<sbs>\d+|\p{L}(?!\p{L})|∞)|(?<sbu>[${SUBS}]+))`,
     // bracketed numerator over bracketed denominator: (x^2 − 9)/(x − 3)
+    // world 15 quotients (cycle 29, docs/API.md "World 15 notation"): a number or a bracket over a
+    // bracket (maybe raised to a power), a bracket over a number, a number over one letter —
+    // `7/(x + 2)^2`, `(x^2 + 4x − 1)/(x + 2)^2`, `2/(2x + 1)`, `(2x + 1)/2`, `2/x`. Not after a
+    // letter, digit, `)` or `^` (`f(x)/…`, `2(x + 1)/…`, `e^(3x)/3` keep their own reading).
+    String.raw`(?<![\p{L}\d.,?/^)])(?<qn>${GROUP2}|\d+)\s?\/\s?(?<qd>${GROUP2}(?:\^(?:\d+|${GROUP}))?)`,
+    String.raw`(?<![\p{L}\d.,?/^)])(?<qn2>${GROUP2})\s?\/\s?(?<qd2>\d+)(?![\d.,/^])`,
+    String.raw`(?<![\p{L}\d.,?/^)])(?<qn3>\d+)\/(?<qd3>\p{L})(?![\p{L}\d(^_′])`,
     String.raw`(?<gn>${GROUP})\s?\/\s?(?<gd>${GROUP})`,
     // a symbolic power over a bracket or a whole number: x^(n + 1)/(n + 1), x^n/n (cycle 14)
     String.raw`(?<!\p{L})(?<pn>\p{L}\^(?:\([^()]*\p{L}[^()]*\)|\p{L}(?!\p{L})))\s?\/\s?(?<pd>${GROUP}|\d+(?![\d.,]))`,
     // a root over a whole number: √3/2 means (√3)/2 (the root covers only the number after it)
     String.raw`(?<![\d.,?/])(?<rn>√\d+)\/(?<rd>\d+)(?![\d?/]|[.,]\d)`,
     // square root argument; cube and fourth roots ∛ ∜ (cycle 28: a^(1/3) written as a root)
-    String.raw`(?<rt>[√∛∜])\s?(?<sq>${NUM}|\?|${GROUP})`,
+    String.raw`(?<rt>[√∛∜])\s?(?<sq>${NUM}|\?|${GROUP2})`,
     // power base and exponent (caret form); a letter base may follow a coefficient (2x^2). Since
     // cycle 14 the exponent may also be symbolic: one letter (x^n) or a bracketed expression
     // (x^(n − 1), x^(n + 1)) — the brackets are dropped in the superscript.
@@ -86,8 +112,9 @@ const PATTERN = new RegExp(
     // trigonometric function names, only as functions: a space and the angle follow (`sin θ`,
     // `cos 60°`, `tan x`, `sin(…)`), so words such as Spanish "tan" in prompts stay plain text
     String.raw`(?<!\p{L})(?<trig>sin|cos|tan)(?=\s?(?:[θαβφx]|\d|\())`,
-    // derivative prime U+2032 after a function name: f′(x)
-    String.raw`(?<!\p{L})(?<pf>\p{L})′`,
+    // derivative prime U+2032 after a function name: f′(x); since cycle 29 the double prime ″ (or
+    // ′′) of a second derivative, and the bracket right after it (its argument: f′(2), f″(x))
+    String.raw`(?<!\p{L})(?<pf>\p{L})(?<pm>″|′′|′)(?<pa>${GROUP2})?`,
   ].join('|'),
   'gu',
 )
@@ -116,8 +143,17 @@ export function parseMath(text: string): MathToken[] {
     const at = m.index ?? 0
     const g = m.groups ?? {}
     pushText(text.slice(last, at))
-    if (g.lo !== undefined) out.push({ type: 'int', lo: g.lo.replace('-', '−'), hi: g.hi.replace('-', '−') })
+    if (g.lo !== undefined) out.push({ type: 'int', lo: unwrapGroup(g.lo).replace('-', '−'), hi: unwrapGroup(g.hi).replace('-', '−') })
+    else if (g.lou !== undefined) out.push({ type: 'int', lo: fromSubs(g.lou), hi: fromSupers(g.hiu) })
+    else if (g.ii !== undefined) out.push({ type: 'int', lo: '', hi: '' })
+    else if (g.dv !== undefined) out.push({ type: 'deriv', f: g.dy ?? '', v: g.dv, order: g.d2 ? 2 : 1 })
     else if (g.lv !== undefined) out.push({ type: 'lim', v: g.lv, to: g.la.replace('-', '−') })
+    else if (g.qn !== undefined) {
+      // a bracket alone loses its brackets when stacked; a bracket with a power keeps them
+      const pure = (x: string) => /^\(/.test(x) && !/\^/.test(x.slice(x.lastIndexOf(')')))
+      out.push({ type: 'frac', num: unwrapGroup(g.qn), den: pure(g.qd) ? unwrapGroup(g.qd) : g.qd })
+    } else if (g.qn2 !== undefined) out.push({ type: 'frac', num: unwrapGroup(g.qn2), den: g.qd2 })
+    else if (g.qn3 !== undefined) out.push({ type: 'frac', num: g.qn3, den: g.qd3 })
     else if (g.gn !== undefined) out.push({ type: 'frac', num: unwrapGroup(g.gn), den: unwrapGroup(g.gd) })
     else if (g.pn !== undefined) out.push({ type: 'frac', num: g.pn, den: unwrapGroup(g.pd) })
     else if (g.rn !== undefined) out.push({ type: 'frac', num: g.rn, den: g.rd })
@@ -137,7 +173,9 @@ export function parseMath(text: string): MathToken[] {
       const cells = [...g.bar]
       out.push({ type: 'bar', shaded: cells.filter((c) => c === '■').length, total: cells.length, text: g.bar })
     } else if (g.trig !== undefined) out.push({ type: 'fn', name: g.trig as 'sin' | 'cos' | 'tan' })
-    else if (g.pf !== undefined) out.push({ type: 'prime', f: g.pf })
+    else if (g.pf !== undefined) {
+      out.push({ type: 'prime', f: g.pf, ...(g.pm === '′' ? {} : { order: 2 as const }), ...(g.pa !== undefined ? { arg: g.pa } : {}) })
+    }
     else out.push({ type: 'frac', num: g.fn, den: g.fd })
     last = at + m[0].length
   }
@@ -235,11 +273,20 @@ export function spokenToken(tk: MathToken, t: Translate, plain: (s: string) => s
     case 'lim':
       return t('math.limit', { v: tk.v, a: plain(tk.to).trim() })
     case 'int':
-      return t('math.integral', { a: plain(tk.lo).trim(), b: plain(tk.hi).trim() })
+      // the indefinite ∫ (cycle 29): "integral of"; limits may be fractions ("from 0 to 1 over 2")
+      if (!tk.lo && !tk.hi) return t('math.integralOf', {})
+      return t('math.integral', { a: spokenMath(tk.lo, t, plain).trim(), b: spokenMath(tk.hi, t, plain).trim() })
     case 'fn':
       return t(`math.${tk.name}`, {})
-    case 'prime':
-      return t('math.prime', { f: tk.f })
+    case 'prime': {
+      // "f prime", "f double prime" (cycle 29); with its argument "f prime of 2"
+      const key = tk.order === 2 ? 'math.prime2' : 'math.prime'
+      if (tk.arg === undefined) return t(key, { f: tk.f })
+      return t(`${key}Of`, { f: tk.f, x: spokenMath(unwrapGroup(tk.arg), t, plain).trim() })
+    }
+    case 'deriv':
+      // "d y by d x", "d squared y by d x squared", the operator "d by d x of" (cycle 29)
+      return t(`math.deriv${tk.f ? '' : 'Op'}${tk.order === 2 ? '2' : ''}`, { f: tk.f, v: tk.v })
   }
 }
 
@@ -258,9 +305,9 @@ export interface MathGroup {
 /** Operators between two operands of an equation. */
 const OPS = new Set(['=', '+', '−', '-', '×', '÷', '·', '<', '>', '≤', '≥', '≈', '≠', '→', '⇒', '±'])
 /** Words that may follow an operand without an operator: units, `dx`. */
-const SUFFIX = /^(?:mm|cm|km|m|kg|g|cm²|m²|cm³|m³|°|€|%|dx)[.,;:!?)\]]*$/u
+const SUFFIX = /^(?:mm|cm|km|m|kg|g|cm²|m²|cm³|m³|°|€|%|dx|dt)[.,;:!?)\]]*$/u
 /** Function names and units that are allowed letter runs inside an operand. */
-const NAMES = /sin|cos|tan|lim|log|ln|dx|mm|cm|km|kg/gu
+const NAMES = /sin|cos|tan|lim|log|ln|dx|dt|mm|cm|km|kg/gu
 /** Spaces where a line may break (no-break spaces stay glued). */
 const BREAKABLE_WS = /([^\S\u00a0\u202f]+)/u
 
@@ -325,13 +372,19 @@ export function tokensWidth(tokens: MathToken[]): number {
         w += 3
         break
       case 'int':
-        w += 1.6
+        // the tall sign, and the limits beside it at about 0.6 size (cycle 29: `1/2`, `−3`, `k`)
+        w += 1.2 + (tk.lo || tk.hi ? 0.4 + 0.6 * Math.max(tk.lo.length, tk.hi.length) : 0)
         break
       case 'fn':
         w += 3
         break
       case 'prime':
-        w += 1.3
+        // the letter and its prime(s), then its argument `(x)` (cycle 29)
+        w += 1.3 + (tk.order === 2 ? 0.35 : 0) + (tk.arg !== undefined ? textWidth(tk.arg) : 0)
+        break
+      case 'deriv':
+        // stacked like a fraction: `d²y` over `dx²` (cycle 29)
+        w += 0.8 * (2 + (tk.order === 2 ? 0.6 : 0) + (tk.f ? 1 : 0)) + 0.6
         break
     }
   }
@@ -386,8 +439,9 @@ export function groupUnits(tokens: MathToken[]): MathGroup[] {
       cur.prefix = false
     } else {
       cur.math = true
-      // a logarithm without a bracket (`log₂ 8`) is a prefix of its argument, like `sin`
-      if (p.type !== 'fn' && p.type !== 'lim' && p.type !== 'int' && !(p.type === 'log' && p.arg === undefined)) cur.prefix = false
+      // a logarithm without a bracket (`log₂ 8`) is a prefix of its argument, like `sin`; so is the
+      // operator d/dx (cycle 29)
+      if (p.type !== 'fn' && p.type !== 'lim' && p.type !== 'int' && !(p.type === 'log' && p.arg === undefined) && !(p.type === 'deriv' && !p.f)) cur.prefix = false
     }
   }
   for (const tk of tokens) {

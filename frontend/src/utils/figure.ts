@@ -95,8 +95,18 @@ export interface GraphFigure {
    * in order (x increasing), drawn like `poly`, clipped to the window.
    */
   curves?: GraphCurve[]
+  /**
+   * Shaded regions (cycle 29, `areas`: world 15 area under a curve / between two curves): a closed
+   * polygon each, filled translucently under the curves; `from`/`to` are its x-limits.
+   */
+  areas?: GraphArea[]
 }
 export interface GraphCurve {
+  points: [number, number][]
+}
+export interface GraphArea {
+  from: number
+  to: number
   points: [number, number][]
 }
 export interface GraphCircle {
@@ -397,6 +407,8 @@ const range = (v: unknown): [number, number] | null =>
 
 /** Most points of one sampled curve (docs/API.md says at most 81; a little room). */
 export const MAX_CURVE_POINTS = 201
+/** Most points of one shaded region (docs/API.md says at most 100; a little room). */
+export const MAX_AREA_POINTS = 241
 function toGraph(raw: Record<string, unknown>): GraphFigure | null {
   const xr = range(raw.x_range)
   const yr = range(raw.y_range)
@@ -487,7 +499,29 @@ function toGraph(raw: Record<string, unknown>): GraphFigure | null {
       ;(f.curves ??= []).push({ points: q as [number, number][] })
     }
   }
+  // cycle 29 (world 15): shaded regions, a polygon each with its x-limits `from` < `to` (a broken
+  // entry is dropped, never drawn half: the region is what the question is about)
+  if (Array.isArray(raw.areas)) {
+    for (const a of raw.areas.slice(0, 4)) {
+      if (!isObj(a) || !fin(a.from) || !fin(a.to) || a.from >= a.to) continue
+      const pts = a.points
+      if (!Array.isArray(pts) || pts.length < 3 || pts.length > MAX_AREA_POINTS) continue
+      const q = pts.map(ptOf)
+      if (q.some((p) => !p)) continue
+      ;(f.areas ??= []).push({ from: a.from, to: a.to, points: q as [number, number][] })
+    }
+  }
   return f
+}
+
+/** Do the points lie on one straight line (a sampled line, cycle 29)? */
+export function isStraight(pts: [number, number][]): boolean {
+  if (pts.length < 2) return false
+  const [x0, y0] = pts[0]
+  const [x1, y1] = pts[pts.length - 1]
+  const len = Math.hypot(x1 - x0, y1 - y0)
+  if (len === 0) return false
+  return pts.every(([x, y]) => Math.abs((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)) / len < 0.02)
 }
 
 /** y = poly(x), ascending coefficients. */
@@ -1243,6 +1277,12 @@ function graphModel(f: GraphFigure): FigModel {
   const grid = [...xt.map((v) => line([X(v), 0], [X(v), H])), ...yt.map((v) => line([0, Y(v)], [W, Y(v)]))].join(' ')
   paths.push({ d: poly([[0, 0], [W, 0], [W, H], [0, H]]), cls: 'plot' })
   if (grid) paths.push({ d: grid, cls: 'grid' })
+  // shaded regions (cycle 29): over the grid, under the axes, curves and points; clipped to the
+  // window (a region is a polygon in data space: points beyond the edge are pulled onto it)
+  for (const a of f.areas ?? []) {
+    const pts = a.points.map(([x, y]) => S([Math.min(xmax, Math.max(xmin, x)), Math.min(ymax, Math.max(ymin, y))]))
+    paths.push({ d: poly(pts), cls: 'garea' })
+  }
   // axes with arrowheads at the positive ends (just past the window)
   const AR = 12
   paths.push({ d: `${line([0, ay], [W + AR, ay])} ${line([ax, H], [ax, -AR])}`, cls: 'axis' })
@@ -1839,10 +1879,17 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       // sampled curves (cycle 28): only the shape as drawn, rising or falling (first vs last
       // point) — never a value read off the curve (reading it is the task)
       for (const c of f.curves ?? []) {
+        // a straight line (cycle 29: the second graph of an area between two curves) is a line
+        if (isStraight(c.points)) {
+          parts.push(t('figure.graphLine'))
+          continue
+        }
         const a = c.points[0][1]
         const b = c.points[c.points.length - 1][1]
         parts.push(t(b > a ? 'figure.graphCurveRising' : b < a ? 'figure.graphCurveFalling' : 'figure.graphCurveFlat'))
       }
+      // shaded regions (cycle 29): where they are, as drawn — never the area (it is the answer)
+      for (const a of f.areas ?? []) parts.push(t('figure.graphArea', { a: n(a.from), b: n(a.to) }))
       // a point named by a letter (A, A′; cycle 26) also gets its coordinates: a sighted player
       // reads them off the numbered grid
       const xy = (x: number, y: number) => localizePoint(`(${tickText(x)}, ${tickText(y)})`, locale)

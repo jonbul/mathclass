@@ -190,7 +190,7 @@ describe('speakMath: maths read aloud', () => {
 
   it('limits and integrals', () => {
     expect(speakMath('lim x→3 (x^2 − 9)/(x − 3)', 'en')).toBe('limit as x approaches 3 of the fraction with numerator x squared minus 9 and denominator x minus 3')
-    expect(speakMath('∫_−1^2 3x dx', 'en')).toBe('integral from minus 1 to 2 of 3 x dx')
+    expect(speakMath('∫_−1^2 3x dx', 'en')).toBe('integral from minus 1 to 2 of 3 x d x')
   })
 
   it.each([

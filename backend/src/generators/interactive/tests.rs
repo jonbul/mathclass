@@ -53,6 +53,9 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("powers_exponent_rules", &["match"]),
     ("log_basics", &["match"]),
     ("exponential_equations", &["match"]),
+    ("product_quotient_rule", &["match"]),
+    ("chain_rule", &["match"]),
+    ("area_under_curve", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -92,6 +95,9 @@ fn variant(key: &str) -> Variant {
         "powers_exponent_rules" => exp_powers,
         "log_basics" => exp_logs,
         "exponential_equations" => exp_equations,
+        "product_quotient_rule" => calc_products,
+        "chain_rule" => calc_chain,
+        "area_under_curve" => calc_integrals,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -357,12 +363,42 @@ fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>
         return (f(&m.left), f(&m.right), 1e-6);
     }
     let v = |s: &String| item_value(s).unwrap_or_else(|| panic!("{key}: cannot read {s:?}"));
-    if key == "derivative_power_rule" {
+    if key == "area_under_curve" {
+        // `∫_0^2 (3x^2) dx`: integrated numerically (Simpson is exact for cubics).
+        let right: Vec<f64> = m.right.iter().map(v).collect();
+        let left = m
+            .left
+            .iter()
+            .map(|it| {
+                let rest = it.strip_prefix("∫_").unwrap();
+                let (a, rest) = rest.split_once('^').unwrap();
+                let (b, rest) = rest.split_once(' ').unwrap();
+                let body = rest
+                    .strip_prefix('(')
+                    .unwrap()
+                    .strip_suffix(") dx")
+                    .unwrap();
+                crate::testmath::simpson(
+                    &func(body),
+                    item_value(a).unwrap(),
+                    item_value(b).unwrap(),
+                )
+            })
+            .collect();
+        return (left, right, 1e-9);
+    }
+    if key == "derivative_power_rule" || key == "product_quotient_rule" || key == "chain_rule" {
         // f′ at a sample point vs the right function there.
         let t = 1.37;
         let right: Vec<f64> = m.right.iter().map(|g| func(g)(t)).collect();
         let left = m.left.iter().map(|f| deriv(&func(f), t)).collect();
-        return (left, right, 1e-6);
+        // Central differences of 5th powers of brackets are only good to about 1e-6.
+        let tol = if key == "derivative_power_rule" {
+            1e-6
+        } else {
+            1e-4
+        };
+        return (left, right, tol);
     }
     let right: Vec<f64> = m.right.iter().map(v).collect();
     let left: Vec<f64> = match key {
@@ -486,8 +522,8 @@ fn interactive_questions_are_valid_and_solved_independently() {
                 assert!(l.len() == n && r.len() == n, "duplicate items {ctx}");
                 let (lv, rv, tol) = match_keys(key, &q, &m);
                 // One solution, and it is the stored one.
-                let sol =
-                    solve_match_tol(&lv, &rv, tol).unwrap_or_else(|| panic!("not unique {ctx}"));
+                let sol = solve_match_tol(&lv, &rv, tol)
+                    .unwrap_or_else(|| panic!("not unique {ctx} {lv:?} {rv:?}"));
                 assert_eq!(idx(&q.answer), sol, "{ctx}");
                 // No two right items with the same value.
                 for a in 0..n {

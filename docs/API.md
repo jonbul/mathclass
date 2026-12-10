@@ -263,7 +263,10 @@ geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `ve
 (or by its own skip exam). Since cycle 28: `exp_log` (world 14, "Exponentials, logarithms &
 series": `powers_exponent_rules`, `log_basics`, `exponential_equations`, `growth_decay`,
 `series_sums`), appended after world 13; it opens when every skill of world 13 has ≥2 stars (or
-by its own skip exam).
+by its own skip exam). Since cycle 29: `adv_calculus` (world 15, "Advanced calculus":
+`product_quotient_rule`, `chain_rule`, `optimisation`, `area_under_curve`,
+`differential_equations_intro`), appended after world 14; it opens when every skill of world 14
+has ≥2 stars (or by its own skip exam).
 
 ## Content updates (since cycle 24)
 Whenever a world or skills are added, players are told once ("New in MathClass: …") and the new
@@ -300,9 +303,12 @@ their worlds). Since cycle 27: `2026-12-world-13` (`kind: "world"`, `date` `2026
 cycle 28: `2026-12-world-14` (`kind: "world"`, `date` `2026-12-10`, `world_key` `exp_log`,
 `skill_keys` `["powers_exponent_rules", "log_basics", "exponential_equations", "growth_decay",
 "series_sums"]`, `skill_worlds` five times `"exp_log"`; title "New in MathClass: World 14 —
-Exponentials, logarithms & series"). It is the newest entry: a player who has not seen any notice
-gets `[world-14, world-13, extra-skills, world-12]` in that order (newest first; one notice is
-shown at a time, the newest).
+Exponentials, logarithms & series"). Since cycle 29: `2026-12-world-15` (`kind: "world"`, `date`
+`2026-12-10`, `world_key` `adv_calculus`, `skill_keys` `["product_quotient_rule", "chain_rule",
+"optimisation", "area_under_curve", "differential_equations_intro"]`, `skill_worlds` five times
+`"adv_calculus"`; title "New in MathClass: World 15 — Advanced calculus"). It is the newest entry:
+a player who has not seen any notice gets `[world-15, world-14, world-13, extra-skills,
+world-12]` in that order (newest first; one notice is shown at a time, the newest).
 
 - `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
   updates released after the caller registered that the caller has not marked seen. Usually `[]`
@@ -501,6 +507,12 @@ Every skill has a hand-written lesson (all five languages).
   step expressions use the "World 14 notation" (`2^3 × 2^4 = 2^?`, `2^3 × 2^4 = 2^(3 + 4) =
   2^7`, `log₂ 8 = 3 because 2^3 = 8` (as text), `4^x = 8 → 2^(2x) = 2^3 → 2x = 3 → x = 3/2`,
   `N(4) = 300 × 2^4 = 300 × 16 = 4800`, `S(10) = 10 × (3 + 39) ÷ 2 = 210`).
+  Since cycle 29 (world 15) only the `area_under_curve` example has a figure: a `graph` with the
+  curve in `poly` and the shaded region in `areas` (see "Figures"); the other world 15 examples
+  have `null`. Examples and step expressions use the "World 15 notation"
+  (`f′(x) = 2 × (x − 3) + (2x + 1) × 1`, `f′(2) = 2 × (−1) + 5 × 1 = 3`,
+  `f′(x) = 4(3x + 1)^3 × 3`, `A′(x) = 60 − 4x = 0 → x = 15`,
+  `∫_0^2 (x^2 − 4) dx = 8/3 − 8 = −16/3`, `y = 2x^3 + C`).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
   follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
@@ -513,7 +525,11 @@ Every skill has a hand-written lesson (all five languages).
   as a superscript (brackets dropped). Since cycle 28 world 14 prose (lessons, explanations,
   diagnosis messages) also uses the powers of the "World 14 notation": a number or `a` raised to
   `x`, `t`, `n` or a bracketed exponent (`2^(3x)`, `2^(x + 1)`, `27^(1/3)`, `2^(−3)`,
-  `(1/2)^t`), and logarithms `log₂ 8` — render them the same way as in expressions.
+  `(1/2)^t`), and logarithms `log₂ 8` — render them the same way as in expressions. Since
+  cycle 29 world 15 prose also uses the "World 15 notation": `f′(x)`, `f″(x)`, `A′(x)`,
+  `A″(x)`, `dy/dx`, `u′`, `v′`, `e^x`, `e^(3x)`, `e^(−2x)`, roots `√(2x + 1)`, `u^(1/2)`,
+  integrals `∫_0^2 (x^2 − 4) dx`, bracketed powers `(3x + 1)^3` and the product dot `u′·v`
+  (as `a·x^n` in world 11 prose) — render them the same way as in expressions.
 
 ## Practice sessions
 - `POST /api/skills/{skill_id}/sessions` (auth, skill must be unlocked else 403 `forbidden`) →
@@ -590,6 +606,14 @@ Every skill has a hand-written lesson (all five languages).
   `integer` (a finite sum, may be negative) or `fraction` (a sum to infinity such as `27/4`). All
   `fraction` answers are compared by value (lowest terms **not** required; `3/2` = `6/4` = `1.5`);
   offer `-` and `/` for every world 14 skill. Every world 14 skill also sends `choice` questions.
+  World 15 (since cycle 29, see "World 15 notation"): `product_quotient_rule` and `chain_rule`
+  → `fraction` (a value of the derivative f′(a): whole, negative or a fraction such as `-7/4`,
+  `1/3`); `optimisation` → `integer` (the x of the optimum, or the optimal value; never
+  negative); `area_under_curve` → `fraction` (an area: whole or a fraction such as `23/3`,
+  never negative); `differential_equations_intro` → `fraction` (a value y(b): whole, negative or
+  a fraction). Fractions compared by value (lowest terms not required). Offer `-` and `/` for
+  every world 15 skill. Every world 15 skill also sends `choice` questions (numbers, or
+  expressions compared as text: derivatives, functions `y = …`).
   **Choice labels (since cycle 24)**: a `choice` question may carry `"choice_labels": [L10n, …]`
   (same length and order as `choices`): show the label in the user's language instead of the raw
   choice string, but still **send the raw choice string** as the answer (it is also what
@@ -623,7 +647,10 @@ Every skill has a hand-written lesson (all five languages).
   (equations to read, parallel/perpendicular slopes, inside/on/outside) have `null`; since
   cycle 28, world 14: the exact-value `growth_decay` questions `N(t) = … → N(4) = ?` (not the
   rounded ones, not `?%`, not `t = ?`) have a `graph` with the curve in `curves` (see "Figures");
-  every other world 14 question has `null`).
+  every other world 14 question has `null`; since cycle 29, world 15: every typed or choice
+  `area_under_curve` question has a `graph` with the curve(s) and the shaded region(s) in
+  `areas` (see "Figures"); `optimisation` fence questions have a `rect` and box questions a
+  `cuboid` with symbolic labels (`"x"`, `"60 − 2x"`); every other world 15 question has `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -948,6 +975,90 @@ Every skill has a hand-written lesson (all five languages).
     `9, −3, 1, … → S(∞) = ?` (ratio between −1 and 1, `fraction` answer such as `27/4`, three
     whole first terms). Prompts "Find the sum of the first 10 terms." / "Find the sum." / "Find
     the sum to infinity.". The n-th term itself is never asked (that is `sequences`).
+  **World 15 notation** (since cycle 29, "Advanced calculus"). Builds on "Worlds 9–11 notation"
+  (polynomials `x^3 − 2x^2 + 5`, juxtaposed brackets multiply, `f(x) = …`, ` → ` separates what
+  is given from what is asked, U+2212 minus, `.` decimals in expressions). Used in `expression`,
+  `choices`, match items, explanations, diagnosis messages and lesson expressions:
+  - **Derivatives**: prime U+2032 `f′(x)`, `f′(2)`, `A′(x)`, `u′`, `v′`; second derivative
+    U+2033 (double prime) `f″(x)`, `A″(x)` (explanations and lessons only). Never ASCII `'`.
+    Read aloud "f prime of x" / "f double prime of x" (each language its usual wording, e.g.
+    es "f prima de x", "f segunda de x").
+    `dy/dx` (also `dy/dx = 6x^2` in expressions) is the derivative of y with respect to x: render
+    it as a stacked fraction or inline, read "d y by d x" ("de y de x", "dy dx", "d y d x",
+    "de y de x"). The letter `C` is the constant of integration.
+  - **Products and quotients of polynomials**: `(2x + 1)(x − 3)`, `x^2(3x − 1)`,
+    `(x^2 + 1)(2x − 3)` (side by side = multiply); a quotient is `A/B` where `A` and `B` are each a
+    bracketed polynomial, a whole number or a power of a bracket: `(2x + 1)/(x − 3)`,
+    `(x^2 + 1)/(x + 2)`, `7/(x + 2)^2`, `−7/(x + 2)^2`, `(x^2 + 4x − 1)/(x + 2)^2`. The `/`
+    divides exactly the operand on its left by the operand on its right (render as a stacked
+    fraction or inline; the client's choice).
+  - **Chain rule forms**: a power of a bracket `(3x + 1)^4`, `(x^2 + 3)^3`; a coefficient before
+    a power of a bracket `12(3x + 1)^3`, `6(2x − 5)^2`, `6(2x − 5)` (exponent 1 not written);
+    square roots of a bracket `√(2x + 1)`, `√(x^2 + 9)` (the root covers the bracket).
+    **Exponentials and logarithms** appear **only as choices** of `chain_rule` and
+    `differential_equations_intro`: `e` is Euler's number, `e^x`, `e^(3x)`, `e^(−2x)`,
+    `e^(3x − 1)` (a letter exponent in brackets unless it is the bare `x`), `3e^(3x)`,
+    `−2e^(−2x)` (a coefficient before `e`), `e^(3x)/3`, `−e^(−2x)/2` (divided by a number),
+    `ln(2x + 1)` (natural logarithm of a bracket, no space), `2/(2x + 1)`, `(2x + 1)/2`, `2/x`.
+    Read `e^(3x)` "e to the power of 3x", `ln(2x + 1)` "natural log of 2x plus 1".
+  - **Integrals and areas**: `∫_a^b (…) dx` as in world 11 (limits whole numbers, U+2212 for
+    negatives `∫_−1^2`), render the limits as subscript/superscript of `∫`; read "the integral
+    from 0 to 2 of … d x" (per language). A region is written `y = x^2 − 4, 0 ≤ x ≤ 3`
+    (U+2264 `≤`): between the curve and the x-axis from x = 0 to x = 3; two curves
+    `y = x^2, y = 2x` enclose a region between their two crossing points. `A` = the area.
+  - **Optimisation models**: a function of x with its domain: `A(x) = x(60 − 2x), 0 < x < 30`,
+    `V(x) = x(30 − 2x)^2, 0 < x < 15`, `V(x) = x(24 − 2x)(9 − 2x), 0 < x < 4.5`,
+    `C(x) = 2x^2 − 40x + 500, x > 0`, `P(x) = −x^3 + 15x^2 − 48x + 10, 0 < x < 10` (letters
+    `A` area, `V` volume, `C` cost, `P` profit; units only in the prompt).
+  - **Differential equations**: `dy/dx = 6x^2, y(0) = 5` (an equation and a starting value
+    y(x₀) = y₀), `dy/dx = 3y` (the rate is 3 times y), solutions `y = 2x^3 + 5`,
+    `y = 5e^(3x)`, `y = x^2 + 3x`.
+  Shapes (the expression ends with ` → … = ?`; the prompt says what to do):
+  - `product_quotient_rule`: values `f(x) = (2x + 1)(x − 3) → f′(2) = ?`,
+    `f(x) = x^2(3x − 1) → f′(1) = ?` (easiest), `f(x) = (x^2 + 1)(2x − 3) → f′(−1) = ?`,
+    `f(x) = (2x + 1)/(x − 3) → f′(4) = ?` (`-7`), `f(x) = (x^2 + 1)/(x + 2) → f′(1) = ?`
+    (`4/9`) — prompts "Use the product rule: work out the value of the derivative." / "Use the
+    quotient rule: work out the value of the derivative.", `input: "fraction"`; hardest also the
+    expression choice `f(x) = x^2(4x + 1) → f′(x) = ?` (choices are polynomials
+    `12x^2 + 2x`, `8x`, `8x^2 + 2x`, `4x^3 + x^2`) or `f(x) = (3x − 1)/(x + 2) → f′(x) = ?`
+    (choices `7/(x + 2)^2`, `−7/(x + 2)^2`, `7/(x + 2)`, `3`), prompt "Use the product rule:
+    which is the derivative?" / "Use the quotient rule: which is the derivative?", compared as
+    text, exactly one right.
+  - `chain_rule`: values `f(x) = (3x + 1)^4 → f′(0) = ?` (easiest), `f(x) = (x^2 + 3)^3 →
+    f′(1) = ?`, `f(x) = √(2x + 1) → f′(4) = ?` (`1/3`), `f(x) = √(x^2 + 9) → f′(4) = ?`
+    (`4/5`) — prompt "Use the chain rule: work out the value of the derivative.",
+    `input: "fraction"`; hardest also the expression choice ("Use the chain rule: which is the
+    derivative?") `f(x) = (2x − 5)^3 → f′(x) = ?` (choices `6(2x − 5)^2`, `3(2x − 5)^2`,
+    `6(2x − 5)^3`, `2(2x − 5)^2`), `f(x) = e^(3x) → f′(x) = ?` (choices `3e^(3x)`, `e^(3x)`,
+    `e^(3x)/3`, `3e^(3x − 1)`), `f(x) = ln(2x + 1) → f′(x) = ?` (choices `2/(2x + 1)`,
+    `1/(2x + 1)`, `(2x + 1)/2`, `2/x`), compared as text.
+  - `optimisation`: word problems; the prompt tells the story and says whether the largest or
+    the smallest value is wanted and which is asked: the x of the optimum (`… → x = ?`) or the
+    optimal value itself (`… → A = ?`, `V = ?`, `C = ?`, `P = ?`). Models: a fenced field
+    `A(x) = x(20 − x), 0 < x < 20` (fence all round) or `A(x) = x(60 − 2x), 0 < x < 30` (against a
+    wall, three sides fenced), an open box from a square sheet `V(x) = x(30 − 2x)^2, 0 < x < 15`
+    or a rectangular sheet `V(x) = x(24 − 2x)(9 − 2x), 0 < x < 4.5` (whole-number cut x), a cost
+    `C(x) = 2x^2 − 40x + 500, x > 0` (smallest), a profit
+    `P(x) = −x^3 + 15x^2 − 48x + 10, 0 < x < 10` (largest; it also has a minimum inside the
+    domain). Whole-number answers, `input: "integer"`; choices are numbers.
+  - `area_under_curve`: `y = x^2 + 1, 0 ≤ x ≤ 3 → A = ?` (easiest: the curve stays above the
+    axis), `y = x^2 − 4, 0 ≤ x ≤ 3 → A = ?` (the curve crosses the x-axis inside the interval:
+    split at the root, every part counts positive: `23/3`), `y = x^2 − 4x, 0 ≤ x ≤ 4 → A = ?`
+    (all below the axis: `32/3`), hardest also two curves `y = x^2, y = 2x → A = ?` (a parabola
+    and a line, the region between their crossing points: `4/3`). Prompts "Find the area
+    between the curve and the x-axis." / "Find the area enclosed between the two graphs.",
+    `input: "fraction"` (an area is never negative); choices are numbers.
+  - `differential_equations_intro`: `dy/dx = 6x^2, y(0) = 5 → y(2) = ?` (integrate, find C
+    from the starting value, then the value: `21`), `dy/dx = 3x^2 − 4x, y(1) = 2 → y(3) = ?`,
+    hardest answers may be fractions (`dy/dx = x^2 + 1, y(0) = 2 → y(2) = ?` → `20/3`) — prompt
+    "Integrate to find y, use the starting value to find C, then work out the value.",
+    `input: "fraction"`; the choice `dy/dx = 3y, y(0) = 5 → y = ?` ("Which function solves the
+    differential equation with this starting value?", choices `y = 5e^(3x)`, `y = 3e^(5x)`,
+    `y = 5 + 3x`, `y = 5e^x`; the rate may be negative: `y = 50e^(−2x)`) and the choice
+    `dy/dx = 2x + 3 → y = ?` ("Which function is a solution of the differential equation?",
+    choices `y = x^2 + 3x`, `y = 2`, `y = 2x^2 + 3x`, `y = 2x + 3`: exactly one whose
+    derivative is the right-hand side; any constant would do, the right choice is written with
+    C = 0), compared as text.
 
   **Interactive questions (since cycle 21).** Besides typing and choosing, a question can ask to
   **match** (relate items), **order** (sort items) or **place a value on a number line**. They
@@ -1030,6 +1141,14 @@ Every skill has a hand-written lesson (all five languages).
     solutions `3`, `−2`, "Match each equation with its solution x."). All values different;
     items use the "World 14 notation". `growth_decay` and `series_sums` have no interactive
     questions.
+    Since cycle 29: `product_quotient_rule` → match (left products `x^2(x + 3)`,
+    `(x + 1)(x − 2)`, `x(2x − 5)`, right their derivatives as polynomials `3x^2 + 6x`, `2x − 1`,
+    `4x − 5`, "Match each function with its derivative."); `chain_rule` → match (left powers of
+    brackets `(2x + 1)^3`, right their derivatives `6(2x + 1)^2`, same prompt);
+    `area_under_curve` → match (left definite integrals `∫_0^2 (3x^2) dx`, `∫_1^3 (2x + 1) dx`,
+    right their values `8`, `10`, "Match each integral with its value."). All right items
+    different; items use the "World 15 notation". `optimisation` and
+    `differential_equations_intro` have no interactive questions.
     Mix in these skills: positions 2 and 6 of a 10-question session are always interactive and
     positions 0, 4 and 8 are interactive 1 time in 4 (about 1 question in 4; never two
     interactive questions in a row; every 10-question session of such a skill has at least
@@ -1230,6 +1349,24 @@ Every skill has a hand-written lesson (all five languages).
   | `nth_term_as_sum` | (since cycle 28) gave the n-th term instead of the sum of the first n terms |
   | `terms_miscounted` | (since cycle 28) written-out arithmetic sum: one term too few counted ((last − first) ÷ d terms instead of that + 1) |
   | `infinite_sum_plus_r` | (since cycle 28) sum to infinity: a ÷ (1 + r) instead of a ÷ (1 − r) |
+  | `derivatives_multiplied` | (since cycle 29) product rule: u′·v′ (the product of the derivatives) instead of u′·v + u·v′ |
+  | `product_rule_term_missing` | (since cycle 29) product rule: only one of the two terms (u′·v or u·v′) |
+  | `quotient_numerator_reversed` | (since cycle 29) quotient rule: u·v′ − u′·v on top (the sign of the answer flipped) |
+  | `denominator_not_squared` | (since cycle 29) quotient rule: divided by v instead of v^2 |
+  | `derivatives_divided` | (since cycle 29) quotient rule: u′ ÷ v′ (the quotient of the derivatives) |
+  | `chain_inner_missing` | (since cycle 29) chain rule: the derivative of the inside not multiplied in ((3x + 1)^4 → 4(3x + 1)^3; e^(3x) → e^(3x); ln(2x + 1) → 1/(2x + 1)) |
+  | `root_half_missing` | (since cycle 29) derivative of √u without the 1/2 (u′ ÷ √u instead of u′ ÷ (2√u)) |
+  | `power_rule_on_exponential` | (since cycle 29) e^(kx) differentiated like a power: the exponent lowered by 1 (k·e^(kx − 1)) |
+  | `integrated_instead` | (since cycle 29) the function was integrated instead of differentiated (e^(3x) → e^(3x)/3) |
+  | `infeasible_root` | (since cycle 29) optimisation: the other solution of f′(x) = 0, outside the domain (an impossible box) |
+  | `optimum_x_value_confused` | (since cycle 29) optimisation: gave the x of the optimum when the optimal value was asked, or the other way round |
+  | `wall_side_fenced` | (since cycle 29) fence against a wall: fenced all four sides (a square of side L ÷ 4) |
+  | `signed_area_net` | (since cycle 29) area: one integral over the whole interval although the curve crosses the axis (the parts below cancel the parts above) |
+  | `negative_area` | (since cycle 29) area given as a negative number (the integral of a curve below the axis, or the curves subtracted the wrong way round) |
+  | `only_one_curve` | (since cycle 29) area between two curves: integrated only one of them instead of the difference |
+  | `constant_of_integration_missing` | (since cycle 29) differential equation: the + C was left out (C = 0) instead of found from the starting value |
+  | `initial_value_as_constant` | (since cycle 29) differential equation: C taken as the starting value y₀ although x₀ ≠ 0 |
+  | `exponent_coefficient_swapped` | (since cycle 29) dy/dx = ky, y(0) = a: y = k·e^(ax) instead of a·e^(kx) |
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
@@ -1260,6 +1397,13 @@ Every skill has a hand-written lesson (all five languages).
   sign: log₂ (1/8) → 3), `multiplied_base_exponent` (base × exponent: 27^(2/3) → 18),
   `moved_without_sign_change` (a shift kept its sign: 2^(x + 1) = 16 → x = 5;
   log₂ (x − 1) = 3 → x = 7).
+  Existing codes also used in world 15 (since cycle 29): `function_not_derivative` (f(a) instead
+  of f′(a)), `exponent_not_reduced` ((3x + 1)^4 → 12(3x + 1)^4), `forgot_power_factor` (the
+  old exponent not brought down: (2x − 5)^3 → 2(2x − 5)^2), `fraction_inverted`
+  (ln(2x + 1) → (2x + 1)/2), `max_min_swapped` (the other stationary point of a cubic),
+  `antiderivative_not_divided` (x^n integrated as x^(n + 1)), `forgot_lower_limit` (F(b)
+  without − F(a)), `differentiated_instead` (the integrand / right-hand side differentiated
+  instead of integrated), `linear_instead_of_exponential` (dy/dx = ky solved as y = a + kx).
 - **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
   `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
   width); the text to write on the drawing is in `labels`, already formatted and
@@ -1376,6 +1520,21 @@ Every skill has a hand-written lesson (all five languages).
     Screen-reader text: the window, "a curve rising" / "a curve falling" (compare the first and
     last points), and the drawn `points`; never the y-value of any other point of the curve (in
     particular not at the asked time).
+    Since cycle 29 (additive, optional, absent = none; used by world 15 `area_under_curve` and
+    its lesson): `"areas": [{"from": 0, "to": 2, "points": [[0, 0], [0, -4], [0.1, -3.99], …,
+    [2, 0]]}]` — a shaded region: fill the closed polygon through `points` (in order, last
+    joined to first; at most 100 points, numbers rounded to 2 decimal places, all inside the
+    window) with a translucent fill (light and dark themes) below the curves and points; no
+    outline of its own is needed (the curve and the axis are its edges). `from` < `to` are the
+    x-limits of the region (numbers). A region between a curve and the x-axis is drawn as
+    one entry per part on one side of the axis (a curve crossing the axis inside the interval
+    gives two entries split at the crossing). The curve is `poly`; for two curves the second
+    (a straight line) is in `curves`. These graphs have `x_step` 1 and `y_range` `[y_min,
+    y_max]` with `y_step` = the larger of `y_max` and `−y_min`, so at most one numbered tick is
+    drawn above and one below the x-axis: no grid of countable cells, the area can never be
+    read off the figure (it is the answer). Screen-reader text: the window, the curve(s) as
+    drawn (as for `poly`), and for each entry "a shaded region from x = 0 to x = 2"; never an
+    area value.
   - `clock` (since cycle 26) — an analogue clock: `{"type":"clock","hour":3,"minute":40}`.
     `hour` 1–12, `minute` 0–59. A round 12-hour face with the numbers 1–12 and 60 minute marks
     (the 5-minute marks longer), a short hour hand at `(hour mod 12 + minute/60) × 30°` and a long
@@ -1467,6 +1626,9 @@ Every skill has a hand-written lesson (all five languages).
     118.098 → `"118.1"`), tolerance 0.05 (118.1, 118.098 right; 118.2 wrong). Fractions are
     compared by value (`3/2` = `6/4` = `1.5`, lowest terms not required; `correct_answer` in
     lowest terms).
+  - World 15 (since cycle 29): exact. Fractions are compared by value (`-7/4` = `-1.75`,
+    lowest terms not required; `correct_answer` in lowest terms); expression choices (`3e^(3x)`,
+    `y = 5e^(3x)`, `7/(x + 2)^2`) are compared as text (U+2212 and `-` are the same).
   - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =
     `3.50`), times on the 12-hour face (see `time` above), points coordinate by coordinate.
   - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says

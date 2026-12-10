@@ -84,6 +84,8 @@ export function speakSymbols(text: string, t: (key: string, params?: Params) => 
     })
     // a coefficient and its letter are two words: "−2x" → "minus 2 x"
     .replace(/(\d)(\p{L})/gu, '$1 $2')
+    // the differential after an integral (cycle 29): "dx" → "d x", so it is not read as one word
+    .replace(/(?<![\p{L}])d([xty])(?![\p{L}])/gu, 'd $1')
     .replace(/(^|[\s(=])-(?=[\s\d(])/g, '$1−')
     // world 13 (cycle 27): |u| = the length of u (spoken before the symbols, its inside too)
     .replace(LENGTH_BARS, (_m, inner: string) => ` ${t('math.lengthOf', { v: inner })} `)

@@ -743,6 +743,7 @@ pub(super) fn line_graph(m: Ratio, b: Ratio, p1: (i64, i64), p2: (i64, i64)) -> 
         circles: vec![],
         vectors: vec![],
         curves: vec![],
+        areas: vec![],
     }
 }
 

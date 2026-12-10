@@ -38,7 +38,7 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
     >
     <span v-else-if="tk.type === 'log'" class="m-log" role="img" :aria-label="label(tk)"
       ><span class="m-log-name">{{ tk.name }}</span><sub v-if="tk.base" class="m-sub">{{ tk.base }}</sub
-      ><span v-if="tk.arg !== undefined" class="m-log-arg"><MathText :text="tk.arg" /></span></span
+      ><span v-if="tk.arg !== undefined" class="m-log-arg" :class="{ 'm-log-arg-br': tk.arg.startsWith('(') }"><MathText :text="tk.arg" /></span></span
     >
     <span v-else-if="tk.type === 'sub'" class="m-subs" role="img" :aria-label="label(tk)"
       ><span aria-hidden="true">{{ tk.base }}<sub class="m-sub">{{ tk.sub }}</sub></span></span
@@ -50,15 +50,20 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
       ><span class="m-lim-word" aria-hidden="true">lim</span><span class="m-lim-sub" aria-hidden="true">{{ tk.v }}→{{ tk.to }}</span></span
     >
     <span v-else-if="tk.type === 'int'" class="m-int" role="img" :aria-label="label(tk)"
-      ><span class="m-int-sign" aria-hidden="true">∫</span><span class="m-int-lims" aria-hidden="true"
+      ><span class="m-int-sign" aria-hidden="true">∫</span><span v-if="tk.lo || tk.hi" class="m-int-lims" aria-hidden="true"
         ><span class="m-int-hi">{{ tk.hi }}</span><span class="m-int-lo">{{ tk.lo }}</span></span
       ></span
+    >
+    <span v-else-if="tk.type === 'deriv'" class="m-frac m-deriv" role="img" :aria-label="label(tk)" data-testid="m-deriv"
+      ><span class="m-num" aria-hidden="true"><span class="m-d">d</span><sup v-if="tk.order === 2" class="m-exp">2</sup>{{ tk.f }}</span
+      ><span class="m-den" aria-hidden="true"><span class="m-d">d</span>{{ tk.v }}<sup v-if="tk.order === 2" class="m-exp">2</sup></span></span
     >
     <span v-else-if="tk.type === 'fn'" class="m-fn" role="img" :aria-label="label(tk)"
       ><span aria-hidden="true">{{ tk.name }}</span></span
     >
     <span v-else-if="tk.type === 'prime'" class="m-prime" role="img" :aria-label="label(tk)"
-      ><span aria-hidden="true">{{ tk.f }}<span class="m-prime-mark m-prime-glyph">′</span></span></span
+      ><span aria-hidden="true">{{ tk.f }}<span class="m-prime-mark m-prime-glyph">{{ tk.order === 2 ? '″' : '′' }}</span
+        ><span v-if="tk.arg !== undefined" class="m-prime-arg"><MathText :text="tk.arg" /></span></span></span
     >
     <span v-else-if="tk.type === 'sqrt'" class="m-sqrt" role="img" :aria-label="label(tk)"
       ><sup v-if="tk.index" class="m-root-index" aria-hidden="true">{{ tk.index }}</sup><span class="m-rad" aria-hidden="true">√</span><span class="m-arg"><MathText :text="unwrap(tk.arg)" /></span></span

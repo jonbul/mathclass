@@ -30,6 +30,10 @@ export const APP_PAGES: PageDef[] = [
   // cycle 28: world 14 — every log_basics question uses logarithms with subscript bases (`log₂ 8`,
   // `log₂ (1/8)`), typed with fraction / negative answers, or a match of logarithms and values
   { name: 'practice-logarithms', path: (ids) => `/practice/${ids.log_basics}`, ready: '.qcard' },
+  // cycle 29: world 15 — every typed / choice area_under_curve question has a graph with the curve
+  // and the shaded region(s); its match questions pair integrals `∫_0^2 (3x^2) dx` (limits as
+  // sub/superscripts) with values. The first question may be a match, so wait for the card only.
+  { name: 'practice-areas', path: (ids) => `/practice/${ids.area_under_curve}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

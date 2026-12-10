@@ -18,11 +18,14 @@ mod tests_w12;
 mod tests_w13;
 #[cfg(test)]
 mod tests_w14;
+#[cfg(test)]
+mod tests_w15;
 mod world10;
 mod world11;
 pub(crate) mod world12;
 pub(crate) mod world13;
 pub(crate) mod world14;
+pub(crate) mod world15;
 mod world4;
 mod world5;
 mod world6;
@@ -1300,6 +1303,11 @@ gen_table! {
     "exponential_equations" => world14::exponential_equations | interactive::exp_equations,
     "growth_decay" => world14::growth_decay,
     "series_sums" => world14::series_sums,
+    "product_quotient_rule" => world15::product_quotient_rule | interactive::calc_products,
+    "chain_rule" => world15::chain_rule | interactive::calc_chain,
+    "optimisation" => world15::optimisation,
+    "area_under_curve" => world15::area_under_curve | interactive::calc_integrals,
+    "differential_equations_intro" => world15::differential_equations_intro,
 }
 
 /// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
@@ -1432,7 +1440,8 @@ mod tests {
                                     || *key == "range_spread"
                                     || *key == "sequences"
                                     || crate::diagnosis::coords::KEYS.contains(key)
-                                    || crate::diagnosis::explog::KEYS.contains(key);
+                                    || crate::diagnosis::explog::KEYS.contains(key)
+                                    || crate::diagnosis::advcalc::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }

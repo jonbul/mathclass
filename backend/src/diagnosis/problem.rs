@@ -242,6 +242,7 @@ pub enum Problem {
     Coords(super::coords::Coord),
     /// World 14 (cycle 28).
     ExpLog(super::explog::ExpLog),
+    AdvCalc(super::advcalc::AdvCalc),
 }
 
 /// A correct answer.
@@ -623,6 +624,9 @@ pub fn parse_full(
     }
     if super::stats::KEYS.contains(&key) {
         return super::stats::parse(key, expression, prompt_en, figure).map(Problem::Stats);
+    }
+    if super::advcalc::KEYS.contains(&key) {
+        return super::advcalc::parse(key, expression, prompt_en).map(Problem::AdvCalc);
     }
     if super::explog::KEYS.contains(&key) {
         return super::explog::parse(key, expression, prompt_en).map(Problem::ExpLog);
@@ -1217,6 +1221,7 @@ impl Problem {
             P::Extra(x) => x.answer(),
             P::Coords(c) => c.answer(),
             P::ExpLog(x) => x.answer(),
+            P::AdvCalc(x) => x.answer(),
         }
     }
 
@@ -1241,6 +1246,7 @@ impl Problem {
             Problem::Adv(a) => a.tolerance(),
             Problem::Coords(c) => c.tolerance(),
             Problem::ExpLog(x) => x.tolerance(),
+            Problem::AdvCalc(x) => x.tolerance(),
             _ => None,
         }
     }

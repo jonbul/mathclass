@@ -429,8 +429,9 @@ describe('worlds 9–11 notation', () => {
       { type: 'text', text: 'f(x) = 4' },
       { type: 'pow', base: 'x', exp: '3' },
       { type: 'text', text: ' → ' },
-      { type: 'prime', f: 'f' },
-      { type: 'text', text: '(x) = ?' },
+      // since cycle 29 the bracket after the prime is its argument ("f prime of x")
+      { type: 'prime', f: 'f', arg: '(x)' },
+      { type: 'text', text: ' = ?' },
       { type: 'pow', base: 'x', exp: '2' },
     ])
     expect(parseMath('f′(x) = 12x^?')).toContainEqual({ type: 'pow', base: 'x', exp: '?' })
@@ -482,11 +483,11 @@ describe('worlds 9–11 notation', () => {
   })
 
   it.each([
-    ['en', 'limit as x approaches 3 of the fraction with numerator x squared − 9 and denominator x − 3, = ?', 'integral from 0 to 2 of (3 x squared + 1) dx', 'sine 60° = square root of 3, over 2', 'f prime(x)'],
-    ['es', 'límite cuando x tiende a 3 de', 'integral de 0 a 2 de', 'seno 60°', 'f prima(x)'],
-    ['eu', 'limitea, x 3 baliora hurbiltzean:', 'integrala, 0 eta 2 artean:', 'sinua 60°', 'f prima(x)'],
-    ['ca', 'límit quan x tendeix a 3 de', 'integral de 0 a 2 de', 'sinus 60°', 'f prima(x)'],
-    ['gl', 'límite cando x tende a 3 de', 'integral de 0 a 2 de', 'seno 60°', 'f prima(x)'],
+    ['en', 'limit as x approaches 3 of the fraction with numerator x squared − 9 and denominator x − 3, = ?', 'integral from 0 to 2 of (3 x squared + 1) dx', 'sine 60° = square root of 3, over 2', 'f prime of x'],
+    ['es', 'límite cuando x tiende a 3 de', 'integral de 0 a 2 de', 'seno 60°', 'f prima de x'],
+    ['eu', 'limitea, x 3 baliora hurbiltzean:', 'integrala, 0 eta 2 artean:', 'sinua 60°', 'f prima x'],
+    ['ca', 'límit quan x tendeix a 3 de', 'integral de 0 a 2 de', 'sinus 60°', 'f prima de x'],
+    ['gl', 'límite cando x tende a 3 de', 'integral de 0 a 2 de', 'seno 60°', 'f prima de x'],
   ] as const)('spoken in %s', (loc, lim, int, sin, prime) => {
     applyLocale(loc)
     const t = (k: string, p: Record<string, string>) => i18n.global.t(k, p)
@@ -527,7 +528,7 @@ describe('worlds 9–11 notation', () => {
     s.unmount()
 
     const p = mount(MathText, { props: { text: 'f′(2) = ?' }, global: { plugins: [i18n] } })
-    expect(p.find('.m-prime').attributes('aria-label')).toBe('f prime')
+    expect(p.find('.m-prime').attributes('aria-label')).toBe('f prime of 2')
     expect(p.text()).toBe('f′(2) = ?')
     p.unmount()
   })

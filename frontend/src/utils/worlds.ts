@@ -17,6 +17,7 @@ export type MapScene =
   | 'fairground'
   | 'harbour'
   | 'summit'
+  | 'delta'
   | 'generic'
 export const MAP_SCENES: MapScene[] = [
   'meadow',
@@ -33,6 +34,7 @@ export const MAP_SCENES: MapScene[] = [
   'fairground',
   'harbour',
   'summit',
+  'delta',
   'generic',
 ]
 
@@ -59,6 +61,7 @@ export const WORLD_THEMES: WorldTheme[] = [
   { name: 'magenta', icon: 'P(A)' },
   { name: 'navy', icon: '(x,y)' },
   { name: 'copper', icon: 'eˣ' },
+  { name: 'olive', icon: 'dy/dx' },
 ]
 
 const SCENE_BY_KEY: Record<string, MapScene> = {
@@ -76,6 +79,7 @@ const SCENE_BY_KEY: Record<string, MapScene> = {
   statistics: 'fairground', // carnival of chance: dice, spinners, balloons, bar-chart bunting (cycle 24)
   coordinates: 'harbour', // harbour of navigation: compass rose, grid sea, ships on vectors, beacon beams (cycle 27)
   exp_log: 'summit', // mountain observatory of growth: exponential trail, doubling tree, halving glacier, star sequences (cycle 28)
+  adv_calculus: 'delta', // river delta of change: tangent bridges, a reservoir filling like an integral, a boat on its best route (cycle 29)
 }
 
 /** Illustrated scene for a world key; unknown (future) worlds get the generic themed map. */
@@ -98,6 +102,7 @@ const BY_KEY: Record<string, number> = {
   statistics: 11,
   coordinates: 12,
   exp_log: 13,
+  adv_calculus: 14,
 }
 
 /** Theme for a world: by its key, or by its position for worlds this build doesn't know yet. */
