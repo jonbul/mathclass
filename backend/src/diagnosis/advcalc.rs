@@ -566,6 +566,11 @@ fn product_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
                     "A derivada dun produto non é o produto das derivadas ({m}): usa f′ = u′·v + u·v′, que dá {s}.",
                 ),
             ));
+            out.push(Cand::num(
+                "product_rule_subtracted",
+                sub(mul(dua, va)?, mul(ua, dva)?)?,
+                product_minus(&s),
+            ));
             for part in [mul(dua, va)?, mul(ua, dva)?] {
                 out.push(Cand::num(
                     "product_rule_term_missing",
@@ -601,6 +606,11 @@ fn product_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
                     "L’ordre importa al numerador de la regla del quocient: u′·v − u·v′ (no u·v′ − u′·v), així que la resposta és {s}.",
                     "A orde importa no numerador da regra do cociente: u′·v − u·v′ (non u·v′ − u′·v), así que a resposta é {s}.",
                 ),
+            ));
+            out.push(Cand::num(
+                "quotient_numerator_added",
+                div(add(mul(dua, va)?, mul(ua, dva)?)?, mul(va, va)?)?,
+                quotient_plus(&s),
             ));
             out.push(Cand::num(
                 "denominator_not_squared",
@@ -641,6 +651,11 @@ fn product_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
                     "La derivada d’un producte no és el producte de les derivades: fes servir f′ = u′·v + u·v′, que dona {right}.",
                     "A derivada dun produto non é o produto das derivadas: usa f′ = u′·v + u·v′, que dá {right}.",
                 ),
+            ));
+            out.push(Cand::text(
+                "product_rule_subtracted",
+                text(&du.mul(v)?.sub(&u.mul(&dv)?)?)?,
+                product_minus(&right),
             ));
             for part in [du.mul(v)?, u.mul(&dv)?] {
                 out.push(Cand::text(
@@ -708,6 +723,26 @@ fn product_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
         _ => {}
     }
     Some(())
+}
+
+fn product_minus(s: &str) -> L10n {
+    l5!(
+        "The two terms of the product rule are added: u′·v + u·v′ (not u′·v − u·v′). The answer is {s}.",
+        "Los dos términos de la regla del producto se suman: u′·v + u·v′ (no u′·v − u·v′). La respuesta es {s}.",
+        "Biderkaduraren erregelaren bi gaiak batu egiten dira: u′·v + u·v′ (ez u′·v − u·v′). Erantzuna {s} da.",
+        "Els dos termes de la regla del producte se sumen: u′·v + u·v′ (no u′·v − u·v′). La resposta és {s}.",
+        "Os dous termos da regra do produto suman: u′·v + u·v′ (non u′·v − u·v′). A resposta é {s}.",
+    )
+}
+
+fn quotient_plus(s: &str) -> L10n {
+    l5!(
+        "The top of the quotient rule is a subtraction: u′·v − u·v′ (not u′·v + u·v′). The answer is {s}.",
+        "El numerador de la regla del cociente es una resta: u′·v − u·v′ (no u′·v + u·v′). La respuesta es {s}.",
+        "Zatiduraren erregelaren zenbakitzailea kenketa bat da: u′·v − u·v′ (ez u′·v + u·v′). Erantzuna {s} da.",
+        "El numerador de la regla del quocient és una resta: u′·v − u·v′ (no u′·v + u·v′). La resposta és {s}.",
+        "O numerador da regra do cociente é unha resta: u′·v − u·v′ (non u′·v + u·v′). A resposta é {s}.",
+    )
 }
 
 fn not_derivative(a: i64, s: &str) -> L10n {
@@ -807,6 +842,19 @@ fn chain_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
                     "√u = u^(1/2): o 1/2 baixa diante, así que a derivada é u′ ÷ (2√u), non u′ ÷ √u. A resposta é {s}.",
                 ),
             ));
+            if root.num != 0 {
+                out.push(Cand::num(
+                    "root_derived_like_log",
+                    div(d, mul(root, root)?)?,
+                    l5!(
+                        "u′ ÷ u is the derivative of ln u, not of √u: the derivative of √u is u′ ÷ (2√u). The answer is {s}.",
+                        "u′ ÷ u es la derivada de ln u, no de √u: la derivada de √u es u′ ÷ (2√u). La respuesta es {s}.",
+                        "u′ ÷ u ln u-ren deribatua da, ez √u-rena: √u-ren deribatua u′ ÷ (2√u) da. Erantzuna {s} da.",
+                        "u′ ÷ u és la derivada de ln u, no de √u: la derivada de √u és u′ ÷ (2√u). La resposta és {s}.",
+                        "u′ ÷ u é a derivada de ln u, non de √u: a derivada de √u é u′ ÷ (2√u). A resposta é {s}.",
+                    ),
+                ));
+            }
             out.push(Cand::num(
                 "chain_inner_missing",
                 div(qi(1), mul(qi(2), root)?)?,
@@ -1103,18 +1151,33 @@ fn area_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
             let rr = roots(&h)?;
             (rr.len() == 2).then_some(())?;
             for p in [f, g] {
-                let v = abs(integral(p, rr[0], rr[1])?);
-                out.push(Cand::num(
-                    "only_one_curve",
-                    v,
-                    l5!(
-                        "That integrates only one of the graphs. The area between them is the integral of (upper − lower): {s}.",
-                        "Eso integra solo una de las gráficas. El área entre ellas es la integral de (arriba − abajo): {s}.",
-                        "Horrek grafikoetako bat bakarrik integratzen du. Haien arteko azalera (goikoa − behekoa) integralaren balioa da: {s}.",
-                        "Això integra només una de les gràfiques. L’àrea entre elles és la integral de (dalt − baix): {s}.",
-                        "Iso integra só unha das gráficas. A área entre elas é a integral de (arriba − abaixo): {s}.",
-                    ),
-                ));
+                // The signed integral, its size, and the area between that graph and the axis.
+                let signed = integral(p, rr[0], rr[1])?;
+                let mut cuts = vec![rr[0]];
+                if p.degree() >= 1 {
+                    for r in roots(p)? {
+                        if lt(rr[0], r) && lt(r, rr[1]) {
+                            cuts.push(r);
+                        }
+                    }
+                }
+                cuts.push(rr[1]);
+                let to_axis = cuts
+                    .windows(2)
+                    .try_fold(qi(0), |acc, w| add(acc, abs(integral(p, w[0], w[1])?)))?;
+                for v in [signed, abs(signed), to_axis] {
+                    out.push(Cand::num(
+                        "only_one_curve",
+                        v,
+                        l5!(
+                            "That integrates only one of the graphs. The area between them is the integral of (upper − lower): {s}.",
+                            "Eso integra solo una de las gráficas. El área entre ellas es la integral de (arriba − abajo): {s}.",
+                            "Horrek grafikoetako bat bakarrik integratzen du. Haien arteko azalera (goikoa − behekoa) integralaren balioa da: {s}.",
+                            "Això integra només una de les gràfiques. L’àrea entre elles és la integral de (dalt − baix): {s}.",
+                            "Iso integra só unha das gráficas. A área entre elas é a integral de (arriba − abaixo): {s}.",
+                        ),
+                    ));
+                }
             }
         }
         _ => {}

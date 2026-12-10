@@ -141,6 +141,13 @@ pub struct Plan {
     pub priority: String,
     #[serde(default = "planned", deserialize_with = "lenient_plan_status")]
     pub status: String,
+    /// Done items: when the cycle that finished them was deployed (owner request, cycle 29).
+    #[serde(default, deserialize_with = "lenient_string", skip_serializing_if = "Option::is_none")]
+    pub done_at: Option<String>,
+    #[serde(default, deserialize_with = "lenient_i64", skip_serializing_if = "Option::is_none")]
+    pub cycle: Option<i64>,
+    #[serde(default, deserialize_with = "lenient_string", skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
 }
 
 fn medium() -> String {
@@ -263,6 +270,26 @@ mod tests {
         assert!(!c.stop_requested);
         let h: Vec<HistoryEntry> = parse_list(None);
         assert!(h.is_empty());
+    }
+
+    /// Cycle 29 (owner): done plans carry their deployment date, cycle and commit to the
+    /// /claude roadmap; garbage values degrade to None, and plans without them keep working.
+    #[test]
+    fn done_plans_keep_deployment_date() {
+        let plans: Vec<Plan> = parse_list(Some(json!([
+            {"id": "w14", "status": "done", "done_at": "2026-12-10T11:24:00+00:00", "cycle": 28, "commit": "3a2aea7"},
+            {"id": "bad", "status": "done", "done_at": [1], "cycle": "x"},
+            {"id": "next", "status": "planned"}
+        ])));
+        assert_eq!(plans[0].done_at.as_deref(), Some("2026-12-10T11:24:00+00:00"));
+        assert_eq!(plans[0].cycle, Some(28));
+        assert_eq!(plans[0].commit.as_deref(), Some("3a2aea7"));
+        assert!(plans[1].cycle.is_none());
+        assert!(plans[1].done_at.is_none());
+        assert!(plans[2].done_at.is_none());
+        let out = serde_json::to_value(&plans).unwrap();
+        assert_eq!(out[0]["done_at"], "2026-12-10T11:24:00+00:00");
+        assert!(out[2].get("done_at").is_none());
     }
 
     /// Cycle 23: the /claude roadmap shows plans in plans.json order (the Manager orders the file)

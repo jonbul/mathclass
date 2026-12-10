@@ -8,7 +8,7 @@
   ops/status.py history "<title>" "<summary>" <branch> <commit> <qa_rounds>
   ops/status.py plan-add <id> "<title>" "<description>" <high|medium|low>
   ops/status.py plan-add <id> "<title>" "<description>" <prio> idea   # tentative idea, not a fixed plan
-  ops/status.py plan-set <id> <idea|planned|in_progress|done>
+  ops/status.py plan-set <id> <idea|planned|in_progress|done>  (done: stamps done_at/cycle/commit from the latest history entry, so run history first)
   ops/status.py plan-move <id> <before-id>   # roadmap order = file order
   ops/status.py stop-requested      # exit 0 if stop requested, 1 otherwise
   ops/status.py show
@@ -86,6 +86,15 @@ def main(a):
         for x in p:
             if x["id"] == a[1]:
                 x["status"] = a[2]
+                if a[2] == "done":
+                    # deployment date + cycle + release commit, shown in the /claude Roadmap "Done" list
+                    h = load("history.json", [])
+                    last = max(h, key=lambda r: r.get("merged_at", "")) if h else {}
+                    x["done_at"] = last.get("merged_at") or now()
+                    if last.get("cycle") is not None:
+                        x["cycle"] = last["cycle"]
+                    if last.get("commit"):
+                        x["commit"] = last["commit"]
         save("plans.json", p)
     elif cmd == "plan-move":
         p = load("plans.json", [])

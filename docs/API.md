@@ -1352,6 +1352,9 @@ Every skill has a hand-written lesson (all five languages).
   | `derivatives_multiplied` | (since cycle 29) product rule: u′·v′ (the product of the derivatives) instead of u′·v + u·v′ |
   | `product_rule_term_missing` | (since cycle 29) product rule: only one of the two terms (u′·v or u·v′) |
   | `quotient_numerator_reversed` | (since cycle 29) quotient rule: u·v′ − u′·v on top (the sign of the answer flipped) |
+  | `product_rule_subtracted` | (since cycle 29) product rule: u′·v − u·v′ (the two terms subtracted instead of added) |
+  | `quotient_numerator_added` | (since cycle 29) quotient rule: u′·v + u·v′ on top instead of u′·v − u·v′ |
+  | `root_derived_like_log` | (since cycle 29) derivative of √u taken as u′ ÷ u (the rule for ln u) |
   | `denominator_not_squared` | (since cycle 29) quotient rule: divided by v instead of v^2 |
   | `derivatives_divided` | (since cycle 29) quotient rule: u′ ÷ v′ (the quotient of the derivatives) |
   | `chain_inner_missing` | (since cycle 29) chain rule: the derivative of the inside not multiplied in ((3x + 1)^4 → 4(3x + 1)^3; e^(3x) → e^(3x); ln(2x + 1) → 1/(2x + 1)) |
@@ -1363,7 +1366,7 @@ Every skill has a hand-written lesson (all five languages).
   | `wall_side_fenced` | (since cycle 29) fence against a wall: fenced all four sides (a square of side L ÷ 4) |
   | `signed_area_net` | (since cycle 29) area: one integral over the whole interval although the curve crosses the axis (the parts below cancel the parts above) |
   | `negative_area` | (since cycle 29) area given as a negative number (the integral of a curve below the axis, or the curves subtracted the wrong way round) |
-  | `only_one_curve` | (since cycle 29) area between two curves: integrated only one of them instead of the difference |
+  | `only_one_curve` | (since cycle 29) area between two curves: integrated only one of them (the line or the parabola; its integral, its size or its area to the x-axis) instead of the difference |
   | `constant_of_integration_missing` | (since cycle 29) differential equation: the + C was left out (C = 0) instead of found from the starting value |
   | `initial_value_as_constant` | (since cycle 29) differential equation: C taken as the starting value y₀ although x₀ ≠ 0 |
   | `exponent_coefficient_swapped` | (since cycle 29) dy/dx = ky, y(0) = a: y = k·e^(ax) instead of a·e^(kx) |

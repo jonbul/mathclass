@@ -695,3 +695,37 @@ fn dump_world_15_solver_cases() {
     }
     std::fs::write(path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
 }
+
+/// No number on an area figure (window ends, y tick step) is the answer (many seeds).
+#[test]
+fn area_figures_never_number_the_answer() {
+    let mut n = 0;
+    for seed in 0..1500 {
+        for q in session("area_under_curve", seed) {
+            let Some(Figure::Graph {
+                y_range,
+                y_step,
+                curves,
+                ..
+            }) = &q.figure
+            else {
+                continue;
+            };
+            let ans = crate::answer::parse_number(&q.answer)
+                .map(|r| r.num as f64 / r.den as f64)
+                .unwrap();
+            let mut nums: Vec<f64> = y_range.iter().map(|v| *v as f64).collect();
+            nums.extend([*y_step as f64, -*y_step as f64]);
+            for c in curves {
+                for p in &c.points {
+                    nums.push(p[1]);
+                }
+            }
+            for v in nums {
+                assert!((v - ans).abs() > 1e-9, "{}: {v} {y_range:?}", q.expression);
+            }
+            n += 1;
+        }
+    }
+    assert!(n > 1000, "{n}");
+}

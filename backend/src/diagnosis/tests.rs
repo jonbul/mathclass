@@ -4577,6 +4577,7 @@ fn plausible_advcalc(p: &Problem, given: &str, code: &str) -> Option<bool> {
             let (ua, va, dua, dva) = (pf(u, a), pf(v, a), dp(u, a), dp(v, a));
             match code {
                 "derivatives_multiplied" => is(dua * dva),
+                "product_rule_subtracted" => is(dua * va - ua * dva),
                 "product_rule_term_missing" => is(dua * va) || is(ua * dva),
                 "function_not_derivative" => is(ua * va),
                 _ => false,
@@ -4588,6 +4589,7 @@ fn plausible_advcalc(p: &Problem, given: &str, code: &str) -> Option<bool> {
             let top = dua * va - ua * dva;
             match code {
                 "quotient_numerator_reversed" => is(-top / (va * va)),
+                "quotient_numerator_added" => is((dua * va + ua * dva) / (va * va)),
                 "denominator_not_squared" => is(top / va),
                 "derivatives_divided" => is(dua / dva),
                 "function_not_derivative" => is(ua / va),
@@ -4596,6 +4598,7 @@ fn plausible_advcalc(p: &Problem, given: &str, code: &str) -> Option<bool> {
         }
         (A::ProdExpr { u, v }, _) => match code {
             "derivatives_multiplied" => same(&|x| dp(u, x) * dp(v, x)),
+            "product_rule_subtracted" => same(&|x| dp(u, x) * pf(v, x) - pf(u, x) * dp(v, x)),
             "product_rule_term_missing" => {
                 same(&|x| dp(u, x) * pf(v, x)) || same(&|x| pf(u, x) * dp(v, x))
             }
@@ -4625,6 +4628,7 @@ fn plausible_advcalc(p: &Problem, given: &str, code: &str) -> Option<bool> {
             let (i, di) = (pf(inner, *a as f64), dp(inner, *a as f64));
             match code {
                 "root_half_missing" => is(di / i.sqrt()),
+                "root_derived_like_log" => is(di / i),
                 "chain_inner_missing" => is(1.0 / (2.0 * i.sqrt())),
                 "function_not_derivative" => is(i.sqrt()),
                 "fraction_inverted" => is(2.0 * i.sqrt() / di),
@@ -4746,10 +4750,12 @@ fn plausible_advcalc(p: &Problem, given: &str, code: &str) -> Option<bool> {
             let area = area_int(&h, r, s).abs();
             match code {
                 "negative_area" => isf(-area),
-                "only_one_curve" => {
-                    isf(area_int(&|x| pf(f, x), r, s).abs())
-                        || isf(area_int(&|x| pf(g2, x), r, s).abs())
-                }
+                "only_one_curve" => [f, g2].iter().any(|p| {
+                    let pp = |x: f64| pf(p, x);
+                    isf(area_int(&pp, r, s))
+                        || isf(area_int(&pp, r, s).abs())
+                        || isf(abs_int(&pp, r, s))
+                }),
                 _ => false,
             }
         }
@@ -4803,7 +4809,9 @@ fn cycle_29_codes_fire_on_generated_questions() {
                 "derivatives_multiplied",
                 "product_rule_term_missing",
                 "function_not_derivative",
+                "product_rule_subtracted",
                 "quotient_numerator_reversed",
+                "quotient_numerator_added",
                 "denominator_not_squared",
                 "derivatives_divided",
             ],
@@ -4816,6 +4824,7 @@ fn cycle_29_codes_fire_on_generated_questions() {
                 "forgot_power_factor",
                 "function_not_derivative",
                 "root_half_missing",
+                "root_derived_like_log",
                 "fraction_inverted",
                 "integrated_instead",
                 "power_rule_on_exponential",

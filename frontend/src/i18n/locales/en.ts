@@ -518,6 +518,8 @@ const en = {
       notFixed: "Not fixed — may change or be dropped",
       estimate: "≈ cycle {n}",
       done: "Done ({n})",
+      deployed: "Deployed {date} · cycle {n}",
+      deployedOn: "Deployed {date}",
       emptyNow: "Nothing in progress right now.",
       emptyNext: "Nothing planned yet.",
       emptyIdeas: "No ideas written down yet.",

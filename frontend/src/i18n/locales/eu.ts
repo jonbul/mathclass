@@ -520,6 +520,8 @@ const eu: MessageSchema = {
       notFixed: "Ez da behin betikoa: alda daiteke edo baztertu",
       estimate: "≈ {n}. zikloa",
       done: "Eginda ({n})",
+      deployed: "Hedatua: {date} · {n}. zikloa",
+      deployedOn: "Hedatua: {date}",
       emptyNow: "Orain ez dago ezer martxan.",
       emptyNext: "Oraindik ez dago ezer planifikatuta.",
       emptyIdeas: "Oraindik ez dago ideiarik idatzita.",

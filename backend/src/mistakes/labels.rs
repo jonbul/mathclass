@@ -1128,6 +1128,27 @@ fn known(code: &str) -> Option<[&'static str; 5]> {
             "Àrea negativa",
             "Área negativa",
         ],
+        "product_rule_subtracted" => [
+            "Product rule: terms subtracted",
+            "Producto: términos restados",
+            "Biderkadura: gaiak kenduta",
+            "Producte: termes restats",
+            "Produto: termos restados",
+        ],
+        "quotient_numerator_added" => [
+            "Quotient numerator added",
+            "Cociente: numerador sumado",
+            "Zatidura: zenbakitzailea batuta",
+            "Quocient: numerador sumat",
+            "Cociente: numerador sumado",
+        ],
+        "root_derived_like_log" => [
+            "√u derived like ln u",
+            "√u derivada como ln u",
+            "√u ln u bezala deribatuta",
+            "√u derivada com ln u",
+            "√u derivada como ln u",
+        ],
         "only_one_curve" => [
             "Only one curve integrated",
             "Solo una curva integrada",

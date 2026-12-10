@@ -109,26 +109,40 @@ export function protectedBoxes(count: number): [number, number, number, number][
   return out
 }
 
-const hits = (x: number, y: number, b: number[], m = DECOR_HALF) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - m < b[3]
+/**
+ * How far a drawn sprite reaches from its centre against nodes, buttons and labels (cycle 30): the
+ * biggest ones (scaled lily pads…) reach about 33, so the old ±26 let one touch a label by ~9px;
+ * 3px of margin on top.
+ */
+export const DECOR_CLEAR = 36
+const hits = (x: number, y: number, b: number[], m = DECOR_CLEAR) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - m < b[3]
 
 /**
- * Visible scene x-range on narrow phones (cycle 29): the 600-unit scene is centred in the map, which
- * is 322px wide at a 360px viewport (page padding 2 × 16px, card border 2 × 3px) and 352px at 390px.
+ * Visible scene x-range on narrow phones: the 600-unit scene is centred in the map, which is
+ * (viewport − 38)px wide (page padding 2 × 16px, card border 2 × 3px) — 322px at 360, 352px at 390.
  */
 export const PHONE_VIEWS: [number, number][] = [
   [139, 461],
   [124, 476],
 ]
-/** How far a scaled sprite really reaches from its centre (drawings span about ±30 × 1.2). */
-export const SPRITE_REACH = 36
+/** Viewport widths (px) the maps must be clean at (cycle 30: every width between, not just 360 and 390). */
+export const PHONE_WIDTHS: [number, number] = [340, 430]
+const viewAt = (w: number): [number, number] => [300 - (w - 38) / 2, 300 + (w - 38) / 2]
+/** Left edge of the visible range sweeps over [LEFT_EDGE[0], LEFT_EDGE[1]] as the viewport goes 430 → 340px. */
+const LEFT_EDGE = [viewAt(PHONE_WIDTHS[1])[0], viewAt(PHONE_WIDTHS[0])[0]]
+const RIGHT_EDGE = [viewAt(PHONE_WIDTHS[0])[1], viewAt(PHONE_WIDTHS[1])[1]]
+/** How far a scaled sprite really reaches from its centre (drawings span about ±30 × 1.2, beams more). */
+export const SPRITE_REACH = 40
 
-/** Would a sprite at x be cut by the edge of a phone-width map (partly in view, partly out)? */
-export function croppedOnPhone(x: number): boolean {
-  return PHONE_VIEWS.some(([a, b]) => {
-    const l = x - SPRITE_REACH
-    const r = x + SPRITE_REACH
-    return !(l >= a && r <= b) && !(r <= a || l >= b)
-  })
+/**
+ * Would a sprite at x be cut by the edge of a phone-width map (partly in view, partly out) at any
+ * viewport width from 340 to 430px? It must be wholly inside the narrowest view or wholly outside
+ * the widest one, on both edges.
+ */
+export function croppedOnPhone(x: number, reach = SPRITE_REACH): boolean {
+  const l = x - reach
+  const r = x + reach
+  return !(l >= LEFT_EDGE[1] || r <= LEFT_EDGE[0]) || !(r <= RIGHT_EDGE[0] || l >= RIGHT_EDGE[1])
 }
 
 /**
@@ -172,11 +186,14 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
     const odd = i % 2 === 1
     // Two gutter slots per step (always visible on a phone), two far slots (wide cards only).
     const slots = [
-      // phone slots wholly inside a 360px map; wide-only slots wholly outside a 390px one (cycle 29)
-      { x: 179 + (rand(i * 7 + 1) - 0.5) * 8, y: y + (odd ? 46 : -6) },
-      { x: 421 + (rand(i * 7 + 2) - 0.5) * 8, y: y + (odd ? -6 : 46) },
-      { x: 66 + rand(i * 7 + 3) * 22, y: y + 20 + rand(i * 7 + 4) * 40 },
-      { x: 534 - rand(i * 7 + 5) * 22, y: y - 10 + rand(i * 7 + 6) * 40 },
+      // phone slots wholly inside a 340px map; wide-only slots wholly outside a 430px one (cycle 30)
+      { x: 192 + (rand(i * 7 + 1) - 0.5) * 6, y: y + (odd ? 46 : -6) },
+      { x: 408 + (rand(i * 7 + 2) - 0.5) * 6, y: y + (odd ? -6 : 46) },
+      { x: 28 + rand(i * 7 + 3) * 34, y: y + 20 + rand(i * 7 + 4) * 40 },
+      { x: 572 - rand(i * 7 + 5) * 34, y: y - 10 + rand(i * 7 + 6) * 40 },
+      // two more wide-only slots between the others (cycle 30: the stricter phone rule leaves fewer near ones)
+      { x: 30 + rand(i * 7 + 8) * 32, y: y - 56 + rand(i * 7 + 9) * 16 },
+      { x: 570 - rand(i * 7 + 10) * 32, y: y + 56 + rand(i * 7 + 11) * 16 },
     ]
     for (const s of slots) {
       const deep = seaY != null && s.y > seaY + 30

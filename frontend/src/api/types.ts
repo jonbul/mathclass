@@ -615,6 +615,10 @@ export interface Plan {
   description: string
   priority: 'high' | 'medium' | 'low' | string
   status: PlanStatus | string
+  /** Done items (cycle 29): when the cycle that finished it was deployed, and which cycle. */
+  done_at?: string | null
+  cycle?: number | null
+  commit?: string | null
 }
 
 export interface Control {

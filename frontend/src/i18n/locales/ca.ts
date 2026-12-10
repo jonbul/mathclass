@@ -520,6 +520,8 @@ const ca: MessageSchema = {
       notFixed: "No és definitiu: pot canviar o descartar-se",
       estimate: "≈ cicle {n}",
       done: "Fet ({n})",
+      deployed: "Desplegat el {date} · cicle {n}",
+      deployedOn: "Desplegat el {date}",
       emptyNow: "Ara mateix no hi ha res en curs.",
       emptyNext: "Encara no hi ha res planificat.",
       emptyIdeas: "Encara no hi ha idees apuntades.",

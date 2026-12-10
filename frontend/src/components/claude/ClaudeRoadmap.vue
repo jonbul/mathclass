@@ -7,10 +7,13 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Plan } from '@/api/types'
 import { buildRoadmap } from '@/utils/roadmap'
+import { formatDateTime } from '@/utils/format'
+import { useL10n } from '@/composables/useL10n'
 
 const props = defineProps<{ plans: Plan[] | null | undefined; cycle: number | null | undefined }>()
 
 const { t, te } = useI18n()
+const { locale } = useL10n()
 
 const roadmap = computed(() => buildRoadmap(props.plans, props.cycle))
 const isEmpty = computed(() => {
@@ -93,6 +96,9 @@ const planKey = (p: Plan, i: number) => `${p.id ?? ''}-${i}`
               <span class="pt-text">{{ p.title }}</span>
             </p>
             <p v-if="p.description" class="plan-desc">{{ p.description }}</p>
+            <p v-if="p.done_at" class="plan-deployed" data-testid="plan-deployed">
+              <time :datetime="p.done_at">{{ p.cycle != null ? t('claude.roadmap.deployed', { date: formatDateTime(p.done_at, locale), n: p.cycle }) : t('claude.roadmap.deployedOn', { date: formatDateTime(p.done_at, locale) }) }}</time>
+            </p>
           </li>
         </ul>
       </details>
@@ -199,6 +205,11 @@ const planKey = (p: Plan, i: number) => `${p.id ?? ''}-${i}`
   color: var(--c-ink-soft);
   font-size: 0.92rem;
   overflow-wrap: anywhere;
+}
+.plan-deployed {
+  margin: 0.25rem 0 0;
+  color: var(--c-ink-soft);
+  font-size: 0.85rem;
 }
 .est,
 .prio {

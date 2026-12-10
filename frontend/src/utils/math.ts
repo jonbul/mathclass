@@ -97,6 +97,10 @@ const PATTERN = new RegExp(
     String.raw`(?<!\p{L})(?<pn>\p{L}\^(?:\([^()]*\p{L}[^()]*\)|\p{L}(?!\p{L})))\s?\/\s?(?<pd>${GROUP}|\d+(?![\d.,]))`,
     // a root over a whole number: √3/2 means (√3)/2 (the root covers only the number after it)
     String.raw`(?<![\d.,?/])(?<rn>√\d+)\/(?<rd>\d+)(?![\d?/]|[.,]\d)`,
+    // a root over a whole number / a whole number over a root with a bracket (cycle 30):
+    // `√(2x + 1)/2`, `1/√(2x + 1)`, `3/√x` — drawn as a fraction, the root inside
+    String.raw`(?<![\p{L}\d.,?/^)])(?<rn2>√${GROUP2})\s?\/\s?(?<rd2>\d+)(?![\d.,/^])`,
+    String.raw`(?<![\p{L}\d.,?/^)])(?<rn3>\d+)\s?\/\s?(?<rd3>√(?:${GROUP2}|\d+|\p{L}(?![\p{L}\d])))`,
     // square root argument; cube and fourth roots ∛ ∜ (cycle 28: a^(1/3) written as a root)
     String.raw`(?<rt>[√∛∜])\s?(?<sq>${NUM}|\?|${GROUP2})`,
     // power base and exponent (caret form); a letter base may follow a coefficient (2x^2). Since
@@ -157,6 +161,8 @@ export function parseMath(text: string): MathToken[] {
     else if (g.gn !== undefined) out.push({ type: 'frac', num: unwrapGroup(g.gn), den: unwrapGroup(g.gd) })
     else if (g.pn !== undefined) out.push({ type: 'frac', num: g.pn, den: unwrapGroup(g.pd) })
     else if (g.rn !== undefined) out.push({ type: 'frac', num: g.rn, den: g.rd })
+    else if (g.rn2 !== undefined) out.push({ type: 'frac', num: g.rn2, den: g.rd2 })
+    else if (g.rn3 !== undefined) out.push({ type: 'frac', num: g.rn3, den: g.rd3 })
     else if (g.lg !== undefined || g.lgn !== undefined) {
       const sub = g.lgb ?? g.lgnb
       const subU = g.lgs ?? g.lgns
@@ -606,7 +612,13 @@ export function layoutExpression(text: string): ExprLayout {
     const full = Math.max(0, ...lines.filter((l) => l.lhs === undefined).map((l) => textWidth(l.text)))
     return { stacked: true, lines, width: Math.max(lw + rw + 2, full) }
   }
-  const lines: ExprLine[] = asked !== null ? [{ text: given }, { text: `→ ${asked}` }] : [{ text }]
+  // Cycle 30: a long given part also breaks after each top-level ", " (`P(x) = …, 0 < x < 10`), so the
+  // domain / condition clause wraps to its own line instead of being clipped; the comma stays put.
+  // Short lists stay whole (`(1, 3), (3, 7)`): they fit, and read better together.
+  const condition = parts.slice(1).some((t) => /[<>≤≥∈]/.test(t))
+  const split = parts.length > 1 && (condition || textWidth(given) > 16)
+  const givenUnits = (split ? parts : [given]).map((t, i) => ({ text: split && i < parts.length - 1 ? `${t},` : t }))
+  const lines: ExprLine[] = [...givenUnits, ...(asked !== null ? [{ text: `→ ${asked}` }] : [])]
   return { stacked: false, lines, width: Math.max(...lines.map((l) => textWidth(l.text))) }
 }
 

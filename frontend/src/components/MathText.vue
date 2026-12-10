@@ -99,6 +99,12 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.1em 0;
+  /* scroll cue (cycle 30): a soft edge on the side that still has hidden maths; it vanishes when nothing is hidden */
+  background:
+    linear-gradient(to right, var(--c-card, #fff) 30%, transparent) left center / 2.4em 100% no-repeat local,
+    linear-gradient(to left, var(--c-card, #fff) 30%, transparent) right center / 2.4em 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--c-primary) 45%, transparent), transparent) left center / 0.9em 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--c-primary) 45%, transparent), transparent) right center / 0.9em 100% no-repeat scroll;
 }
 .m-expr {
   --m-w: 10;

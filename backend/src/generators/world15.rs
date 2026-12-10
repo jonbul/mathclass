@@ -1316,7 +1316,12 @@ fn dedup(mut v: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
 
 /// A graph for an area question: the curve as `poly`, a second (straight) graph in `curves`,
 /// the shaded `areas`; the window has no countable grid (one y tick above, one below).
-pub(crate) fn area_graph(f: &[i64], g: Option<&[i64]>, areas: Vec<GraphArea>) -> Figure {
+pub(crate) fn area_graph(
+    f: &[i64],
+    g: Option<&[i64]>,
+    areas: Vec<GraphArea>,
+    ans: Option<Ratio>,
+) -> Figure {
     let lo = areas.iter().map(|a| a.from).fold(f64::INFINITY, f64::min);
     let hi = areas.iter().map(|a| a.to).fold(f64::NEG_INFINITY, f64::max);
     let x0 = (lo.floor() as i64 - 1).min(0);
@@ -1331,7 +1336,17 @@ pub(crate) fn area_graph(f: &[i64], g: Option<&[i64]>, areas: Vec<GraphArea>) ->
         }
     }
     let (ymin, ymax) = (ymin.floor() as i64, ymax.ceil() as i64);
-    let (ymin, ymax) = (ymin.min(-1), ymax.max(1));
+    let (mut ymin, mut ymax) = (ymin.min(-1), ymax.max(1));
+    // No numbered y value (window ends, the tick step) may be the answer: widen the window.
+    let hit = |v: i64| ans.is_some_and(|a| a.den == 1 && a.num.abs() == v as i128);
+    while hit(ymax) || hit(-ymin) {
+        if hit(ymax) {
+            ymax += 1;
+        }
+        if hit(-ymin) {
+            ymin -= 1;
+        }
+    }
     let y_step = ymax.max(-ymin);
     let curves = g
         .map(|g| {
@@ -1449,6 +1464,7 @@ fn area_above<R: Rng + ?Sized>(rng: &mut R, choice: bool) -> Question {
         &f,
         None,
         vec![axis_area(&f, a as f64, b as f64)],
+        Some(ans),
     ))
 }
 
@@ -1537,7 +1553,7 @@ fn area_crossing<R: Rng + ?Sized>(rng: &mut R, kmax: i64, choice: bool) -> Quest
         &mistakes,
         cat(&lead, &L10n::same(line)),
     )
-    .with_figure(area_graph(&f, None, areas))
+    .with_figure(area_graph(&f, None, areas, Some(ans)))
 }
 
 /// Hardest: a parabola and a straight line.
@@ -1586,6 +1602,7 @@ fn area_between<R: Rng + ?Sized>(rng: &mut R, choice: bool) -> Question {
         &f,
         Some(&g),
         vec![between_area(upper, lower, r as f64, s as f64)],
+        Some(ans),
     ))
 }
 
@@ -1828,12 +1845,53 @@ pub(crate) fn lesson_area_graph() -> Figure {
         &f,
         None,
         vec![axis_area(&f, 0.0, 2.0), axis_area(&f, 2.0, 3.0)],
+        None,
     )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn area_window_never_numbers_the_answer() {
+        // y = x^2 + 2 on [1, 4] has area 27 and the curve reaches 18 + 1; y = 2x + 2 on [0, 2]
+        // has area 8: the window top (and the tick step) used to be that number.
+        for (f, a, b, ans) in [([2, 0, 1], 1.0, 4.0, 27), ([2, 2, 0], 0.0, 2.0, 8)] {
+            {
+                let fig = area_graph(&f, None, vec![axis_area(&f, a, b)], Some(qi(ans)));
+                let Figure::Graph {
+                    y_range, y_step, ..
+                } = fig
+                else {
+                    panic!()
+                };
+                for v in [y_range[0], y_range[1], y_step, -y_step] {
+                    assert_ne!(v.abs(), ans, "{f:?} {y_range:?} {y_step}");
+                }
+            }
+        }
+        // A window whose natural top is the answer is widened.
+        let f = [0, 0, 1];
+        let natural = area_graph(&f, None, vec![axis_area(&f, 0.0, 3.0)], None);
+        let Figure::Graph { y_range, .. } = natural else {
+            panic!()
+        };
+        let top = y_range[1] as i128;
+        let fig = area_graph(
+            &f,
+            None,
+            vec![axis_area(&f, 0.0, 3.0)],
+            Some(qi(top as i64)),
+        );
+        let Figure::Graph {
+            y_range, y_step, ..
+        } = fig
+        else {
+            panic!()
+        };
+        assert!(y_range[1] as i128 != top && y_step as i128 != top);
+    }
 
     #[test]
     fn helpers_write_the_notation() {

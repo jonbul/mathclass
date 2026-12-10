@@ -520,6 +520,8 @@ const gl: MessageSchema = {
       notFixed: "Non é definitivo: pode cambiar ou descartarse",
       estimate: "≈ ciclo {n}",
       done: "Feito ({n})",
+      deployed: "Despregado o {date} · ciclo {n}",
+      deployedOn: "Despregado o {date}",
       emptyNow: "Agora mesmo non hai nada en curso.",
       emptyNext: "Aínda non hai nada planificado.",
       emptyIdeas: "Aínda non hai ideas anotadas.",

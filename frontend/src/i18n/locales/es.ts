@@ -520,6 +520,8 @@ const es: MessageSchema = {
       notFixed: "No es definitivo: puede cambiar o descartarse",
       estimate: "≈ ciclo {n}",
       done: "Hecho ({n})",
+      deployed: "Desplegado el {date} · ciclo {n}",
+      deployedOn: "Desplegado el {date}",
       emptyNow: "Ahora mismo no hay nada en curso.",
       emptyNext: "Todavía no hay nada planificado.",
       emptyIdeas: "Todavía no hay ideas apuntadas.",
