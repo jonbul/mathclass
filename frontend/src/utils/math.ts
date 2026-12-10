@@ -270,6 +270,21 @@ export function tokensWidth(tokens: MathToken[]): number {
   return w
 }
 
+/**
+ * Grid for a set of choices (cycle 28): `short` (as many 120px+ columns as fit), `wide` (cells of at
+ * least 210px) or `long` (one per row). Measured in Chromium: the choice font shrinks to half size
+ * at most, then the text would scroll (and be clipped by the button), so the cell must be wide
+ * enough for the widest choice at half size (cells × 0.64em × 13.5px ≤ cell − 30px): 116px cells
+ * hold up to 12 cells, 210px cells up to 21; at 16+ cells a full row is used.
+ */
+export type ChoicesLayout = 'short' | 'wide' | 'long'
+export function choicesLayout(choices: string[]): ChoicesLayout {
+  const w = Math.max(0, ...choices.map((c) => layoutExpression(c).width))
+  if (w > 16) return 'long'
+  if (w > 8) return 'wide'
+  return 'short'
+}
+
 /** Width of a math text in character cells. */
 export function textWidth(text: string): number {
   return tokensWidth(parseMath(text))

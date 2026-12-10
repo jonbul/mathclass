@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapScene } from '@/utils/worlds'
-import { barFlags, gearPath, roadGraph, slicePath } from '@/utils/scenery'
+import { barFlags, compassRose, gearPath, roadGraph, slicePath, vectorArrow } from '@/utils/scenery'
 
 /**
  * Header banner of a world (cycle 9): a small landscape strip that says where you are before the
@@ -15,6 +15,13 @@ const BANNER_ROAD = roadGraph('parabola', 220, 40, 16)
 /** Fairground (cycle 24): bunting flags of different lengths (a bar chart) and a pie-slice wheel. */
 const BANNER_FLAGS = barFlags([10, 16, 7, 20, 12, 18, 9, 14, 22, 11, 15, 8], 360, 12).map((b) => ({ ...b, x: b.x + 200 }))
 const FERRIS = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 20))
+/** Harbour (cycle 27): a compass rose, a ship and the vector it sails along, a grid sea. */
+const BANNER_ROSE = compassRose(17)
+const BANNER_SHIP = vectorArrow(56, -14, 214, 50, 7)
+const SEA_GRID = [
+  ...Array.from({ length: 17 }, (_, k) => `M ${150 + k * 16} 50 V76`),
+  ...[54, 62, 70].map((y) => `M150 ${y} H400`),
+].join(' ')
 </script>
 
 <template>
@@ -293,6 +300,43 @@ const FERRIS = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 20))
       </g>
     </template>
 
+    <template v-else-if="scene === 'harbour'">
+      <!-- harbour of navigation (cycle 27): a quay with a beacon whose beams are straight lines, a
+           grid sea, a ship and the vector it sails along, a compass rose -->
+      <path d="M0 52 H140 L150 76 H0z" class="e" />
+      <path d="M0 52 H140" class="ln f" stroke-width="2" />
+      <path d="M140 50 Q270 46 400 50 V76 H146z" class="water" />
+      <path :d="SEA_GRID" class="ln grid" stroke-width="1" />
+      <g transform="translate(40 52)">
+        <path d="M0 -40 L110 -64 M0 -40 L110 -18" class="ln d beam-line" stroke-width="2.5" />
+        <path d="M-10 0 L-7 -34 H5 L8 0z" class="w" />
+        <path d="M-9 -8 h16 l-0.7 -8 h-14.6z M-8 -22 h14 l-0.5 -6 h-13z" class="a" />
+        <rect x="-7" y="-43" width="12" height="9" class="d lit" />
+        <path d="M-9 -43 h16 l-8 -9z" class="f" />
+      </g>
+      <g transform="translate(100 50)">
+        <rect x="-14" y="-12" width="12" height="10" rx="1" class="c" />
+        <rect x="0" y="-12" width="12" height="10" rx="1" class="a" />
+        <rect x="-7" y="-23" width="12" height="10" rx="1" class="d" />
+      </g>
+      <path :d="BANNER_SHIP.shaft" class="ln c" stroke-width="2.5" stroke-dasharray="5 4" />
+      <path :d="BANNER_SHIP.head" class="c" />
+      <g transform="translate(214 52)">
+        <path d="M-22 0 h40 l-6 10 h-28z" class="f" />
+        <rect x="-15" y="-9" width="22" height="9" rx="1.5" class="w" />
+        <path d="M-11 -6 h4 v3 h-4z M-4 -6 h4 v3 h-4z M3 -6 h3 v3 h-3z" class="d lit" />
+        <rect x="-4" y="-18" width="6" height="9" rx="1" class="c" />
+      </g>
+      <g transform="translate(318 30)">
+        <circle r="19" class="w" />
+        <circle r="19" class="ln k" stroke-width="1.5" />
+        <path :d="BANNER_ROSE.minor" class="a" />
+        <path :d="BANNER_ROSE.main" class="f" />
+        <path :d="BANNER_ROSE.north" class="c" />
+        <circle r="2" class="d" />
+      </g>
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -327,6 +371,7 @@ const FERRIS = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 20))
 .ln.a2 { stroke: var(--sa); }
 .water { fill: var(--water); }
 .ln.d { stroke: var(--sd); }
+.ln.c { stroke: var(--sc); }
 .ln.k { stroke: var(--sf); }
 .ln.grid { stroke: var(--grid); }
 .ln.w { stroke: var(--sw); }
@@ -377,6 +422,7 @@ const FERRIS = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 20))
 .bn-coast { --bsky: #def2fc; --sa: #3fa45b; --sb: #efdcae; --sc: #e8434f; --sd: #ffc226; --se: #9aa3b5; --sf: #555a70; --water: #7cc8f0; }
 .bn-observatory { --bsky: #e6e6fb; --sa: #5b5fd6; --sb: #c9cbf2; --sc: #ff7a59; --sd: #ffc226; --se: #a9add6; --sf: #44477a; }
 .bn-fairground { --bsky: #ffeaf5; --sa: #2fa3e0; --sb: #8fe0b0; --sc: #e8336f; --sd: #ffc226; --se: #c99a6a; --sf: #6a4a7a; }
+.bn-harbour { --bsky: #e2f2fc; --sa: #2f7fc1; --sb: #a9d8f2; --sc: #e8434f; --sd: #ffc226; --se: #b8c2cf; --sf: #2c4f8f; --water: #8fd0f2; --grid: rgba(255, 255, 255, 0.55); }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -397,6 +443,8 @@ const FERRIS = Array.from({ length: 6 }, (_, k) => slicePath(k, 6, 20))
 :root[data-theme='dark'] .bn-coast { --bsky: #101a36; --sa: #2c7a4a; --sb: #5a4e34; --sc: #c8384a; --sd: #ffd95a; --se: #5d6378; --sf: #a3abc6; --water: #1b4f80; }
 :root[data-theme='dark'] .bn-observatory { --bsky: #0b0c28; --sa: #6a6fe0; --sb: #2b2d5c; --sc: #e06a4a; --sd: #ffd95a; --se: #3a3d80; --sf: #a3a8e0; }
 :root[data-theme='dark'] .bn-fairground { --bsky: #1e0f24; --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0; }
+:root[data-theme='dark'] .bn-harbour { --bsky: #0c1630; --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #3c4a62; --sf: #a9c2ee; --water: #1b4f80; --grid: rgba(150, 200, 255, 0.18); }
 :root[data-theme='dark'] .banner .beam { opacity: 0.7; }
+:root[data-theme='dark'] .banner .beam-line { stroke: #ffe680; }
 :root[data-theme='dark'] .bn-generic { --bsky: #18163a; }
 </style>

@@ -86,6 +86,20 @@ export interface GraphFigure {
   shapes?: GraphShape[]
   /** Straight lines across the window (cycle 26: a mirror line x = k or y = k), drawn dashed. */
   lines?: GraphLine[]
+  /** Circles on the grid (cycle 27, `circles`): centre and radius, clipped to the window. */
+  circles?: GraphCircle[]
+  /** Vector arrows on the grid (cycle 27, `vectors`): tail → tip, optional name (`u`, `AB`). */
+  vectors?: GraphVector[]
+}
+export interface GraphCircle {
+  cx: number
+  cy: number
+  r: number
+}
+export interface GraphVector {
+  from: [number, number]
+  to: [number, number]
+  label?: string
 }
 export interface GraphShape {
   points: [number, number][]
@@ -419,6 +433,35 @@ function toGraph(raw: Record<string, unknown>): GraphFigure | null {
       else continue
       if (typeof ln.label === 'string' && ln.label.trim()) l.label = ln.label.trim()
       ;(f.lines ??= []).push(l)
+    }
+  }
+  // cycle 27 (coordinates & vectors): circles (clipped to the window when drawn) and vector arrows
+  // (kept only when both ends are inside the window, so an arrowhead is never cut off)
+  const ptOf = (v: unknown): [number, number] | null =>
+    isObj(v) && fin(v.x) && fin(v.y) ? [v.x, v.y] : Array.isArray(v) && v.length === 2 && fin(v[0]) && fin(v[1]) ? [v[0], v[1]] : null
+  const name = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+  if (Array.isArray(raw.circles)) {
+    for (const c of raw.circles.slice(0, 4)) {
+      if (!isObj(c)) continue
+      const ctr = fin(c.cx) && fin(c.cy) ? [c.cx, c.cy] : ptOf(c.center ?? c.centre)
+      if (!ctr || !pos(c.r)) continue
+      const [cx, cy] = ctr as [number, number]
+      // clipped to the window when drawn; one wholly outside it is dropped
+      if (cx + c.r < xr[0] || cx - c.r > xr[1] || cy + c.r < yr[0] || cy - c.r > yr[1]) continue
+      ;(f.circles ??= []).push({ cx, cy, r: c.r })
+    }
+  }
+  if (Array.isArray(raw.vectors)) {
+    for (const vv of raw.vectors.slice(0, 6)) {
+      if (!isObj(vv)) continue
+      const a = ptOf(vv.from) ?? (fin(vv.x1) && fin(vv.y1) ? ([vv.x1, vv.y1] as [number, number]) : null)
+      const b = ptOf(vv.to) ?? (fin(vv.x2) && fin(vv.y2) ? ([vv.x2, vv.y2] as [number, number]) : null)
+      if (!a || !b || (a[0] === b[0] && a[1] === b[1])) continue
+      if (!inX(a[0]) || !inY(a[1]) || !inX(b[0]) || !inY(b[1])) continue
+      const g: GraphVector = { from: a, to: b }
+      const l = name(vv.label)
+      if (l) g.label = l
+      ;(f.vectors ??= []).push(g)
     }
   }
   return f
@@ -1075,6 +1118,48 @@ export function curveRuns(poly: number[], xr: [number, number], yr: [number, num
   return runs
 }
 
+/** Points on a drawn circle (cycle 27). */
+export const CIRCLE_SAMPLES = 96
+/** Stroke width of a drawn circle in px (keep in step with `.gcircle` in FigureView.vue). */
+export const CIRCLE_STROKE = 3
+/**
+ * A circle in data space as runs of points inside the window (cycle 27): the whole circle as one
+ * closed run (first point repeated at the end) when it fits, else the arcs inside, each ending
+ * exactly on the window edge.
+ */
+export function circleRuns(c: { cx: number; cy: number; r: number }, xr: [number, number], yr: [number, number], pad = 0): Pt[][] {
+  // `pad` (data units) widens the clip window so a circle touching the edge keeps its full stroke
+  const box: [number, number, number, number] = [xr[0] - pad, yr[0] - pad, xr[1] + pad, yr[1] + pad]
+  const at = (k: number): Pt => {
+    const a = (k / CIRCLE_SAMPLES) * Math.PI * 2
+    return [c.cx + c.r * Math.cos(a), c.cy + c.r * Math.sin(a)]
+  }
+  const runs: Pt[][] = []
+  let run: Pt[] = []
+  for (let k = 0; k < CIRCLE_SAMPLES; k++) {
+    const seg = clipSegment(at(k), at(k + 1), box)
+    if (!seg) {
+      if (run.length > 1) runs.push(run)
+      run = []
+      continue
+    }
+    const last = run[run.length - 1]
+    if (!last || Math.hypot(last[0] - seg[0][0], last[1] - seg[0][1]) > 1e-9) {
+      if (run.length > 1) runs.push(run)
+      run = [seg[0]]
+    }
+    run.push(seg[1])
+  }
+  if (run.length > 1) runs.push(run)
+  // an arc that crosses the start angle (k = 0) is two runs: join them
+  if (runs.length > 1) {
+    const a = runs[0][0]
+    const z = runs[runs.length - 1][runs[runs.length - 1].length - 1]
+    if (Math.hypot(a[0] - z[0], a[1] - z[1]) < 1e-9) runs[0] = [...runs.pop()!, ...runs[0].slice(1)]
+  }
+  return runs
+}
+
 function graphModel(f: GraphFigure): FigModel {
   const [xmin, xmax] = f.x_range
   const [ymin, ymax] = f.y_range
@@ -1083,7 +1168,8 @@ function graphModel(f: GraphFigure): FigModel {
   if ((ymax - ymin) * ky > GRAPH.MAX_H) ky = GRAPH.MAX_H / (ymax - ymin)
   if ((ymax - ymin) * ky < GRAPH.MIN_H) ky = GRAPH.MIN_H / (ymax - ymin)
   // transformations (cycle 26): square cells, so turns and reflections look right
-  if (f.shapes?.length || f.lines?.length || f.points.some((p) => p.label && isPointName(p.label))) {
+  // circles and vectors (cycle 27) too: a circle must look round and an arrow keep its direction
+  if (f.shapes?.length || f.lines?.length || f.circles?.length || f.vectors?.length || f.points.some((p) => p.label && isPointName(p.label))) {
     kx = ky = Math.min(GRAPH.W / (xmax - xmin), GRAPH.W / (ymax - ymin))
   }
   const X = (x: number) => (x - xmin) * kx
@@ -1176,6 +1262,30 @@ function graphModel(f: GraphFigure): FigModel {
     const text = ln.label ?? (ln.x != null ? `x = ${tickText(ln.x)}` : `y = ${tickText(ln.y!)}`)
     lineLabels.push({ at: ln.x != null ? [a[0], 10] : [W - 10, a[1]], text })
   }
+  // circles (cycle 27): drawn to scale (square cells), clipped to the window (docs/API.md); the
+  // centre, when shown, is a named point in `points`
+  for (const c of f.circles ?? []) {
+    // clip region padded by the stroke width (3px): a circle touching the window edge is not shaved
+    const runs = circleRuns(c, f.x_range, f.y_range, CIRCLE_STROKE / Math.min(kx, ky)).map((r) => r.map(S))
+    if (runs.length) paths.push({ d: runs.map((r) => poly(r, runs.length === 1 && r.length > CIRCLE_SAMPLES)).join(' '), cls: 'gcircle' })
+    for (const r of runs) for (let i = 1; i < r.length; i++) segs.push([r[i - 1], r[i]])
+  }
+  // vectors (cycle 27): an arrow from tail to tip; the head's point is exactly the tip
+  const vectorLabels: { at: Pt; text: string }[] = []
+  for (const v of f.vectors ?? []) {
+    const a = S(v.from)
+    const b = S(v.to)
+    const d = sub(b, a)
+    const L = len(d)
+    const u = unit(d)
+    const h = Math.min(11, L * 0.45)
+    const base = sub(b, mul(u, h))
+    const nrm: Pt = [-u[1], u[0]]
+    paths.push({ d: line(a, base), cls: 'vec' })
+    paths.push({ d: poly([b, add(base, mul(nrm, h * 0.5)), sub(base, mul(nrm, h * 0.5))]), cls: 'vec-head' })
+    segs.push([a, b])
+    if (v.label) vectorLabels.push({ at: mid(a, b), text: v.label })
+  }
   // points: a dot each; labels placed around it where they clear lines, other labels and the edge
   const dots: Pt[] = [...f.points.map((p) => S([p.x, p.y])), ...corners.filter((c) => c.name).map((c) => c.at)]
   // a tick number under a marked dot gives way (the dot matters more)
@@ -1202,6 +1312,7 @@ function graphModel(f: GraphFigure): FigModel {
   const outlines = (f.shapes ?? []).filter((sh) => sh.points.length > 2).map((sh) => sh.points.map((q) => S(q)))
   for (const c of corners) if (c.name) labels.push(pointLabel(c.at, c.name, segs, labels, dots, box, outlines))
   for (const l of lineLabels) labels.push({ ...pointLabel(l.at, l.text, segs, labels, dots, box), cls: 'lbl lbl-line' })
+  for (const l of vectorLabels) labels.push({ ...pointLabel(l.at, l.text, segs, labels, dots, box), cls: 'lbl lbl-vec' })
   const outline: Pt[] = [[0, 0], [W, 0], [W, H], [0, H]]
   const extra: Pt[] = [[W + AR + 2, ay], [ax, -AR - 2], ...dots.map((d) => [d[0] - 5, d[1] - 5] as Pt), ...dots.map((d) => [d[0] + 5, d[1] + 5] as Pt)]
   const m = finish('graph', paths, labels, outline, extra, true)
@@ -1679,6 +1790,17 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       for (const sh of f.shapes ?? []) {
         const list = sh.points.map((q, i) => (sh.labels[i] ? `${sh.labels[i]} ${xy(q[0], q[1])}` : xy(q[0], q[1]))).join(', ')
         parts.push(t(sh.points.length === 3 ? 'figure.gridTriangle' : 'figure.gridShape', { list }))
+      }
+      // circles and vectors (cycle 27, docs/API.md): what is drawn, as a sighted player reads it
+      // off the grid — each circle's centre and radius, each arrow's name, tail and tip. Never a
+      // computed value (a length, the components, a sum, a dot product).
+      for (const c of f.circles ?? []) {
+        const centre = xy(c.cx, c.cy)
+        parts.push(t('figure.gridCircle', { c: centre, r: n(c.r) }))
+      }
+      for (const vec of f.vectors ?? []) {
+        const p = { name: vec.label ?? '', a: xy(vec.from[0], vec.from[1]), b: xy(vec.to[0], vec.to[1]) }
+        parts.push(t(vec.label ? 'figure.gridVectorNamed' : 'figure.gridVector', p))
       }
       for (const ln of f.lines ?? []) parts.push(t('figure.gridLine', { eq: ln.label ?? (ln.x != null ? `x = ${tickText(ln.x)}` : `y = ${tickText(ln.y!)}`) }))
       if (f.tangent_at != null) parts.push(t('figure.graphTangent', { a: n(f.tangent_at) }))

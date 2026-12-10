@@ -57,6 +57,10 @@ export const MOTIFS: Record<MapScene, string[]> = {
   // cycle 24: carnival of chance (statistics & probability): a pie-chart Ferris wheel, dice,
   // balloons, spinners, a striped tent, bunting whose flags form a bar chart, a bag of marbles
   fairground: ['ferris', 'dice', 'balloons', 'spinner', 'tent', 'barflags', 'marbles', 'dice'],
+  // cycle 27: harbour of navigation (coordinates & vectors): a compass rose, ships sailing along
+  // their vector arrows, a beacon whose beams are straight lines, sonar circles around a point,
+  // a sea chart where two moves add up (vector addition), an anchor, cargo stacked on a grid
+  harbour: ['compassrose', 'vectorship', 'beacon', 'sonar', 'anchor', 'seachart', 'vectorship', 'cargo'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -226,4 +230,60 @@ export function barFlags(heights: number[], w: number, ropeY: number): { x: numb
   const n = heights.length
   const slot = w / n
   return heights.map((h, k) => ({ x: Number((-w / 2 + k * slot + slot * 0.15).toFixed(1)), w: Number((slot * 0.7).toFixed(1)), y: ropeY, h }))
+}
+
+/**
+ * Compass rose of the harbour (cycle 27), centred at 0,0: `main` = the four long points (N, E, S, W;
+ * N first, pointing up, tip at radius r), `minor` = the four short diagonal points (radius 0.6 r).
+ * Each point is a kite (centre, side, tip, side), so one path per set keeps the SVG small.
+ */
+export function compassRose(r: number): { main: string; north: string; minor: string; tips: [number, number][] } {
+  const p = (a: number, rr: number) => `${(Math.cos(a) * rr).toFixed(1)} ${(Math.sin(a) * rr).toFixed(1)}`
+  const kite = (a: number, rr: number) => `M 0 0 L ${p(a - Math.PI / 4, rr * 0.22)} L ${p(a, rr)} L ${p(a + Math.PI / 4, rr * 0.22)} Z`
+  const kites = (offset: number, rr: number) => Array.from({ length: 4 }, (_, k) => kite(offset + (k * Math.PI) / 2, rr)).join(' ')
+  const tips = Array.from({ length: 4 }, (_, k) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 2
+    return [Number((Math.cos(a) * r).toFixed(1)), Number((Math.sin(a) * r).toFixed(1))] as [number, number]
+  })
+  return { main: kites(-Math.PI / 2, r), north: kite(-Math.PI / 2, r), minor: kites(-Math.PI / 4, r * 0.6), tips }
+}
+
+/**
+ * A vector arrow (cycle 27) from (x0, y0) to (x0 + dx, y0 + dy), screen space: the shaft stops at
+ * the base of the head, and the head's tip is exactly the end point (so arrows that add up really
+ * meet tip to tail). `head` = head length.
+ */
+export function vectorArrow(dx: number, dy: number, x0 = 0, y0 = 0, head = 6): { shaft: string; head: string; tip: [number, number] } {
+  const L = Math.hypot(dx, dy) || 1
+  const ux = dx / L
+  const uy = dy / L
+  const h = Math.min(head, L * 0.6)
+  const tip: [number, number] = [x0 + dx, y0 + dy]
+  const bx = tip[0] - ux * h
+  const by = tip[1] - uy * h
+  const w = h * 0.55
+  const f = (n: number) => n.toFixed(1)
+  return {
+    shaft: `M ${f(x0)} ${f(y0)} L ${f(bx)} ${f(by)}`,
+    head: `M ${f(tip[0])} ${f(tip[1])} L ${f(bx - uy * w)} ${f(by + ux * w)} L ${f(bx + uy * w)} ${f(by - ux * w)} Z`,
+    tip,
+  }
+}
+
+/**
+ * The sea chart of the harbour (cycle 27): two moves u and v sailed one after the other, and the
+ * direct route u + v (dashed), in grid cells of `cell` px, starting at (x0, y0); y up on the chart,
+ * so the screen y is flipped. Variant `v` picks the moves.
+ */
+export const CHART_MOVES: [[number, number], [number, number]][] = [
+  [[2, 1], [1, 2]],
+  [[3, 0], [-1, 2]],
+  [[1, 2], [2, -1]],
+]
+export function seaChart(v: number, cell: number, x0: number, y0: number) {
+  const [u, w] = CHART_MOVES[((v % CHART_MOVES.length) + CHART_MOVES.length) % CHART_MOVES.length]
+  const a = vectorArrow(u[0] * cell, -u[1] * cell, x0, y0, 5)
+  const b = vectorArrow(w[0] * cell, -w[1] * cell, a.tip[0], a.tip[1], 5)
+  const sum = vectorArrow((u[0] + w[0]) * cell, -(u[1] + w[1]) * cell, x0, y0, 5)
+  return { u, v: w, arrows: [a, b], sum }
 }

@@ -210,7 +210,8 @@ describe('speakMath: maths read aloud', () => {
     const all = Object.keys(SYMBOL_WORDS).join(' 1 ')
     for (const loc of LOCALES) {
       const s = speakSymbols(all, tFor(loc))
-      for (const sym of Object.keys(SYMBOL_WORDS)) expect(s, `${loc} ${sym}`).not.toContain(sym)
+      // the Catalan l·l (paral·lela, cycle 27) is a letter, not the multiplication dot
+      for (const sym of Object.keys(SYMBOL_WORDS)) expect(s.replace(/l·l/g, 'll'), `${loc} ${sym}`).not.toContain(sym)
       expect(s).not.toContain('math.')
     }
   })

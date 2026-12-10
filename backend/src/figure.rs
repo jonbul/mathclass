@@ -103,6 +103,12 @@ pub enum Figure {
         /// Closed shapes through labelled points (cycle 26, additive).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         polygons: Vec<GraphPolygon>,
+        /// Circles (cycle 27, additive).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        circles: Vec<GraphCircle>,
+        /// Arrows (cycle 27, additive).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        vectors: Vec<GraphVector>,
     },
     /// A bar chart, or a pictogram when `glyph` is set (cycle 24). Values are never printed.
     BarChart {
@@ -164,6 +170,23 @@ pub struct GraphLine {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphPolygon {
     pub points: Vec<GraphPoint>,
+}
+
+/// A circle on a graph (cycle 27): centre (`cx`, `cy`), radius `r`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphCircle {
+    pub cx: f64,
+    pub cy: f64,
+    pub r: f64,
+}
+
+/// An arrow on a graph (cycle 27), from `from` to `to` (`[x, y]`), with an optional label.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphVector {
+    pub from: [f64; 2],
+    pub to: [f64; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 /// One pie-chart sector: its label, its angle in whole degrees and an optional printed text
@@ -310,6 +333,8 @@ mod tests {
             tangent_at: Some(3.0),
             lines: vec![],
             polygons: vec![],
+            circles: vec![],
+            vectors: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -331,6 +356,8 @@ mod tests {
             tangent_at: None,
             lines: vec![],
             polygons: vec![],
+            circles: vec![],
+            vectors: vec![],
         };
         let bv = serde_json::to_value(&bare).unwrap();
         assert!(bv.get("poly").is_none() && bv.get("tangent_at").is_none());
@@ -384,6 +411,8 @@ mod tests {
             polygons: vec![GraphPolygon {
                 points: vec![pt(1.0, 1.0, "A"), pt(4.0, 1.0, "B"), pt(1.0, 3.0, "C")],
             }],
+            circles: vec![],
+            vectors: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -403,6 +432,58 @@ mod tests {
             assert_eq!(back, f);
             assert_eq!(f.label("x"), None);
         }
+    }
+
+    #[test]
+    fn world_13_graph_fields_serialize_as_documented() {
+        let g = Figure::Graph {
+            x_range: [-4, 8],
+            y_range: [-9, 3],
+            x_step: 1,
+            y_step: 1,
+            poly: None,
+            points: vec![GraphPoint {
+                x: 2.0,
+                y: -3.0,
+                label: Some("C".into()),
+            }],
+            tangent_at: None,
+            lines: vec![],
+            polygons: vec![],
+            circles: vec![GraphCircle {
+                cx: 2.0,
+                cy: -3.0,
+                r: 5.0,
+            }],
+            vectors: vec![
+                GraphVector {
+                    from: [0.0, 0.0],
+                    to: [3.0, 4.0],
+                    label: Some("u".into()),
+                },
+                GraphVector {
+                    from: [1.0, 2.0],
+                    to: [4.0, -1.0],
+                    label: None,
+                },
+            ],
+        };
+        assert_eq!(
+            serde_json::to_value(&g).unwrap(),
+            json!({"type":"graph","x_range":[-4,8],"y_range":[-9,3],"x_step":1,"y_step":1,
+                   "points":[{"x":2.0,"y":-3.0,"label":"C"}],
+                   "circles":[{"cx":2.0,"cy":-3.0,"r":5.0}],
+                   "vectors":[{"from":[0.0,0.0],"to":[3.0,4.0],"label":"u"},
+                              {"from":[1.0,2.0],"to":[4.0,-1.0]}]})
+        );
+        let back: Figure = serde_json::from_value(serde_json::to_value(&g).unwrap()).unwrap();
+        assert_eq!(back, g);
+        // Older graphs do not gain the fields.
+        let old: Figure = serde_json::from_value(json!({"type":"graph","x_range":[-1,1],
+            "y_range":[-1,1],"x_step":1,"y_step":1,"points":[]}))
+        .unwrap();
+        let ov = serde_json::to_value(&old).unwrap();
+        assert!(ov.get("circles").is_none() && ov.get("vectors").is_none());
     }
 
     #[test]

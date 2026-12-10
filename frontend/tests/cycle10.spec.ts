@@ -23,7 +23,7 @@ describe('worlds 7–8: themes and scenes', () => {
     expect(new Set(themes.map((t) => t.name)).size).toBe(8)
     expect(new Set(themes.map((t) => t.icon)).size).toBe(8)
     expect(new Set(keys.map(worldScene)).size).toBe(8)
-    expect(WORLD_THEMES).toHaveLength(12)
+    expect(WORLD_THEMES).toHaveLength(13)
     // still generic for anything unknown
     expect(worldScene('world_12')).toBe('generic')
   })

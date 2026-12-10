@@ -34,6 +34,8 @@ const KIND_SKILLS = { count_to_20: 0, compare_numbers: 0, times_tables_2_5_10: 0
 const CHART_SKILLS = { read_charts: 0, pie_charts: 0 }
 /** Cycle 26 extra skills with clocks, coins, grids and time / point answers (@i18n, @a11y). */
 const EXTRA_SKILLS = { time_clock: 0, money_change: 0, transformations: 0 }
+/** World 13 (cycle 27): distance_midpoint questions always show a graph with the points (@i18n, @a11y). */
+const WORLD13_SKILLS = { distance_midpoint: 0 }
 
 /** @param {{ loadUsers?: number }} [opts] */
 export function buildRoles({ loadUsers = 0 } = {}) {
@@ -79,16 +81,19 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     // cycle 26: an old account (before the extra-skills release) for the "skills" notice (no lesson
     // views, so the new skills still carry their New badges)
     newskills: { registeredAt: '2026-01-01', worldsDone: 12 },
+    // cycle 27: an old account (before the world 13 release) with world 13 unlocked: it gets all
+    // three notices, world 13's first (newest first)
+    newworld13: { registeredAt: '2026-01-01', worldsDone: 12, lessonsSeen: true },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
     // world 12 chart skills unlocked (cycle 24): the map and a chart question are checked too
-    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS }, lessonsSeen: true }
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS }, lessonsSeen: true }
   }
   // @a11y
   for (const c of A11Y_COMBOS) {
     roles[`a11y_${c}`] = {
-      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS },
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS },
       lessonsSeen: true,
       theme: c.endsWith('d') ? 'dark' : 'light',
       friendsWith: [],
@@ -99,7 +104,7 @@ export function buildRoles({ loadUsers = 0 } = {}) {
   roles.a11y_friend = { friendsWith: A11Y_COMBOS.map((c) => `a11y_${c}`) }
   // @deep (Backend agent's API suite): plain users, add more or richer roles as needed
   for (let i = 1; i <= 8; i++) roles[`deep_${i}`] = {}
-  roles.deep_all = { worldsDone: 12, lessonsSeen: true }
+  roles.deep_all = { worldsDone: 13, lessonsSeen: true } // World 13 since cycle 27
   // @deep: daily challenge mixing every world; two friends (every skill unlocked) for duels
   roles.deep_daily = { worldsDone: 12, lessonsSeen: true }
   roles.deep_duel_a = { worldsDone: 12, lessonsSeen: true, friendsWith: ['deep_duel_b'] }

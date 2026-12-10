@@ -39,13 +39,34 @@ export const SYMBOL_WORDS: Record<string, string> = {
   '∞': 'infinity',
   '→': 'then',
   '°': 'degrees',
+  // world 13 (cycle 27): u ⊥ v, a line parallel to another
+  '⊥': 'perpendicularTo',
+  '∥': 'parallelTo',
 }
 /**
  * The symbols that get their own labelled span in the page (MathTokens). `+ = < > °` are read
  * correctly by every screen reader in every language, so they stay plain text there (fewer
  * stops while reading); `speakMath` still turns them into words.
  */
-export const LABELLED_SYMBOLS = new Set(['×', '·', '⋅', '÷', '−', '±', '≤', '≥', '≠', '≈', 'π', '∞', '→'])
+export const LABELLED_SYMBOLS = new Set(['×', '·', '⋅', '÷', '−', '±', '≤', '≥', '≠', '≈', 'π', '∞', '→', '⊥', '∥'])
+
+/**
+ * World 13 notation (cycle 27, docs/API.md "World 13 notation"): `u · v` with spaces around the
+ * dot between vectors is a dot product (spoken "dot"; `a·x` without spaces stays "times"), `|u|`
+ * / `|AB|` is a length, and a slope name with ∥ / ⊥ attached (`m∥`, `m⊥`) is "m parallel" /
+ * "m perpendicular". The Catalan `l·l` is a letter, never "times".
+ */
+const LENGTH_BARS = /\|([\p{L}\d(), −-]{1,12})\|/gu
+const LENGTH_AT = /\|([\p{L}\d(), −-]{1,12})\|/uy
+const isCatalanL = (text: string, i: number) => text[i] === '·' && /l/i.test(text[i - 1] ?? '') && /l/i.test(text[i + 1] ?? '')
+/** Word for the symbol at text[i] (with its context), or null for ordinary text. */
+function symbolWord(text: string, i: number, t: (key: string, params?: Params) => string): string | null {
+  const c = text[i]
+  if (isCatalanL(text, i)) return null
+  if (c === '·' && /[\p{L})]\s$/u.test(text.slice(0, i)) && /^\s[\p{L}(]/u.test(text.slice(i + 1))) return t('math.dot')
+  if ((c === '∥' || c === '⊥') && /\p{L}$/u.test(text.slice(0, i))) return t(c === '∥' ? 'math.parallel' : 'math.perpendicular')
+  return LABELLED_SYMBOLS.has(c) ? t(`math.${SYMBOL_WORDS[c]}`) : null
+}
 
 const SYMBOL_RE = new RegExp(`[${Object.keys(SYMBOL_WORDS).join('').replace(/[-\\\]^]/g, '\\$&')}]`, 'g')
 
@@ -63,7 +84,13 @@ export function speakSymbols(text: string, t: (key: string, params?: Params) => 
     // a coefficient and its letter are two words: "−2x" → "minus 2 x"
     .replace(/(\d)(\p{L})/gu, '$1 $2')
     .replace(/(^|[\s(=])-(?=[\s\d(])/g, '$1−')
-    .replace(SYMBOL_RE, (c) => ` ${t(`math.${SYMBOL_WORDS[c]}`)} `)
+    // world 13 (cycle 27): |u| = the length of u (spoken before the symbols, its inside too)
+    .replace(LENGTH_BARS, (_m, inner: string) => ` ${t('math.lengthOf', { v: inner })} `)
+    .replace(SYMBOL_RE, (c, i: number, all: string) => {
+      if (c === '·' && isCatalanL(all, i)) return c
+      const w = symbolWord(all, i, t) ?? t(`math.${SYMBOL_WORDS[c]}`)
+      return ` ${w} `
+    })
     .replace(/\s+/g, ' ')
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')')
@@ -85,15 +112,29 @@ export const PRIME_CHARS = /[′″]/
 export function symbolSegments(text: string, t: (key: string, params?: Params) => string): SymbolSegment[] {
   const out: SymbolSegment[] = []
   let buf = ''
-  for (const c of text) {
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    // world 13 (cycle 27): `|u|` is one labelled group, "the length of u"
+    if (c === '|') {
+      LENGTH_AT.lastIndex = i
+      const m = LENGTH_AT.exec(text)
+      if (m) {
+        if (buf) out.push({ text: buf })
+        buf = ''
+        out.push({ text: m[0], word: t('math.lengthOf', { v: m[1] }) })
+        i += m[0].length - 1
+        continue
+      }
+    }
+    const word = PRIME_CHARS.test(c) ? null : symbolWord(text, i, t)
     if (PRIME_CHARS.test(c)) {
       if (buf) out.push({ text: buf })
       buf = ''
       out.push({ text: c, prime: true })
-    } else if (LABELLED_SYMBOLS.has(c)) {
+    } else if (word) {
       if (buf) out.push({ text: buf })
       buf = ''
-      out.push({ text: c, word: t(`math.${SYMBOL_WORDS[c]}`) })
+      out.push({ text: c, word })
     } else buf += c
   }
   if (buf) out.push({ text: buf })
