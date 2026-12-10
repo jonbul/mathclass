@@ -314,7 +314,11 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 .lbl-tick {
   font-size: 12px;
   font-weight: 700;
+  /* halo in the background colour: a number stays readable over circles, arrows and the curve */
   stroke: var(--fig-plot);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 /* plate behind a tick number (cycle 14): the curve never runs through a number */
 .tick-bg {

@@ -3971,7 +3971,10 @@ fn plausible_coords(p: &Problem, given: &str, code: &str) -> Option<bool> {
         }
         (C::Mid { a, b }, "coordinates_swapped") => at((a.1 + b.1) / 2, (a.0 + b.0) / 2),
         (C::End { a, m }, "endpoint_as_midpoint") => {
-            pt.is_some_and(|q| 2 * q.0 == a.0 + m.0 && 2 * q.1 == a.1 + m.1)
+            at(m.0, m.1) || pt.is_some_and(|q| 2 * q.0 == a.0 + m.0 && 2 * q.1 == a.1 + m.1)
+        }
+        (C::End { a, m }, "endpoint_half_step") => {
+            pt.is_some_and(|q| 2 * (q.0 - m.0) == m.0 - a.0 && 2 * (q.1 - m.1) == m.1 - a.1)
         }
         (C::End { a, m }, "coordinates_swapped") => at(2 * m.1 - a.1, 2 * m.0 - a.0),
         (C::Slope { a, b }, "rise_run_swapped") => is((b.0 - a.0) as i128, (b.1 - a.1) as i128),
@@ -4026,6 +4029,7 @@ fn cycle_27_codes_fire_on_generated_questions() {
                 "midpoint_not_halved",
                 "midpoint_half_difference",
                 "endpoint_as_midpoint",
+                "endpoint_half_step",
                 "coordinates_swapped",
             ],
         ),
@@ -4124,4 +4128,34 @@ fn cycle_27_right_answers_in_other_forms_are_not_mistakes() {
             "{key}: {given}"
         );
     }
+}
+
+#[test]
+fn coords_diagnoses_bracket_negatives_and_catch_endpoint_slips() {
+    let (mut perp, mut as_m, mut half) = (0, 0, 0);
+    for key in ["vector_length_dot", "distance_midpoint"] {
+        for q in sessions(key, 10) {
+            let v = view(key, &q);
+            for g in tries_extra(&q) {
+                let Some(d) = diagnose(&v, &g) else { continue };
+                for t in [&d.message.en, &d.message.es, &d.message.ca, &d.message.gl] {
+                    for op in ["+ \u{2212}", "\u{2212} \u{2212}", "\u{d7} \u{2212}"] {
+                        assert!(!t.contains(op), "{key}: {t}");
+                    }
+                }
+                perp += (d.code == "wrong_sign" && d.message.en.contains("k + ")) as i32;
+                if key == "distance_midpoint"
+                    && q.expression.ends_with("B = ?")
+                    && q.expression.contains("M(")
+                {
+                    let m = crate::generators::world13::point_in(&q.expression, "M");
+                    if d.code == "endpoint_as_midpoint" && g == crate::answer::point_str(m.0, m.1) {
+                        as_m += 1;
+                    }
+                    half += (d.code == "endpoint_half_step") as i32;
+                }
+            }
+        }
+    }
+    assert!(perp > 0 && as_m > 0 && half > 0, "{perp} {as_m} {half}");
 }

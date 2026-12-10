@@ -555,6 +555,7 @@ pub(super) fn candidates(p: &super::problem::Problem, _given: &Given, out: &mut 
         C::End { a, m } => {
             let b = (2 * m.0 - a.0, 2 * m.1 - a.1);
             let bs = pt_show(b);
+            let ms = pt_show(*m);
             if (a.0 + m.0) % 2 == 0 && (a.1 + m.1) % 2 == 0 {
                 let w = ((a.0 + m.0) / 2, (a.1 + m.1) / 2);
                 let ws = pt_show(w);
@@ -567,6 +568,35 @@ pub(super) fn candidates(p: &super::problem::Problem, _given: &Given, out: &mut 
                         "{ws} A eta M-ren erdiko puntua da, baina M da erdiko puntua: B M-tik A bezain urrun dago, B = 2M − A = {bs}.",
                         "{ws} és el punt mitjà d’A i M, però M ja és el punt mitjà: B és tan lluny de M com A, B = 2M − A = {bs}.",
                         "{ws} é o punto medio de A e M, pero M xa é o punto medio: B está tan lonxe de M coma A, B = 2M − A = {bs}.",
+                    ),
+                ));
+            }
+            // M itself given as B.
+            out.push(Cand::text(
+                "endpoint_as_midpoint",
+                pt_text(*m),
+                l5!(
+                    "{ms} is the midpoint M, not the endpoint B: B is as far past M as A is before it, B = 2M − A = {bs}.",
+                    "{ms} es el punto medio M, no el extremo B: B está tan lejos de M como A, B = 2M − A = {bs}.",
+                    "{ms} M erdiko puntua da, ez B muturra: B M-tik A bezain urrun dago, B = 2M − A = {bs}.",
+                    "{ms} és el punt mitjà M, no l’extrem B: B és tan lluny de M com A, B = 2M − A = {bs}.",
+                    "{ms} é o punto medio M, non o extremo B: B está tan lonxe de M coma A, B = 2M − A = {bs}.",
+                ),
+            ));
+            // Only half the step from A to M added to M.
+            let (dx, dy) = (m.0 - a.0, m.1 - a.1);
+            if dx % 2 == 0 && dy % 2 == 0 {
+                let h = (m.0 + dx / 2, m.1 + dy / 2);
+                let hs = pt_show(h);
+                out.push(Cand::text(
+                    "endpoint_half_step",
+                    pt_text(h),
+                    l5!(
+                        "{hs} goes only half the step from A to M past M. Go the whole step: B = M + (M − A) = {bs}.",
+                        "{hs} avanza solo la mitad del paso de A a M después de M. Avanza el paso entero: B = M + (M − A) = {bs}.",
+                        "{hs} A-tik M-rako urratsaren erdia bakarrik egiten du M-tik haratago. Egin urrats osoa: B = M + (M − A) = {bs}.",
+                        "{hs} només avança la meitat del pas d’A a M més enllà de M. Avança el pas sencer: B = M + (M − A) = {bs}.",
+                        "{hs} só avanza a metade do paso de A a M máis alá de M. Avanza o paso enteiro: B = M + (M − A) = {bs}.",
                     ),
                 ));
             }
@@ -755,7 +785,7 @@ pub(super) fn candidates(p: &super::problem::Problem, _given: &Given, out: &mut 
                 "u · v = {} × {} + {} × {} = {}",
                 n(u.0),
                 par(v.0),
-                n(u.1),
+                par(u.1),
                 par(v.1),
                 n(d)
             );
@@ -779,7 +809,7 @@ pub(super) fn candidates(p: &super::problem::Problem, _given: &Given, out: &mut 
             let chain = format!(
                 "{} × k + {} × {} = 0 → k = {}",
                 n(u.0),
-                n(u.1),
+                par(u.1),
                 par(*c),
                 n(k)
             );

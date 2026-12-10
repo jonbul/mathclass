@@ -18,6 +18,7 @@ import { decimalSeparator } from '@/utils/format'
 import { isCoarsePointer } from '@/utils/device'
 import MathText from '@/components/MathText.vue'
 import { choiceLabel } from '@/utils/choiceLabels'
+import { choicesLayout } from '@/utils/math'
 import FigureView from '@/components/FigureView.vue'
 import InteractiveInput from '@/components/InteractiveInput.vue'
 import { interactiveKind } from '@/utils/interactive'
@@ -61,6 +62,8 @@ const questionEl = ref<HTMLElement | null>(null)
 const id = computed(() => props.inputId ?? 'q-answer')
 const decimalKey = computed(() => decimalSeparator(locale.value))
 const choices = computed(() => props.question.choices ?? [])
+/** Long choices (an equation) get wider cells, the longest ones a row each: text is never clipped. */
+const choicesClass = computed(() => `choices-${choicesLayout(choices.value.filter((c) => !labelOf(c)))}`)
 const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
 /** match / order / number_line (cycle 21). */
 const iKind = computed(() => interactiveKind(props.question))
@@ -174,7 +177,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
     <p :id="`${id}-expr`" v-if="question.expression || !iKind" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
-    <div v-if="isChoice" class="choices" role="group" :aria-label="t('practice.chooseAnswer')">
+    <div v-if="isChoice" class="choices" :class="choicesClass" role="group" :aria-label="t('practice.chooseAnswer')">
       <button
         v-for="(c, ci) in choices"
         :key="c + ci"
@@ -290,6 +293,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 0.75rem;
+}
+/* long choices (cycle 28): wider cells, or one per row, so the text keeps a readable size, unclipped */
+.choices.choices-wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.choices.choices-long {
+  grid-template-columns: 1fr;
 }
 /* a labelled choice (cycle 24): a word, not a number — normal font, smaller, wraps */
 .choice-word {

@@ -1101,7 +1101,8 @@ Every skill has a hand-written lesson (all five languages).
   | `first_term_as_coefficient` | (since cycle 26) n-th term: the first term used as the number before n (5, 8, 11 → 5n + 3 instead of 3n + 2) |
   | `midpoint_not_halved` | (since cycle 27) midpoint: the coordinates added but not divided by 2 |
   | `midpoint_half_difference` | (since cycle 27) midpoint: half the difference of the coordinates instead of half the sum |
-  | `endpoint_as_midpoint` | (since cycle 27) missing endpoint: the midpoint of the two given points worked out instead of going on past M by the same step |
+  | `endpoint_as_midpoint` | (since cycle 27) missing endpoint: M itself given, or the midpoint of the two given points worked out, instead of going on past M by the same step |
+  | `endpoint_half_step` | (since cycle 27) missing endpoint: only half the step from A to M added to M |
   | `perpendicular_not_reciprocal` | (since cycle 27) perpendicular slope: only the sign changed (−m instead of −1/m) |
   | `perpendicular_not_negated` | (since cycle 27) perpendicular slope: only turned upside down (1/m instead of −1/m) |
   | `parallel_perpendicular_confused` | (since cycle 27) gave the perpendicular slope when the parallel one was asked, or the other way round |

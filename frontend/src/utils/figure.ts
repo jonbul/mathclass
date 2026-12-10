@@ -1120,13 +1120,16 @@ export function curveRuns(poly: number[], xr: [number, number], yr: [number, num
 
 /** Points on a drawn circle (cycle 27). */
 export const CIRCLE_SAMPLES = 96
+/** Stroke width of a drawn circle in px (keep in step with `.gcircle` in FigureView.vue). */
+export const CIRCLE_STROKE = 3
 /**
  * A circle in data space as runs of points inside the window (cycle 27): the whole circle as one
  * closed run (first point repeated at the end) when it fits, else the arcs inside, each ending
  * exactly on the window edge.
  */
-export function circleRuns(c: { cx: number; cy: number; r: number }, xr: [number, number], yr: [number, number]): Pt[][] {
-  const box: [number, number, number, number] = [xr[0], yr[0], xr[1], yr[1]]
+export function circleRuns(c: { cx: number; cy: number; r: number }, xr: [number, number], yr: [number, number], pad = 0): Pt[][] {
+  // `pad` (data units) widens the clip window so a circle touching the edge keeps its full stroke
+  const box: [number, number, number, number] = [xr[0] - pad, yr[0] - pad, xr[1] + pad, yr[1] + pad]
   const at = (k: number): Pt => {
     const a = (k / CIRCLE_SAMPLES) * Math.PI * 2
     return [c.cx + c.r * Math.cos(a), c.cy + c.r * Math.sin(a)]
@@ -1262,7 +1265,8 @@ function graphModel(f: GraphFigure): FigModel {
   // circles (cycle 27): drawn to scale (square cells), clipped to the window (docs/API.md); the
   // centre, when shown, is a named point in `points`
   for (const c of f.circles ?? []) {
-    const runs = circleRuns(c, f.x_range, f.y_range).map((r) => r.map(S))
+    // clip region padded by the stroke width (3px): a circle touching the window edge is not shaved
+    const runs = circleRuns(c, f.x_range, f.y_range, CIRCLE_STROKE / Math.min(kx, ky)).map((r) => r.map(S))
     if (runs.length) paths.push({ d: runs.map((r) => poly(r, runs.length === 1 && r.length > CIRCLE_SAMPLES)).join(' '), cls: 'gcircle' })
     for (const r of runs) for (let i = 1; i < r.length; i++) segs.push([r[i - 1], r[i]])
   }

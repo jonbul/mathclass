@@ -27,6 +27,23 @@ fn named(name: &str, p: P) -> String {
     format!("{name}{}", pt(p))
 }
 
+/// Galician `de` + article: "de a recta" → "da recta", "de o" → "do", "de os" → "dos", "de as" → "das".
+pub(crate) fn gl_de(s: &str) -> String {
+    let (w, rest) = s.split_once(' ').unwrap_or((s, ""));
+    let c = match w {
+        "a" => "da",
+        "o" => "do",
+        "as" => "das",
+        "os" => "dos",
+        _ => return format!("de {s}"),
+    };
+    if rest.is_empty() {
+        c.to_string()
+    } else {
+        format!("{c} {rest}")
+    }
+}
+
 fn l5(en: String, es: String, eu: String, ca: String, gl: String) -> L10n {
     L10n::new(en, es, eu, ca, gl)
 }
@@ -277,22 +294,19 @@ fn join2(a: &L10n, b: &L10n) -> L10n {
 }
 
 /// `AB = √((4 − 1)^2 + (6 − 2)^2) = √(9 + 16) = √25`.
-/// `a + b` without a useless `+ 0`.
+/// `a + b` with a negative second operand bracketed; no term is ever dropped (`8 + 0`).
 fn plus(a: i64, b: i64) -> String {
-    match (a, b) {
-        (_, 0) => int(a),
-        (0, _) => int(b),
-        _ => format!("{} + {}", int(a), par(b)),
-    }
+    format!("{} + {}", int(a), par(b))
 }
 
 fn dist_line(name: &str, a: P, b: P) -> String {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     if dx == 0 || dy == 0 {
-        // Along a grid line: just the difference of the coordinates that change.
+        // Along a grid line: the plain difference, larger coordinate first (the caller adds the
+        // result), so no square root is mixed in.
         let (p, q) = if dx == 0 { (b.1, a.1) } else { (b.0, a.0) };
-        let s = (p - q).pow(2);
-        return format!("{name} = |{} − {}| = √{s}", int(p), par(q));
+        let (hi, lo) = (p.max(q), p.min(q));
+        return format!("{name} = {} − {}", int(hi), par(lo));
     }
     format!(
         "{name} = √(({} − {})^2 + ({} − {})^2) = √({} + {}) = √{}",
@@ -564,7 +578,7 @@ fn line_q<R: Rng + ?Sized>(rng: &mut R, form: usize, choice: bool) -> Question {
                 what.eu.trim_end_matches(" zuzena")
             ),
             format!("Quina és l’equació de {}?", what.ca),
-            format!("Cal é a ecuación de {}?", what.gl),
+            format!("Cal é a ecuación {}?", gl_de(&what.gl)),
         );
         let ans = line_text(m, b);
         let mut c = vec![
@@ -1058,21 +1072,25 @@ fn combo_line(a: i64, b: i64, u: P, v: P) -> String {
         );
     }
     let comp = |x: i64, y: i64| {
-        let part = |k: i64, c: i64| {
+        let part = |k: i64, c: i64, second: bool| {
             if k == 1 {
-                int(c)
+                if second {
+                    par(c)
+                } else {
+                    int(c)
+                }
             } else {
                 format!("{} × {}", int(k), par(c))
             }
         };
         match (a, b) {
-            (_, 0) => part(a, x),
-            (0, _) => part(b, y),
+            (_, 0) => part(a, x, false),
+            (0, _) => part(b, y, false),
             _ => format!(
                 "{} {} {}",
-                part(a, x),
+                part(a, x, false),
                 if b > 0 { "+" } else { "−" },
-                part(b.abs(), y)
+                part(b.abs(), y, true)
             ),
         }
     };
@@ -1241,7 +1259,7 @@ fn length_q<R: Rng + ?Sized>(rng: &mut R, t: usize, choice: bool) -> Question {
             format!("u = {} → |u| = ?", pt(d)),
             graph(&[], &[], &[((0, 0), d, Some("u"))]),
             if d.0 == 0 || d.1 == 0 {
-                format!("|u| = |{}| = √{s}", int(d.0 + d.1))
+                format!("|u| = |{}|", int(d.0 + d.1))
             } else {
                 format!(
                     "|u| = √({}^2 + {}^2) = √({} + {}) = √{s}",
@@ -1314,7 +1332,7 @@ fn dot_q<R: Rng + ?Sized>(rng: &mut R, t: usize, choice: bool) -> Question {
         "u · v = {} × {} + {} × {} = {} + {} = {}",
         int(u.0),
         par(v.0),
-        int(u.1),
+        par(u.1),
         par(v.1),
         int(u.0 * v.0),
         par(u.1 * v.1),
@@ -1367,7 +1385,7 @@ fn perp_k_q<R: Rng + ?Sized>(rng: &mut R, choice: bool) -> Question {
     let expl = L10n::same(format!(
         "u · v = {} × k + {} × {} = 0 → {}k = {} → k = {}",
         int(u.0),
-        int(u.1),
+        par(u.1),
         par(c),
         int(u.0),
         int(-u.1 * c),
@@ -1417,7 +1435,7 @@ fn perp_choice_q<R: Rng + ?Sized>(rng: &mut R) -> Question {
         pt(ans),
         int(u.0),
         par(ans.0),
-        int(u.1),
+        par(u.1),
         par(ans.1)
     ));
     choice_q(
@@ -1453,4 +1471,14 @@ pub(super) fn vector_length_dot<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize
             }
         }
     }
+}
+
+/// Test helper: the named point of a World 13 expression (`M(3, −2)`).
+#[cfg(test)]
+pub(crate) fn point_in(expr: &str, name: &str) -> P {
+    let i = expr.find(&format!("{name}(")).unwrap() + name.len();
+    let j = i + expr[i..].find(')').unwrap();
+    let (x, y) = expr[i + 1..j].split_once(", ").unwrap();
+    let n = |s: &str| s.replace(MINUS, "-").parse().unwrap();
+    (n(x), n(y))
 }

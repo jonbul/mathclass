@@ -83,8 +83,9 @@ describe('graph circles (cycle 27)', () => {
     expect(new Set([Math.round(r[0][1]), Math.round(r[r.length - 1][1])])).toEqual(new Set([4, -4]))
     const m = figureModel({ ...CIRCLE, circles: [{ cx: 6, cy: 0, r: 4 }] })!
     for (const run of pathPoints(m, 'gcircle')) for (const p of run) {
-      expect(p[0]).toBeLessThanOrEqual(8 + 0.05)
-      expect(p[1]).toBeLessThanOrEqual(3 + 0.05)
+      // the clip window is padded by the stroke width (3px)
+      expect(p[0]).toBeLessThanOrEqual(8 + 3 / m.frame!.kx + 0.05)
+      expect(p[1]).toBeLessThanOrEqual(3 + 3 / m.frame!.kx + 0.05)
     }
   })
 

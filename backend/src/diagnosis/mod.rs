@@ -660,6 +660,7 @@ pub const CODES: &[&str] = &[
     "midpoint_not_halved",
     "midpoint_half_difference",
     "endpoint_as_midpoint",
+    "endpoint_half_step",
     "perpendicular_not_reciprocal",
     "perpendicular_not_negated",
     "parallel_perpendicular_confused",

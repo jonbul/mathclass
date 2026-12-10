@@ -848,6 +848,13 @@ fn known(code: &str) -> Option<[&'static str; 5]> {
             "Extrem calculat com a punt mitjà",
             "Extremo calculado como punto medio",
         ],
+        "endpoint_half_step" => [
+            "Endpoint: only half the step",
+            "Extremo: solo la mitad del paso",
+            "Muturra: urratsaren erdia bakarrik",
+            "Extrem: només la meitat del pas",
+            "Extremo: só a metade do paso",
+        ],
         "perpendicular_not_reciprocal" => [
             "Perpendicular: only the sign changed",
             "Perpendicular: solo se cambió el signo",

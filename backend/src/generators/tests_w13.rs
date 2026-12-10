@@ -728,3 +728,71 @@ fn dump_world_13_solver_cases() {
     }
     std::fs::write(path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
 }
+
+#[test]
+fn galician_uses_contractions() {
+    use super::world13::gl_de;
+    assert_eq!(gl_de("a recta"), "da recta");
+    assert_eq!(gl_de("o vector"), "do vector");
+    assert_eq!(gl_de("A eta"), "de A eta");
+    let bad = [
+        " de a ", " de o ", " de as ", " de os ", " en a ", " en o ", " a o ", " por o ",
+    ];
+    let mut line_prompts = 0;
+    for key in KEYS {
+        for seed in 0..60 {
+            for q in session(key, seed) {
+                let t = format!(" {} ", q.prompt.gl);
+                for b in bad {
+                    assert!(!t.contains(b), "{key}: {t}");
+                }
+                if q.prompt.gl.contains("ecuación da recta") {
+                    line_prompts += 1;
+                }
+            }
+        }
+    }
+    assert!(line_prompts > 0, "no line-equation prompt seen");
+}
+
+#[test]
+fn explanations_bracket_negative_second_operands() {
+    let (mut mid0, mut radius_axis, mut combos) = (0, 0, 0);
+    for key in KEYS {
+        for seed in 0..150 {
+            for q in session(key, seed) {
+                let Some(e) = &q.explanation else { continue };
+                for t in [&e.en, &e.es, &e.eu, &e.ca, &e.gl] {
+                    for op in ["+ −", "− −", "× −", "÷ −"] {
+                        assert!(!t.contains(op), "{key}: {} → {t}", q.expression);
+                    }
+                }
+                if q.expression.ends_with("→ M = ?") {
+                    // Both terms of each sum are written, even a zero one.
+                    assert_eq!(e.en.matches(" + ").count(), 2, "{}", e.en);
+                    let (a, b) = (get(&q.expression, "A"), get(&q.expression, "B"));
+                    if a.0 == 0 || b.0 == 0 || a.1 == 0 || b.1 == 0 {
+                        mid0 += 1;
+                    }
+                }
+                if q.expression.ends_with("→ r = ?") {
+                    assert!(
+                        !e.en.contains('|') && !e.en.contains('√') || e.en.contains("^2"),
+                        "{}",
+                        e.en
+                    );
+                    if !e.en.contains("^2") {
+                        radius_axis += 1;
+                    }
+                }
+                if q.expression.contains("u + v = ?") || q.expression.contains("u − v = ?") {
+                    combos += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        mid0 > 0 && radius_axis > 0 && combos > 0,
+        "{mid0} {radius_axis} {combos}"
+    );
+}

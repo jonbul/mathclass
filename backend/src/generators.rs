@@ -1609,13 +1609,15 @@ mod tests {
     fn no_useless_zero_breakdowns() {
         for (key, t) in all_texts() {
             assert!(!contains_word(&t, "0 × "), "{key}: {t:?}");
-            let plus_zero = t
-                .match_indices("+ 0")
-                // `+ 0.80 €` (cycle 26 money) is a decimal, not a useless zero.
-                .any(|(i, m)| {
-                    !t[i + m.len()..]
-                        .starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == ',')
-                });
+            // World 13 midpoints write both terms of each sum, even a zero (`(8 + 0) ÷ 2`).
+            let midpoint = key.starts_with("distance_midpoint") && t.starts_with("M = ((");
+            let plus_zero = !midpoint
+                && t.match_indices("+ 0")
+                    // `+ 0.80 €` (cycle 26 money) is a decimal, not a useless zero.
+                    .any(|(i, m)| {
+                        !t[i + m.len()..]
+                            .starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == ',')
+                    });
             assert!(!plus_zero, "{key}: {t:?}");
         }
         assert_eq!(multiply_expl(90, 3), "90 × 3 = 270");
