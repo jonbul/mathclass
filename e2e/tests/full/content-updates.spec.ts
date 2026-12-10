@@ -103,7 +103,7 @@ test('content update (skills): notice, "Take me there" focuses the first new ski
 
 // Cycle 27: world 13 is the newest entry. An account older than every release gets all three
 // unseen updates newest first, and the notice shows world 13 first; "Take me there" focuses the
-// harbour world. Dismissing it reveals the next newest (the cycle 26 skills notice).
+// harbour world. One notice covers all three, so none is left after a reload.
 test('content update (world 13): newest first, notice, "Take me there" opens the harbour @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld13')
   const api = await apiAs('newworld13')
@@ -127,13 +127,14 @@ test('content update (world 13): newest first, notice, "Take me there" opens the
   await expect(section).toHaveClass(/theme-navy/)
   if (w13.is_new) await expect(section.getByTestId('new-world')).toHaveText('New')
 
+  await expect(notice.getByTestId('content-update-more')).toBeVisible()
   await notice.getByTestId('content-update-go').click()
   const heading = page.locator(`#world-${w13.id}`)
   await expect(heading).toBeFocused()
   await expect(heading).toBeInViewport()
-  await expect.poll(async () => ((await api.get('/content-updates/unseen')) as any[]).some((u) => u.id === WORLD13_ID)).toBe(false)
-  // the next newest notice comes up after a reload, never two at once
+  // one notice covers every unseen update ("…and 2 more new things"): all are marked seen together
+  await expect.poll(async () => ((await api.get('/content-updates/unseen')) as any[]).filter((u) => [WORLD13_ID, SKILLS_ID, UPDATE_ID].includes(u.id)).length).toBe(0)
   await page.reload()
-  await expect(notice).toHaveAttribute('data-id', SKILLS_ID)
-  await expect(notice).toHaveCount(1)
+  await expect(page.locator('#main h1').first()).toBeVisible()
+  await expect(notice).toHaveCount(0)
 })
