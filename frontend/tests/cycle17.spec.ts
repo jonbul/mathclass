@@ -306,7 +306,7 @@ describe('MathText: each equation inside a sentence is one unbreakable unit', ()
     ['x = 2, y = 3', ['x = 2,', 'y = 3']],
     ['Comprueba: x = 3 y x = 5', ['x = 3', 'x = 5']],
     ['F(x) = x^3 + x, F(2) − F(−1) = 10 − (−2) = 12', ['F(x) = [pow] + x,', 'F(2) − F(−1) = 10 − (−2) = 12']],
-    ['Set f′(x) = 0: f′(x) = 6x − 4.', ['[prime](x) = 0:', '[prime](x) = 6x − 4.']],
+    ['Set f′(x) = 0: f′(x) = 6x − 4.', ['[prime] = 0:', '[prime] = 6x − 4.']],
     ['so sin θ = 3/5 here', ['[fn] θ = [frac]']],
     ['A = 12 × 10 − 4 × 3 = 108 cm²', ['A = 12 × 10 − 4 × 3 = 108 cm²']],
     ['Integrate each term (x^n → x^(n + 1) ÷ (n + 1)), then', ['([pow] → [pow] ÷ (n + 1)),']],

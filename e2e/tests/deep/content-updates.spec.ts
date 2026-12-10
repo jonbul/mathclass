@@ -1,5 +1,5 @@
 // @deep: content updates (cycle 24, docs/API.md "Content updates"). An account older than the
-// world 12 release (deep_news; World 13 since cycle 27, World 14 since cycle 28) gets the notice and the `is_new` marks; a new account (deep_7)
+// world 12 release (deep_news; World 13 since cycle 27, World 14 since cycle 28, World 15 since cycle 29) gets the notice and the `is_new` marks; a new account (deep_7)
 // gets neither. Seen/opened are per user, idempotent, validated, exported.
 import { test, expect } from '@playwright/test'
 import { anonymous, as, expectStatus, skills } from './support'
@@ -16,6 +16,8 @@ const W13 = ['distance_midpoint', 'line_equations', 'circles_plane', 'vectors_ba
 
 const ID28 = '2026-12-world-14'
 const W14 = ['powers_exponent_rules', 'log_basics', 'exponential_equations', 'growth_decay', 'series_sums']
+const ID29 = '2026-12-world-15'
+const W15 = ['product_quotient_rule', 'chain_rule', 'optimisation', 'area_under_curve', 'differential_equations_intro']
 const sorted = (xs: string[]) => [...xs].sort()
 
 type Cur = { worlds: { key: string; is_new: boolean; skills: { key: string; is_new: boolean }[] }[] }
@@ -65,15 +67,22 @@ test.describe('content updates @deep', () => {
       expect(n28.title.en).toContain('World 14')
       for (const l of ['en', 'es', 'eu', 'ca', 'gl']) expect(n28.title[l] && n28.body[l]).toBeTruthy()
       expect(n28.body.ca + n28.title.ca).not.toContain("'")
+      const n29 = unseen.find((u: any) => u.id === ID29)
+      expect(n29, JSON.stringify(unseen)).toBeTruthy()
+      expect(n29).toMatchObject({ kind: 'world', world_key: 'adv_calculus', skill_keys: W15, date: '2026-12-10' })
+      expect(n29.skill_worlds).toEqual(W15.map(() => 'adv_calculus'))
+      expect(n29.title.en).toContain('World 15')
+      for (const l of ['en', 'es', 'eu', 'ca', 'gl']) expect(n29.title[l] && n29.body[l]).toBeTruthy()
+      expect(n29.body.ca + n29.title.ca).not.toContain("'")
       // Newest first.
-      expect(unseen.map((u: any) => u.id).slice(0, 4)).toEqual([ID28, ID27, ID26, ID])
+      expect(unseen.map((u: any) => u.id).slice(0, 5)).toEqual([ID29, ID28, ID27, ID26, ID])
       let now = newOf(await old.get('/curriculum'))
       // A `skills` update never makes a world new.
-      expect(sorted(now.worlds)).toEqual(['coordinates', 'exp_log', 'statistics'])
-      expect(sorted(now.skills)).toEqual(sorted([...W12, ...EXTRA, ...W13, ...W14]))
+      expect(sorted(now.worlds)).toEqual(['adv_calculus', 'coordinates', 'exp_log', 'statistics'])
+      expect(sorted(now.skills)).toEqual(sorted([...W12, ...EXTRA, ...W13, ...W14, ...W15]))
 
       // A new account: no notice, nothing new.
-      expect((await fresh.get('/content-updates/unseen')).some((u: any) => [ID, ID26, ID27, ID28].includes(u.id))).toBe(false)
+      expect((await fresh.get('/content-updates/unseen')).some((u: any) => [ID, ID26, ID27, ID28, ID29].includes(u.id))).toBe(false)
       expect(newOf(await fresh.get('/curriculum'))).toEqual({ worlds: [], skills: [] })
 
       // Validation.
@@ -90,34 +99,34 @@ test.describe('content updates @deep', () => {
       expect(await old.post('/content-updates/seen', { ids: [ID, 'nope', ID] })).toEqual({ marked: 1 })
       expect(await old.post('/content-updates/seen', { ids: [ID] })).toEqual({ marked: 0 })
       expect((await old.get('/content-updates/unseen')).some((u: any) => u.id === ID)).toBe(false)
-      expect(sorted(newOf(await old.get('/curriculum')).worlds)).toEqual(['coordinates', 'exp_log', 'statistics'])
+      expect(sorted(newOf(await old.get('/curriculum')).worlds)).toEqual(['adv_calculus', 'coordinates', 'exp_log', 'statistics'])
 
       // Opened: a reported skill clears itself and the world; unknown/old keys are ignored.
       expect(await old.post('/content-updates/opened', { skill_keys: ['read_charts', 'count_to_20', 'nope'] })).toEqual({ marked: 1 })
       expect(await old.post('/content-updates/opened', { skill_keys: ['read_charts'] })).toEqual({ marked: 0 })
       now = newOf(await old.get('/curriculum'))
-      expect(sorted(now.worlds)).toEqual(['coordinates', 'exp_log'])
-      expect(sorted(now.skills)).toEqual(sorted([...W12.filter((k) => k !== 'read_charts'), ...EXTRA, ...W13, ...W14]))
+      expect(sorted(now.worlds)).toEqual(['adv_calculus', 'coordinates', 'exp_log'])
+      expect(sorted(now.skills)).toEqual(sorted([...W12.filter((k) => k !== 'read_charts'), ...EXTRA, ...W13, ...W14, ...W15]))
 
       // Opening a lesson or starting a session opens the skill by itself.
       const ids = (await skills(old)).byKey
       await old.get(`/skills/${ids.pie_charts}/lesson`)
       await old.post(`/skills/${ids.combined_events}/sessions`)
       now = newOf(await old.get('/curriculum'))
-      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA, ...W13, ...W14]))
+      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA, ...W13, ...W14, ...W15]))
 
       // Cycle 26: opening an extra skill clears only that skill (its world was never new).
       expect(await old.post('/content-updates/opened', { skill_keys: ['sequences'] })).toEqual({ marked: 1 })
       expect(await old.post('/content-updates/opened', { world_keys: ['algebra_1'] })).toEqual({ marked: 0 })
       now = newOf(await old.get('/curriculum'))
-      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA.filter((k) => k !== 'sequences'), ...W13, ...W14]))
+      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA.filter((k) => k !== 'sequences'), ...W13, ...W14, ...W15]))
       expect(await old.post('/content-updates/seen', { ids: [ID26] })).toEqual({ marked: 1 })
       expect((await old.get('/content-updates/unseen')).some((u: any) => u.id === ID26)).toBe(false)
 
       // Cycle 27: opening the World 13 world clears the world mark only; a skill clears itself.
       expect(await old.post('/content-updates/opened', { world_keys: ['coordinates'] })).toEqual({ marked: 1 })
       now = newOf(await old.get('/curriculum'))
-      expect(now.worlds).toEqual(['exp_log'])
+      expect(sorted(now.worlds)).toEqual(['adv_calculus', 'exp_log'])
       expect(await old.post('/content-updates/opened', { skill_keys: ['vectors_basic'] })).toEqual({ marked: 1 })
       now = newOf(await old.get('/curriculum'))
       expect(now.skills.filter((k) => W13.includes(k)).sort()).toEqual(sorted(W13.filter((k) => k !== 'vectors_basic')))
@@ -127,12 +136,22 @@ test.describe('content updates @deep', () => {
       // Cycle 28: the same for World 14.
       expect(await old.post('/content-updates/opened', { world_keys: ['exp_log'] })).toEqual({ marked: 1 })
       now = newOf(await old.get('/curriculum'))
-      expect(now.worlds).toEqual([])
+      expect(now.worlds).toEqual(['adv_calculus'])
       expect(await old.post('/content-updates/opened', { skill_keys: ['log_basics'] })).toEqual({ marked: 1 })
       now = newOf(await old.get('/curriculum'))
       expect(now.skills.filter((k) => W14.includes(k)).sort()).toEqual(sorted(W14.filter((k) => k !== 'log_basics')))
       expect(await old.post('/content-updates/seen', { ids: [ID28] })).toEqual({ marked: 1 })
       expect((await old.get('/content-updates/unseen')).some((u: any) => u.id === ID28)).toBe(false)
+
+      // Cycle 29: the same for World 15.
+      expect(await old.post('/content-updates/opened', { world_keys: ['adv_calculus'] })).toEqual({ marked: 1 })
+      now = newOf(await old.get('/curriculum'))
+      expect(now.worlds).toEqual([])
+      expect(await old.post('/content-updates/opened', { skill_keys: ['chain_rule'] })).toEqual({ marked: 1 })
+      now = newOf(await old.get('/curriculum'))
+      expect(now.skills.filter((k) => W15.includes(k)).sort()).toEqual(sorted(W15.filter((k) => k !== 'chain_rule')))
+      expect(await old.post('/content-updates/seen', { ids: [ID29] })).toEqual({ marked: 1 })
+      expect((await old.get('/content-updates/unseen')).some((u: any) => u.id === ID29)).toBe(false)
 
       // The fresh account's state is untouched by the old one's calls, and its own calls are no-ops.
       expect(await fresh.post('/content-updates/opened', { world_keys: ['statistics'] })).toEqual({ marked: 1 })
@@ -140,9 +159,9 @@ test.describe('content updates @deep', () => {
 
       // Export.
       const ex = await old.get('/me/export')
-      expect(sorted(ex.content_updates.seen.map((s: any) => s.id))).toEqual(sorted([ID, ID26, ID27, ID28]))
+      expect(sorted(ex.content_updates.seen.map((s: any) => s.id))).toEqual(sorted([ID, ID26, ID27, ID28, ID29]))
       const opened = ex.content_updates.opened.map((o: any) => `${o.kind}:${o.key}`).sort()
-      expect(opened).toEqual(['skill:combined_events', 'skill:log_basics', 'skill:pie_charts', 'skill:read_charts', 'skill:sequences', 'skill:vectors_basic', 'world:coordinates', 'world:exp_log'])
+      expect(opened).toEqual(['skill:chain_rule', 'skill:combined_events', 'skill:log_basics', 'skill:pie_charts', 'skill:read_charts', 'skill:sequences', 'skill:vectors_basic', 'world:adv_calculus', 'world:coordinates', 'world:exp_log'])
       for (const o of ex.content_updates.opened) expect(Date.parse(o.opened_at)).toBeGreaterThan(0)
     } finally {
       await Promise.all([old.dispose(), fresh.dispose(), anon.dispose()])

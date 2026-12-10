@@ -13,6 +13,7 @@ mod world11;
 mod world12;
 mod world13;
 mod world14;
+mod world15;
 mod world2;
 mod world3;
 mod world4;
@@ -87,6 +88,7 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world12::LESSONS,
         world13::LESSONS,
         world14::LESSONS,
+        world15::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -175,7 +177,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 79);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 84);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -308,6 +310,12 @@ mod tests {
         })
     }
 
+    /// World 15 adds letters, primes, `∫`, `_`, `≤` and `<` (cycle 29).
+    fn notation_ok_advcalc(s: &str) -> bool {
+        s.chars()
+            .all(|c| notation_ok(&c.to_string()) || c.is_ascii_alphabetic() || "′″∫_≤".contains(c))
+    }
+
     #[test]
     fn examples_are_correct_and_use_the_practice_notation() {
         for ls in all() {
@@ -317,13 +325,15 @@ mod tests {
             let extra = crate::diagnosis::extra::KEYS.contains(&ls.key);
             let coords = crate::diagnosis::coords::KEYS.contains(&ls.key);
             let explog = crate::diagnosis::explog::KEYS.contains(&ls.key);
+            let advcalc = crate::diagnosis::advcalc::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
                     || (adv && notation_ok_adv(ex.expression))
                     || (stats && notation_ok_stats(ex.expression))
                     || (extra && notation_ok_extra(ex.expression))
                     || (coords && notation_ok_coords(ex.expression))
-                    || (explog && notation_ok_explog(ex.expression)),
+                    || (explog && notation_ok_explog(ex.expression))
+                    || (advcalc && notation_ok_advcalc(ex.expression)),
                 "{}: {}",
                 ls.key,
                 ex.expression
@@ -566,7 +576,8 @@ mod tests {
                 ]
                 .contains(&ls.key)
                 || in_world(12)
-                || ls.key == "growth_decay";
+                || ls.key == "growth_decay"
+                || ls.key == "area_under_curve";
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
             if let Some(f) = ls.example.figure {
                 match f() {
@@ -578,7 +589,8 @@ mod tests {
                             || in_world(10)
                             || in_world(12)
                             || ls.key == "transformations"
-                            || ls.key == "growth_decay",
+                            || ls.key == "growth_decay"
+                            || ls.key == "area_under_curve",
                         "{}",
                         ls.key
                     ),

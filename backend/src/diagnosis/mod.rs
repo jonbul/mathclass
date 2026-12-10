@@ -8,6 +8,7 @@
 //! when the wrong answer is exactly what that mistake produces.
 
 pub mod adv;
+pub mod advcalc;
 pub mod algebra;
 pub mod coords;
 pub mod eval;
@@ -442,6 +443,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     extra::candidates(p, given, &mut out);
     coords::candidates(p, given, &mut out);
     explog::candidates(p, given, &mut out);
+    advcalc::candidates(p, given, &mut out);
     out
 }
 
@@ -688,6 +690,27 @@ pub const CODES: &[&str] = &[
     "nth_term_as_sum",
     "terms_miscounted",
     "infinite_sum_plus_r",
+    "derivatives_multiplied",
+    "product_rule_term_missing",
+    "product_rule_subtracted",
+    "quotient_numerator_added",
+    "quotient_numerator_reversed",
+    "denominator_not_squared",
+    "derivatives_divided",
+    "chain_inner_missing",
+    "root_half_missing",
+    "root_derived_like_log",
+    "power_rule_on_exponential",
+    "integrated_instead",
+    "infeasible_root",
+    "optimum_x_value_confused",
+    "wall_side_fenced",
+    "signed_area_net",
+    "negative_area",
+    "only_one_curve",
+    "constant_of_integration_missing",
+    "initial_value_as_constant",
+    "exponent_coefficient_swapped",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

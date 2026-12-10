@@ -412,7 +412,7 @@ describe('map scene per world', () => {
     expect(worldScene('toString')).toBe('generic')
     // colours keep their own fallback by position
     expect(worldTheme('future_world', 2).name).toBe('orange')
-    expect(new Set(MAP_SCENES).size).toBe(15)
+    expect(new Set(MAP_SCENES).size).toBe(16)
   })
 
   it('layout is deterministic, fills every step and stays inside the scene', () => {

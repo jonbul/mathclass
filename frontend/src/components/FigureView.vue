@@ -140,6 +140,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-plot: var(--c-card);
   --fig-grid: color-mix(in srgb, var(--c-ink) 13%, var(--c-card));
   --fig-curve: var(--c-primary);
+  --fig-shade: color-mix(in srgb, var(--c-primary) 60%, var(--c-card));
   --fig-tangent: var(--c-pink-ink);
   --fig-pt: var(--c-ink);
   /* vector arrows (cycle 27) */
@@ -179,6 +180,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-plot: color-mix(in srgb, var(--c-card) 92%, #fff);
   --fig-grid: color-mix(in srgb, var(--c-ink) 18%, var(--c-card));
   --fig-curve: color-mix(in srgb, var(--c-primary) 70%, #fff);
+  --fig-shade: color-mix(in srgb, var(--c-primary) 75%, var(--c-card));
   --fig-tangent: var(--c-pink);
   --fig-vec: var(--c-pink);
   --fig-shape: color-mix(in srgb, var(--c-primary) 38%, transparent);
@@ -305,6 +307,12 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   stroke: var(--fig-tangent);
   stroke-width: 2.5;
   stroke-dasharray: 8 6;
+}
+/* a shaded region under / between curves (cycle 29): translucent, so the grid shows through */
+.garea {
+  fill: var(--fig-shade);
+  fill-opacity: 0.45;
+  stroke: none;
 }
 .pt {
   fill: var(--fig-pt);

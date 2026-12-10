@@ -67,6 +67,12 @@ export const MOTIFS: Record<MapScene, string[]> = {
   // signpost with a logarithmic scale (1, 10, 100, 1000 equally spaced), stars growing in a
   // geometric sequence, a little summit observatory
   summit: ['growthtrail', 'doublingtree', 'glacier', 'halvingsquare', 'summithut', 'starseq', 'logsign', 'doublingtree'],
+  // cycle 29: river delta of change (advanced calculus): a plank bridge that touches the curved bank
+  // at one point (a tangent), a field under a curve cut into strips (the area as a sum), a paper
+  // boat on its shortest route across, a reservoir filling up (the integral of the inflow), lily
+  // pads that grow in proportion to their size (dy/dx = ky), the net of an open box (optimisation),
+  // a delta fanning out into channels
+  delta: ['tangentbridge', 'riemannfield', 'routeboat', 'reservoir', 'lilypads', 'openbox', 'deltafan', 'routeboat'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -103,12 +109,56 @@ export function protectedBoxes(count: number): [number, number, number, number][
   return out
 }
 
-const hits = (x: number, y: number, b: number[], m = DECOR_HALF) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - m < b[3]
+/**
+ * How far a drawn sprite reaches from its centre against nodes, buttons and labels (cycle 30): the
+ * biggest ones (scaled lily pads…) reach about 33, so the old ±26 let one touch a label by ~9px;
+ * 3px of margin on top.
+ */
+export const DECOR_CLEAR = 36
+const hits = (x: number, y: number, b: number[], m = DECOR_CLEAR) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - m < b[3]
 
-/** Nearest free spot for a sprite wanted at (x, y): same place if clear, else nudged up/down, then outwards. */
-function clearSpot(x: number, y: number, boxes: number[][], placed: { x: number; y: number }[], width: number) {
+/**
+ * Visible scene x-range on narrow phones: the 600-unit scene is centred in the map, which is
+ * (viewport − 38)px wide (page padding 2 × 16px, card border 2 × 3px) — 322px at 360, 352px at 390.
+ */
+export const PHONE_VIEWS: [number, number][] = [
+  [139, 461],
+  [124, 476],
+]
+/** Viewport widths (px) the maps must be clean at (cycle 30: every width between, not just 360 and 390). */
+export const PHONE_WIDTHS: [number, number] = [340, 430]
+const viewAt = (w: number): [number, number] => [300 - (w - 38) / 2, 300 + (w - 38) / 2]
+/** Left edge of the visible range sweeps over [LEFT_EDGE[0], LEFT_EDGE[1]] as the viewport goes 430 → 340px. */
+const LEFT_EDGE = [viewAt(PHONE_WIDTHS[1])[0], viewAt(PHONE_WIDTHS[0])[0]]
+const RIGHT_EDGE = [viewAt(PHONE_WIDTHS[0])[1], viewAt(PHONE_WIDTHS[1])[1]]
+/** How far a scaled sprite really reaches from its centre (drawings span about ±30 × 1.2, beams more). */
+export const SPRITE_REACH = 40
+
+/**
+ * Would a sprite at x be cut by the edge of a phone-width map (partly in view, partly out) at any
+ * viewport width from 340 to 430px? It must be wholly inside the narrowest view or wholly outside
+ * the widest one, on both edges.
+ */
+export function croppedOnPhone(x: number, reach = SPRITE_REACH): boolean {
+  const l = x - reach
+  const r = x + reach
+  return !(l >= LEFT_EDGE[1] || r <= LEFT_EDGE[0]) || !(r <= RIGHT_EDGE[0] || l >= RIGHT_EDGE[1])
+}
+
+/**
+ * Nearest free spot for a sprite wanted at (x, y): same place if clear, else nudged up/down, then
+ * outwards; never on a node, button or label, never half cut by a phone's edge (cycle 29), never
+ * outside the map. Null when there is no such spot (the sprite is left out).
+ */
+function clearSpot(x: number, y: number, boxes: number[][], placed: { x: number; y: number }[], width: number, height: number) {
   const free = (px: number, py: number) =>
-    px - DECOR_HALF >= 0 && px + DECOR_HALF <= width && !boxes.some((b) => hits(px, py, b)) && !placed.some((d) => Math.abs(d.x - px) < 2 * DECOR_HALF && Math.abs(d.y - py) < 2 * DECOR_HALF)
+    px - DECOR_HALF >= 0 &&
+    px + DECOR_HALF <= width &&
+    py - DECOR_HALF >= 0 &&
+    py + DECOR_HALF <= height &&
+    !croppedOnPhone(px) &&
+    !boxes.some((b) => hits(px, py, b)) &&
+    !placed.some((d) => Math.abs(d.x - px) < 2 * DECOR_HALF && Math.abs(d.y - py) < 2 * DECOR_HALF)
   if (free(x, y)) return { x, y }
   const dir = x < width / 2 ? -1 : 1
   for (let dx = 0; dx <= 120; dx += 12) {
@@ -116,7 +166,7 @@ function clearSpot(x: number, y: number, boxes: number[][], placed: { x: number;
       for (const sy of dy === 0 ? [1] : [-1, 1]) if (free(x + dir * dx, y + sy * dy)) return { x: x + dir * dx, y: y + sy * dy }
     }
   }
-  return { x, y }
+  return null
 }
 
 export function sceneLayout(scene: MapScene, count: number): SceneLayout {
@@ -136,10 +186,14 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
     const odd = i % 2 === 1
     // Two gutter slots per step (always visible on a phone), two far slots (wide cards only).
     const slots = [
-      { x: 168 + (rand(i * 7 + 1) - 0.5) * 24, y: y + (odd ? 46 : -6) },
-      { x: 432 + (rand(i * 7 + 2) - 0.5) * 24, y: y + (odd ? -6 : 46) },
-      { x: 66 + rand(i * 7 + 3) * 30, y: y + 20 + rand(i * 7 + 4) * 40 },
-      { x: 534 - rand(i * 7 + 5) * 30, y: y - 10 + rand(i * 7 + 6) * 40 },
+      // phone slots wholly inside a 340px map; wide-only slots wholly outside a 430px one (cycle 30)
+      { x: 192 + (rand(i * 7 + 1) - 0.5) * 6, y: y + (odd ? 46 : -6) },
+      { x: 408 + (rand(i * 7 + 2) - 0.5) * 6, y: y + (odd ? -6 : 46) },
+      { x: 28 + rand(i * 7 + 3) * 34, y: y + 20 + rand(i * 7 + 4) * 40 },
+      { x: 572 - rand(i * 7 + 5) * 34, y: y - 10 + rand(i * 7 + 6) * 40 },
+      // two more wide-only slots between the others (cycle 30: the stricter phone rule leaves fewer near ones)
+      { x: 30 + rand(i * 7 + 8) * 32, y: y - 56 + rand(i * 7 + 9) * 16 },
+      { x: 570 - rand(i * 7 + 10) * 32, y: y + 56 + rand(i * 7 + 11) * 16 },
     ]
     for (const s of slots) {
       const deep = seaY != null && s.y > seaY + 30
@@ -150,7 +204,11 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
         continue
       }
       const kind = list[(k + i) % list.length]
-      const at = clearSpot(Math.round(s.x), Math.round(s.y), boxes, decor, width)
+      const at = clearSpot(Math.round(s.x), Math.round(s.y), boxes, decor, width, height)
+      if (!at) {
+        k++
+        continue
+      }
       decor.push({ kind, x: Math.round(at.x), y: Math.round(at.y), v: k % 5, flip: rand(k + 11) > 0.5 })
       k++
     }
@@ -412,4 +470,60 @@ export function starPath(r: number, x = 0, y = 0): string {
     return `${(x + Math.cos(a) * rr).toFixed(1)} ${(y + Math.sin(a) * rr).toFixed(1)}`
   })
   return `M ${pts.join(' L ')} Z`
+}
+
+// ---- river delta of change (cycle 29, world 15)
+
+/**
+ * A curved river bank y = −a·x² (screen y down = negative is up) sampled from −span to span, and
+ * the plank bridge tangent to it at x = `at`: through (at, −a·at²) with slope −2a·at, `half` px
+ * long on each side. Screen space, the bank's top at 0,0 shifted by (x0, y0).
+ */
+export function tangentBridge(a: number, at: number, span: number, half: number, x0 = 0, y0 = 0) {
+  const f = (x: number) => -a * x * x
+  const pts: string[] = []
+  const N = 16
+  for (let i = 0; i <= N; i++) {
+    const x = -span + (2 * span * i) / N
+    pts.push(`${(x0 + x).toFixed(1)} ${(y0 - f(x)).toFixed(1)}`)
+  }
+  const m = -2 * a * at
+  const touch: [number, number] = [Number((x0 + at).toFixed(1)), Number((y0 - f(at)).toFixed(1))]
+  const dx = half / Math.hypot(1, m)
+  const end = (s: number): [number, number] => [Number((touch[0] + s * dx).toFixed(1)), Number((touch[1] - s * dx * m).toFixed(1))]
+  return { bank: `M ${pts.join(' L ')}`, bridge: [end(-1), end(1)] as [[number, number], [number, number]], touch, slope: m }
+}
+
+/**
+ * The strips under a curve (cycle 29): `n` rectangles of equal width between x0 and x0 + width,
+ * each as tall as the curve h(t) at its middle (t in 0…1), standing on the base line `base`
+ * (screen space, up = negative). Their total area approaches the area under the curve.
+ */
+export function riemannStrips(n: number, width: number, h: (t: number) => number, x0 = 0, base = 0): { x: number; y: number; w: number; h: number }[] {
+  const w = width / n
+  return Array.from({ length: n }, (_, i) => {
+    const hh = h((i + 0.5) / n)
+    return { x: Number((x0 + i * w).toFixed(2)), y: Number((base - hh).toFixed(2)), w: Number(w.toFixed(2)), h: Number(hh.toFixed(2)) }
+  })
+}
+
+/** Lily pads growing in proportion to their size (dy/dx = ky, cycle 29): radii r0·g^k. */
+export function lilyRadii(n: number, r0: number, g: number): number[] {
+  return Array.from({ length: n }, (_, k) => Number((r0 * g ** k).toFixed(2)))
+}
+
+/**
+ * The net of an open box (cycle 29, optimisation): a `size` square with a `cut` square removed from
+ * every corner (one closed outline, a plus shape), and the fold lines of the base. Centred on 0,0.
+ * The box it folds into has volume (size − 2·cut)²·cut.
+ */
+export function openBoxNet(size: number, cut: number): { outline: string; folds: string; volume: number } {
+  const h = size / 2
+  const c = h - cut
+  const p: [number, number][] = [
+    [-c, -h], [c, -h], [c, -c], [h, -c], [h, c], [c, c], [c, h], [-c, h], [-c, c], [-h, c], [-h, -c], [-c, -c],
+  ]
+  const outline = `M ${p.map(([x, y]) => `${x} ${y}`).join(' L ')} Z`
+  const folds = `M ${-c} ${-c} H ${c} V ${c} H ${-c} Z`
+  return { outline, folds, volume: (size - 2 * cut) ** 2 * cut }
 }

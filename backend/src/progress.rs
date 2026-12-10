@@ -272,8 +272,8 @@ mod tests {
     fn extra_skills_never_relock_existing_players() {
         let before = real_curriculum(false);
         let after = real_curriculum(true);
-        assert_eq!(before.skills.len(), 74);
-        assert_eq!(after.skills.len(), 79);
+        assert_eq!(before.skills.len(), 79);
+        assert_eq!(after.skills.len(), 84);
         // Every extra skill is the last of its world and is marked in the structure.
         for k in EXTRA_SKILLS {
             let s = after.skills.iter().find(|s| s.key == *k).unwrap();

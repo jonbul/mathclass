@@ -205,7 +205,8 @@ export function solveExpLog(skill: string, q: ExpLogQuestion): ExpLogSol {
         const ts = ints(given.replace(/, …$/, ''))
         const [a, b, c] = ts
         const arith = b.sub(a).eq(c.sub(b))
-        const r = b.div(a)
+        // An arithmetic series may start at 0 (no ratio then).
+        const r = arith ? Q.ONE : b.div(a)
         if (!arith && !c.div(b).eq(r)) fail(`neither arithmetic nor geometric: ${e}`)
         if (asked === 'S(∞) = ?') {
           if (arith || r.toNumber() <= -1 || r.toNumber() >= 1) fail(`no sum to infinity: ${e}`)

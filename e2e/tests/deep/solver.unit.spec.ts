@@ -15,8 +15,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 79 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
- *  world 13 since cycle 27, world 14 since cycle 28). */
+/** All 84 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+ *  world 13 since cycle 27, world 14 since cycle 28, world 15 since cycle 29). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -34,6 +34,7 @@ const ALL_SKILLS = [
   'money_change', 'time_clock', 'measurement_units', 'sequences', 'transformations',
   'distance_midpoint', 'line_equations', 'circles_plane', 'vectors_basic', 'vector_length_dot',
   'powers_exponent_rules', 'log_basics', 'exponential_equations', 'growth_decay', 'series_sums',
+  'product_quotient_rule', 'chain_rule', 'optimisation', 'area_under_curve', 'differential_equations_intro',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()
@@ -262,11 +263,59 @@ test.describe('solver formats @deep @unit', () => {
     expect(w('series_sums', 'integer', '', '5 + 8 + 11 + … + 50 = ?')).toBe('440')
     expect(w('series_sums', 'integer', '', '2, 6, 18, … → S(5) = ?')).toBe('242')
     expect(w('series_sums', 'fraction', '', '9, −3, 1, … → S(∞) = ?')).toBe('27/4')
+    expect(w('series_sums', 'integer', '', '0, −6, −12, … → S(14) = ?')).toBe('-546')
     const m = (skill: string, left: string[], right: string[]) =>
       solve(skill, q({ kind: 'match', input: 'match', expression: '', match: { left, right } }))
     expect(m('powers_exponent_rules', ['2^(−3)', '27^(1/3)', '5^0'], ['1', '1/8', '3'])).toBe('1,2,0')
     expect(m('log_basics', ['log₂ 8', 'log₉ 3'], ['1/2', '3'])).toBe('1,0')
     expect(m('exponential_equations', ['2^x = 8', '4^x = 1/2'], ['−1/2', '3'])).toBe('1,0')
+  })
+
+  test('world 15 shapes (cycle 29)', () => {
+    const w = (skill: string, input: string, en: string, e: string, choices?: string[]) =>
+      solve(skill, q({ kind: choices ? 'choice' : 'numeric', input: choices ? 'choice' : input, prompt: { en }, expression: e, choices: choices ?? null }))
+    const pq = 'product_quotient_rule'
+    expect(w(pq, 'fraction', '', 'f(x) = (2x + 1)(x − 3) → f′(2) = ?')).toBe('3')
+    expect(w(pq, 'fraction', '', 'f(x) = x^2(3x − 1) → f′(1) = ?')).toBe('7')
+    expect(w(pq, 'fraction', '', 'f(x) = (x^2 + 1)(2x − 3) → f′(−1) = ?')).toBe('14')
+    expect(w(pq, 'fraction', '', 'f(x) = (2x + 1)/(x − 3) → f′(4) = ?')).toBe('-7')
+    expect(w(pq, 'fraction', '', 'f(x) = (x^2 + 1)/(x + 2) → f′(1) = ?')).toBe('4/9')
+    expect(w(pq, '', '', 'f(x) = x^2(4x + 1) → f′(x) = ?', ['8x', '12x^2 + 2x', '8x^2 + 2x', '4x^3 + x^2'])).toBe('12x^2 + 2x')
+    expect(w(pq, '', '', 'f(x) = (3x − 1)/(x + 2) → f′(x) = ?', ['−7/(x + 2)^2', '7/(x + 2)', '7/(x + 2)^2', '3'])).toBe('7/(x + 2)^2')
+    const ch = 'chain_rule'
+    expect(w(ch, 'fraction', '', 'f(x) = (3x + 1)^4 → f′(0) = ?')).toBe('12')
+    expect(w(ch, 'fraction', '', 'f(x) = (x^2 + 3)^3 → f′(1) = ?')).toBe('96')
+    expect(w(ch, 'fraction', '', 'f(x) = √(2x + 1) → f′(4) = ?')).toBe('1/3')
+    expect(w(ch, 'fraction', '', 'f(x) = √(x^2 + 9) → f′(4) = ?')).toBe('4/5')
+    expect(w(ch, '', '', 'f(x) = (2x − 5)^3 → f′(x) = ?', ['3(2x − 5)^2', '6(2x − 5)^3', '6(2x − 5)^2', '2(2x − 5)^2'])).toBe('6(2x − 5)^2')
+    expect(w(ch, '', '', 'f(x) = e^(3x) → f′(x) = ?', ['e^(3x)', 'e^(3x)/3', '3e^(3x − 1)', '3e^(3x)'])).toBe('3e^(3x)')
+    expect(w(ch, '', '', 'f(x) = e^(−2x) → f′(x) = ?', ['−e^(−2x)/2', '−2e^(−2x)', 'e^(−2x)', '−2e^(−2x − 1)'])).toBe('−2e^(−2x)')
+    expect(w(ch, '', '', 'f(x) = ln(2x + 1) → f′(x) = ?', ['1/(2x + 1)', '(2x + 1)/2', '2/(2x + 1)', '2/x'])).toBe('2/(2x + 1)')
+    const op = 'optimisation'
+    const big = 'Which value of x gives the largest area?'
+    expect(w(op, 'integer', big, 'A(x) = x(20 − x), 0 < x < 20 → x = ?')).toBe('10')
+    expect(w(op, 'integer', big, 'A(x) = x(60 − 2x), 0 < x < 30 → A = ?')).toBe('450')
+    expect(w(op, 'integer', big, 'V(x) = x(30 − 2x)^2, 0 < x < 15 → V = ?')).toBe('2000')
+    expect(w(op, 'integer', big, 'V(x) = x(24 − 2x)(9 − 2x), 0 < x < 4.5 → x = ?')).toBe('2')
+    expect(w(op, 'integer', 'smallest cost', 'C(x) = 2x^2 − 40x + 500, x > 0 → C = ?')).toBe('300')
+    expect(w(op, 'integer', 'largest profit', 'P(x) = −x^3 + 15x^2 − 48x + 10, 0 < x < 10 → x = ?')).toBe('8')
+    const ar = 'area_under_curve'
+    expect(w(ar, 'fraction', '', 'y = x^2 + 1, 0 ≤ x ≤ 3 → A = ?')).toBe('12')
+    expect(w(ar, 'fraction', '', 'y = x^2 − 4, 0 ≤ x ≤ 3 → A = ?')).toBe('23/3')
+    expect(w(ar, 'fraction', '', 'y = x^2 − 4x, 0 ≤ x ≤ 4 → A = ?')).toBe('32/3')
+    expect(w(ar, 'fraction', '', 'y = x^2, y = 2x → A = ?')).toBe('4/3')
+    const de = 'differential_equations_intro'
+    expect(w(de, 'fraction', '', 'dy/dx = 6x^2, y(0) = 5 → y(2) = ?')).toBe('21')
+    expect(w(de, 'fraction', '', 'dy/dx = 3x^2 − 4x, y(1) = 2 → y(3) = ?')).toBe('12')
+    expect(w(de, 'fraction', '', 'dy/dx = x^2 + 1, y(0) = 2 → y(2) = ?')).toBe('20/3')
+    expect(w(de, '', '', 'dy/dx = 3y, y(0) = 5 → y = ?', ['y = 3e^(5x)', 'y = 5 + 3x', 'y = 5e^(3x)', 'y = 5e^x'])).toBe('y = 5e^(3x)')
+    expect(w(de, '', '', 'dy/dx = −2y, y(0) = 50 → y = ?', ['y = −2e^(50x)', 'y = 50e^(−2x)', 'y = 50 − 2x', 'y = 50e^x'])).toBe('y = 50e^(−2x)')
+    expect(w(de, '', '', 'dy/dx = 2x + 3 → y = ?', ['y = 2', 'y = 2x^2 + 3x + 7', 'y = x^2 + 3x + 7', 'y = 2x + 3'])).toBe('y = x^2 + 3x + 7')
+    const m = (skill: string, left: string[], right: string[]) =>
+      solve(skill, q({ kind: 'match', input: 'match', expression: '', match: { left, right } }))
+    expect(m(pq, ['x^2(3x − 1)', '(2x + 1)(x − 3)'], ['4x − 5', '9x^2 − 2x'])).toBe('1,0')
+    expect(m(ch, ['(2x + 1)^3', '(3x − 2)^2'], ['6(3x − 2)', '6(2x + 1)^2'])).toBe('1,0')
+    expect(m(ar, ['∫_0^2 (3x^2) dx', '∫_−1^1 (2x + 1) dx'], ['2', '8'])).toBe('1,0')
   })
 
   test('sine rule picks the drawn triangle when two fit', () => {

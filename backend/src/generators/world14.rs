@@ -1219,6 +1219,7 @@ pub(crate) fn curve_graph(a: i64, f: R2, t_ask: i64) -> Figure {
         circles: vec![],
         vectors: vec![],
         curves: vec![GraphCurve { points: pts }],
+        areas: vec![],
     }
 }
 
@@ -1278,6 +1279,7 @@ pub(crate) fn question_graph(a: i64, f: R2, k: i64) -> Figure {
         circles: vec![],
         vectors: vec![],
         curves,
+        areas: vec![],
     }
 }
 

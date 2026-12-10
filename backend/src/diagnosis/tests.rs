@@ -1100,6 +1100,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_explog(&p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_advcalc(&p, given, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -4504,5 +4507,520 @@ fn cycle_28_explanations_use_equals_for_exact_values_and_read_naturally() {
             assert!(!t.contains("es la potencia con"), "{t}");
         }
         assert!(d.message.en.contains("With the positive exponent"));
+    }
+}
+
+// ------------------------------------------------------------------ cycle 29 (world 15)
+
+/// Every world 15 diagnosis claims a concrete wrong method; check numerically that the given
+/// answer is what that method gives (floats, independent of the candidate code).
+fn plausible_advcalc(p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::diagnosis::advcalc::AdvCalc as A;
+    use crate::diagnosis::poly::Poly;
+    use crate::testmath::fval;
+    let Problem::AdvCalc(c) = p else { return None };
+    let fv = |r: Ratio| r.num as f64 / r.den as f64;
+    let pf = |p: &Poly, x: f64| p.0.iter().rev().fold(0.0, |acc, c| acc * x + fv(*c));
+    let dp = |p: &Poly, x: f64| pf(&p.deriv(), x);
+    let g =
+        problem::given_value(&given.replace('\u{2212}', "-")).map(|r| r.num as f64 / r.den as f64);
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9 * a.abs().max(b.abs()).max(1.0);
+    let is = |v: f64| g.is_some_and(|g| near(g, v));
+    let text = given
+        .trim()
+        .strip_prefix("y = ")
+        .unwrap_or(given.trim())
+        .to_string();
+    // The given text is this function of x (at several points where both are defined).
+    let same = |f: &dyn Fn(f64) -> f64| {
+        let mut n = 0;
+        for x in [-2.3, -1.1, -0.4, 0.3, 0.9, 1.7, 2.6, 3.4, 4.2, 5.1, 6.3] {
+            let want = f(x);
+            if !want.is_finite() {
+                continue;
+            }
+            match fval(&text, Some(x)) {
+                Some(v) if v.is_finite() && near(v, want) => n += 1,
+                _ => return false,
+            }
+        }
+        n >= 3
+    };
+    let area_int = |f: &dyn Fn(f64) -> f64, a: f64, b: f64| {
+        let n = 20_000;
+        let h = (b - a) / n as f64;
+        (0..n).map(|i| f(a + (i as f64 + 0.5) * h)).sum::<f64>() * h
+    };
+    // ∫ |f| split at sign changes.
+    let abs_int = |f: &dyn Fn(f64) -> f64, a: f64, b: f64| {
+        let mut cuts = vec![a];
+        let n = 2000;
+        for i in 1..n {
+            let (x0, x1) = (
+                a + (b - a) * (i - 1) as f64 / n as f64,
+                a + (b - a) * i as f64 / n as f64,
+            );
+            if f(x0) * f(x1) < 0.0 || (f(x1) == 0.0 && i < n) {
+                cuts.push(x1);
+            }
+        }
+        cuts.push(b);
+        cuts.windows(2)
+            .map(|w| area_int(f, w[0], w[1]).abs())
+            .sum::<f64>()
+    };
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-6 * a.abs().max(b.abs()).max(1.0);
+    let isf = |v: f64| g.is_some_and(|g| close(g, v));
+    Some(match (c, code) {
+        (A::ProdVal { u, v, a }, _) => {
+            let a = *a as f64;
+            let (ua, va, dua, dva) = (pf(u, a), pf(v, a), dp(u, a), dp(v, a));
+            match code {
+                "derivatives_multiplied" => is(dua * dva),
+                "product_rule_subtracted" => is(dua * va - ua * dva),
+                "product_rule_term_missing" => is(dua * va) || is(ua * dva),
+                "function_not_derivative" => is(ua * va),
+                _ => false,
+            }
+        }
+        (A::QuotVal { u, v, a }, _) => {
+            let a = *a as f64;
+            let (ua, va, dua, dva) = (pf(u, a), pf(v, a), dp(u, a), dp(v, a));
+            let top = dua * va - ua * dva;
+            match code {
+                "quotient_numerator_reversed" => is(-top / (va * va)),
+                "quotient_numerator_added" => is((dua * va + ua * dva) / (va * va)),
+                "denominator_not_squared" => is(top / va),
+                "derivatives_divided" => is(dua / dva),
+                "function_not_derivative" => is(ua / va),
+                _ => false,
+            }
+        }
+        (A::ProdExpr { u, v }, _) => match code {
+            "derivatives_multiplied" => same(&|x| dp(u, x) * dp(v, x)),
+            "product_rule_subtracted" => same(&|x| dp(u, x) * pf(v, x) - pf(u, x) * dp(v, x)),
+            "product_rule_term_missing" => {
+                same(&|x| dp(u, x) * pf(v, x)) || same(&|x| pf(u, x) * dp(v, x))
+            }
+            "function_not_derivative" => same(&|x| pf(u, x) * pf(v, x)),
+            _ => false,
+        },
+        (A::QuotExpr { u, v }, _) => {
+            let top = |x: f64| dp(u, x) * pf(v, x) - pf(u, x) * dp(v, x);
+            match code {
+                "quotient_numerator_reversed" => same(&|x| -top(x) / pf(v, x).powi(2)),
+                "denominator_not_squared" => same(&|x| top(x) / pf(v, x)),
+                "derivatives_divided" => same(&|x| dp(u, x) / dp(v, x)),
+                _ => false,
+            }
+        }
+        (A::PowVal { inner, k, a }, _) => {
+            let (i, di, k) = (pf(inner, *a as f64), dp(inner, *a as f64), *k as i32);
+            match code {
+                "chain_inner_missing" => is(k as f64 * i.powi(k - 1)),
+                "exponent_not_reduced" => is(k as f64 * di * i.powi(k)),
+                "forgot_power_factor" => is(di * i.powi(k - 1)),
+                "function_not_derivative" => is(i.powi(k)),
+                _ => false,
+            }
+        }
+        (A::RootVal { inner, a }, _) => {
+            let (i, di) = (pf(inner, *a as f64), dp(inner, *a as f64));
+            match code {
+                "root_half_missing" => is(di / i.sqrt()),
+                "root_derived_like_log" => is(di / i),
+                "chain_inner_missing" => is(1.0 / (2.0 * i.sqrt())),
+                "function_not_derivative" => is(i.sqrt()),
+                "fraction_inverted" => is(2.0 * i.sqrt() / di),
+                _ => false,
+            }
+        }
+        (A::PowExpr { inner, k }, _) => {
+            let k = *k as i32;
+            match code {
+                "chain_inner_missing" => same(&|x| k as f64 * pf(inner, x).powi(k - 1)),
+                "exponent_not_reduced" => same(&|x| k as f64 * dp(inner, x) * pf(inner, x).powi(k)),
+                "forgot_power_factor" => same(&|x| dp(inner, x) * pf(inner, x).powi(k - 1)),
+                _ => false,
+            }
+        }
+        (A::ExpExpr { k }, _) => {
+            let k = *k as f64;
+            match code {
+                "chain_inner_missing" => same(&|x| (k * x).exp()),
+                "integrated_instead" => same(&|x| (k * x).exp() / k),
+                "power_rule_on_exponential" => same(&|x| k * (k * x - 1.0).exp()),
+                _ => false,
+            }
+        }
+        (A::LnExpr { inner }, _) => match code {
+            "chain_inner_missing" => same(&|x| 1.0 / pf(inner, x)),
+            "fraction_inverted" => same(&|x| pf(inner, x) / dp(inner, x)),
+            _ => false,
+        },
+        (
+            A::Opt {
+                f,
+                hi2,
+                max,
+                ask_x,
+                wall,
+                ..
+            },
+            _,
+        ) => {
+            let hi = hi2.map(|h| h as f64 / 2.0).unwrap_or(500.0);
+            // Stationary points by sign changes of f′ on a grid, on a wide window.
+            let mut st: Vec<f64> = Vec::new();
+            let mut prev = dp(f, -50.0);
+            for i in 1..=60_000 {
+                let x = -50.0 + i as f64 * 0.01;
+                let v = dp(f, x);
+                if prev == 0.0 || prev * v < 0.0 || v == 0.0 {
+                    st.push(x.round());
+                }
+                prev = v;
+            }
+            st.dedup();
+            let inside = |x: f64| x > 0.0 && x < hi;
+            let best = st
+                .iter()
+                .copied()
+                .filter(|x| inside(*x))
+                .filter(|x| (pf(&f.deriv().deriv(), *x) < 0.0) == *max)
+                .collect::<Vec<_>>();
+            let [best] = best[..] else { return Some(false) };
+            match code {
+                "optimum_x_value_confused" => {
+                    if *ask_x {
+                        is(pf(f, best))
+                    } else {
+                        is(best)
+                    }
+                }
+                "wall_side_fenced" => {
+                    // A(x) = Lx − 2x^2: a square of side L/4.
+                    let l = fv(f.coef(1));
+                    *wall && !*ask_x && is((l / 4.0).powi(2))
+                }
+                "infeasible_root" => *ask_x && st.iter().any(|x| !inside(*x) && is(*x)),
+                "max_min_swapped" => st.iter().any(|x| {
+                    inside(*x) && *x != best && if *ask_x { is(*x) } else { is(pf(f, *x)) }
+                }),
+                _ => false,
+            }
+        }
+        (A::Area { f, a, b }, _) => {
+            let (a, b) = (*a as f64, *b as f64);
+            let ff = |x: f64| pf(f, x);
+            let area = abs_int(&ff, a, b);
+            let net = area_int(&ff, a, b);
+            let anti = f.antideriv().unwrap();
+            let samples: Vec<f64> = (1..1000)
+                .map(|i| ff(a + (b - a) * i as f64 / 1000.0))
+                .collect();
+            let crosses = samples.iter().any(|v| *v > 1e-9) && samples.iter().any(|v| *v < -1e-9);
+            match code {
+                "negative_area" => isf(-area),
+                "signed_area_net" => crosses && (isf(net) || isf(net.abs())),
+                "forgot_lower_limit" => isf(pf(&anti, b)) || isf(pf(&anti, b).abs()),
+                "antiderivative_not_divided" => {
+                    let nd =
+                        f.0.iter()
+                            .enumerate()
+                            .map(|(k, c)| fv(*c) * (b.powi(k as i32 + 1) - a.powi(k as i32 + 1)))
+                            .sum::<f64>();
+                    isf(nd) || isf(nd.abs())
+                }
+                "differentiated_instead" => isf(dp(f, b) - dp(f, a)),
+                _ => false,
+            }
+        }
+        (A::Between { f, g: g2 }, _) => {
+            let h = |x: f64| pf(f, x) - pf(g2, x);
+            let mut xs = Vec::new();
+            for i in 0..4000 {
+                let (x0, x1) = (-20.0 + i as f64 * 0.01, -20.0 + (i + 1) as f64 * 0.01);
+                if h(x0) == 0.0 || h(x0) * h(x1) < 0.0 {
+                    xs.push(x0.round());
+                }
+            }
+            xs.dedup();
+            let [r, s] = xs[..] else { return Some(false) };
+            let area = area_int(&h, r, s).abs();
+            match code {
+                "negative_area" => isf(-area),
+                "only_one_curve" => [f, g2].iter().any(|p| {
+                    let pp = |x: f64| pf(p, x);
+                    isf(area_int(&pp, r, s))
+                        || isf(area_int(&pp, r, s).abs())
+                        || isf(abs_int(&pp, r, s))
+                }),
+                _ => false,
+            }
+        }
+        (A::DeVal { p, x0, y0, b }, _) => {
+            let (x0f, y0f, bf) = (*x0 as f64, *y0 as f64, *b as f64);
+            let anti = p.antideriv().unwrap();
+            let fb = pf(&anti, bf);
+            match code {
+                "constant_of_integration_missing" => isf(fb),
+                "initial_value_as_constant" => *x0 != 0 && isf(fb + y0f),
+                "antiderivative_not_divided" => {
+                    let g1 = |x: f64| {
+                        p.0.iter()
+                            .enumerate()
+                            .map(|(k, c)| fv(*c) * x.powi(k as i32 + 1))
+                            .sum::<f64>()
+                    };
+                    isf(g1(bf) - g1(x0f) + y0f)
+                }
+                "differentiated_instead" => isf(dp(p, bf) - dp(p, x0f) + y0f),
+                _ => false,
+            }
+        }
+        (A::DeExp { k, a }, _) => {
+            let (k, a) = (*k as f64, *a as f64);
+            match code {
+                "exponent_coefficient_swapped" => same(&|x| k * (a * x).exp()),
+                "linear_instead_of_exponential" => same(&|x| a + k * x),
+                _ => false,
+            }
+        }
+        (A::DePoly { p }, _) => match code {
+            "antiderivative_not_divided" => same(&|x| {
+                p.0.iter()
+                    .enumerate()
+                    .map(|(k, c)| fv(*c) * x.powi(k as i32 + 1))
+                    .sum::<f64>()
+            }),
+            "differentiated_instead" => same(&|x| dp(p, x)),
+            _ => false,
+        },
+    })
+}
+
+#[test]
+fn cycle_29_codes_fire_on_generated_questions() {
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "product_quotient_rule",
+            &[
+                "derivatives_multiplied",
+                "product_rule_term_missing",
+                "function_not_derivative",
+                "product_rule_subtracted",
+                "quotient_numerator_reversed",
+                "quotient_numerator_added",
+                "denominator_not_squared",
+                "derivatives_divided",
+            ],
+        ),
+        (
+            "chain_rule",
+            &[
+                "chain_inner_missing",
+                "exponent_not_reduced",
+                "forgot_power_factor",
+                "function_not_derivative",
+                "root_half_missing",
+                "root_derived_like_log",
+                "fraction_inverted",
+                "integrated_instead",
+                "power_rule_on_exponential",
+            ],
+        ),
+        (
+            "optimisation",
+            &[
+                "optimum_x_value_confused",
+                "wall_side_fenced",
+                "infeasible_root",
+                "max_min_swapped",
+            ],
+        ),
+        (
+            "area_under_curve",
+            &[
+                "negative_area",
+                "signed_area_net",
+                "forgot_lower_limit",
+                "antiderivative_not_divided",
+                "differentiated_instead",
+                "only_one_curve",
+            ],
+        ),
+        (
+            "differential_equations_intro",
+            &[
+                "constant_of_integration_missing",
+                "initial_value_as_constant",
+                "antiderivative_not_divided",
+                "differentiated_instead",
+                "exponent_coefficient_swapped",
+                "linear_instead_of_exponential",
+            ],
+        ),
+    ];
+    assert_eq!(expected.len(), crate::diagnosis::advcalc::KEYS.len());
+    for (key, codes) in expected {
+        let mut seen = std::collections::HashSet::new();
+        for q in sessions(key, 16) {
+            if q.input.is_interactive() {
+                continue;
+            }
+            let v = view(key, &q);
+            assert!(diagnose(&v, &q.answer).is_none(), "{key}: {q:?}");
+            let mut tries = tries_extra(&q);
+            if q.choices.is_none() {
+                for d in 2..=10 {
+                    for n in -40..=40 {
+                        tries.push(format!("{n}/{d}"));
+                    }
+                }
+            }
+            for g in tries {
+                if let Some(d) = diagnose(&v, &g) {
+                    assert!(
+                        plausible(key, &q, &g, &d),
+                        "{key}: {:?} answered {g:?} → {d:?}",
+                        q.expression
+                    );
+                    for t in d.message.all() {
+                        assert!(!t.contains('\''), "{t}");
+                        for op in [
+                            "+ \u{2212}",
+                            "\u{2212} \u{2212}",
+                            "\u{d7} \u{2212}",
+                            "\u{f7} \u{2212}",
+                        ] {
+                            assert!(!t.contains(op), "{key}: {t}");
+                        }
+                        assert!(!t.contains("{}"), "{t}");
+                    }
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
+                    seen.insert(d.code);
+                }
+            }
+        }
+        for c in *codes {
+            assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
+        }
+    }
+}
+
+#[test]
+fn cycle_29_constructed_cases() {
+    let pq = "product_quotient_rule";
+    let ch = "chain_rule";
+    let ar = "area_under_curve";
+    let de = "differential_equations_intro";
+    let op = "optimisation";
+    let big = "A farmer fences a rectangular field against a long wall with 60 m of fence. What is the largest possible area, in m²?";
+    for (key, expr, prompt, ans, input, given, code) in [
+        (
+            pq,
+            "f(x) = (2x + 1)(x − 3) → f′(2) = ?",
+            "",
+            "3",
+            Input::Fraction,
+            "2",
+            "derivatives_multiplied",
+        ),
+        (
+            pq,
+            "f(x) = (2x + 1)(x − 3) → f′(2) = ?",
+            "",
+            "3",
+            Input::Fraction,
+            "-5",
+            "function_not_derivative",
+        ),
+        (
+            pq,
+            "f(x) = (2x + 1)/(x − 3) → f′(4) = ?",
+            "",
+            "-7",
+            Input::Fraction,
+            "7",
+            "quotient_numerator_reversed",
+        ),
+        (
+            ch,
+            "f(x) = (3x + 1)^4 → f′(0) = ?",
+            "",
+            "12",
+            Input::Fraction,
+            "4",
+            "chain_inner_missing",
+        ),
+        (
+            ch,
+            "f(x) = √(2x + 1) → f′(4) = ?",
+            "",
+            "1/3",
+            Input::Fraction,
+            "2/3",
+            "root_half_missing",
+        ),
+        (
+            ar,
+            "y = x^2 − 4, 0 ≤ x ≤ 3 → A = ?",
+            "",
+            "23/3",
+            Input::Fraction,
+            "-3",
+            "signed_area_net",
+        ),
+        (
+            ar,
+            "y = x^2 − 4x, 0 ≤ x ≤ 4 → A = ?",
+            "",
+            "32/3",
+            Input::Fraction,
+            "-32/3",
+            "negative_area",
+        ),
+        (
+            de,
+            "dy/dx = 6x^2, y(0) = 5 → y(2) = ?",
+            "",
+            "21",
+            Input::Fraction,
+            "16",
+            "constant_of_integration_missing",
+        ),
+        (
+            de,
+            "dy/dx = 3x^2 − 4x, y(1) = 2 → y(3) = ?",
+            "",
+            "12",
+            Input::Fraction,
+            "11",
+            "initial_value_as_constant",
+        ),
+        (
+            op,
+            "A(x) = x(60 − 2x), 0 < x < 30 → A = ?",
+            big,
+            "450",
+            Input::Integer,
+            "225",
+            "wall_side_fenced",
+        ),
+        (
+            op,
+            "A(x) = x(60 − 2x), 0 < x < 30 → A = ?",
+            big,
+            "450",
+            Input::Integer,
+            "15",
+            "optimum_x_value_confused",
+        ),
+    ] {
+        let d = case(key, expr, prompt, ans, input, false, given)
+            .unwrap_or_else(|| panic!("{expr} {given}: no diagnosis"));
+        assert_eq!(d.code, code, "{expr} {given}");
     }
 }

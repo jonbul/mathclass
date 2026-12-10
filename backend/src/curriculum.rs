@@ -1644,6 +1644,110 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "adv_calculus",
+        title: [
+            "Advanced calculus",
+            "Cálculo avanzado",
+            "Kalkulu aurreratua",
+            "Càlcul avançat",
+            "Cálculo avanzado",
+        ],
+        description: [
+            "Product, quotient and chain rules, the best possible answers, areas under curves and equations of change.",
+            "Reglas del producto, del cociente y de la cadena, las mejores soluciones posibles, áreas bajo curvas y ecuaciones del cambio.",
+            "Biderkaduraren, zatiduraren eta katearen erregelak, ahalik eta soluziorik onenak, kurben azpiko azalerak eta aldaketaren ekuazioak.",
+            "Regles del producte, del quocient i de la cadena, les millors solucions possibles, àrees sota corbes i equacions del canvi.",
+            "Regras do produto, do cociente e da cadea, as mellores solucións posibles, áreas baixo curvas e ecuacións do cambio.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "product_quotient_rule",
+                title: [
+                    "Product and quotient rules",
+                    "Reglas del producto y del cociente",
+                    "Biderkaduraren eta zatiduraren erregelak",
+                    "Regles del producte i del quocient",
+                    "Regras do produto e do cociente",
+                ],
+                description: [
+                    "Differentiate products and quotients of polynomials.",
+                    "Deriva productos y cocientes de polinomios.",
+                    "Deribatu polinomioen biderkadurak eta zatidurak.",
+                    "Deriva productes i quocients de polinomis.",
+                    "Deriva produtos e cocientes de polinomios.",
+                ],
+            },
+            SkillDef {
+                key: "chain_rule",
+                title: [
+                    "Chain rule",
+                    "Regla de la cadena",
+                    "Katearen erregela",
+                    "Derivada de funcions compostes",
+                    "Regra da cadea",
+                ],
+                description: [
+                    "Differentiate powers and roots of brackets, one layer at a time.",
+                    "Deriva potencias y raíces de paréntesis, capa a capa.",
+                    "Deribatu parentesien berreturak eta erroak, geruzaz geruza.",
+                    "Deriva potències i arrels de parèntesis, capa a capa.",
+                    "Deriva potencias e raíces de parénteses, capa a capa.",
+                ],
+            },
+            SkillDef {
+                key: "optimisation",
+                title: [
+                    "Optimisation",
+                    "Optimización",
+                    "Optimizazioa",
+                    "Optimització",
+                    "Optimización",
+                ],
+                description: [
+                    "Find the biggest area or volume and the smallest cost.",
+                    "Encuentra el área o el volumen más grande y el coste más pequeño.",
+                    "Aurkitu azalera edo bolumen handiena eta kosturik txikiena.",
+                    "Troba l’àrea o el volum més gran i el cost més petit.",
+                    "Atopa a área ou o volume máis grande e o custo máis pequeno.",
+                ],
+            },
+            SkillDef {
+                key: "area_under_curve",
+                title: [
+                    "Areas under curves",
+                    "Áreas bajo curvas",
+                    "Kurben azpiko azalerak",
+                    "Àrees sota corbes",
+                    "Áreas baixo curvas",
+                ],
+                description: [
+                    "Areas between a curve and the x-axis, and between two graphs.",
+                    "Áreas entre una curva y el eje x, y entre dos gráficas.",
+                    "Kurba baten eta x ardatzaren arteko azalerak, eta bi grafikoren artekoak.",
+                    "Àrees entre una corba i l’eix x, i entre dues gràfiques.",
+                    "Áreas entre unha curva e o eixe x, e entre dúas gráficas.",
+                ],
+            },
+            SkillDef {
+                key: "differential_equations_intro",
+                title: [
+                    "Differential equations",
+                    "Ecuaciones diferenciales",
+                    "Ekuazio diferentzialak",
+                    "Equacions diferencials",
+                    "Ecuacións diferenciais",
+                ],
+                description: [
+                    "Find a function from how fast it changes.",
+                    "Encuentra una función a partir de lo rápido que cambia.",
+                    "Aurkitu funtzio bat zein azkar aldatzen den jakinda.",
+                    "Troba una funció a partir de com de ràpid canvia.",
+                    "Atopa unha función a partir de como de rápido cambia.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -1730,7 +1834,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 14 + 2 * 79);
+        assert_eq!(n, 2 * 15 + 2 * 84);
     }
 
     #[test]
@@ -1787,7 +1891,8 @@ mod tests {
                 "calculus",
                 "statistics",
                 "coordinates",
-                "exp_log"
+                "exp_log",
+                "adv_calculus"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -2175,7 +2280,7 @@ mod tests {
         );
         assert_eq!(w.title[3], "Estadística i probabilitat");
         assert_eq!(w.title[4], "Estatística e probabilidade");
-        assert_eq!(WORLDS.len(), 14);
+        assert_eq!(WORLDS.len(), 15);
     }
 
     /// World 11 → 12 opens with the 2-star rule (every skill of world 11 at ≥2 stars).
@@ -2342,6 +2447,78 @@ mod tests {
         for (k, id) in worlds[13].skill_ids.iter().enumerate() {
             let u = unlocked_skills(&worlds, &stars, &none);
             assert!(u.contains(id), "skill {k} of world 14");
+            stars.insert(*id, 2);
+        }
+    }
+
+    #[test]
+    fn world_15_has_the_planned_skills() {
+        let w = &WORLDS[14];
+        assert_eq!(w.key, "adv_calculus");
+        let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "product_quotient_rule",
+                "chain_rule",
+                "optimisation",
+                "area_under_curve",
+                "differential_equations_intro"
+            ]
+        );
+        assert_eq!(w.title[0], "Advanced calculus");
+        assert!(!w.description[3].contains('\''));
+        for s in w.skills {
+            assert!(!s.title[3].contains('\'') && !s.description[3].contains('\''));
+        }
+        assert!(w.skills.iter().all(|s| !EXTRA_SKILLS.contains(&s.key)));
+        // The world 11 calculus skills are not duplicated.
+        let all: Vec<&str> = WORLDS
+            .iter()
+            .flat_map(|w| w.skills)
+            .map(|s| s.key)
+            .collect();
+        let unique: HashSet<&str> = all.iter().copied().collect();
+        assert_eq!(all.len(), unique.len());
+    }
+
+    /// World 14 → 15 opens with the 2-star rule (every skill of world 14 at ≥2 stars).
+    #[test]
+    fn unlock_chain_reaches_world_15() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(14) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
+        let first15 = worlds[14].skill_ids[0];
+        let last14 = *worlds[13].skill_ids.last().unwrap();
+        stars.insert(last14, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&first15));
+        stars.insert(last14, 2);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(&first15) && !u.contains(&worlds[14].skill_ids[1]));
+        for (k, id) in worlds[14].skill_ids.iter().enumerate() {
+            let u = unlocked_skills(&worlds, &stars, &none);
+            assert!(u.contains(id), "skill {k} of world 15");
             stars.insert(*id, 2);
         }
     }

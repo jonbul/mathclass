@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { MAP, type MapScene } from '@/utils/worlds'
-import { barFlags, compassRose, DIE_PIPS, doublingTree, growthTrail, halvingSquare, logScaleMarks, starPath, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, seaChart, slicePath, vectorArrow, type Decor } from '@/utils/scenery'
+import { barFlags, compassRose, DIE_PIPS, doublingTree, growthTrail, halvingSquare, lilyRadii, logScaleMarks, openBoxNet, riemannStrips, starPath, tangentBridge, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, seaChart, slicePath, vectorArrow, type Decor } from '@/utils/scenery'
 
 /**
  * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
@@ -15,7 +15,7 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
+const NO_FLIP = new Set(['reservoir', 'riemannfield', 'growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
@@ -24,6 +24,7 @@ const SCALE: Record<string, number> = {
   ferris: 1.2, tent: 1.2, barflags: 1.15, spinner: 1.2,
   compassrose: 1.2, vectorship: 1.15, beacon: 1.2, sonar: 1.15, seachart: 1.15, cargo: 1.15,
   growthtrail: 1.15, doublingtree: 1.2, glacier: 1.15, halvingsquare: 1.15, summithut: 1.2, starseq: 1.15, logsign: 1.15,
+  tangentbridge: 1.15, riemannfield: 1.15, routeboat: 1.15, reservoir: 1.15, lilypads: 1.15, openbox: 1.15, deltafan: 1.15,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -91,6 +92,18 @@ const LOG_MARKS = logScaleMarks(11, 15)
 const STAR_SEQ = [2.4, 3.6, 5.4, 8.1].map((r, k) => starPath(r, -22 + k * 13 + (k > 2 ? 3 : 0), 10 - k * 7))
 /** Glacier blocks melting by halves: heights 16, 8, 4, 2. */
 const GLACIER = [16, 8, 4, 2].map((h, k) => ({ x: -24 + k * 12, y: 14 - h, h }))
+/**
+ * River delta of change (cycle 29): a plank bridge tangent to the curved bank, a field under a curve
+ * cut into strips, lily pads growing in proportion to their size, an open box net.
+ */
+const BRIDGE = tangentBridge(0.035, 10, 26, 18, 0, -4)
+const STRIPS = riemannStrips(6, 44, (t) => 8 + 22 * Math.sin(Math.PI * (0.15 + 0.7 * t)), -22, 16)
+const FIELD_CURVE = `M -22 ${16 - 8 - 22 * Math.sin(Math.PI * 0.15)} ${Array.from({ length: 13 }, (_, i) => {
+  const t = i / 12
+  return `L ${(-22 + 44 * t).toFixed(1)} ${(16 - 8 - 22 * Math.sin(Math.PI * (0.15 + 0.7 * t))).toFixed(1)}`
+}).join(' ')}`
+const LILIES = lilyRadii(4, 3.2, 1.45).map((r, k) => ({ r, x: [-20, -9, 5, 22][k], y: [12, 4, -6, 6][k] }))
+const BOX = openBoxNet(40, 9)
 const waveLine = computed(() => {
   const s = L.value.seaY
   if (s == null) return ''
@@ -785,6 +798,65 @@ const waveLine = computed(() => {
           <text x="11" :y="m.y + 3" class="txt t-sm">{{ m.label }}</text>
         </g>
       </template>
+      <!-- river delta of change (advanced calculus, cycle 29) -->
+      <template v-else-if="d.kind === 'tangentbridge'">
+        <!-- a curved bank and a straight plank bridge that touches it at exactly one point: a tangent -->
+        <path d="M-30 20 L-30 8 Q0 -14 30 8 V20z" class="c-water o6" />
+        <path :d="BRIDGE.bank" class="ln k-a" stroke-width="5" />
+        <path :d="`M ${BRIDGE.bridge[0][0]} ${BRIDGE.bridge[0][1]} L ${BRIDGE.bridge[1][0]} ${BRIDGE.bridge[1][1]}`" class="ln k-c" stroke-width="4" />
+        <path :d="`M ${BRIDGE.bridge[0][0]} ${BRIDGE.bridge[0][1]} v 9 M ${BRIDGE.bridge[1][0]} ${BRIDGE.bridge[1][1]} v 9`" class="ln k-f" stroke-width="2" />
+        <circle :cx="BRIDGE.touch[0]" :cy="BRIDGE.touch[1]" r="2.6" class="c-d" />
+      </template>
+      <template v-else-if="d.kind === 'riemannfield'">
+        <!-- a field under a curve cut into equal strips: their areas add up to the area under it -->
+        <rect v-for="(r, j) in STRIPS" :key="j" :x="r.x" :y="r.y" :width="r.w" :height="r.h" :class="j % 2 ? 'c-a' : 'c-b'" />
+        <rect v-for="(r, j) in STRIPS" :key="`o${j}`" :x="r.x" :y="r.y" :width="r.w" :height="r.h" class="ln k-f o5" stroke-width="0.8" />
+        <path :d="FIELD_CURVE" class="ln k-c" stroke-width="2.4" />
+        <path d="M-26 16 H26" class="ln k-f" stroke-width="2" />
+      </template>
+      <template v-else-if="d.kind === 'routeboat'">
+        <!-- a paper boat on its best route across: the dashed line from the jetty to the far bank -->
+        <path d="M-30 -14 Q0 -20 30 -14 V14 Q0 20 -30 14z" class="c-water o6" />
+        <path d="M-26 10 L22 -10" class="ln k-f o5" stroke-width="1.6" stroke-dasharray="3 3" />
+        <circle cx="-26" cy="10" r="2.4" class="c-c" />
+        <circle cx="22" cy="-10" r="2.4" class="c-c" />
+        <g class="voyage">
+          <path d="M-8 2 h16 l-3 4 h-10z" class="c-a" />
+          <path d="M0 -10 v11 h-8z" class="c-w" />
+          <path d="M1 -8 l6 9 h-6z" class="c-d" />
+        </g>
+      </template>
+      <template v-else-if="d.kind === 'reservoir'">
+        <!-- a reservoir filling up: the water level is the running total (integral) of the inflow -->
+        <path d="M-22 -4 h-8 v-4 h12" class="ln k-f" stroke-width="3" />
+        <rect x="-20" y="-16" width="40" height="34" rx="3" class="c-w" />
+        <rect x="-18" y="2" width="36" height="14" class="c-water" />
+        <path d="M-18 2 q4.5 -2 9 0 t9 0 t9 0 t9 0" class="ln k-foam" stroke-width="1.6" />
+        <rect x="-20" y="-16" width="40" height="34" rx="3" class="ln k-f" stroke-width="2" />
+        <path d="M12 -12 h6 M14 -6 h4 M12 0 h6 M14 6 h4 M12 12 h6" class="ln k-f" stroke-width="1.2" />
+        <circle cx="-15" cy="-4" r="1.6" class="c-water drip" />
+      </template>
+      <template v-else-if="d.kind === 'lilypads'">
+        <!-- lily pads that grow in proportion to their size (dy/dx = ky): each 1.45 times the last -->
+        <ellipse cx="0" cy="4" rx="30" ry="14" class="c-water o6" />
+        <g v-for="(l, j) in LILIES" :key="j" :transform="`translate(${l.x} ${l.y})`">
+          <path :d="`M 0 0 L ${l.r} ${-l.r * 0.35} A ${l.r} ${l.r} 0 1 1 ${l.r} ${l.r * 0.35} Z`" class="c-a" />
+        </g>
+        <circle cx="22" cy="4" r="2.2" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'openbox'">
+        <!-- the net of an open box: cut a square from each corner, fold up the sides -->
+        <path :d="BOX.outline" class="c-d" />
+        <path :d="BOX.folds" class="ln k-f o5" stroke-width="1" stroke-dasharray="2 2" />
+        <path :d="BOX.outline" class="ln k-f" stroke-width="1.6" />
+        <path d="M-20 -20 h9 v9 h-9z M11 -20 h9 v9 h-9z M-20 11 h9 v9 h-9z M11 11 h9 v9 h-9z" class="ln k-c o6" stroke-width="1" stroke-dasharray="2 2" />
+      </template>
+      <template v-else-if="d.kind === 'deltafan'">
+        <!-- a river fanning out into channels as it reaches the sea -->
+        <path d="M-4 -24 Q-2 -6 -24 18 M-2 -24 Q0 -4 0 20 M0 -24 Q2 -6 24 18 M-1 -10 Q-12 2 -12 20 M1 -10 Q12 2 12 20" class="ln k-foam" stroke-width="6" />
+        <path d="M-4 -24 Q-2 -6 -24 18 M-2 -24 Q0 -4 0 20 M0 -24 Q2 -6 24 18 M-1 -10 Q-12 2 -12 20 M1 -10 Q12 2 12 20" class="ln k-a" stroke-width="2.6" />
+        <path d="M-28 20 H28" class="ln k-e" stroke-width="2" />
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -971,6 +1043,10 @@ const waveLine = computed(() => {
   --sa: #2f7fc1; --sb: #a9d8f2; --sc: #e8434f; --sd: #ffc226; --se: #8a9bb0; --sf: #2c4f8f;
   --water: #9fd8f5; --foam: #4aa3d6; --pad: #ffffff; --pad-line: #9cc6ea;
 }
+.sc-delta {
+  --sa: #3f8f4a; --sb: #b9dc8a; --sc: #d0602c; --sd: #ffc94a; --se: #b6ab8a; --sf: #3e4a1a;
+  --water: #8fd2ea; --foam: #5cb2d8; --pad: #ffffff; --pad-line: #b9cc7a;
+}
 .sc-summit {
   --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e;
   --water: #8fcdef; --foam: #6fb6e0; --pad: #ffffff; --pad-line: #e6b59c;
@@ -1042,6 +1118,10 @@ const waveLine = computed(() => {
 :root[data-theme='dark'] .sc-harbour {
   --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #5d6c84; --sf: #a9c2ee;
   --water: #1b4f80; --foam: rgba(150, 200, 255, 0.6); --pad: #1a2d4e; --pad-line: #3d6596;
+}
+:root[data-theme='dark'] .sc-delta {
+  --sa: #4f8f3a; --sb: #3d5a26; --sc: #e08a4c; --sd: #e6c14a; --se: #5a6650; --sf: #cfe39a;
+  --water: #1d4f6e; --foam: rgba(140, 200, 240, 0.55); --pad: #222c16; --pad-line: #56702a;
 }
 :root[data-theme='dark'] .sc-summit {
   --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #5a5470; --sf: #c9b8e6;

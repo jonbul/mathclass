@@ -99,6 +99,12 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.1em 0;
+  /* scroll cue (cycle 30): a soft edge on the side that still has hidden maths; it vanishes when nothing is hidden */
+  background:
+    linear-gradient(to right, var(--c-card, #fff) 30%, transparent) left center / 2.4em 100% no-repeat local,
+    linear-gradient(to left, var(--c-card, #fff) 30%, transparent) right center / 2.4em 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--c-primary) 45%, transparent), transparent) left center / 0.9em 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--c-primary) 45%, transparent), transparent) right center / 0.9em 100% no-repeat scroll;
 }
 .m-expr {
   --m-w: 10;
@@ -249,6 +255,17 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
 .m-den {
   padding: 0.08em 0.18em 0;
 }
+/* Leibniz notation dy/dx (cycle 29): the d is an operator, upright; the letters keep their style */
+.m-d {
+  font-style: normal;
+}
+.m-deriv .m-exp {
+  margin-left: 0.02em;
+}
+/* f′(x): the argument right after the prime (cycle 29) */
+.m-prime-arg {
+  margin-left: 0.04em;
+}
 .m-pow {
   white-space: nowrap;
 }
@@ -292,6 +309,11 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
 }
 .m-log .m-sub + .m-log-arg {
   margin-left: 0.14em;
+}
+/* `ln(2x + 1)`, `log₂(8)`: a bracket right after the name, no gap (cycle 29, docs/API.md) */
+.m-log-name + .m-log-arg-br,
+.m-log .m-sub + .m-log-arg-br {
+  margin-left: 0.04em;
 }
 .m-root-index {
   align-self: flex-start;

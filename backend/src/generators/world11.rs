@@ -333,6 +333,7 @@ fn tangent_graph(cs: &[i64], a: i64) -> Figure {
         circles: vec![],
         vectors: vec![],
         curves: vec![],
+        areas: vec![],
     }
 }
 
