@@ -35,6 +35,7 @@ import {
   extraWrongTyped,
   solveExtra,
 } from './solver-extra'
+import { COORD_SKILLS, coordItemKey, coordMatches, coordTyped, solveCoords } from './solver-coords'
 
 export { SolverError } from './solver-core'
 
@@ -1099,7 +1100,8 @@ const HANDLERS: Record<string, Handler> = {
 }
 
 // Cycle 26 skills: lib/solver-extra.ts (clock times, points, formulas as answers).
-export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS]
+// World 13 (cycle 27): lib/solver-coords.ts (points, vectors, lines and circles as answers).
+export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS, ...COORD_SKILLS]
 
 // ------------------------------------------------------------------ interactive kinds
 
@@ -1107,6 +1109,7 @@ export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS]
 function matchKey(skill: string, q: Question, item: string, left: boolean): string {
   const ctx = q.expression.trim()
   if (EXTRA_SKILLS.includes(skill)) return extraItemKey(skill, q, item)
+  if (COORD_SKILLS.includes(skill)) return coordItemKey(skill, q, item, left)
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1190,6 +1193,13 @@ export function solve(skill: string, q: Question): string {
     const sol = solveExtra(skill, q)
     if (q.kind !== 'choice') return extraTyped(sol, q.input)
     const hits = (q.choices ?? fail('choice question without choices')).filter((c) => extraMatches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
+  if (COORD_SKILLS.includes(skill)) {
+    const sol = solveCoords(skill, q)
+    if (q.kind !== 'choice') return coordTyped(sol, q.input)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => coordMatches(sol, c))
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }

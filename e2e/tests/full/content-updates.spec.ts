@@ -7,12 +7,15 @@ import { test, expect } from '../../lib/fixtures'
 const UPDATE_ID = '2026-12-world-12'
 /** Cycle 26: five skills appended to worlds 2, 3, 5, 7 and 8 (one `kind: "skills"` entry). */
 const SKILLS_ID = '2026-12-extra-skills'
+/** Cycle 27: world 13 (coordinate geometry & vectors), the newest entry. */
+const WORLD13_ID = '2026-12-world-13'
 
 test('content update: one-time notice, "Take me there", New badges until opened @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newcontent')
   const api = await apiAs('newcontent')
-  // the newer cycle 26 notice would be shown first (newest first): this test is about world 12
-  await api.post('/content-updates/seen', { ids: [SKILLS_ID] })
+  // the newer cycle 26 and cycle 27 notices would be shown first (newest first): this test is
+  // about world 12
+  await api.post('/content-updates/seen', { ids: [WORLD13_ID, SKILLS_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const entry = unseen.find((u) => u.id === UPDATE_ID)
   expect(entry, 'the backdated account has the world 12 notice').toBeTruthy()
@@ -71,6 +74,8 @@ test('content update: one-time notice, "Take me there", New badges until opened 
 test('content update (skills): notice, "Take me there" focuses the first new skill node @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newskills')
   const api = await apiAs('newskills')
+  // the newer world 13 notice (cycle 27) would be shown first: this test is about the skills one
+  await api.post('/content-updates/seen', { ids: [WORLD13_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const entry = unseen.find((u) => u.id === SKILLS_ID)
   expect(entry, 'the backdated account has the extra-skills notice').toBeTruthy()
@@ -94,4 +99,41 @@ test('content update (skills): notice, "Take me there" focuses the first new ski
   await expect(node).toBeFocused()
   await expect(node).toBeInViewport()
   await expect.poll(async () => ((await api.get('/content-updates/unseen')) as any[]).some((u) => u.id === SKILLS_ID)).toBe(false)
+})
+
+// Cycle 27: world 13 is the newest entry. An account older than every release gets all three
+// unseen updates newest first, and the notice shows world 13 first; "Take me there" focuses the
+// harbour world. Dismissing it reveals the next newest (the cycle 26 skills notice).
+test('content update (world 13): newest first, notice, "Take me there" opens the harbour @full', async ({ page, loginAs, apiAs }) => {
+  await loginAs('newworld13')
+  const api = await apiAs('newworld13')
+  const unseen: any[] = await api.get('/content-updates/unseen')
+  const ids = unseen.map((u) => u.id).filter((id) => [WORLD13_ID, SKILLS_ID, UPDATE_ID].includes(id))
+  expect(ids).toEqual([WORLD13_ID, SKILLS_ID, UPDATE_ID])
+  const entry = unseen.find((u) => u.id === WORLD13_ID)
+  expect(entry.kind).toBe('world')
+  expect(entry.world_key).toBe('coordinates')
+  const cur = await api.get('/curriculum')
+  const w13 = cur.worlds.find((w: any) => w.key === 'coordinates')
+  expect(w13, 'world 13 is on the map').toBeTruthy()
+
+  await page.goto('/learn')
+  const notice = page.getByTestId('content-update-notice')
+  await expect(notice).toBeVisible()
+  await expect(notice).toHaveAttribute('data-id', WORLD13_ID)
+  await expect(notice.locator('h2')).toHaveText(entry.title.en)
+  await expect(page.getByTestId('live-announcer')).toContainText(entry.title.en)
+  const section = page.locator('section.world[data-scene="harbour"]')
+  await expect(section).toHaveClass(/theme-navy/)
+  if (w13.is_new) await expect(section.getByTestId('new-world')).toHaveText('New')
+
+  await notice.getByTestId('content-update-go').click()
+  const heading = page.locator(`#world-${w13.id}`)
+  await expect(heading).toBeFocused()
+  await expect(heading).toBeInViewport()
+  await expect.poll(async () => ((await api.get('/content-updates/unseen')) as any[]).some((u) => u.id === WORLD13_ID)).toBe(false)
+  // the next newest notice comes up after a reload, never two at once
+  await page.reload()
+  await expect(notice).toHaveAttribute('data-id', SKILLS_ID)
+  await expect(notice).toHaveCount(1)
 })

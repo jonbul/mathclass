@@ -238,6 +238,8 @@ pub enum Problem {
     Stats(super::stats::Stats),
     /// Cycle 26 extra skills.
     Extra(super::extra::Extra),
+    /// World 13 (cycle 27).
+    Coords(super::coords::Coord),
 }
 
 /// A correct answer.
@@ -619,6 +621,9 @@ pub fn parse_full(
     }
     if super::stats::KEYS.contains(&key) {
         return super::stats::parse(key, expression, prompt_en, figure).map(Problem::Stats);
+    }
+    if super::coords::KEYS.contains(&key) {
+        return super::coords::parse(key, expression, prompt_en).map(Problem::Coords);
     }
     if super::extra::KEYS.contains(&key) {
         return super::extra::parse(key, expression, prompt_en, figure).map(Problem::Extra);
@@ -1205,6 +1210,7 @@ impl Problem {
             P::Adv(a) => a.answer(),
             P::Stats(st) => st.answer(),
             P::Extra(x) => x.answer(),
+            P::Coords(c) => c.answer(),
         }
     }
 
@@ -1227,6 +1233,7 @@ impl Problem {
                 geometry::sqrt_rounded(sq)?.1
             }
             Problem::Adv(a) => a.tolerance(),
+            Problem::Coords(c) => c.tolerance(),
             _ => None,
         }
     }

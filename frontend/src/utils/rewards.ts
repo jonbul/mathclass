@@ -20,6 +20,7 @@ export type RewardKind =
   | 'shell'
   | 'planet'
   | 'die'
+  | 'compass'
 
 export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   numbers: 'flower', // meadow
@@ -34,6 +35,7 @@ export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   trigonometry: 'shell', // lighthouse coast
   calculus: 'planet', // observatory
   statistics: 'die', // carnival of chance (cycle 24)
+  coordinates: 'compass', // harbour of navigation (cycle 27)
 }
 
 /** The reward icon of a world key (stars for unknown worlds or none). */
@@ -61,6 +63,10 @@ const petals = Array.from({ length: 5 }, (_, k) => {
   const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5
   return circle(Number((12 + Math.cos(a) * 5.6).toFixed(2)), Number((12 + Math.sin(a) * 5.6).toFixed(2)), 4.2)
 }).join('')
+
+/** Compass (cycle 27): a round case with a two-coloured needle, north (red) pointing up-right. */
+const needleN = 'M12 12L10.4 11.1 15.6 4.8 13.6 12.9z'
+const needleS = 'M12 12L13.6 12.9 8.4 19.2 10.4 11.1z'
 
 const pips = [circle(8, 8, 1.8), circle(12, 12, 1.8), circle(16, 16, 1.8)].join('')
 
@@ -127,13 +133,20 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
     { d: 'M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3z', fill: '#ff4f8b', stroke: '#a3164a' },
     { d: pips, fill: '#ffffff', stroke: '#ffffff', width: 0.6, detail: true },
   ],
+  compass: [
+    { d: circle(12, 12, 9.2), fill: '#ffffff', stroke: '#2c5fa8', width: 2.2 },
+    { d: 'M12 3.6v1.8M12 18.6v1.8M3.6 12h1.8M18.6 12h1.8', fill: null, stroke: '#2c5fa8', width: 1.2, detail: true },
+    { d: needleS, fill: '#5d6c84', stroke: '#3c4a62', width: 0.6, detail: true },
+    { d: needleN, fill: '#e8434f', stroke: '#a8202b', width: 0.6 },
+  ],
 }
 
 /**
- * How the world celebration moves (results screen): rising, falling, spinning, twinkling or (cycle
- * 24, dice) rolling across and bouncing to a stop.
+ * How the world celebration moves (results screen): rising, falling, spinning, twinkling, (cycle
+ * 24, dice) rolling across and bouncing to a stop, or (cycle 27, compasses) swinging back and forth
+ * until the needle settles.
  */
-export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll'
+export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll' | 'swing'
 export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   star: 'twinkle',
   flower: 'fall',
@@ -148,4 +161,5 @@ export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   shell: 'rise',
   planet: 'spin',
   die: 'roll',
+  compass: 'swing',
 }

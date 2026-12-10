@@ -82,8 +82,8 @@ const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'on
  */
 export const SIGNED_ALGEBRA_SKILLS: readonly string[] = ['evaluate_expressions', 'simplify_like_terms', 'equations_negatives_fractions', 'sequences']
 
-/** Worlds 9–11 (cycle 13): every typed answer may be negative (docs/API.md "Practice sessions"). */
-export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus']
+/** Worlds 9–11 (cycle 13) and world 13 (cycle 27: slopes, vector components, dot products): every typed answer may be negative (docs/API.md "Practice sessions"). */
+export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus', 'coordinates']
 /** …except world 10's rounded lengths and angles, which are always positive. */
 export const UNSIGNED_SKILLS: readonly string[] = ['find_side', 'find_angle', 'sine_cosine_rule']
 

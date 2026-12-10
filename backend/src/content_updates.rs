@@ -77,6 +77,33 @@ pub const UPDATES: &[UpdateDef] = &[
             "Diñeiro e cambio (Mundo 2), Ler a hora (Mundo 3), Unidades de medida (Mundo 5), Sucesións (Mundo 7) e Transformacións (Mundo 8) xa están ao final dos seus mundos.",
         ],
     },
+    UpdateDef {
+        id: "2026-12-world-13",
+        date: "2026-12-10",
+        kind: "world",
+        world_key: "coordinates",
+        skill_keys: &[
+            "distance_midpoint",
+            "line_equations",
+            "circles_plane",
+            "vectors_basic",
+            "vector_length_dot",
+        ],
+        title: [
+            "New in MathClass: World 13 — Coordinate geometry & vectors",
+            "Novedad en MathClass: Mundo 13 — Geometría analítica y vectores",
+            "Berria MathClassen: 13. mundua — Geometria analitikoa eta bektoreak",
+            "Novetat a MathClass: Món 13 — Geometria analítica i vectors",
+            "Novidade en MathClass: Mundo 13 — Xeometría analítica e vectores",
+        ],
+        body: [
+            "Distances and midpoints, equations of lines, circles on the grid, vectors and the dot product: five new skills are waiting for you after World 12.",
+            "Distancias y puntos medios, ecuaciones de rectas, circunferencias en el plano, vectores y el producto escalar: te esperan cinco habilidades nuevas después del Mundo 12.",
+            "Distantziak eta erdiko puntuak, zuzenen ekuazioak, zirkunferentziak planoan, bektoreak eta biderkadura eskalarra: bost trebetasun berri zure zain 12. munduaren ondoren.",
+            "Distàncies i punts mitjans, equacions de rectes, circumferències al pla, vectors i el producte escalar: t’esperen cinc habilitats noves després del Món 12.",
+            "Distancias e puntos medios, ecuacións de rectas, circunferencias no plano, vectores e o produto escalar: agárdante cinco habilidades novas despois do Mundo 12.",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -325,7 +352,14 @@ mod tests {
         let mut want: Vec<&str> = UPDATES.iter().map(|u| u.id).collect();
         want.reverse();
         assert_eq!(got, want);
-        assert_eq!(got[0], "2026-12-extra-skills");
+        assert_eq!(
+            got,
+            [
+                "2026-12-world-13",
+                "2026-12-extra-skills",
+                "2026-12-world-12"
+            ]
+        );
     }
 
     #[test]
@@ -378,6 +412,27 @@ mod tests {
         assert_eq!(v["kind"], "world");
         assert_eq!(v["skill_keys"][2], "read_charts");
         assert!(v["title"]["eu"].is_string() && v["body"]["gl"].is_string());
+    }
+
+    /// Cycle 27: the World 13 entry is the newest, a `world` entry for all five skills.
+    #[test]
+    fn world_13_update_entry() {
+        let u = find("2026-12-world-13").unwrap();
+        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(u.kind, "world");
+        assert_eq!(u.world_key, "coordinates");
+        assert!(u.title[0].contains("World 13"));
+        assert!(u.body[3].contains('’') && !u.body[3].contains('\''));
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(v["skill_worlds"], serde_json::json!(vec!["coordinates"; 5]));
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert_eq!(w, HashSet::from(["coordinates"]));
+        assert_eq!(s.len(), 5);
+        let opened = opened_rows(&["coordinates".to_string()], &["vectors_basic".to_string()]);
+        assert_eq!(opened.len(), 2);
+        let (w, s) = new_keys(&active, &opened);
+        assert!(w.is_empty() && s.len() == 4 && !s.contains("vectors_basic"));
     }
 
     /// Cycle 26: one `skills` entry names the five extra skills and their worlds in 5 languages.

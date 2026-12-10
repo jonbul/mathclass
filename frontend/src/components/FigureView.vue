@@ -142,6 +142,8 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-curve: var(--c-primary);
   --fig-tangent: var(--c-pink-ink);
   --fig-pt: var(--c-ink);
+  /* vector arrows (cycle 27) */
+  --fig-vec: var(--c-pink-ink);
   /* transformations triangle (cycle 26) */
   --fig-shape: color-mix(in srgb, var(--c-primary) 22%, transparent);
   /* statistics (cycle 24): bars, pictogram symbols and pie sectors. Every sector is also named on
@@ -178,6 +180,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-grid: color-mix(in srgb, var(--c-ink) 18%, var(--c-card));
   --fig-curve: color-mix(in srgb, var(--c-primary) 70%, #fff);
   --fig-tangent: var(--c-pink);
+  --fig-vec: var(--c-pink);
   --fig-shape: color-mix(in srgb, var(--c-primary) 38%, transparent);
   --fig-bar: color-mix(in srgb, var(--c-primary) 75%, #fff);
   --fig-s0: #4a63c9;
@@ -410,6 +413,35 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 .lbl-line {
   font-style: italic;
   font-size: 13px;
+}
+/* ---- coordinates & vectors (cycle 27): circles drawn round (square cells), centre crossed;
+   vector arrows solid with a filled head whose point is the tip; names in italics */
+.gcircle {
+  fill: none;
+  stroke: var(--fig-curve);
+  stroke-width: 3;
+}
+.gcentre {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.vec {
+  fill: none;
+  stroke: var(--fig-vec);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.vec-head {
+  fill: var(--fig-vec);
+  stroke: var(--fig-vec);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.lbl-vec {
+  font-style: italic;
+  font-weight: 800;
 }
 /* ---- euro coins and notes (cycle 26): metal / paper colours stay the same in both themes (real
    objects); dark text on them (contrast ≥ 4.5:1), every item also prints its value */

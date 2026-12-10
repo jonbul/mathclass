@@ -24,6 +24,9 @@ export const APP_PAGES: PageDef[] = [
   { name: 'practice-transformations', path: (ids) => `/practice/${ids.transformations}`, ready: '.qcard' },
   { name: 'practice-clock', path: (ids) => `/practice/${ids.time_clock}`, ready: '.qcard' },
   { name: 'practice-money', path: (ids) => `/practice/${ids.money_change}`, ready: '.qcard' },
+  // cycle 27: world 13 — every typed / choice distance_midpoint question has a graph with the
+  // points A and B (the skill has no interactive questions), so the first question has a figure
+  { name: 'practice-coordinates', path: (ids) => `/practice/${ids.distance_midpoint}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

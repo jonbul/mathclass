@@ -37,6 +37,8 @@ fn grid_example() -> Figure {
             label: "x = 1".into(),
         }],
         polygons: vec![],
+        circles: vec![],
+        vectors: vec![],
     }
 }
 

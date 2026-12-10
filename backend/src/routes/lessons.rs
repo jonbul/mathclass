@@ -170,7 +170,8 @@ mod tests {
                 description: SqlJson(L10n::same("")),
             });
             for (si, s) in w.skills.iter().enumerate() {
-                let id = if crate::curriculum::EXTRA_SKILLS.contains(&s.key) {
+                // World 13 (cycle 27) was seeded after the cycle 26 extra skills: ids 70–74.
+                let id = if crate::curriculum::EXTRA_SKILLS.contains(&s.key) || wi >= 12 {
                     extra_id += 1;
                     extra_id
                 } else {
@@ -212,7 +213,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "70", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "75", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -341,7 +342,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 69);
+        assert_eq!(cur.skills.len(), 74);
     }
 
     #[test]

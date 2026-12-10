@@ -7,7 +7,7 @@ import RewardIcon from '@/components/RewardIcon.vue'
 /**
  * A small celebration on the results screen, themed by world (cycle 21): the world's reward icons
  * rise (drops, shells, cupcakes), fall (flowers, apples, bricks), spin (coins, gears, planets),
- * twinkle (stars, gems, bolts) or roll (dice, cycle 24) once inside the results card. Decorative only; not rendered at all
+ * twinkle (stars, gems, bolts), roll (dice, cycle 24) or swing to a stop (compasses, cycle 27) once inside the results card. Decorative only; not rendered at all
  * under prefers-reduced-motion.
  */
 const props = withDefaults(defineProps<{ world?: string | null; count?: number }>(), { world: null, count: 12 })
@@ -67,6 +67,9 @@ const pieces = computed(() =>
 .cele-roll .piece {
   animation-name: cele-roll;
 }
+.cele-swing .piece {
+  animation-name: cele-swing;
+}
 @keyframes cele-rise {
   0% { opacity: 0; transform: translateY(40px) scale(0.6); }
   25% { opacity: 0.9; }
@@ -95,6 +98,15 @@ const pieces = computed(() =>
   60% { transform: translate(0, 6px) rotate(0deg); }
   75% { transform: translate(6px, -6px) rotate(20deg); }
   100% { opacity: 0; transform: translate(10px, 0) rotate(0deg); }
+}
+/* compasses (cycle 27): appear, swing like a needle finding north, settle and fade */
+@keyframes cele-swing {
+  0% { opacity: 0; transform: scale(0.6) rotate(-70deg); }
+  20% { opacity: 0.95; transform: scale(1) rotate(45deg); }
+  40% { transform: rotate(-25deg); }
+  60% { transform: rotate(12deg); }
+  80% { opacity: 0.8; transform: rotate(-4deg); }
+  100% { opacity: 0; transform: rotate(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .world-cele {

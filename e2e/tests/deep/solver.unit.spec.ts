@@ -15,7 +15,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 69 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26). */
+/** All 74 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+ *  world 13 since cycle 27). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -31,6 +32,7 @@ const ALL_SKILLS = [
   'stationary_points', 'integral_basic',
   'mean_median_mode', 'range_spread', 'read_charts', 'pie_charts', 'probability_basic', 'combined_events',
   'money_change', 'time_clock', 'measurement_units', 'sequences', 'transformations',
+  'distance_midpoint', 'line_equations', 'circles_plane', 'vectors_basic', 'vector_length_dot',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()
@@ -181,6 +183,39 @@ test.describe('solver formats @deep @unit', () => {
     // wrong answers keep the format
     expect(wrongAnswer('time_clock', q({ input: 'time', expression: '?', figure: clock }))).toBe('3:47')
     expect(wrongAnswer('transformations', tq('Reflect A in the x-axis.', 'A(2, 3) → A′ = ?'))).toBe('(3, -3)')
+  })
+
+  test('world 13 shapes (cycle 27)', () => {
+    const w = (skill: string, input: string, en: string, e: string, choices?: string[]) =>
+      solve(skill, q({ kind: choices ? 'choice' : 'numeric', input: choices ? 'choice' : input, prompt: { en }, expression: e, choices: choices ?? null }))
+    expect(w('distance_midpoint', 'integer', 'Find the length of AB.', 'A(1, 2), B(4, 6) → AB = ?')).toBe('5')
+    expect(w('distance_midpoint', 'decimal', 'Find the length of AB. Round to 1 decimal place.', 'A(1, 2), B(4, 7) → AB = ?')).toBe('5.8')
+    expect(w('distance_midpoint', '', 'Find the exact length of AB.', 'A(1, 2), B(4, 7) → AB = ?', ['7', '√34', '34', '√30'])).toBe('√34')
+    expect(w('distance_midpoint', 'point', '', 'A(2, 3), B(6, −1) → M = ?')).toBe('(4, 1)')
+    expect(w('distance_midpoint', 'point', '', 'A(1, 2), M(3, 5) → B = ?')).toBe('(5, 8)')
+    expect(w('line_equations', 'fraction', '', 'A(1, 2), B(5, 4) → m = ?')).toBe('1/2')
+    expect(w('line_equations', 'integer', '', 'm = 3, A(2, 1) → b = ?')).toBe('-5')
+    expect(w('line_equations', '', '', 'A(1, 5), B(3, 9) → y = ?', ['y = 3x + 2', 'y = 2x + 3', 'y = 2x − 3', 'y = −2x + 3'])).toBe('y = 2x + 3')
+    expect(w('line_equations', 'fraction', '', 'y = 2x + 1 → m⊥ = ?')).toBe('-1/2')
+    expect(w('line_equations', 'fraction', '', 'y = −x + 4 → m∥ = ?')).toBe('-1')
+    expect(w('circles_plane', 'point', '', '(x − 2)^2 + (y + 3)^2 = 25 → C = ?')).toBe('(2, -3)')
+    expect(w('circles_plane', 'integer', '', 'x^2 + (y − 1)^2 = 16 → r = ?')).toBe('4')
+    expect(w('circles_plane', '', '', '(x − 1)^2 + (y − 2)^2 = 25, P(4, 6) → ?', ['inside', 'on', 'outside'])).toBe('on')
+    expect(w('circles_plane', 'integer', '', 'C(1, 2), P(4, 6) → r = ?')).toBe('5')
+    expect(w('circles_plane', '', '', 'C(2, −3), r = 5 → ?', ['(x + 2)^2 + (y − 3)^2 = 25', '(x − 2)^2 + (y + 3)^2 = 25', '(x − 2)^2 + (y + 3)^2 = 5'])).toBe('(x − 2)^2 + (y + 3)^2 = 25')
+    expect(w('vectors_basic', 'point', '', 'u = (3, −1), v = (2, 4) → 2u − 3v = ?')).toBe('(0, -14)')
+    expect(w('vectors_basic', 'point', '', 'u = (3, −1) → −2u = ?')).toBe('(-6, 2)')
+    expect(w('vectors_basic', 'point', '', 'A(1, 2), B(4, −1) → AB = ?')).toBe('(3, -3)')
+    expect(w('vectors_basic', 'point', '', 'u = (3, 1), u + v = (5, −2) → v = ?')).toBe('(2, -3)')
+    expect(w('vector_length_dot', 'integer', '', 'u = (−3, 4) → |u| = ?')).toBe('5')
+    expect(w('vector_length_dot', 'integer', '', 'u = (2, 3), v = (4, −1) → u · v = ?')).toBe('5')
+    expect(w('vector_length_dot', 'integer', '', 'u = (2, 3), v = (k, −4), u ⊥ v → k = ?')).toBe('6')
+    expect(w('vector_length_dot', '', '', 'u = (2, 3), v ⊥ u → v = ?', ['(2, −3)', '(3, −2)', '(3, 2)', '(−2, −3)'])).toBe('(3, −2)')
+    const m = (skill: string, e: string, left: string[], right: string[]) =>
+      solve(skill, q({ kind: 'match', input: 'match', expression: e, match: { left, right } }))
+    expect(m('line_equations', '', ['y = 2x + 1', 'y = −3x'], ['−3', '2'])).toBe('1,0')
+    expect(m('vectors_basic', 'u = (3, −1), v = (2, 4)', ['u + v', 'u − v', '2u'], ['(6, −2)', '(5, 3)', '(1, −5)'])).toBe('1,2,0')
+    expect(m('vector_length_dot', '', ['(3, 4)', '(−6, 8)'], ['10', '5'])).toBe('1,0')
   })
 
   test('sine rule picks the drawn triangle when two fit', () => {

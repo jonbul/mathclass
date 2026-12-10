@@ -47,6 +47,9 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("measurement_units", &["match", "order"]),
     ("sequences", &["match", "number_line"]),
     ("transformations", &["match"]),
+    ("line_equations", &["match"]),
+    ("vectors_basic", &["match"]),
+    ("vector_length_dot", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -80,6 +83,9 @@ fn variant(key: &str) -> Variant {
         "measurement_units" => extra_measurement_units,
         "sequences" => extra_sequences,
         "transformations" => extra_transformations,
+        "line_equations" => coord_line_equations,
+        "vectors_basic" => coord_vectors_basic,
+        "vector_length_dot" => coord_vector_length_dot,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -244,8 +250,71 @@ fn extra_item(key: &str, q: &Question, s: &str) -> f64 {
     }
 }
 
+/// World 13: an independent reading of one item (a line → its slope, a vector or a
+/// calculation with the expression's u and v → `100x + y`, a vector → its length when matched
+/// with lengths).
+fn coord_item(key: &str, q: &Question, s: &str, left: bool) -> f64 {
+    let pair = |t: &str| -> (f64, f64) {
+        let (a, b) = t
+            .strip_prefix('(')
+            .and_then(|r| r.strip_suffix(')'))
+            .and_then(|r| r.split_once(", "))
+            .unwrap_or_else(|| panic!("{key}: {t:?}"));
+        let n = |x: &str| -> f64 {
+            x.trim()
+                .replace('−', "-")
+                .parse()
+                .unwrap_or_else(|_| panic!("{key}: {t:?}"))
+        };
+        (n(a), n(b))
+    };
+    match key {
+        "line_equations" if left => {
+            let rhs = s.strip_prefix("y = ").unwrap();
+            fval(rhs, Some(1.0)).unwrap() - fval(rhs, Some(0.0)).unwrap()
+        }
+        "vectors_basic" if left => {
+            let (u, v) = q.expression.split_once("), v = ").unwrap();
+            let u = pair(&format!("{})", u.strip_prefix("u = ").unwrap()));
+            let v = pair(v);
+            let t = s.replace(" − ", " + −");
+            let (mut x, mut y) = (0.0, 0.0);
+            for term in t.split(" + ") {
+                let (c, var) = term.split_at(term.len() - 1);
+                let k = match c {
+                    "" => 1.0,
+                    "−" => -1.0,
+                    c => item_value(c).unwrap(),
+                };
+                let w = if var == "u" { u } else { v };
+                x += k * w.0;
+                y += k * w.1;
+            }
+            x * 100.0 + y
+        }
+        "vectors_basic" => {
+            let p = pair(s);
+            p.0 * 100.0 + p.1
+        }
+        "vector_length_dot" if left => {
+            let p = pair(s);
+            (p.0 * p.0 + p.1 * p.1).sqrt()
+        }
+        _ => item_value(s).unwrap_or_else(|| panic!("{key}: {s:?}")),
+    }
+}
+
 /// Independent value of each match item: (left values, right values, tolerance).
 fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>, f64) {
+    if crate::diagnosis::coords::KEYS.contains(&key) {
+        let left = m.left.iter().map(|s| coord_item(key, q, s, true)).collect();
+        let right = m
+            .right
+            .iter()
+            .map(|s| coord_item(key, q, s, false))
+            .collect();
+        return (left, right, 1e-6);
+    }
     if crate::curriculum::EXTRA_SKILLS.contains(&key) {
         let f = |v: &Vec<String>| v.iter().map(|s| extra_item(key, q, s)).collect();
         return (f(&m.left), f(&m.right), 1e-6);

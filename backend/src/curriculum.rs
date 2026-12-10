@@ -1436,6 +1436,110 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "coordinates",
+        title: [
+            "Coordinate geometry & vectors",
+            "Geometría analítica y vectores",
+            "Geometria analitikoa eta bektoreak",
+            "Geometria analítica i vectors",
+            "Xeometría analítica e vectores",
+        ],
+        description: [
+            "Points, lines and circles on a grid, and arrows you can add.",
+            "Puntos, rectas y circunferencias en una cuadrícula, y flechas que se pueden sumar.",
+            "Puntuak, zuzenak eta zirkunferentziak sare batean, eta batu daitezkeen geziak.",
+            "Punts, rectes i circumferències en una quadrícula, i fletxes que es poden sumar.",
+            "Puntos, rectas e circunferencias nunha cuadrícula, e frechas que se poden sumar.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "distance_midpoint",
+                title: [
+                    "Distance and midpoint",
+                    "Distancia y punto medio",
+                    "Distantzia eta erdiko puntua",
+                    "Distància i punt mitjà",
+                    "Distancia e punto medio",
+                ],
+                description: [
+                    "How far apart two points are, and the point halfway between them.",
+                    "A qué distancia están dos puntos y el punto que queda en medio.",
+                    "Bi puntu zenbateko distantziara dauden eta erdian dagoen puntua.",
+                    "A quina distància són dos punts i el punt que queda al mig.",
+                    "A que distancia están dous puntos e o punto que queda no medio.",
+                ],
+            },
+            SkillDef {
+                key: "line_equations",
+                title: [
+                    "Equations of lines",
+                    "Ecuaciones de rectas",
+                    "Zuzenen ekuazioak",
+                    "Equacions de rectes",
+                    "Ecuacións de rectas",
+                ],
+                description: [
+                    "Slopes, y = mx + b, and parallel and perpendicular lines.",
+                    "Pendientes, y = mx + b, y rectas paralelas y perpendiculares.",
+                    "Maldak, y = mx + b, eta zuzen paraleloak eta perpendikularrak.",
+                    "Pendents, y = mx + b, i rectes paral·leles i perpendiculars.",
+                    "Pendentes, y = mx + b, e rectas paralelas e perpendiculares.",
+                ],
+            },
+            SkillDef {
+                key: "circles_plane",
+                title: [
+                    "Circles on the grid",
+                    "Circunferencias en el plano",
+                    "Zirkunferentziak planoan",
+                    "Circumferències al pla",
+                    "Circunferencias no plano",
+                ],
+                description: [
+                    "Centre and radius from the equation, and points inside or outside.",
+                    "Centro y radio a partir de la ecuación, y puntos dentro o fuera.",
+                    "Zentroa eta erradioa ekuaziotik, eta barruko edo kanpoko puntuak.",
+                    "Centre i radi a partir de l’equació, i punts dins o fora.",
+                    "Centro e raio a partir da ecuación, e puntos dentro ou fóra.",
+                ],
+            },
+            SkillDef {
+                key: "vectors_basic",
+                title: [
+                    "Vectors",
+                    "Vectores",
+                    "Bektoreak",
+                    "Vectors",
+                    "Vectores",
+                ],
+                description: [
+                    "Add, subtract and stretch arrows written as (x, y).",
+                    "Suma, resta y alarga flechas escritas como (x, y).",
+                    "Batu, kendu eta luzatu (x, y) gisa idatzitako geziak.",
+                    "Suma, resta i allarga fletxes escrites com a (x, y).",
+                    "Suma, resta e alonga frechas escritas como (x, y).",
+                ],
+            },
+            SkillDef {
+                key: "vector_length_dot",
+                title: [
+                    "Length and dot product",
+                    "Módulo y producto escalar",
+                    "Modulua eta biderkadura eskalarra",
+                    "Mòdul i producte escalar",
+                    "Módulo e produto escalar",
+                ],
+                description: [
+                    "How long a vector is, the dot product, and perpendicular vectors.",
+                    "Lo que mide un vector, el producto escalar y los vectores perpendiculares.",
+                    "Bektore baten luzera, biderkadura eskalarra eta bektore perpendikularrak.",
+                    "El que mesura un vector, el producte escalar i els vectors perpendiculars.",
+                    "O que mide un vector, o produto escalar e os vectores perpendiculares.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -1522,7 +1626,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 12 + 2 * 69);
+        assert_eq!(n, 2 * 13 + 2 * 74);
     }
 
     #[test]
@@ -1577,7 +1681,8 @@ mod tests {
                 "algebra_2",
                 "trigonometry",
                 "calculus",
-                "statistics"
+                "statistics",
+                "coordinates"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -1965,7 +2070,7 @@ mod tests {
         );
         assert_eq!(w.title[3], "Estadística i probabilitat");
         assert_eq!(w.title[4], "Estatística e probabilidade");
-        assert_eq!(WORLDS.len(), 12);
+        assert_eq!(WORLDS.len(), 13);
     }
 
     /// World 11 → 12 opens with the 2-star rule (every skill of world 11 at ≥2 stars).
@@ -2006,6 +2111,69 @@ mod tests {
         for (k, id) in worlds[11].skill_ids.iter().enumerate() {
             let u = unlocked_skills(&worlds, &stars, &none);
             assert!(u.contains(id), "skill {k} of world 12");
+            stars.insert(*id, 2);
+        }
+    }
+
+    #[test]
+    fn world_13_has_the_planned_skills() {
+        let w = &WORLDS[12];
+        assert_eq!(w.key, "coordinates");
+        let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "distance_midpoint",
+                "line_equations",
+                "circles_plane",
+                "vectors_basic",
+                "vector_length_dot"
+            ]
+        );
+        assert_eq!(w.title[0], "Coordinate geometry & vectors");
+        for s in w.skills {
+            assert!(!s.title[3].contains('\'') && !s.description[3].contains('\''));
+        }
+        assert!(w.skills.iter().all(|s| !EXTRA_SKILLS.contains(&s.key)));
+    }
+
+    /// World 12 → 13 opens with the 2-star rule (every skill of world 12 at ≥2 stars).
+    #[test]
+    fn unlock_chain_reaches_world_13() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(12) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
+        let first13 = worlds[12].skill_ids[0];
+        let last12 = *worlds[11].skill_ids.last().unwrap();
+        stars.insert(last12, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&first13));
+        stars.insert(last12, 2);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(&first13) && !u.contains(&worlds[12].skill_ids[1]));
+        for (k, id) in worlds[12].skill_ids.iter().enumerate() {
+            let u = unlocked_skills(&worlds, &stars, &none);
+            assert!(u.contains(id), "skill {k} of world 13");
             stars.insert(*id, 2);
         }
     }

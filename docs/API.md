@@ -256,8 +256,11 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `time_clock` (6th), world 5 `percent_ratio` + `measurement_units` (6th; conversions are scale
 factors, i.e. proportions), world 7 `algebra_1` + `sequences` (6th), world 8 `geometry` +
 `transformations` (7th). World 7 opens when every skill of world 6 has ≥2 stars,
-world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 (same 2-star rule;
-every world from 2 on also has a skip exam).
+world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 → 13 (same 2-star rule;
+every world from 2 on also has a skip exam). Since cycle 27: `coordinates` (world 13, "Coordinate
+geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `vectors_basic`,
+`vector_length_dot`), appended after world 12; it opens when every skill of world 12 has ≥2 stars
+(or by its own skip exam).
 
 ## Content updates (since cycle 24)
 Whenever a world or skills are added, players are told once ("New in MathClass: …") and the new
@@ -287,7 +290,12 @@ Entries so far: `2026-12-world-12` (world 12) and, since cycle 26, `2026-12-extr
 `["money_change", "time_clock", "measurement_units", "sequences", "transformations"]`,
 `skill_worlds` `["addition_subtraction", "multiplication_division", "percent_ratio",
 "algebra_1", "geometry"]`; title "New in MathClass: 5 new skills", the body names the skills and
-their worlds).
+their worlds). Since cycle 27: `2026-12-world-13` (`kind: "world"`, `date` `2026-12-10`,
+`world_key` `coordinates`, `skill_keys` `["distance_midpoint", "line_equations",
+"circles_plane", "vectors_basic", "vector_length_dot"]`, `skill_worlds` five times
+`"coordinates"`; title "New in MathClass: World 13 — Coordinate geometry & vectors"). It is the
+newest entry: a player who has not seen any notice gets `[world-13, extra-skills, world-12]` in
+that order (newest first).
 
 - `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
   updates released after the caller registered that the caller has not marked seen. Usually `[]`
@@ -475,6 +483,12 @@ Every skill has a hand-written lesson (all five languages).
   `measurement_units` and `sequences` have `null`. Their examples and step expressions use
   "Cycle 26 skills notation" (`3.5 m = ? cm`, `3.5 × 100 = 350`, `3:40 + 20 min = 4:00`,
   `a(n) = 3n + 2`, `A(2, 3) → A′(2, −3)`).
+  Since cycle 27 every world 13 example has a `graph`: `distance_midpoint` (the points A and B),
+  `line_equations` (the points and the line through them as `poly`), `circles_plane` (the circle
+  in `circles` with its centre `C`), `vectors_basic` and `vector_length_dot` (arrows in
+  `vectors`). Examples and step expressions use the "World 13 notation"
+  (`A(1, 2), B(4, 6) → AB = ?`, `AB = √(3^2 + 4^2) = √25 = 5`, `m = (8 − 2) ÷ (3 − 1) = 3`,
+  `u + v = (3 + 2, −1 + 4) = (5, 3)`, `u · v = 2 × 4 + 3 × (−1) = 5`).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
   follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
@@ -543,6 +557,14 @@ Every skill has a hand-written lesson (all five languages).
   `probability_basic`, `combined_events` → `fraction` (in lowest terms, the default), `decimal`
   (when the prompt says "as a decimal") or `integer` (a percentage, `… = ?%`, or a number of
   outcomes). No world 12 answer is negative except those `range_spread` values.
+  World 13 (since cycle 27, see "World 13 notation"): `distance_midpoint` → `integer` (an exact
+  length), `decimal` (a length rounded to 1 decimal place, the prompt says so) or `point` (a
+  midpoint or a missing endpoint); `line_equations` → `fraction` (a slope: whole number or
+  fraction, may be negative; `-`, `/`) or `integer` (an intercept `b`, may be negative);
+  `circles_plane` → `point` (the centre) or `integer` (a radius); `vectors_basic` → `point` (a
+  vector `(x, y)`, written like a point); `vector_length_dot` → `integer` (a length, a dot
+  product or the value of `k`; dot products and `k` may be negative) or `decimal` (a length
+  rounded to 1 decimal place). Every world 13 skill also sends `choice` questions.
   **Choice labels (since cycle 24)**: a `choice` question may carry `"choice_labels": [L10n, …]`
   (same length and order as `choices`): show the label in the user's language instead of the raw
   choice string, but still **send the raw choice string** as the answer (it is also what
@@ -552,7 +574,11 @@ Every skill has a hand-written lesson (all five languages).
   from 0 to 1), labelled e.g. "Impossible" / "Imposible" / "Ezinezkoa" / "Impossible" / "Imposible".
   Their meaning: probability 0, between 0 and 1/2, exactly 1/2, between 1/2 and 1, exactly 1.
   `choice_labels` is sent everywhere questions are sent (practice, mistakes, exams, duels, daily,
-  reviews).
+  reviews). Since cycle 27 also used by the "inside, on or outside the circle?" questions of
+  `circles_plane`: the choices are the keys `inside`, `on`, `outside` (always all three, in this
+  order), labelled e.g. "Inside the circle" / "Dentro de la circunferencia" / "Zirkunferentziaren
+  barruan" / "Dins de la circumferència" / "Dentro da circunferencia", "On the circle" …,
+  "Outside the circle" ….
   `figure` (since cycle 10; always present): a drawing to show with the question (see "Figures"
   below), `null` for questions without one (all of worlds 1–7; every world 8 question has one;
   since cycle 13: every world 10 question except `special_angles` has a `triangle`; some
@@ -563,7 +589,13 @@ Every skill has a hand-written lesson (all five languages).
   `null`; since cycle 26: `time_clock` clock-reading and "the clock shows the time now" questions
   have a `clock`, `money_change` "how much money is there?" questions a `coins`, and every typed
   or choice `transformations` question a `graph` (grid, the point or triangle, and the mirror line
-  if any); the other questions of these skills have `null`).
+  if any); the other questions of these skills have `null`; since cycle 27, world 13: every
+  typed or choice question of `distance_midpoint` and every `line_equations` question with two
+  points has a `graph` with the given points; `circles_plane` "which equation" questions a
+  `graph` with the circle (`circles`) and its centre `C`, and "radius from the centre and a point"
+  questions a `graph` with `C` and `P`; `vectors_basic` and `vector_length_dot` questions a `graph`
+  with the given vectors as arrows (`vectors`) or the given points; the other world 13 questions
+  (equations to read, parallel/perpendicular slopes, inside/on/outside) have `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -776,6 +808,52 @@ Every skill has a hand-written lesson (all five languages).
     x = k / y = k (k ≠ 0), that line in `lines`; never the image. Answer: the image coordinates,
     `input: "point"`, `correct_answer` `(x, y)` in ASCII (`(3, -2)`). Choice questions have
     coordinate choices `(3, −2)` (U+2212, compared as text).
+  **World 13 notation** (since cycle 27, "Coordinate geometry & vectors"). Points are written
+  `A(2, −3)` (a capital letter, then the coordinates, U+2212 minus); vectors are lower-case
+  letters `u`, `v` with their components in brackets, `u = (3, −1)`; the vector from A to B is
+  `AB` in a vector question (`vectors_basic`, its components) and `|AB|` is its length; in
+  `distance_midpoint`, `AB` is the length of the segment. `|u|` = the length (magnitude) of `u`,
+  `u · v` = the dot product (U+00B7), `ku` = `u` multiplied by the number `k` (`3u`, `−2u`,
+  `2u − 3v`). Lines are `y = mx + b` with whole numbers (`y = 2x + 3`, `y = −x + 4`, `y = 3x`,
+  `y = x − 2`; coefficient 1 written `x`, −1 `−x`; `b = 0` left out). `m∥` / `m⊥` = the slope of
+  a line parallel / perpendicular to the given one. Circles are `(x − a)^2 + (y − b)^2 = r^2`
+  with the numbers worked out (`(x − 2)^2 + (y + 3)^2 = 25`, `x^2 + (y − 1)^2 = 16`,
+  `x^2 + y^2 = 9`). Answers: lengths, slopes, intercepts, radii, dot products and `k` are
+  numbers; midpoints, endpoints, centres and vectors are `(x, y)` (`input: "point"`, whole
+  coordinates, `correct_answer` in ASCII `(3, -2)`); choices are compared as text. Shapes:
+  - `distance_midpoint`: `A(1, 2), B(4, 6) → AB = ?` ("Find the length of AB."; exact whole
+    lengths on the easier levels; at the hardest level also "… Round to 1 decimal place."
+    (`input: "decimal"`, tolerance 0.05) or a choice "Find the exact length of AB." with
+    choices such as `√34`, `√30`, `8`, `34` (a square root `√n` or a whole number, all different
+    values)); `A(2, 3), B(6, −1) → M = ?` ("M is the midpoint of AB. What are the coordinates of
+    M?", always whole coordinates); hardest level also `A(1, 2), M(3, 5) → B = ?` ("M is the
+    midpoint of AB. What are the coordinates of B?").
+  - `line_equations`: the slope `A(1, 2), B(3, 8) → m = ?` ("Find the slope m of the line
+    through A and B."; whole numbers on the easiest level, then fractions and negatives;
+    `correct_answer` in lowest terms, any equal value is right); the intercept `A(1, 5), B(3, 9)
+    → b = ?` ("The line through A and B is y = mx + b. Find b.") or `m = 3, A(2, 1) → b = ?` ("A
+    line with slope 3 passes through A. Its equation is y = mx + b. Find b."); a choice of
+    equations with the same expressions ending in `→ y = ?` ("Which is the equation of the
+    line …?", choices `y = 2x + 3`, `y = 3x + 2`, …); parallel and perpendicular slopes
+    `y = 2x + 1 → m∥ = ?` / `y = 2x + 1 → m⊥ = ?` ("What is the slope of a line parallel
+    (perpendicular) to this line?"; the given slope is a whole number ≠ 0, the answer a whole
+    number or a fraction such as `-1/2`).
+  - `circles_plane`: `(x − 2)^2 + (y + 3)^2 = 25 → C = ?` (the centre, a point) or `… → r = ?`
+    (the radius, a whole number); `(x − 1)^2 + (y − 2)^2 = 25, P(4, 6) → ?` ("Is the point P
+    inside, on or outside the circle?", choices `inside`, `on`, `outside` with `choice_labels`);
+    `C(1, 2), P(4, 6) → r = ?` ("A circle has centre C and passes through P. Find its
+    radius.", whole); `C(2, −3), r = 5 → ?` ("Which is the equation of the circle with centre C
+    and radius r?", choices are circle equations).
+  - `vectors_basic`: `u = (3, −1), v = (2, 4) → u + v = ?` (also `u − v`, `v − u`, `2u + v`,
+    `2u − 3v`); `u = (3, −1) → 3u = ?` (also `−2u`); `A(1, 2), B(4, −1) → AB = ?` ("Find the
+    vector AB (from A to B)."); hardest level also `u = (3, 1), u + v = (5, −2) → v = ?`. The
+    answer is the vector's components `(x, y)`.
+  - `vector_length_dot`: `u = (3, 4) → |u| = ?` and `A(1, 2), B(4, 6) → |AB| = ?` (whole
+    lengths on the easier levels; hardest level "… Round to 1 decimal place.", `decimal`,
+    tolerance 0.05); `u = (2, 3), v = (4, −1) → u · v = ?` (a whole number, may be negative);
+    `u = (2, 3), v = (k, −4), u ⊥ v → k = ?` (the k that makes the dot product 0, whole); a choice
+    `u = (2, 3), v ⊥ u → v = ?` ("Which vector is perpendicular to u?", choices are vectors
+    `(3, −2)`, exactly one with dot product 0).
 
   **Interactive questions (since cycle 21).** Besides typing and choosing, a question can ask to
   **match** (relate items), **order** (sort items) or **place a value on a number line**. They
@@ -846,6 +924,11 @@ Every skill has a hand-written lesson (all five languages).
     `transformations` → match (prompt e.g. "Reflect each point in the x-axis. Match each point
     with its image."; left `A(2, 3)`, right `(2, −3)`). Items use the notation of "Cycle 26 skills
     notation".
+    Since cycle 27: `line_equations` → match (lines `y = 2x + 1` with their slopes `2`, "Match
+    each line with its slope."); `vectors_basic` → match (`expression` `u = (3, −1), v = (2, 4)`,
+    left `u + v`, `u − v`, `2u`, …, right the vectors `(5, 3)`, "Match each calculation with its
+    vector."); `vector_length_dot` → match (left vectors `(3, 4)`, right their lengths `5`,
+    "Match each vector with its length."). Items use the "World 13 notation".
     Mix in these skills: positions 2 and 6 of a 10-question session are always interactive and
     positions 0, 4 and 8 are interactive 1 time in 4 (about 1 question in 4; never two
     interactive questions in a row; every 10-question session of such a skill has at least
@@ -1016,6 +1099,16 @@ Every skill has a hand-written lesson (all five languages).
   | `coordinates_swapped` | (since cycle 26) coordinates written as (y, x) |
   | `geometric_as_arithmetic` | (since cycle 26) geometric sequence continued by adding the first difference instead of multiplying |
   | `first_term_as_coefficient` | (since cycle 26) n-th term: the first term used as the number before n (5, 8, 11 → 5n + 3 instead of 3n + 2) |
+  | `midpoint_not_halved` | (since cycle 27) midpoint: the coordinates added but not divided by 2 |
+  | `midpoint_half_difference` | (since cycle 27) midpoint: half the difference of the coordinates instead of half the sum |
+  | `endpoint_as_midpoint` | (since cycle 27) missing endpoint: the midpoint of the two given points worked out instead of going on past M by the same step |
+  | `perpendicular_not_reciprocal` | (since cycle 27) perpendicular slope: only the sign changed (−m instead of −1/m) |
+  | `perpendicular_not_negated` | (since cycle 27) perpendicular slope: only turned upside down (1/m instead of −1/m) |
+  | `parallel_perpendicular_confused` | (since cycle 27) gave the perpendicular slope when the parallel one was asked, or the other way round |
+  | `centre_sign_flipped` | (since cycle 27) circle: the centre read with the signs of the brackets ((x − 2) → −2) |
+  | `radius_squared` | (since cycle 27) circle: gave r^2 (the number on the right) instead of its square root |
+  | `vector_reversed` | (since cycle 27) vector: subtracted the wrong way round (A − B instead of B − A, or v − u instead of u − v) |
+  | `dot_cross_multiplied` | (since cycle 27) dot product: multiplied x by y crosswise (x₁·y₂ + y₁·x₂) instead of x₁·x₂ + y₁·y₂ |
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
@@ -1037,6 +1130,10 @@ Every skill has a hand-written lesson (all five languages).
   `skipped_step` (a sequence term one step too far/short; the (n−1)th or (n+1)th term),
   `wrong_direction` (a sequence continued the wrong way), `juxtaposed_digits` (`3n` with n = 10
   read as 310).
+  Existing codes also used in world 13 (since cycle 27): `added_legs` (a length as |Δx| + |Δy|),
+  `forgot_square_root` (Δx² + Δy² without the square root), `coordinates_swapped` (a point or
+  vector written as (y, x)), `rise_run_swapped` (slope as Δx ÷ Δy), `wrong_sign` (a slope with
+  the wrong sign), `intercept_sign_error` (b = y + m·x).
 - **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
   `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
   width); the text to write on the drawing is in `labels`, already formatted and
@@ -1126,6 +1223,16 @@ Every skill has a hand-written lesson (all five languages).
     Points labelled with a letter (`"A"`, `"A′"`) are named points. Screen-reader text: the
     window, each point/vertex with its label and coordinates, and each line's label (this is what
     is drawn); never the image of a transformation.
+    Since cycle 27 (additive, optional, absent = none; used by world 13, where `x_step = y_step =
+    1`, the window at most 21 × 21 units, drawn to scale with square cells):
+    `"circles": [{"cx": 2, "cy": -3, "r": 5}]` — a circle with centre (`cx`, `cy`) and radius `r`
+    (numbers, drawn to scale, clipped to the window; no label of its own: its centre, when
+    shown, is a named point `C` in `points`).
+    `"vectors": [{"from": [0, 0], "to": [3, 4], "label": "u"}]` — an arrow from `from` to `to`
+    (`[x, y]` numbers), the arrowhead at `to`, `label` (optional, absent = none; e.g. `"u"`,
+    `"v"`) written next to the middle of the arrow. Screen-reader text: each circle's centre and
+    radius, each arrow's label, start and end (what is drawn); never a computed answer (no sum
+    of vectors, length or dot product is drawn).
   - `clock` (since cycle 26) — an analogue clock: `{"type":"clock","hour":3,"minute":40}`.
     `hour` 1–12, `minute` 0–59. A round 12-hour face with the numbers 1–12 and 60 minute marks
     (the 5-minute marks longer), a short hour hand at `(hour mod 12 + minute/60) × 30°` and a long
@@ -1207,6 +1314,11 @@ Every skill has a hand-written lesson (all five languages).
     terms when `input` is `fraction` (`lowest_terms`; `2/4` is wrong for `1/2`, a decimal is wrong
     there too); means/medians are exact decimals (`6.4`; `6,4` accepted), percentages and counts
     whole numbers.
+  - World 13 (since cycle 27): exact, except lengths whose prompt says "round to 1 decimal
+    place" (`distance_midpoint`, `vector_length_dot`): `correct_answer` = the exact length
+    rounded to 1 decimal (√34 = 5.83… → `"5.8"`), tolerance 0.05 (5.8, 5.83 right; 5.9 wrong).
+    Slopes are compared by value (`-2/4` = `-1/2` = `-0.5`, lowest terms **not** required;
+    `correct_answer` in lowest terms); points coordinate by coordinate.
   - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =
     `3.50`), times on the 12-hour face (see `time` above), points coordinate by coordinate.
   - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says

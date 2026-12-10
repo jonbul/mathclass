@@ -14,9 +14,12 @@ mod interactive;
 mod tests_extra;
 #[cfg(test)]
 mod tests_w12;
+#[cfg(test)]
+mod tests_w13;
 mod world10;
 mod world11;
 pub(crate) mod world12;
+pub(crate) mod world13;
 mod world4;
 mod world5;
 mod world6;
@@ -1282,6 +1285,12 @@ gen_table! {
     "measurement_units" => extra::measurement_units | interactive::extra_measurement_units,
     "sequences" => extra::sequences | interactive::extra_sequences,
     "transformations" => extra::transformations | interactive::extra_transformations,
+    // Cycle 27: world 13, coordinate geometry & vectors.
+    "distance_midpoint" => world13::distance_midpoint,
+    "line_equations" => world13::line_equations | interactive::coord_line_equations,
+    "circles_plane" => world13::circles_plane,
+    "vectors_basic" => world13::vectors_basic | interactive::coord_vectors_basic,
+    "vector_length_dot" => world13::vector_length_dot | interactive::coord_vector_length_dot,
 }
 
 /// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
@@ -1412,7 +1421,8 @@ mod tests {
                                 .contains(key)
                                     || crate::diagnosis::adv::KEYS.contains(key)
                                     || *key == "range_spread"
-                                    || *key == "sequences";
+                                    || *key == "sequences"
+                                    || crate::diagnosis::coords::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }

@@ -147,10 +147,17 @@ pub fn choice_labels(choices: &[String]) -> Option<Vec<crate::l10n::L10n>> {
     if choices.is_empty() {
         return None;
     }
-    choices
+    let likelihood: Option<Vec<_>> = choices
         .iter()
         .map(|c| crate::generators::world12::likelihood_label(c))
-        .collect()
+        .collect();
+    // Cycle 27: inside / on / outside a circle.
+    likelihood.or_else(|| {
+        choices
+            .iter()
+            .map(|c| crate::generators::world13::position_label(c))
+            .collect()
+    })
 }
 
 /// API view of a question's stored `choices`: `(choices, interactive fields)`. Interactive
@@ -372,6 +379,21 @@ mod tests {
         assert!(choice_labels(&[]).is_none());
         let (_, out) = payload(ORDER, Some(s(&["asc", "3", "1", "2"])));
         assert!(out.choice_labels.is_none());
+    }
+
+    /// Cycle 27: circle position choices carry their labels too; mixed sets do not.
+    #[test]
+    fn position_choices_carry_labels() {
+        let ch = s(&["inside", "on", "outside"]);
+        let (_, out) = payload("choice", Some(ch));
+        let v = serde_json::to_value(&out).unwrap();
+        let labels = v["choice_labels"].as_array().unwrap();
+        assert_eq!(labels.len(), 3);
+        assert_eq!(labels[0]["en"], "Inside the circle");
+        assert_eq!(labels[1]["es"], "Sobre la circunferencia");
+        assert_eq!(labels[2]["ca"], "Fora de la circumferència");
+        assert!(choice_labels(&s(&["inside", "likely"])).is_none());
+        assert!(choice_labels(&s(&["on", "3"])).is_none());
     }
 
     #[test]

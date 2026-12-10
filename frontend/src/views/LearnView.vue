@@ -505,6 +505,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-soft: #fde4f3;
   --w-dark: #8f1a62;
 }
+.theme-navy {
+  --w-main: #2c5fa8;
+  --w-node: #24508f;
+  --w-shadow: #12284a;
+  --w-soft: #e3ecf8;
+  --w-dark: #1d3d70;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -589,6 +596,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-shadow: #560a37;
   --w-soft: #3d1630;
   --w-dark: #ffadd9;
+}
+:root[data-theme='dark'] .theme-navy {
+  --w-main: #7ea8ec;
+  --w-node: #2c5fa8;
+  --w-shadow: #0f1f3d;
+  --w-soft: #172440;
+  --w-dark: #b5cdf5;
 }
 
 /*
@@ -686,6 +700,13 @@ function nodeAria(s: Skill, si: number): string {
   --path-dot: #e8336f;
   --path-dash: 8 8;
 }
+.scene-harbour {
+  --g1: #eaf6fd;
+  --g2: #d6ecfa;
+  --path-bg: #b9dcf3;
+  --path-dot: #2c5fa8;
+  --path-dash: 10 6;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -754,6 +775,12 @@ function nodeAria(s: Skill, si: number): string {
   --g2: #141a36;
   --path-bg: #4a2240;
   --path-dot: #ff7ab0;
+}
+:root[data-theme='dark'] .scene-harbour {
+  --g1: #0e1a33;
+  --g2: #10223f;
+  --path-bg: #1d3a62;
+  --path-dot: #7ea8ec;
 }
 :root[data-theme='dark'] .scene-observatory {
   --g1: #0e0f2e;
@@ -965,6 +992,16 @@ function nodeAria(s: Skill, si: number): string {
 .scene-fairground {
   --g-tex: repeating-linear-gradient(135deg, rgba(232, 51, 111, 0.07) 0 10px, transparent 10px 20px);
   --g-tex-size: auto;
+}
+/* harbour (cycle 27): a grid sea, like a nautical chart */
+.scene-harbour {
+  --g-tex: linear-gradient(rgba(44, 95, 168, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(44, 95, 168, 0.1) 1px, transparent 1px);
+  --g-tex-size: 30px 30px, 30px 30px;
+}
+:root[data-theme='dark'] .scene-harbour {
+  --g-tex: linear-gradient(rgba(150, 200, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(150, 200, 255, 0.08) 1px, transparent 1px);
 }
 :root[data-theme='dark'] .scene-fairground {
   --g-tex: repeating-linear-gradient(135deg, rgba(255, 122, 176, 0.06) 0 10px, transparent 10px 20px);

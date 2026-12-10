@@ -1094,6 +1094,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_extra(&p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_coords(&p, given, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -3919,4 +3922,206 @@ fn cycle_26_right_answers_in_other_forms_are_not_mistakes() {
         "(-3, 2)",
     );
     assert_eq!(c, Some("rotated_wrong_way"));
+}
+
+// ------------------------------------------------------------------ world 13 (cycle 27)
+
+/// Truth check of a World 13 diagnosis: the given answer really is what the named mistake
+/// produces, computed from the question's numbers here (not with the heuristics' code).
+fn plausible_coords(p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::answer::parse_point;
+    use crate::diagnosis::coords::Coord as C;
+    use crate::testmath::fval;
+    let Problem::Coords(c) = p else { return None };
+    let g = problem::given_value(&given.replace('\u{2212}', "-"));
+    let is = |num: i128, den: i128| g.is_some_and(|g| g.num * den == num * g.den);
+    let pt = parse_point(given);
+    let at = |x: i64, y: i64| pt == Some((x, y));
+    // `y = …` as (slope, intercept), evaluated at x = 0 and 1.
+    let line = |t: &str| -> Option<(f64, f64)> {
+        let r = t.strip_prefix("y = ")?;
+        let b = fval(r, Some(0.0))?;
+        Some((fval(r, Some(1.0))? - b, b))
+    };
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    // The circle equation holds at (x, y) with right side k.
+    let circle_at = |x: i64, y: i64, k: i64| -> bool {
+        let Some((lhs, rhs)) = given.split_once(" = ") else {
+            return false;
+        };
+        let sub = lhs
+            .replace('x', &format!("({x})"))
+            .replace('y', &format!("({y})"));
+        fval(&sub.replace('-', "\u{2212}"), None).is_some_and(|v| close(v, 0.0))
+            && rhs.trim().parse::<i64>() == Ok(k)
+    };
+    let sq = |a: (i64, i64), b: (i64, i64)| (b.0 - a.0).pow(2) + (b.1 - a.1).pow(2);
+    Some(match (c, code) {
+        (C::Dist { a, b } | C::ExactRoot { a, b }, "added_legs")
+        | (C::RadiusPoint { c: a, p: b }, "added_legs") => {
+            is(((b.0 - a.0).abs() + (b.1 - a.1).abs()) as i128, 1)
+        }
+        (C::Length { u }, "added_legs") => is((u.0.abs() + u.1.abs()) as i128, 1),
+        (C::Dist { a, b } | C::ExactRoot { a, b }, "forgot_square_root")
+        | (C::RadiusPoint { c: a, p: b }, "forgot_square_root") => is(sq(*a, *b) as i128, 1),
+        (C::Length { u }, "forgot_square_root") => is(sq((0, 0), *u) as i128, 1),
+        (C::Mid { a, b }, "midpoint_not_halved") => at(a.0 + b.0, a.1 + b.1),
+        (C::Mid { a, b }, "midpoint_half_difference") => {
+            at((b.0 - a.0) / 2, (b.1 - a.1) / 2) || at((a.0 - b.0) / 2, (a.1 - b.1) / 2)
+        }
+        (C::Mid { a, b }, "coordinates_swapped") => at((a.1 + b.1) / 2, (a.0 + b.0) / 2),
+        (C::End { a, m }, "endpoint_as_midpoint") => {
+            pt.is_some_and(|q| 2 * q.0 == a.0 + m.0 && 2 * q.1 == a.1 + m.1)
+        }
+        (C::End { a, m }, "coordinates_swapped") => at(2 * m.1 - a.1, 2 * m.0 - a.0),
+        (C::Slope { a, b }, "rise_run_swapped") => is((b.0 - a.0) as i128, (b.1 - a.1) as i128),
+        (C::Slope { a, b }, "wrong_sign") => is((a.1 - b.1) as i128, (b.0 - a.0) as i128),
+        (C::Intercept { m, p, line: l }, "intercept_sign_error" | "slope_intercept_confused") => {
+            let mf = m.num as f64 / m.den as f64;
+            let right_b = p.1 as f64 - mf * p.0 as f64;
+            let wrong_b = p.1 as f64 + mf * p.0 as f64;
+            match (*l, code) {
+                (true, "intercept_sign_error") => {
+                    line(given).is_some_and(|(s, b)| close(s, mf) && close(b, wrong_b))
+                }
+                (true, _) => line(given).is_some_and(|(s, b)| close(s, right_b) && close(b, mf)),
+                (false, "intercept_sign_error") => {
+                    g.is_some_and(|g| close(g.num as f64 / g.den as f64, wrong_b))
+                }
+                (false, _) => is(m.num, m.den),
+            }
+        }
+        (C::Parallel { m }, "parallel_perpendicular_confused") => is(-1, *m as i128),
+        (C::Perpendicular { m }, "perpendicular_not_reciprocal") => is(-(*m as i128), 1),
+        (C::Perpendicular { m }, "perpendicular_not_negated") => is(1, *m as i128),
+        (C::Perpendicular { m }, "parallel_perpendicular_confused") => is(*m as i128, 1),
+        (C::Centre { a, b }, "centre_sign_flipped") => at(-a, -b),
+        (C::Centre { a, b }, "coordinates_swapped") => at(*b, *a),
+        (C::Radius { k }, "radius_squared") => is(*k as i128, 1),
+        (C::CircleEq { a, b, r }, "centre_sign_flipped") => circle_at(-a, -b, r * r),
+        (C::Combo { ka, kb, u, v }, "vector_reversed") => {
+            at(-(ka * u.0 + kb * v.0), -(ka * u.1 + kb * v.1))
+        }
+        (C::Combo { ka, kb, u, v }, "coordinates_swapped") => {
+            at(ka * u.1 + kb * v.1, ka * u.0 + kb * v.0)
+        }
+        (C::Ab { a, b }, "vector_reversed") => at(a.0 - b.0, a.1 - b.1),
+        (C::Ab { a, b }, "coordinates_swapped") => at(b.1 - a.1, b.0 - a.0),
+        (C::FindV { u, w }, "vector_reversed") => at(u.0 - w.0, u.1 - w.1),
+        (C::Dot { u, v }, "dot_cross_multiplied") => is((u.0 * v.1 + u.1 * v.0) as i128, 1),
+        // u.0·k + u.1·c = 0 → k = −u.1·c / u.0; the sign error gives +u.1·c / u.0.
+        (C::PerpK { u, c }, "wrong_sign") => is((u.1 * c) as i128, u.0 as i128),
+        _ => return Some(false),
+    })
+}
+
+#[test]
+fn cycle_27_codes_fire_on_generated_questions() {
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "distance_midpoint",
+            &[
+                "added_legs",
+                "forgot_square_root",
+                "midpoint_not_halved",
+                "midpoint_half_difference",
+                "endpoint_as_midpoint",
+                "coordinates_swapped",
+            ],
+        ),
+        (
+            "line_equations",
+            &[
+                "rise_run_swapped",
+                "wrong_sign",
+                "intercept_sign_error",
+                "slope_intercept_confused",
+                "perpendicular_not_reciprocal",
+                "perpendicular_not_negated",
+                "parallel_perpendicular_confused",
+            ],
+        ),
+        (
+            "circles_plane",
+            &["centre_sign_flipped", "radius_squared", "added_legs"],
+        ),
+        ("vectors_basic", &["vector_reversed", "coordinates_swapped"]),
+        (
+            "vector_length_dot",
+            &[
+                "added_legs",
+                "forgot_square_root",
+                "dot_cross_multiplied",
+                "wrong_sign",
+            ],
+        ),
+    ];
+    assert_eq!(expected.len(), crate::diagnosis::coords::KEYS.len());
+    for (key, codes) in expected {
+        let mut seen = std::collections::HashSet::new();
+        for q in sessions(key, 10) {
+            let v = view(key, &q);
+            assert!(diagnose(&v, &q.answer).is_none(), "{key}: {q:?}");
+            for g in tries_extra(&q) {
+                if let Some(d) = diagnose(&v, &g) {
+                    assert!(
+                        plausible(key, &q, &g, &d),
+                        "{key}: {:?} answered {g:?} → {d:?}",
+                        q.expression
+                    );
+                    assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
+                    seen.insert(d.code);
+                }
+            }
+        }
+        for c in *codes {
+            assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
+        }
+    }
+}
+
+#[test]
+fn cycle_27_right_answers_in_other_forms_are_not_mistakes() {
+    use Input::*;
+    for (key, expr, prompt, ans, input, given) in [
+        (
+            "distance_midpoint",
+            "A(2, 3), B(6, −1) → M = ?",
+            "Find the midpoint M of AB.",
+            "(4, 1)",
+            Point,
+            "(4,1)",
+        ),
+        (
+            "line_equations",
+            "A(1, 2), B(5, 4) → m = ?",
+            "Find the slope of the line AB.",
+            "1/2",
+            Fraction,
+            "2/4",
+        ),
+        (
+            "line_equations",
+            "A(1, 2), B(5, 4) → m = ?",
+            "Find the slope of the line AB.",
+            "1/2",
+            Fraction,
+            "0.5",
+        ),
+        (
+            "vectors_basic",
+            "u = (3, −1), v = (2, 4) → u + v = ?",
+            "Work out the vector u + v.",
+            "(5, 3)",
+            Point,
+            "(5 , 3)",
+        ),
+    ] {
+        assert!(
+            case(key, expr, prompt, ans, input, false, given).is_none(),
+            "{key}: {given}"
+        );
+    }
 }

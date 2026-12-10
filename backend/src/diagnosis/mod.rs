@@ -9,6 +9,7 @@
 
 pub mod adv;
 pub mod algebra;
+pub mod coords;
 pub mod eval;
 pub mod extra;
 mod fractions;
@@ -438,6 +439,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     world11::candidates(p, given, &mut out);
     stats::candidates(p, given, &mut out);
     extra::candidates(p, given, &mut out);
+    coords::candidates(p, given, &mut out);
     out
 }
 
@@ -655,6 +657,16 @@ pub const CODES: &[&str] = &[
     "coordinates_swapped",
     "geometric_as_arithmetic",
     "first_term_as_coefficient",
+    "midpoint_not_halved",
+    "midpoint_half_difference",
+    "endpoint_as_midpoint",
+    "perpendicular_not_reciprocal",
+    "perpendicular_not_negated",
+    "parallel_perpendicular_confused",
+    "centre_sign_flipped",
+    "radius_squared",
+    "vector_reversed",
+    "dot_cross_multiplied",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

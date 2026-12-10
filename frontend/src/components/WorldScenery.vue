@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { MAP, type MapScene } from '@/utils/worlds'
-import { barFlags, DIE_PIPS, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, slicePath, type Decor } from '@/utils/scenery'
+import { barFlags, compassRose, DIE_PIPS, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, seaChart, slicePath, vectorArrow, type Decor } from '@/utils/scenery'
 
 /**
  * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
@@ -15,13 +15,14 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
+const NO_FLIP = new Set(['compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
   balance: 1.2, bench: 1.15, crane: 1.2, blocks: 1.2, setsquare: 1.2, protractor: 1.2,
   tower: 1.2, parabola: 1.15, lineroad: 1.15, lighthouse: 1.25, shadowpole: 1.15, cliff: 1.15, orbit: 1.15, dome: 1.2, telescope: 1.2,
   ferris: 1.2, tent: 1.2, barflags: 1.15, spinner: 1.2,
+  compassrose: 1.2, vectorship: 1.15, beacon: 1.2, sonar: 1.15, seachart: 1.15, cargo: 1.15,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -70,6 +71,13 @@ const BAR_FLAGS = [
   [16, 9, 20, 12, 6],
   [8, 14, 22, 16, 11],
 ].map((h) => barFlags(h, 56, -14))
+/**
+ * Harbour of navigation (cycle 27): a compass rose, a ship whose arrow is the vector it sails
+ * along (it drifts in exactly that direction), a sea chart where two moves add up tip to tail.
+ */
+const ROSE = compassRose(19)
+const SHIP_ARROW = vectorArrow(24, -13, 16, -4, 6)
+const CHARTS = [0, 1, 2].map((v) => seaChart(v, 8, -16, 10))
 const waveLine = computed(() => {
   const s = L.value.seaY
   if (s == null) return ''
@@ -626,6 +634,82 @@ const waveLine = computed(() => {
         <circle cx="-22" cy="14" r="3.5" class="c-a" />
         <circle cx="21" cy="15" r="3" class="c-c" />
       </template>
+      <!-- harbour of navigation (coordinates & vectors, cycle 27) -->
+      <template v-else-if="d.kind === 'compassrose'">
+        <circle r="21" class="c-w" />
+        <circle r="21" class="ln k-f" stroke-width="1.6" />
+        <circle r="16" class="ln k-f o5" stroke-width="1" />
+        <path :d="ROSE.minor" class="c-a" />
+        <g class="swing">
+          <path :d="ROSE.main" class="c-f" />
+          <path :d="ROSE.north" class="c-c" />
+        </g>
+        <circle r="2.4" class="c-d" />
+        <text x="0" y="-24" class="txt t-sm">N</text>
+      </template>
+      <template v-else-if="d.kind === 'vectorship'">
+        <!-- a ship and the vector it sails along (the ship drifts in exactly that direction) -->
+        <path d="M-26 14 q6 -3 12 0 t12 0 t12 0 t12 0" class="ln k-foam" stroke-width="1.6" />
+        <path :d="SHIP_ARROW.shaft" class="ln k-c" stroke-width="2.2" stroke-dasharray="4 3" />
+        <path :d="SHIP_ARROW.head" class="c-c" />
+        <g class="voyage">
+          <path d="M-18 2 h32 l-5 9 h-23z" class="c-f" />
+          <rect x="-12" y="-6" width="18" height="8" rx="1.5" class="c-w" />
+          <path d="M-9 -3 h3 v3 h-3z M-3 -3 h3 v3 h-3z M3 -3 h2 v3 h-2z" class="c-d lit" />
+          <rect x="-3" y="-14" width="5" height="8" rx="1" class="c-c" />
+        </g>
+      </template>
+      <template v-else-if="d.kind === 'beacon'">
+        <!-- a beacon whose two beams are straight lines (y = mx + b) -->
+        <path d="M-1 -22 L34 -36 M-1 -22 L34 -10" class="ln k-d beam-line" stroke-width="2.4" />
+        <path d="M34 -36 L44 -40 M34 -10 L44 -6" class="ln k-d o5" stroke-width="1.6" stroke-dasharray="2 3" />
+        <path d="M-10 18 L-7 -16 H5 L8 18z" class="c-w" />
+        <path d="M-9 8 h16 l-0.6 -7 h-14.8z M-8 -6 h14 l-0.5 -6 h-13z" class="c-a" />
+        <rect x="-7" y="-26" width="12" height="9" class="c-d lit" />
+        <path d="M-9 -26 h16 l-8 -8z" class="c-f" />
+        <path d="M-22 20 q8 -5 16 0 t16 0 t16 0" class="ln k-foam" stroke-width="2" />
+      </template>
+      <template v-else-if="d.kind === 'sonar'">
+        <!-- circles around a centre: a point inside, one on the circle, one outside -->
+        <circle r="22" class="c-b o6" />
+        <circle r="22" class="ln k-a" stroke-width="1.8" />
+        <circle r="14" class="ln k-a o6" stroke-width="1.2" />
+        <circle r="6" class="ln k-a o5" stroke-width="1" />
+        <path d="M-24 0 H24 M0 -24 V24" class="ln k-f o5" stroke-width="0.8" />
+        <path d="M0 0 L0 -22" class="ln k-c spin" stroke-width="1.8" />
+        <circle r="2" class="c-f" />
+        <circle cx="8" cy="5" r="2.6" class="c-d lit" />
+        <circle cx="13.2" cy="-17.6" r="2.6" class="c-c" />
+        <circle cx="-26" cy="16" r="2.6" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'anchor'">
+        <path d="M0 -14 V16 M-8 -6 H8 M-16 6 Q-14 18 0 18 Q14 18 16 6" class="ln k-f" stroke-width="3.2" />
+        <path d="M-19 9 l3 -5 4 4z M19 9 l-3 -5 -4 4z" class="c-f" />
+        <circle cy="-18" r="4.5" class="ln k-f" stroke-width="2.6" />
+        <path d="M4 -20 q14 -8 20 6" class="ln k-e" stroke-width="2" stroke-dasharray="3 2" />
+      </template>
+      <template v-else-if="d.kind === 'seachart'">
+        <!-- a sea chart on a grid: two moves sailed one after the other, and the direct route u + v -->
+        <rect x="-28" y="-22" width="56" height="44" rx="3" class="c-w" />
+        <path d="M-24 -18 V18 M-16 -18 V18 M-8 -18 V18 M0 -18 V18 M8 -18 V18 M16 -18 V18 M24 -18 V18 M-24 -14 H24 M-24 -6 H24 M-24 2 H24 M-24 10 H24 M-24 18 H24" class="ln k-a o5" stroke-width="0.6" />
+        <rect x="-28" y="-22" width="56" height="44" rx="3" class="ln k-f" stroke-width="1.4" />
+        <path :d="CHARTS[d.v % 3].sum.shaft" class="ln k-f" stroke-width="1.6" stroke-dasharray="3 2" />
+        <path :d="CHARTS[d.v % 3].sum.head" class="c-f" />
+        <template v-for="(a, j) in CHARTS[d.v % 3].arrows" :key="j">
+          <path :d="a.shaft" class="ln" :class="j ? 'k-a' : 'k-c'" stroke-width="2" />
+          <path :d="a.head" :class="j ? 'c-a' : 'c-c'" />
+        </template>
+        <circle cx="-16" cy="10" r="2.2" class="c-k" />
+      </template>
+      <template v-else-if="d.kind === 'cargo'">
+        <ellipse cx="0" cy="17" rx="28" ry="3.5" class="c-shadow" />
+        <rect x="-26" y="2" width="17" height="13" rx="1" class="c-c" />
+        <rect x="-8" y="2" width="17" height="13" rx="1" class="c-a" />
+        <rect x="10" y="2" width="17" height="13" rx="1" class="c-d" />
+        <rect x="-17" y="-12" width="17" height="13" rx="1" class="c-e" />
+        <rect x="1" y="-12" width="17" height="13" rx="1" class="c-c" />
+        <path d="M-22 4 v9 M-18 4 v9 M-14 4 v9 M-4 4 v9 M0 4 v9 M4 4 v9 M14 4 v9 M18 4 v9 M22 4 v9 M-13 -10 v9 M-9 -10 v9 M-5 -10 v9 M5 -10 v9 M9 -10 v9 M13 -10 v9" class="ln k-k o5" stroke-width="0.8" />
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -808,6 +892,10 @@ const waveLine = computed(() => {
   --sa: #2fa3e0; --sb: #8fe0b0; --sc: #e8336f; --sd: #ffc226; --se: #c99a6a; --sf: #6a4a7a;
   --pad: #fff0f7; --pad-line: #f4a6cc;
 }
+.sc-harbour {
+  --sa: #2f7fc1; --sb: #a9d8f2; --sc: #e8434f; --sd: #ffc226; --se: #8a9bb0; --sf: #2c4f8f;
+  --water: #9fd8f5; --foam: #4aa3d6; --pad: #ffffff; --pad-line: #9cc6ea;
+}
 .sc-generic {
   --sa: var(--w-main); --sb: var(--w-soft); --sc: var(--c-pink); --sd: var(--c-yellow); --se: #c9c3d8; --sf: #9a93b2;
   --pad: var(--w-soft); --pad-line: var(--w-main);
@@ -872,6 +960,10 @@ const waveLine = computed(() => {
   --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0;
   --pad: #3a1d36; --pad-line: #7a3a6a;
 }
+:root[data-theme='dark'] .sc-harbour {
+  --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #5d6c84; --sf: #a9c2ee;
+  --water: #1b4f80; --foam: rgba(150, 200, 255, 0.6); --pad: #1a2d4e; --pad-line: #3d6596;
+}
 :root[data-theme='dark'] .sc-generic {
   --se: #5d587e; --sf: #423d63;
 }
@@ -885,6 +977,10 @@ const waveLine = computed(() => {
 :root[data-theme='dark'] .beam {
   opacity: 0.7;
 }
+/* harbour beacon at night: the beams glow */
+:root[data-theme='dark'] .beam-line {
+  stroke: #ffe680;
+}
 :root[data-theme='dark'] .jelly {
   fill: #c9a8ff;
 }
@@ -897,6 +993,7 @@ const waveLine = computed(() => {
   .sway,
   .bob,
   .drift,
+  .voyage,
   .twinkle {
     transform-box: fill-box;
     transform-origin: 50% 100%;
@@ -923,6 +1020,15 @@ const waveLine = computed(() => {
   .twinkle {
     animation: twinkle 2.8s ease-in-out infinite alternate;
   }
+  /* harbour (cycle 27): the ship sails along its own arrow (24, −13), the compass needle swings */
+  .voyage {
+    animation: voyage 5s ease-in-out infinite alternate;
+  }
+  .swing {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    animation: swing 6s ease-in-out infinite alternate;
+  }
   .m-flower:nth-of-type(2n) .sway,
   .m-reeds:nth-of-type(2n) .sway {
     animation-delay: -2s;
@@ -942,6 +1048,14 @@ const waveLine = computed(() => {
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+@keyframes voyage {
+  from { transform: translate(0, 0); }
+  to { transform: translate(7.4px, -4px); }
+}
+@keyframes swing {
+  from { transform: rotate(-8deg); }
+  to { transform: rotate(8deg); }
 }
 @keyframes twinkle {
   from { opacity: 0.25; }
