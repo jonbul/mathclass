@@ -11,7 +11,8 @@ import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { i18n } from '@/i18n'
 import { MAP_SCENES, WORLD_THEMES, worldScene, worldTheme } from '@/utils/worlds'
-import { doublingTree, growthTrail, halvingSquare, logScaleMarks, MOTIFS, sceneLayout } from '@/utils/scenery'
+import { DECOR_HALF, doublingTree, growthTrail, halvingSquare, logScaleMarks, MOTIFS, protectedBoxes, sceneLayout } from '@/utils/scenery'
+import { parseMath } from '@/utils/math'
 import { CELEBRATION_STYLE, FLAKE_ARMS, REWARD_SHAPES, rewardFor } from '@/utils/rewards'
 import { inputHintKey, keypadLayout, negativesPossible } from '@/utils/answer'
 import WorldScenery from '@/components/WorldScenery.vue'
@@ -152,5 +153,33 @@ describe('world 14 answers: fractions and negatives', () => {
       expect(msg, loc).toContain('3/4')
       expect(msg, loc).toContain('−3/2')
     }
+  })
+})
+
+describe('cycle 28 QA: scenery stays clear of nodes, lesson buttons and labels', () => {
+  it.each(['summit', 'meadow', 'harbour', 'fairground', 'city'] as const)('%s: no sprite box touches a node, button or label (5 and 8 nodes)', (scene) => {
+    for (const count of [5, 8]) {
+      const boxes = protectedBoxes(count)
+      for (const d of sceneLayout(scene, count).decor) {
+        for (const b of boxes) {
+          const hit = d.x + DECOR_HALF > b[0] && d.x - DECOR_HALF < b[2] && d.y + DECOR_HALF > b[1] && d.y - DECOR_HALF < b[3]
+          expect(hit, `${scene}/${count} ${d.kind} @${d.x},${d.y}`).toBe(false)
+        }
+        expect(d.x - DECOR_HALF).toBeGreaterThanOrEqual(0)
+        expect(d.x + DECOR_HALF).toBeLessThanOrEqual(600)
+      }
+    }
+  })
+})
+
+describe('cycle 28 QA: powers with arbitrarily nested brackets', () => {
+  it('((2^(x+1))^2)^3 is one power, no literal caret left', () => {
+    const tk = parseMath('((2^(x+1))^2)^3')
+    expect(tk).toHaveLength(1)
+    expect(tk[0]).toMatchObject({ type: 'pow', base: '((2^(x+1))^2)', exp: '3' })
+    const inner = parseMath('((2^(x+1))^2)')
+    expect(inner.some((t: { type: string; text?: string }) => t.type === 'text' && (t.text ?? '').includes('^'))).toBe(false)
+    expect(parseMath('(((a^(−2))^2)^3)^4')).toHaveLength(1)
+    expect(parseMath('(a^(−2))^3')[0]).toMatchObject({ type: 'pow', base: '(a^(−2))', exp: '3' })
   })
 })

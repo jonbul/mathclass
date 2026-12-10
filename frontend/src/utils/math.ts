@@ -32,7 +32,10 @@ const NUM = String.raw`\d+(?:[.,]\d+)?`
 /** A parenthesised group without nested parentheses: `(−2)`, `(2/3)`, `(x^2 − 9)`. */
 const GROUP = String.raw`\([^()]*\)`
 /** A group that may hold one more group inside (a power base such as `(a^(−2))`, cycle 28). */
-const GROUP2 = String.raw`\((?:[^()]|\([^()]*\))*\)`
+/** Brackets nested to `depth` levels (regexes cannot count; 8 levels is far beyond any question). */
+const nestedGroup = (depth: number): string =>
+  depth <= 0 ? String.raw`\([^()]*\)` : String.raw`\((?:[^()]|${nestedGroup(depth - 1)})*\)`
+const GROUP2 = nestedGroup(8)
 const SIGNED_INT = String.raw`[−-]?\d+`
 const SUPERS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿᵐˣ'
 export const SUPER_TO_PLAIN: Record<string, string> = {

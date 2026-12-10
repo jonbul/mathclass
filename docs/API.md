@@ -1363,10 +1363,16 @@ Every skill has a hand-written lesson (all five languages).
     `"curves": [{"points": [[0, 300], [0.25, 356.76], [0.5, 424.26], …]}]` — a smooth curve
     through the points in order (a sampled polyline, x increasing, at most 81 points, numbers
     rounded to 2 decimal places, all inside the window), drawn like `poly` (solid, same style).
-    It is an exponential curve y = start × factor^x drawn from x = 0 across the window and
-    stopped at the top of the window if it leaves it. These graphs have `x_range` `[0, T]`,
-    `y_range` `[0, Y]` with `x_step` 1 and `y_step` a round number (Y ÷ `y_step` ≤ 10): the axes
-    are not to scale. `points` then holds only the start point (0, start), unlabelled.
+    It is an exponential curve y = start × factor^x sampled every 0.25 from x = 0. For an
+    exact-value question (`N(t) = a × f^t → N(k) = ?`) the curve stops at x = k − 1, strictly
+    before the asked time, and `x_range` ends there too (`[0, k − 1]`), so the curve shows the
+    trend of the first periods and the asked value can never be read from it: no curve point at
+    x ≥ k − 0.5, and the `y_range` top and `y_step` are chosen so that no tick equals the answer
+    and the window top does not bracket it closely. The answer value appears in no figure field.
+    Lesson figures (no question) draw the full curve over the window, stopped at the top of the
+    window if it leaves it. These graphs have `x_step` 1 and `y_range` `[0, Y]` with `y_step` a
+    round number (Y ÷ `y_step` ≤ 10); the axes carry numbered, evenly scaled ticks. `points`
+    then holds only the start point (0, start), unlabelled.
     Screen-reader text: the window, "a curve rising" / "a curve falling" (compare the first and
     last points), and the drawn `points`; never the y-value of any other point of the curve (in
     particular not at the asked time).

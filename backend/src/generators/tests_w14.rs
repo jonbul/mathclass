@@ -699,3 +699,118 @@ fn dump_world_14_solver_cases() {
     }
     std::fs::write(path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
 }
+
+/// Every number a figure carries, for "the answer is nowhere in it".
+fn figure_numbers(f: &Figure) -> Vec<f64> {
+    let Figure::Graph {
+        x_range,
+        y_range,
+        x_step,
+        y_step,
+        points,
+        curves,
+        ..
+    } = f
+    else {
+        panic!("not a graph")
+    };
+    let mut v: Vec<f64> = x_range.iter().chain(y_range).map(|n| *n as f64).collect();
+    v.extend([*x_step as f64, *y_step as f64]);
+    for p in points {
+        v.extend([p.x, p.y]);
+    }
+    for c in curves {
+        for p in &c.points {
+            v.extend([p[0], p[1]]);
+        }
+    }
+    v
+}
+
+#[test]
+fn growth_curve_stops_before_the_asked_time_and_hides_the_answer() {
+    let mut graphs = 0;
+    for seed in 0..300 {
+        for q in session("growth_decay", seed) {
+            let Some(fig) = &q.figure else { continue };
+            graphs += 1;
+            let k: f64 = q
+                .expression
+                .rsplit_once(" → ")
+                .and_then(|(_, r)| r.split(['(', ')']).nth(1))
+                .unwrap()
+                .parse()
+                .unwrap();
+            let ans = value(&q.answer).unwrap();
+            let Figure::Graph {
+                x_range,
+                y_range,
+                y_step,
+                curves,
+                ..
+            } = fig
+            else {
+                panic!()
+            };
+            // The window ends before the asked time.
+            assert!((x_range[1] as f64) <= k - 1.0, "{}", q.expression);
+            for c in curves {
+                for p in &c.points {
+                    assert!(p[0] < k - 0.5, "{}: {p:?}", q.expression);
+                }
+            }
+            for n in figure_numbers(fig) {
+                assert!((n - ans).abs() > 1e-9, "{}: {n}", q.expression);
+            }
+            // No y tick is the answer, and the window top does not bracket it closely.
+            let top = y_range[1] as f64;
+            assert!(ans > top * 1.3 || ans < top * 0.75, "{}", q.expression);
+            if ans <= top {
+                assert!(
+                    (ans / *y_step as f64).fract().abs() > 1e-6,
+                    "{}",
+                    q.expression
+                );
+            }
+        }
+    }
+    assert!(graphs > 200, "{graphs}");
+    // Without a curve before k there is only the start point.
+    for k in [1, 2] {
+        let Figure::Graph { curves, points, .. } = super::world14::question_graph(300, (2, 1), k)
+        else {
+            panic!()
+        };
+        assert_eq!(points.len(), 1);
+        assert_eq!(curves.len(), usize::from(k >= 2));
+    }
+    // A lesson may still show the full curve.
+    let Figure::Graph {
+        curves, x_range, ..
+    } = super::world14::curve_graph(300, (2, 1), 4)
+    else {
+        panic!()
+    };
+    assert!(curves[0].points.last().unwrap()[0] >= (x_range[1] - 1) as f64);
+}
+
+#[test]
+fn rate_explanations_write_percent_like_the_prompts() {
+    let mut seen = 0;
+    for seed in 0..100 {
+        for q in session("growth_decay", seed) {
+            if !q.expression.ends_with("?%") {
+                continue;
+            }
+            seen += 1;
+            let p = &q.answer;
+            let e = q.explanation.as_ref().unwrap();
+            assert!(e.en.ends_with(&format!("{p}%")), "{}", e.en);
+            assert!(e.eu.ends_with(&format!("% {p}")), "{}", e.eu);
+            for t in [&e.es, &e.ca, &e.gl] {
+                assert!(t.ends_with(&format!("{p} %")), "{t}");
+            }
+        }
+    }
+    assert!(seen > 20);
+}

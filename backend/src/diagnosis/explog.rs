@@ -705,7 +705,7 @@ fn exp_cands(c: &ExpLog, out: &mut Vec<Cand>) {
                     out.push(Cand::num(
                         "fraction_inverted",
                         up,
-                        { let a4_0 = rs(up); let a4_1 = rs(*x); let a4_2 = rs(right); l5!("{a4_0} is the power with a positive exponent. The minus sign turns it over: {b}^({a4_1}) = 1 ÷ {a4_0} = {a4_2}.", "{a4_0} es la potencia con exponente positivo. El signo menos le da la vuelta: {b}^({a4_1}) = 1 ÷ {a4_0} = {a4_2}.", "{a4_0} berretzaile positiboko berretura da. Minus zeinuak irauli egiten du: {b}^({a4_1}) = 1 ÷ {a4_0} = {a4_2}.", "{a4_0} és la potència amb exponent positiu. El signe menys la gira: {b}^({a4_1}) = 1 ÷ {a4_0} = {a4_2}.", "{a4_0} é a potencia con expoñente positivo. O signo menos dálle a volta: {b}^({a4_1}) = 1 ÷ {a4_0} = {a4_2}.") },
+                        { let a4_0 = rs(up); let a4_p = if up.den == 1 { a4_0.clone() } else { format!("({a4_0})") }; let a4_1 = rs(*x); let a4_2 = rs(right); let a4_3 = rs(Ratio { num: -x.num, den: x.den }); l5!("With the positive exponent, {b}^({a4_3}) = {a4_0}. The minus sign turns it over: {b}^({a4_1}) = 1 ÷ {a4_p} = {a4_2}.", "Con el exponente positivo, {b}^({a4_3}) = {a4_0}. El signo menos le da la vuelta: {b}^({a4_1}) = 1 ÷ {a4_p} = {a4_2}.", "Berretzaile positiboarekin, {b}^({a4_3}) = {a4_0}. Minus zeinuak irauli egiten du: {b}^({a4_1}) = 1 ÷ {a4_p} = {a4_2}.", "Amb l’exponent positiu, {b}^({a4_3}) = {a4_0}. El signe menys el gira: {b}^({a4_1}) = 1 ÷ {a4_p} = {a4_2}.", "Co expoñente positivo, {b}^({a4_3}) = {a4_0}. O signo menos dálle a volta: {b}^({a4_1}) = 1 ÷ {a4_p} = {a4_2}.") },
                     ));
                 }
             }
@@ -868,12 +868,63 @@ fn eq_cands(c: &ExpLog, out: &mut Vec<Cand>) {
                     ));
                 }
             }
+            if right.num != 0 {
+                let cv = rs(*v);
+                let neg = Ratio {
+                    num: -right.num,
+                    den: right.den,
+                };
+                let w = rs(neg);
+                out.push(Cand::num(
+                    "wrong_sign",
+                    neg,
+                    l5!(
+                        "Check the sign: {b}^({x}) = {cv}, so x = {x}, not {w}.",
+                        "Revisa el signo: {b}^({x}) = {cv}, así que x = {x}, no {w}.",
+                        "Egiaztatu zeinua: {b}^({x}) = {cv}; beraz, x = {x}, ez {w}.",
+                        "Revisa el signe: {b}^({x}) = {cv}, així que x = {x}, no {w}.",
+                        "Revisa o signo: {b}^({x}) = {cv}, así que x = {x}, non {w}.",
+                    ),
+                ));
+                if right.den != 1 {
+                    let inv = Ratio {
+                        num: right.den * right.num.signum(),
+                        den: right.num.abs(),
+                    };
+                    let w = rs(inv);
+                    out.push(Cand::num(
+                        "fraction_inverted",
+                        inv,
+                        l5!(
+                            "The fraction is upside down: {b}^({x}) = {cv}, so x = {x}, not {w}.",
+                            "La fracción está al revés: {b}^({x}) = {cv}, así que x = {x}, no {w}.",
+                            "Zatikia buruz behera dago: {b}^({x}) = {cv}; beraz, x = {x}, ez {w}.",
+                            "La fracció està al revés: {b}^({x}) = {cv}, així que x = {x}, no {w}.",
+                            "A fracción está ao revés: {b}^({x}) = {cv}, así que x = {x}, non {w}.",
+                        ),
+                    ));
+                }
+            }
         }
         E::ExpEq { b, s, c: v } => {
             let Some(k) = exact_log(*b, *v) else { return };
             if k.den == 1 {
                 let k = k.num as i64;
                 let (w, x) = (k + s, k - s);
+                if x != 0 {
+                    let (cv, r, neg, xe) = (rs(*v), n(x), n(-x), xs(*s));
+                    out.push(Cand::int(
+                        "wrong_sign",
+                        -x,
+                        l5!(
+                            "Check the sign: the solution of the equation is x = {r} (try it in {b}^({xe}) = {cv}), not {neg}.",
+                            "Revisa el signo: la solución de la ecuación es x = {r} (pruébala en {b}^({xe}) = {cv}), no {neg}.",
+                            "Egiaztatu zeinua: ekuazioaren soluzioa x = {r} da ({b}^({xe}) = {cv} ekuazioan probatu), ez {neg}.",
+                            "Revisa el signe: la solució de l’equació és x = {r} (prova-ho a {b}^({xe}) = {cv}), no {neg}.",
+                            "Revisa o signo: a solución da ecuación é x = {r} (próbaa en {b}^({xe}) = {cv}), non {neg}.",
+                        ),
+                    ));
+                }
                 out.push(Cand::int(
                     "moved_without_sign_change",
                     w,
@@ -952,7 +1003,8 @@ fn qs(v: Q) -> String {
 fn growth_cands(c: &ExpLog, out: &mut Vec<Cand>) {
     use ExpLog as E;
     match c {
-        E::Growth { a, f, t, .. } => {
+        E::Growth { a, f, t, rounded } => {
+            let eq = if *rounded { "≈" } else { "=" };
             let (Some(right), Some(lin)) =
                 (c.value(), mul(mul(qi(*a), *f).unwrap_or(qi(0)), qi(*t)))
             else {
@@ -962,7 +1014,7 @@ fn growth_cands(c: &ExpLog, out: &mut Vec<Cand>) {
             out.push(Cand::num(
                 "linear_instead_of_exponential",
                 lin,
-                { let a15_0 = qs(lin); l5!("The factor is applied once per period, so it is a power: {a} × {fs}^{t} ≈ {r}. {a} × {fs} × {t} = {a15_0} applies it only once.", "El factor se aplica una vez en cada periodo, así que es una potencia: {a} × {fs}^{t} ≈ {r}. {a} × {fs} × {t} = {a15_0} lo aplica solo una vez.", "Faktorea aldi bakoitzean behin aplikatzen da; beraz, berretura bat da: {a} × {fs}^{t} ≈ {r}. {a} × {fs} × {t} = {a15_0} kalkuluak behin bakarrik aplikatzen du.", "El factor s’aplica una vegada a cada període, així que és una potència: {a} × {fs}^{t} ≈ {r}. {a} × {fs} × {t} = {a15_0} l’aplica només una vegada.", "O factor aplícase unha vez en cada período, así que é unha potencia: {a} × {fs}^{t} ≈ {r}. {a} × {fs} × {t} = {a15_0} aplícao só unha vez.") },
+                { let a15_0 = qs(lin); l5!("The factor is applied once per period, so it is a power: {a} × {fs}^{t} {eq} {r}. {a} × {fs} × {t} = {a15_0} applies it only once.", "El factor se aplica una vez en cada periodo, así que es una potencia: {a} × {fs}^{t} {eq} {r}. {a} × {fs} × {t} = {a15_0} lo aplica solo una vez.", "Faktorea aldi bakoitzean behin aplikatzen da; beraz, berretura bat da: {a} × {fs}^{t} {eq} {r}. {a} × {fs} × {t} = {a15_0} kalkuluak behin bakarrik aplikatzen du.", "El factor s’aplica una vegada a cada període, així que és una potència: {a} × {fs}^{t} {eq} {r}. {a} × {fs} × {t} = {a15_0} l’aplica només una vegada.", "O factor aplícase unha vez en cada período, así que é unha potencia: {a} × {fs}^{t} {eq} {r}. {a} × {fs} × {t} = {a15_0} aplícao só unha vez.") },
             ));
             if f.den != 1 && *f != (Ratio { num: 1, den: 2 }) {
                 let Some(step) = mul(qi(*a), sub_q(*f, qi(1)).unwrap_or(qi(0))) else {
@@ -974,7 +1026,7 @@ fn growth_cands(c: &ExpLog, out: &mut Vec<Cand>) {
                 out.push(Cand::num(
                     "simple_instead_of_compound",
                     simple,
-                    { let a16_0 = qs(simple); l5!("Each period the percentage is taken of the new amount, not of the start amount (compound, not simple): {a} × {fs}^{t} ≈ {r}, not {a16_0}.", "Cada periodo el porcentaje se calcula sobre la cantidad nueva, no sobre la inicial (compuesto, no simple): {a} × {fs}^{t} ≈ {r}, no {a16_0}.", "Aldi bakoitzean ehunekoa kopuru berriaren gainean kalkulatzen da, ez hasierakoaren gainean (konposatua, ez soila): {a} × {fs}^{t} ≈ {r}, ez {a16_0}.", "Cada període el percentatge es calcula sobre la quantitat nova, no sobre la inicial (compost, no simple): {a} × {fs}^{t} ≈ {r}, no {a16_0}.", "Cada período a porcentaxe calcúlase sobre a cantidade nova, non sobre a inicial (composto, non simple): {a} × {fs}^{t} ≈ {r}, non {a16_0}.") },
+                    { let a16_0 = qs(simple); l5!("Each period the percentage is taken of the new amount, not of the start amount (compound, not simple): {a} × {fs}^{t} {eq} {r}, not {a16_0}.", "Cada periodo el porcentaje se calcula sobre la cantidad nueva, no sobre la inicial (compuesto, no simple): {a} × {fs}^{t} {eq} {r}, no {a16_0}.", "Aldi bakoitzean ehunekoa kopuru berriaren gainean kalkulatzen da, ez hasierakoaren gainean (konposatua, ez soila): {a} × {fs}^{t} {eq} {r}, ez {a16_0}.", "Cada període el percentatge es calcula sobre la quantitat nova, no sobre la inicial (compost, no simple): {a} × {fs}^{t} {eq} {r}, no {a16_0}.", "Cada período a porcentaxe calcúlase sobre a cantidade nova, non sobre a inicial (composto, non simple): {a} × {fs}^{t} {eq} {r}, non {a16_0}.") },
                 ));
             }
         }

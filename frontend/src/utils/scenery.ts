@@ -86,6 +86,39 @@ export function riverPath(y: number, h: number, width: number, seed: number): st
   return `${top} ${bottom}`
 }
 
+/** Half-size of the box a gutter sprite is assumed to fill (scene units). */
+export const DECOR_HALF = 26
+
+/**
+ * Boxes (x0, y0, x1, y1; scene space) that scenery must stay clear of: every node circle, its
+ * lesson button (40px, right of the circle) and its label. Exported so a test can check clearance.
+ */
+export function protectedBoxes(count: number): [number, number, number, number][] {
+  const out: [number, number, number, number][] = []
+  for (let i = 0; i < Math.max(0, count); i++) {
+    const cx = nodeX(i) + SHIFT
+    const cy = nodeY(i)
+    out.push([cx - 44, cy - 44, cx + 44, cy + 50], [cx + 38, cy - 46, cx + 86, cy], [cx - 75, cy + 44, cx + 75, cy + 100])
+  }
+  return out
+}
+
+const hits = (x: number, y: number, b: number[], m = DECOR_HALF) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - m < b[3]
+
+/** Nearest free spot for a sprite wanted at (x, y): same place if clear, else nudged up/down, then outwards. */
+function clearSpot(x: number, y: number, boxes: number[][], placed: { x: number; y: number }[], width: number) {
+  const free = (px: number, py: number) =>
+    px - DECOR_HALF >= 0 && px + DECOR_HALF <= width && !boxes.some((b) => hits(px, py, b)) && !placed.some((d) => Math.abs(d.x - px) < 2 * DECOR_HALF && Math.abs(d.y - py) < 2 * DECOR_HALF)
+  if (free(x, y)) return { x, y }
+  const dir = x < width / 2 ? -1 : 1
+  for (let dx = 0; dx <= 120; dx += 12) {
+    for (let dy = 0; dy <= 100; dy += 10) {
+      for (const sy of dy === 0 ? [1] : [-1, 1]) if (free(x + dir * dx, y + sy * dy)) return { x: x + dir * dx, y: y + sy * dy }
+    }
+  }
+  return { x, y }
+}
+
 export function sceneLayout(scene: MapScene, count: number): SceneLayout {
   const n = Math.max(0, count)
   const height = pathHeight(Math.max(1, n))
@@ -95,6 +128,7 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
   const motifs = MOTIFS[scene] ?? MOTIFS.generic
 
   const decor: Decor[] = []
+  const boxes = protectedBoxes(n)
   const night: SceneLayout['night'] = []
   let k = 0
   for (let i = 0; i < n; i++) {
@@ -116,7 +150,8 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
         continue
       }
       const kind = list[(k + i) % list.length]
-      decor.push({ kind, x: Math.round(s.x), y: Math.round(s.y), v: k % 5, flip: rand(k + 11) > 0.5 })
+      const at = clearSpot(Math.round(s.x), Math.round(s.y), boxes, decor, width)
+      decor.push({ kind, x: Math.round(at.x), y: Math.round(at.y), v: k % 5, flip: rand(k + 11) > 0.5 })
       k++
     }
     night.push({ x: Math.round(130 + rand(i * 5 + 9) * 90), y: Math.round(y - 30 + rand(i * 3 + 2) * 60), v: i % 3 })

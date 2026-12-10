@@ -4239,6 +4239,14 @@ fn plausible_explog(p: &Problem, given: &str, code: &str) -> Option<bool> {
         (E::ExpEq { b, s, c }, "moved_without_sign_change") => {
             is(fv(*c).ln() / (*b as f64).ln() + *s as f64)
         }
+        (E::ExpEq { b, s, c }, "wrong_sign") => {
+            let x = fv(*c).ln() / (*b as f64).ln() - *s as f64;
+            x.abs() > 1e-9 && is(-x)
+        }
+        (E::ExpEq { b, s: 0, c }, "fraction_inverted") => {
+            let x = fv(*c).ln() / (*b as f64).ln();
+            (x - x.round()).abs() > 1e-9 && is(1.0 / x)
+        }
         (E::LogEq { b, s, k }, "log_equation_multiplied") => is((b * k - s) as f64),
         (E::LogEq { b, s, k }, "moved_without_sign_change") => {
             is((*b as f64).powi(*k as i32) + *s as f64)
@@ -4292,6 +4300,8 @@ fn cycle_28_codes_fire_on_generated_questions() {
                 "log_equation_multiplied",
                 "moved_without_sign_change",
                 "log_base_argument_swapped",
+                "wrong_sign",
+                "fraction_inverted",
             ],
         ),
         (
@@ -4427,4 +4437,72 @@ fn cycle_28_right_answers_in_other_forms_are_not_mistakes() {
     .unwrap();
     assert_eq!(d.code, "sum_not_halved");
     assert!(d.message.en.contains("210"), "{}", d.message.en);
+}
+
+#[test]
+fn cycle_28_exponential_equation_sign_and_fraction_mistakes() {
+    use Input::*;
+    let code = |expr: &str, ans: &str, given: &str| {
+        case(
+            "exponential_equations",
+            expr,
+            "Solve the equation for x.",
+            ans,
+            Fraction,
+            false,
+            given,
+        )
+        .map(|d| d.code)
+    };
+    assert_eq!(code("8^x = 32 → x = ?", "5/3", "-5/3"), Some("wrong_sign"));
+    assert_eq!(
+        code("8^x = 1/32 → x = ?", "-5/3", "5/3"),
+        Some("wrong_sign")
+    );
+    assert_eq!(
+        code("4^x = 8 → x = ?", "3/2", "2/3"),
+        Some("fraction_inverted")
+    );
+    assert_eq!(code("4^x = 8 → x = ?", "3/2", "3/2"), None);
+    let _ = Integer;
+}
+
+#[test]
+fn cycle_28_explanations_use_equals_for_exact_values_and_read_naturally() {
+    use Input::*;
+    let d = case(
+        "growth_decay",
+        "N(t) = 150 × 3^t → N(2) = ?",
+        "Find N(2).",
+        "1350",
+        Integer,
+        false,
+        "900",
+    )
+    .unwrap();
+    assert_eq!(d.code, "linear_instead_of_exponential");
+    for t in d.message.all() {
+        assert!(t.contains("= 1350") && !t.contains('≈'), "{t}");
+    }
+    for (expr, ans, given) in [
+        ("10^(−2) = ?", "1/100", "100"),
+        ("(2/3)^(−2) = ?", "9/4", "4/9"),
+    ] {
+        let d = case(
+            "powers_exponent_rules",
+            expr,
+            "Work out the value.",
+            ans,
+            Fraction,
+            false,
+            given,
+        )
+        .unwrap();
+        assert_eq!(d.code, "fraction_inverted", "{expr}");
+        for t in d.message.all() {
+            assert!(!t.contains("is the power with"), "{t}");
+            assert!(!t.contains("es la potencia con"), "{t}");
+        }
+        assert!(d.message.en.contains("With the positive exponent"));
+    }
 }

@@ -1186,7 +1186,8 @@ fn axis(max: f64) -> (i64, i64) {
     }
 }
 
-/// The exponential curve y = a·f^x from x = 0 over `[0, t_max]`, stopped at the window top.
+/// A lesson figure: the full exponential curve y = a·f^x from x = 0 to `t_ask`, with the
+/// window one period wider (a lesson asks nothing, so nothing is given away).
 pub(crate) fn curve_graph(a: i64, f: R2, t_ask: i64) -> Figure {
     let fv = f.0 as f64 / f.1 as f64;
     let end = a as f64 * fv.powi(t_ask as i32);
@@ -1218,6 +1219,65 @@ pub(crate) fn curve_graph(a: i64, f: R2, t_ask: i64) -> Figure {
         circles: vec![],
         vectors: vec![],
         curves: vec![GraphCurve { points: pts }],
+    }
+}
+
+/// The figure of an exact-value question `a × f^k → ?`: the curve stops at `x = k − 1`, the
+/// window ends there, and the y-axis neither ticks at nor tightly brackets the answer, so the
+/// answer can never be read off the figure. Nothing but the start point is drawn when no
+/// curve can be drawn before `k` (`k < 2`).
+pub(crate) fn question_graph(a: i64, f: R2, k: i64) -> Figure {
+    let fv = f.0 as f64 / f.1 as f64;
+    let ans = a as f64 * fv.powi(k as i32);
+    let x_max = (k - 1).max(1);
+    let end = a as f64 * fv.powi((k - 1).max(0) as i32);
+    let m = (a as f64).max(end);
+    let mut best = None;
+    let mut step = 1i64;
+    'search: while step <= 1_000_000_000 {
+        for extra in [0, 1, 2] {
+            for mult in [1, 2, 5] {
+                let s = step * mult;
+                let top = ((m * 1.1) / s as f64).ceil() as i64 * s + extra * s;
+                let t = top as f64;
+                let tick = ans <= t && (ans / s as f64 - (ans / s as f64).round()).abs() < 1e-6;
+                let near = ans >= t * 0.75 && ans <= t * 1.3;
+                if (3..=8).contains(&(top / s)) && !tick && !near && s as f64 != ans {
+                    best = Some((top, s));
+                    break 'search;
+                }
+            }
+        }
+        step *= 10;
+    }
+    let (top, step) = best.unwrap_or_else(|| axis(m));
+    let curves = if k >= 2 {
+        let mut pts = Vec::new();
+        for j in 0..=(4 * x_max) {
+            let x = j as f64 / 4.0;
+            pts.push([x, ((a as f64 * fv.powf(x)) * 100.0).round() / 100.0]);
+        }
+        vec![GraphCurve { points: pts }]
+    } else {
+        vec![]
+    };
+    Figure::Graph {
+        x_range: [0, x_max],
+        y_range: [0, top],
+        x_step: 1,
+        y_step: step,
+        poly: None,
+        points: vec![GraphPoint {
+            x: 0.0,
+            y: a as f64,
+            label: None,
+        }],
+        tangent_at: None,
+        lines: vec![],
+        polygons: vec![],
+        circles: vec![],
+        vectors: vec![],
+        curves,
     }
 }
 
@@ -1350,7 +1410,7 @@ fn growth_value_q<R: Rng + ?Sized>(rng: &mut R, t: usize, choice: bool) -> Quest
             cands,
             L10n::same(expl),
         )
-        .with_figure(curve_graph(a, f, k));
+        .with_figure(question_graph(a, f, k));
     }
     let v = exact.0 as f64 / exact.1 as f64;
     let shown = super::world13::round1(v);
@@ -1398,11 +1458,15 @@ fn rate_q<R: Rng + ?Sized>(rng: &mut R, choice: bool) -> Question {
         )
     };
     let q = super::decimal_str(p, 100).unwrap_or_default();
-    let expl = if up {
-        format!("{ft} = 1 + {q} → {q} × 100 = {p} → {p}%")
-    } else {
-        format!("{ft} = 1 − {q} → {q} × 100 = {p} → {p}%")
-    };
+    let pc = pct(p);
+    let sign = if up { "+" } else { "−" };
+    let expl = l5(
+        format!("{ft} = 1 {sign} {q} → {q} × 100 = {p} → {}", pc.en),
+        format!("{ft} = 1 {sign} {q} → {q} × 100 = {p} → {}", pc.es),
+        format!("{ft} = 1 {sign} {q} → {q} × 100 = {p} → {}", pc.eu),
+        format!("{ft} = 1 {sign} {q} → {q} × 100 = {p} → {}", pc.ca),
+        format!("{ft} = 1 {sign} {q} → {q} × 100 = {p} → {}", pc.gl),
+    );
     let hundred_f = (f.0 * 100 / f.1, 1);
     num_q(
         rng,
@@ -1412,7 +1476,7 @@ fn rate_q<R: Rng + ?Sized>(rng: &mut R, choice: bool) -> Question {
         format!("A(t) = {a} × {ft}^t → ?%"),
         (p, 1),
         vec![hundred_f, (p + 10, 1), (100 - p, 1)],
-        L10n::same(expl),
+        expl,
     )
 }
 
