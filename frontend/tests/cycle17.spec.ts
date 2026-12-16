@@ -299,7 +299,8 @@ describe('MathText: each equation inside a sentence is one unbreakable unit', ()
     expect(css).toMatch(/\.m-line \{\s*white-space: nowrap;/)
     // too wide: scroll inside its own box, never the page
     expect(css).toMatch(/\.m-expr-box \{[^}]*overflow-x: auto;/)
-    expect(css).toMatch(/\.m-unit-long \{[^}]*overflow-x: auto;/)
+    // a unit wider than its line breaks at its spaces (cycle 32)
+    expect(css).toMatch(/\.m-unit-wrap \{\s*white-space: normal;/)
   })
 
   it.each([
@@ -324,9 +325,9 @@ describe('MathText: each equation inside a sentence is one unbreakable unit', ()
     expect(units('Y luego x')).toEqual([])
   })
 
-  it('a long equation in a sentence gets its own scroll box', () => {
+  it('a long equation in a sentence may break at its spaces (never scrolls or is cut)', () => {
     const w = mt({ text: 'So f′(x) = 12x^3 − 6x^2 + 4x − 5, f′(−2) = 12 × (−2)^3 − 6 × (−2)^2 + 4 × (−2) − 5 = −125', locale: 'en' })
-    const long = w.findAll('.m-unit-long')
+    const long = w.findAll('.m-unit-wrap')
     expect(long.length).toBeGreaterThan(0)
     expect(long.at(-1)!.text()).toContain('= −125')
   })

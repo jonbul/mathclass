@@ -213,11 +213,13 @@ const tiles = computed(() => {
   max-width: 760px;
   margin: 0 auto;
   display: grid;
+  /* minmax(0, …): a card never grows past the screen because of a long word or a wide tile (cycle 32, 320px) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 .hero {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 1rem;
   align-items: center;
 }
@@ -233,9 +235,12 @@ const tiles = computed(() => {
   background: linear-gradient(135deg, var(--c-primary), var(--c-pink));
   box-shadow: 0 4px 0 var(--c-primary-shadow);
 }
+.who {
+  min-width: 0;
+}
 .who h1 {
   margin: 0;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .muted {
   color: var(--c-muted);
@@ -275,7 +280,7 @@ const tiles = computed(() => {
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 .tile {
@@ -308,6 +313,7 @@ const tiles = computed(() => {
 .tile-label {
   font-weight: 800;
   font-size: 0.92rem;
+  overflow-wrap: anywhere;
 }
 .actions {
   display: flex;

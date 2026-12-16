@@ -251,3 +251,50 @@ for (const w of [360, 1280]) {
     expect(bad).toEqual([])
   })
 }
+
+// Cycle 32: /profile scrolled sideways at 320px for the longer languages (eu, gl: 333 / 330px). Every
+// main page, in the languages with the longest words, must fit the 320px screen.
+for (const role of ['layout', 'i18n_eu', 'i18n_gl', 'i18n_ca']) {
+  test(`main pages never scroll sideways at 320px (${role}) @full`, async ({ page, loginAs }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await loginAs(role)
+    const wide: string[] = []
+    for (const path of ['/learn', '/profile', '/badges', '/leaderboard', '/friends', '/duels', '/mistakes', '/daily', '/suggestions', '/change-password', '/privacy', '/exam/numbers']) {
+      await page.goto(path)
+      await page.waitForLoadState('networkidle')
+      const w = await page.evaluate(() => document.documentElement.scrollWidth)
+      if (w > 320) {
+        const culprits = await page.evaluate(() =>
+          Array.from(document.querySelectorAll('body *'))
+            .filter((e) => !(e instanceof SVGElement) && e.getBoundingClientRect().right > 321 && getComputedStyle(e).position !== 'fixed')
+            .slice(0, 4)
+            .map((e) => `${e.tagName}.${e.className}`),
+        )
+        wide.push(`${path} ${w}px: ${culprits.join(', ')}`)
+      }
+    }
+    expect(wide).toEqual([])
+  })
+}
+
+test('a long equation in review prose breaks instead of being cut at 360px @full', async ({ page, loginAs, apiAs }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await loginAs('layout')
+  const api = await apiAs('layout')
+  const feed = new QuestionFeed(page)
+  await openPractice(page, await skillId(api, 'sets_venn'))
+  await feed.next()
+  for (let i = 0; i < feed.total; i++) {
+    if (i > 0) await feed.next()
+    await answerQuestion(page, feed.questions[i], { correct: false })
+    await nextQuestion(page)
+  }
+  await expect(page.locator('.results')).toBeVisible()
+  const cut = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('.m-unit, .m-unit-wrap, .m-text'))
+      .filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
+      .map((e) => `${e.className}: ${e.textContent?.slice(0, 40)}`),
+  )
+  expect(cut, 'no prose unit hides text at its right edge').toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})

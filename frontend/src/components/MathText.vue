@@ -179,9 +179,10 @@ watch([source, () => props.locale, uiLocale], () => nextTick(refit))
 onBeforeUnmount(() => ro?.disconnect())
 
 const unitClass = (g: MathGroup) => {
-  // a set in a narrow box (a match item): its list may break after the commas, never inside an element
-  if (props.wrap && g.tokens.some((tk) => tk.type === 'text' && tk.text.includes('{'))) return 'm-unit-wrap'
-  return g.width > LONG_UNIT ? 'm-unit m-unit-long' : 'm-unit'
+  // a short equation stays one unbreakable run; one wider than a line (`A ∪ B = {1, 3, 4, 5, 7, 9, 10}`) may
+  // break at its spaces (after the commas of a set, before `=`) instead of scrolling or being cut (cycle 32)
+  if (g.width > LONG_UNIT || (props.wrap && g.tokens.some((tk) => tk.type === 'text' && tk.text.includes('{')))) return 'm-unit-wrap'
+  return 'm-unit'
 }
 </script>
 
@@ -323,10 +324,14 @@ const unitClass = (g: MathGroup) => {
 .m-pieces .m-piece + .m-piece {
   padding-left: 0.55em;
 }
-/* a set in a match item: breaks only after ", " (spaces inside elements are no-break) */
+/* a long equation in prose, or a set in a match item: breaks at its spaces (a number is never cut) */
 .m-unit-wrap {
   white-space: normal;
   overflow-wrap: normal;
+}
+/* inside a displayed expression the fit rule (shrink, split) decides: no breaks of its own */
+.m-expr .m-unit-wrap {
+  white-space: nowrap;
 }
 .m-w-6 { --m-w: 6; }
 .m-w-8 { --m-w: 8; }

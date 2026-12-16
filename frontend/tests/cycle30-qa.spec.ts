@@ -5,6 +5,7 @@
  * has an icon-only log out at 320px, review prose keeps `A ∩ B = …` together, the castle's
  * scenery clears its labels and the edges of the map.
  */
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -226,5 +227,33 @@ describe('castle scenery', () => {
         }
       }
     }
+  })
+})
+
+describe('review prose: a unit wider than the line may break, never clipped or scrolled', () => {
+  const text = 'Element by element: A ∪ B = {1, 3, 4, 5, 7, 9, 10}; B ∖ A = {1, 3, 7}'
+  it('the long set equation is a wrapping unit, the short one stays one unbreakable run', () => {
+    const w = mount(MathText, { props: { text }, global: { plugins: [i18n] } })
+    const wrap = w.findAll('.m-unit-wrap')
+    expect(wrap.map((u) => u.text())).toEqual(['A ∪ B = {1, 3, 4, 5, 7, 9, 10};'])
+    expect(w.findAll('.m-unit-long')).toHaveLength(0)
+    expect(w.findAll('.m-unit').map((u) => u.text())).toContain('B ∖ A = {1, 3, 7}')
+    expect(w.text()).toContain('{1, 3, 4, 5, 7, 9, 10}')
+  })
+  it('the wrapping unit breaks only at spaces (CSS), and stays nowrap inside a displayed expression', () => {
+    const css = readFileSync('src/components/MathText.vue', 'utf8')
+    expect(css).toMatch(/\.m-unit-wrap \{\s*white-space: normal;/)
+    expect(css).toMatch(/\.m-expr \.m-unit-wrap \{\s*white-space: nowrap;/)
+  })
+})
+
+describe('profile at 320px: nothing can push the page wider', () => {
+  it('the cards, the hero and the tiles use minmax(0, …) tracks and long words wrap (CSS)', () => {
+    const css = readFileSync('src/views/ProfileView.vue', 'utf8')
+    expect(css).toMatch(/\.profile \{[^}]*grid-template-columns: minmax\(0, 1fr\);/)
+    expect(css).toMatch(/\.hero \{[^}]*grid-template-columns: auto minmax\(0, 1fr\) auto;/)
+    expect(css).toMatch(/\.tiles \{[^}]*repeat\(2, minmax\(0, 1fr\)\)/)
+    expect(css).toMatch(/\.who h1 \{[^}]*overflow-wrap: anywhere;/)
+    expect(css).toMatch(/\.tile-label \{[^}]*overflow-wrap: anywhere;/)
   })
 })

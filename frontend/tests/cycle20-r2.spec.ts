@@ -46,12 +46,12 @@ describe('scrollable maths is keyboard-focusable only when it overflows', () => 
     expect(w.get('.m-expr-box').attributes('tabindex')).toBeUndefined()
     expect(w.get('.m-expr-box').attributes('role')).toBeUndefined()
   })
-  it('long prose unit scrolls and is focusable too', () => {
+  it('a long prose unit wraps at its spaces instead of scrolling (cycle 32)', () => {
     widths(600, 300)
     const w = mount(MathText, { props: { text: 'Solve 1234567 + 7654321 + 1234567 + 7654321 = x now' }, global: { plugins: [i18n] } })
-    const u = w.find('.m-unit-long')
+    const u = w.find('.m-unit-wrap')
     expect(u.exists()).toBe(true)
-    expect(u.attributes('tabindex')).toBe('0')
+    expect(w.find('.m-unit-long').exists()).toBe(false)
   })
   it('label exists in all 5 locales; Catalan uses typographic apostrophes', () => {
     for (const l of [en, es, eu, ca, gl]) expect((l as any).a11y.mathScroll).toBeTruthy()
