@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import PasswordField from '@/components/PasswordField.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { ApiError } from '@/api/client'
+import type { ErrorOverrides } from '@/utils/errors'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -32,6 +33,15 @@ const serverField = computed(() =>
   error.value instanceof ApiError ? error.value.code : null,
 )
 
+// 400 validation_error with message USERNAME_BLOCKED: a rude word in the new username.
+const errorOverrides = computed<ErrorOverrides | undefined>(() =>
+  error.value instanceof ApiError &&
+  error.value.code === 'validation_error' &&
+  error.value.serverMessage === 'USERNAME_BLOCKED'
+    ? { validation_error: 'auth.usernameBlocked' }
+    : undefined,
+)
+
 async function submit() {
   touched.value = true
   if (Object.values(errs.value).some(Boolean) || busy.value) return
@@ -54,7 +64,7 @@ async function submit() {
       <h1>{{ t('auth.registerTitle') }}</h1>
       <p class="subtitle">{{ t('auth.registerSubtitle') }}</p>
       <form class="form" novalidate @submit.prevent="submit">
-        <ErrorAlert :error="error" />
+        <ErrorAlert :error="error" :overrides="errorOverrides" />
         <div class="field">
           <label for="email">{{ t('auth.email') }}</label>
           <input

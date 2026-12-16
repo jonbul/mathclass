@@ -73,6 +73,7 @@ const es: MessageSchema = {
     confirmPassword: 'Repite la contraseña',
     passwordsMismatch: 'Las contraseñas no coinciden',
     usernameInvalid: 'Usa de 3 a 24 letras, números o _',
+    usernameBlocked: 'Elige otro nombre de usuario.',
     passwordTooShort: 'La contraseña debe tener al menos 8 caracteres',
     emailInvalid: 'Escribe un correo electrónico válido',
     registerSubmit: 'Crear cuenta',

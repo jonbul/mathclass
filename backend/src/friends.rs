@@ -353,6 +353,13 @@ pub const FRIENDS_SQL: &str = "SELECT u.username, u.xp, u.streak_days, u.last_ac
 mod tests {
     use super::*;
 
+    #[test]
+    fn friend_lookup_of_existing_bad_name_still_valid() {
+        // Lookups must not apply the new-username filter (existing users keep working).
+        assert_eq!(normalize_username(" fuck_you ").unwrap(), "fuck_you");
+        assert_eq!(normalize_username("puta_99").unwrap(), "puta_99");
+    }
+
     fn state() -> PairState {
         PairState::default()
     }

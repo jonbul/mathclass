@@ -73,6 +73,7 @@ const ca: MessageSchema = {
     confirmPassword: 'Repeteix la contrasenya',
     passwordsMismatch: 'Les contrasenyes no coincideixen',
     usernameInvalid: 'Fes servir de 3 a 24 lletres, xifres o _',
+    usernameBlocked: 'Tria un altre nom d’usuari.',
     passwordTooShort: 'La contrasenya ha de tenir com a mínim 8 caràcters',
     emailInvalid: 'Escriu una adreça electrònica vàlida',
     registerSubmit: 'Crea el compte',

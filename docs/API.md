@@ -66,7 +66,13 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 
 ## Auth
 - `POST /api/auth/register` `{email, username, password, locale?}` → 201 `{user}` + cookie.
-  username: 3–24 chars `[A-Za-z0-9_]`; password ≥ 8 chars; email lowercased; locale exactly
+  username: 3–24 chars `[A-Za-z0-9_]`; since cycle 35 a NEW username also goes through the
+  class-name rude-word filter (accents/leetspeak folded, digits and `_` ignored as separators,
+  Scunthorpe allowlist): e.g. `fuck_you`, `puta_99`, `k4k4`, `f_u_c_k`, `MIERDA` are rejected with
+  400 `validation_error` whose `message` is exactly `USERNAME_BLOCKED` (the frontend shows a
+  translated "choose another username"); `ana`, `sexto_b`, `Escunthorpe` are fine. Existing users
+  are unaffected (no migration) and lookups by username (friends, teacher add-pupil) are NOT
+  filtered. There is no username-change endpoint. password ≥ 8 chars; email lowercased; locale exactly
   `en|es|eu|ca|gl` (default `en` only when the field is omitted; `""`, whitespace-padded or other
   values → 400 `validation_error`; no trimming).
 - `POST /api/auth/login` `{login, password}` (login = email or username) → `{user}` + cookie.
