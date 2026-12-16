@@ -44,14 +44,29 @@ async function actionButtonReachable(page: Page, what: string) {
   const btn = page.locator('[data-testid="ia-check"], button.check, .feedback button.btn-lg').first()
   // choice questions are answered by tapping a choice: no action button before the feedback
   if ((await btn.count()) === 0) return
-  // bring the whole button into view (Playwright's own scrollIntoViewIfNeeded accepts a half-visible one)
-  await btn.evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
-  await page.waitForTimeout(150)
-  const box = await btn.boundingBox()
+  // The question card plays a 0.3s bounce-in (a transform: the layout never moves, but the button's box
+  // does for a moment). Let every animation and the fit-to-width pass settle, then scroll the whole button
+  // into view and measure; scroll again on each poll so one late frame cannot fail the check.
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  })
   const vh = page.viewportSize()!.height
-  expect(box, `${what}: action button has a box`).not.toBeNull()
-  const info = await page.evaluate(() => ({ y: window.scrollY, max: document.documentElement.scrollHeight - innerHeight, fixed: Array.from(document.querySelectorAll('*')).filter((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0).map((e) => `${e.tagName}.${e.className}:${Math.round(e.getBoundingClientRect().top)}`) }))
-  expect(box!.y >= -2 && box!.y + box!.height <= vh + 2, `${what}: action button inside the ${vh}px screen after scrolling: box ${JSON.stringify(box)} ${JSON.stringify(info)}`).toBe(true)
+  let last = ''
+  await expect
+    .poll(
+      async () => {
+        const info = await btn.evaluate((el) => {
+          el.scrollIntoView({ block: 'nearest' })
+          const r = el.getBoundingClientRect()
+          return { y: r.y, h: r.height, scrollY: window.scrollY, max: document.documentElement.scrollHeight - innerHeight }
+        })
+        last = JSON.stringify(info)
+        return info.y >= -2 && info.y + info.h <= vh + 2
+      },
+      { message: `${what}: action button inside the ${vh}px screen after scrolling (last box ${last})`, timeout: 5000, intervals: [100, 200, 400] },
+    )
+    .toBe(true)
 }
 
 test('time_clock session through a match question to the next question at 360px @full', async ({ page, loginAs, apiAs }) => {
