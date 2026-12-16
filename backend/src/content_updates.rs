@@ -158,6 +158,33 @@ pub const UPDATES: &[UpdateDef] = &[
             "Regras do produto e do cociente, regra da cadea, optimización, áreas baixo curvas e ecuacións diferenciais: agárdante cinco habilidades novas despois do Mundo 14.",
         ],
     },
+    UpdateDef {
+        id: "2026-12-world-16",
+        date: "2026-12-11",
+        kind: "world",
+        world_key: "logic_matrices",
+        skill_keys: &[
+            "sets_venn",
+            "logic_truth_tables",
+            "matrix_operations",
+            "matrix_multiplication",
+            "determinants_systems",
+        ],
+        title: [
+            "New in MathClass: World 16 — Logic, sets & matrices",
+            "Novedad en MathClass: Mundo 16 — Lógica, conjuntos y matrices",
+            "Berria MathClassen: 16. mundua — Logika, multzoak eta matrizeak",
+            "Novetat a MathClass: Món 16 — Lògica, conjunts i matrius",
+            "Novidade en MathClass: Mundo 16 — Lóxica, conxuntos e matrices",
+        ],
+        body: [
+            "Sets and Venn diagrams, truth tables, matrix operations, matrix multiplication, and determinants with systems of equations: five new skills are waiting for you after World 15.",
+            "Conjuntos y diagramas de Venn, tablas de verdad, operaciones con matrices, producto de matrices, y determinantes con sistemas de ecuaciones: te esperan cinco habilidades nuevas después del Mundo 15.",
+            "Multzoak eta Venn diagramak, egia-taulak, matrizeekin eragiketak, matrizeen biderkadura, eta determinanteak ekuazio-sistemekin: bost trebetasun berri zure zain 15. munduaren ondoren.",
+            "Conjunts i diagrames de Venn, taules de veritat, operacions amb matrius, producte de matrius, i determinants amb sistemes d’equacions: t’esperen cinc habilitats noves després del Món 15.",
+            "Conxuntos e diagramas de Venn, táboas de verdade, operacións con matrices, produto de matrices, e determinantes con sistemas de ecuacións: agárdante cinco habilidades novas despois do Mundo 15.",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -409,6 +436,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-world-16",
                 "2026-12-world-15",
                 "2026-12-world-14",
                 "2026-12-world-13",
@@ -470,11 +498,45 @@ mod tests {
         assert!(v["title"]["eu"].is_string() && v["body"]["gl"].is_string());
     }
 
-    /// Cycle 29: the World 15 entry is the newest, a `world` entry for all five skills.
+    /// Cycle 30: the World 16 entry is the newest, a `world` entry for all five skills.
+    #[test]
+    fn world_16_update_entry() {
+        let u = find("2026-12-world-16").unwrap();
+        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(u.kind, "world");
+        assert_eq!(u.world_key, "logic_matrices");
+        assert!(u.title[0].contains("World 16"));
+        assert!(u.body[3].contains('’') && !u.body[3].contains('\''));
+        assert!(!u.title[3].contains('\''));
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(
+            v["skill_worlds"],
+            serde_json::json!(vec!["logic_matrices"; 5])
+        );
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert_eq!(w, HashSet::from(["logic_matrices"]));
+        assert_eq!(s.len(), 5);
+        let opened = opened_rows(
+            &["logic_matrices".to_string()],
+            &["matrix_operations".to_string()],
+        );
+        assert_eq!(opened.len(), 2);
+        let (w, s) = new_keys(&active, &opened);
+        assert!(w.is_empty() && s.len() == 4 && !s.contains("matrix_operations"));
+        let keys: Vec<&str> = crate::curriculum::WORLDS[15]
+            .skills
+            .iter()
+            .map(|s| s.key)
+            .collect();
+        assert_eq!(u.skill_keys, keys.as_slice());
+    }
+
+    /// Cycle 29: the World 15 entry (newest until cycle 30), a `world` entry for all five skills.
     #[test]
     fn world_15_update_entry() {
         let u = find("2026-12-world-15").unwrap();
-        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "adv_calculus");
         assert!(u.title[0].contains("World 15"));
@@ -509,7 +571,7 @@ mod tests {
     #[test]
     fn world_14_update_entry() {
         let u = find("2026-12-world-14").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "exp_log");
         assert!(u.title[0].contains("World 14"));
@@ -538,7 +600,7 @@ mod tests {
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));

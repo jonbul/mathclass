@@ -11,15 +11,16 @@ const SKILLS_ID = '2026-12-extra-skills'
 const WORLD13_ID = '2026-12-world-13'
 /** Cycle 28: world 14 (exponentials, logarithms & series). */
 const WORLD14_ID = '2026-12-world-14'
-/** Cycle 29: world 15 (advanced calculus), the newest entry. */
+/** Cycle 29: world 15 (advanced calculus). */
 const WORLD15_ID = '2026-12-world-15'
+/** Cycle 30: world 16 (logic, sets & matrices), the newest entry. */
+const WORLD16_ID = '2026-12-world-16'
 
 test('content update: one-time notice, "Take me there", New badges until opened @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newcontent')
   const api = await apiAs('newcontent')
-  // the newer cycle 26, 27, 28 and 29 notices would be shown first (newest first): this test is
-  // about world 12
-  await api.post('/content-updates/seen', { ids: [WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID] })
+  // the newer cycle 26–30 notices would be shown first (newest first): this test is about world 12
+  await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const entry = unseen.find((u) => u.id === UPDATE_ID)
   expect(entry, 'the backdated account has the world 12 notice').toBeTruthy()
@@ -78,9 +79,9 @@ test('content update: one-time notice, "Take me there", New badges until opened 
 test('content update (skills): notice, "Take me there" focuses the first new skill node @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newskills')
   const api = await apiAs('newskills')
-  // the newer world 13, 14 and 15 notices (cycles 27, 28, 29) would be shown first: this test is
-  // about the skills one
-  await api.post('/content-updates/seen', { ids: [WORLD15_ID, WORLD14_ID, WORLD13_ID] })
+  // the newer world 13–16 notices (cycles 27–30) would be shown first: this test is about the
+  // skills one
+  await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const entry = unseen.find((u) => u.id === SKILLS_ID)
   expect(entry, 'the backdated account has the extra-skills notice').toBeTruthy()
@@ -113,8 +114,8 @@ test('content update (skills): notice, "Take me there" focuses the first new ski
 test('content update (world 13): newest first, notice, "Take me there" opens the harbour @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld13')
   const api = await apiAs('newworld13')
-  // the newer world 14 and 15 notices would be shown first: this test is about world 13
-  await api.post('/content-updates/seen', { ids: [WORLD15_ID, WORLD14_ID] })
+  // the newer world 14, 15 and 16 notices would be shown first: this test is about world 13
+  await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID, WORLD14_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => [WORLD13_ID, SKILLS_ID, UPDATE_ID].includes(id))
   expect(ids).toEqual([WORLD13_ID, SKILLS_ID, UPDATE_ID])
@@ -154,8 +155,8 @@ test('content update (world 13): newest first, notice, "Take me there" opens the
 test('content update (world 14): newest first, one notice for the rest, "Take me there" opens the summit @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld14')
   const api = await apiAs('newworld14')
-  // the newer world 15 notice would be shown first: this test is about world 14
-  await api.post('/content-updates/seen', { ids: [WORLD15_ID] })
+  // the newer world 15 and 16 notices would be shown first: this test is about world 14
+  await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID] })
   const ALL = [WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => ALL.includes(id))
@@ -191,12 +192,15 @@ test('content update (world 14): newest first, one notice for the rest, "Take me
   await expect(notice).toHaveCount(0)
 })
 
-// Cycle 29: world 15 is the newest entry. An account older than every release gets all five unseen
-// updates newest first, and the notice shows world 15 first ("…and 4 more new things"); "Take me
-// there" focuses the river delta world and marks all five seen, so none is left after a reload.
-test('content update (world 15): newest first, one notice for all, "Take me there" opens the delta @full', async ({ page, loginAs, apiAs }) => {
+// Cycle 29: world 15. An account older than every release that has already seen the newer world
+// 16 notice (cycle 30) gets the five older unseen updates newest first, and the notice shows world
+// 15 first ("…and 4 more new things"); "Take me there" focuses the river delta world and marks all
+// five seen, so none is left after a reload.
+test('content update (world 15): newest first, one notice for the rest, "Take me there" opens the delta @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld15')
   const api = await apiAs('newworld15')
+  // the newer world 16 notice would be shown first: this test is about world 15
+  await api.post('/content-updates/seen', { ids: [WORLD16_ID] })
   const ALL = [WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => ALL.includes(id))
@@ -226,6 +230,48 @@ test('content update (world 15): newest first, one notice for all, "Take me ther
   await expect(heading).toBeFocused()
   await expect(heading).toBeInViewport()
   // one notice covers every unseen update: all five are marked seen together
+  await expect.poll(async () => ((await api.get('/content-updates/unseen')) as any[]).filter((u) => ALL.includes(u.id)).length).toBe(0)
+  await page.reload()
+  await expect(page.locator('#main h1').first()).toBeVisible()
+  await expect(notice).toHaveCount(0)
+})
+
+// Cycle 30: world 16 is the newest entry. An account older than every release gets all six unseen
+// updates newest first, and the notice shows world 16 first ("…and 5 more new things"); "Take me
+// there" focuses the castle of logic and marks all six seen, so none is left after a reload.
+test('content update (world 16): newest first, one notice for all, "Take me there" opens the castle @full', async ({ page, loginAs, apiAs }) => {
+  await loginAs('newworld16')
+  const api = await apiAs('newworld16')
+  const ALL = [WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
+  const unseen: any[] = await api.get('/content-updates/unseen')
+  const ids = unseen.map((u) => u.id).filter((id) => ALL.includes(id))
+  expect(ids).toEqual(ALL)
+  const entry = unseen.find((u) => u.id === WORLD16_ID)
+  expect(entry.kind).toBe('world')
+  expect(entry.world_key).toBe('logic_matrices')
+  expect(entry.skill_keys).toEqual(['sets_venn', 'logic_truth_tables', 'matrix_operations', 'matrix_multiplication', 'determinants_systems'])
+  const cur = await api.get('/curriculum')
+  const w16 = cur.worlds.find((w: any) => w.key === 'logic_matrices')
+  expect(w16, 'world 16 is on the map').toBeTruthy()
+
+  await page.goto('/learn')
+  const notice = page.getByTestId('content-update-notice')
+  await expect(notice).toBeVisible()
+  await expect(notice).toHaveAttribute('data-id', WORLD16_ID)
+  await expect(notice.locator('h2')).toHaveText(entry.title.en)
+  await expect(page.getByTestId('live-announcer')).toContainText(entry.title.en)
+  await expect(page.getByTestId('suggestion-notice')).toHaveCount(0) // never two notices
+  const section = page.locator('section.world[data-scene="castle"]')
+  await expect(section).toHaveClass(/theme-slate/)
+  if (w16.is_new) await expect(section.getByTestId('new-world')).toHaveText('New')
+
+  await expect(notice.getByTestId('content-update-more')).toBeVisible()
+  await notice.getByTestId('content-update-go').click()
+  await expect(notice).toHaveCount(0)
+  const heading = page.locator(`#world-${w16.id}`)
+  await expect(heading).toBeFocused()
+  await expect(heading).toBeInViewport()
+  // one notice covers every unseen update: all six are marked seen together
   await expect.poll(async () => ((await api.get('/content-updates/unseen')) as any[]).filter((u) => ALL.includes(u.id)).length).toBe(0)
   await page.reload()
   await expect(page.locator('#main h1').first()).toBeVisible()

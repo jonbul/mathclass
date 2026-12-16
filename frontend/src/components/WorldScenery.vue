@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { MAP, type MapScene } from '@/utils/worlds'
-import { barFlags, compassRose, DIE_PIPS, doublingTree, growthTrail, halvingSquare, lilyRadii, logScaleMarks, openBoxNet, riemannStrips, starPath, tangentBridge, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, seaChart, slicePath, vectorArrow, type Decor } from '@/utils/scenery'
+import { barFlags, compassRose, DIE_PIPS, gateLamp, leverRow, matrixTiles, vennLens, doublingTree, growthTrail, halvingSquare, lilyRadii, logScaleMarks, openBoxNet, riemannStrips, starPath, tangentBridge, gearPath, orbitPath, protractorTicks, roadGraph, RULER, rulerMarks, sceneLayout, seaChart, slicePath, vectorArrow, type Decor } from '@/utils/scenery'
 
 /**
  * Illustrated background of a world map (cycle 9): scenery motifs in the gutters beside the path,
@@ -15,7 +15,7 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['reservoir', 'riemannfield', 'growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
+const NO_FLIP = new Set(['leverrow', 'setbanner', 'reservoir', 'riemannfield', 'growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
@@ -25,6 +25,7 @@ const SCALE: Record<string, number> = {
   compassrose: 1.2, vectorship: 1.15, beacon: 1.2, sonar: 1.15, seachart: 1.15, cargo: 1.15,
   growthtrail: 1.15, doublingtree: 1.2, glacier: 1.15, halvingsquare: 1.15, summithut: 1.2, starseq: 1.15, logsign: 1.15,
   tangentbridge: 1.15, riemannfield: 1.15, routeboat: 1.15, reservoir: 1.15, lilypads: 1.15, openbox: 1.15, deltafan: 1.15,
+  logicgate: 1.15, matrixyard: 1.15, vennfountain: 1.15, castletower: 1.15, leverrow: 1.15, bracketarch: 1.15, setbanner: 1.15,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -104,6 +105,14 @@ const FIELD_CURVE = `M -22 ${16 - 8 - 22 * Math.sin(Math.PI * 0.15)} ${Array.fro
 }).join(' ')}`
 const LILIES = lilyRadii(4, 3.2, 1.45).map((r, k) => ({ r, x: [-20, -9, 5, 22][k], y: [12, 4, -6, 6][k] }))
 const BOX = openBoxNet(40, 9)
+/**
+ * Castle of logic (cycle 30): a gate whose lamp is p ∧ q of its two switches, a courtyard tiled as
+ * a 3 × 3 matrix, two fountains overlapping like a Venn diagram, levers showing one truth-table row.
+ */
+const YARD = matrixTiles(3, 3, 11, 3)
+const FOUNTAIN = vennLens(15, 9, 0, 4)
+const gateLit = (v: number) => gateLamp('and', v % 2 === 0, v % 3 !== 2)
+const lever = (up: boolean) => (up ? 'M0 0 L-4 -11' : 'M0 0 L-4 11')
 const waveLine = computed(() => {
   const s = L.value.seaY
   if (s == null) return ''
@@ -179,7 +188,7 @@ const waveLine = computed(() => {
     </g>
 
     <!-- Motifs -->
-    <g v-for="(d, i) in L.decor" :key="`d${i}`" :transform="tf(d)" :class="`m-${d.kind}`">
+    <g v-for="(d, i) in L.decor" :key="`d${i}`" :transform="tf(d)" :class="[`m-${d.kind}`, { 'decor-wide': d.wide }]">
       <!-- meadow -->
       <template v-if="d.kind === 'stones'">
         <ellipse cx="0" cy="13" rx="22" ry="4.5" class="c-shadow" />
@@ -857,6 +866,69 @@ const waveLine = computed(() => {
         <path d="M-4 -24 Q-2 -6 -24 18 M-2 -24 Q0 -4 0 20 M0 -24 Q2 -6 24 18 M-1 -10 Q-12 2 -12 20 M1 -10 Q12 2 12 20" class="ln k-a" stroke-width="2.6" />
         <path d="M-28 20 H28" class="ln k-e" stroke-width="2" />
       </template>
+      <!-- castle of logic (logic, sets & matrices, cycle 30) -->
+      <template v-else-if="d.kind === 'logicgate'">
+        <!-- a castle gate with a switch on each side; its lamp lights only when both are up (p ∧ q) -->
+        <path d="M-24 18 V-12 h6 v-6 h6 v6 h6 v-6 h6 v6 h6 v-6 h6 v6 h6 v-6 h6 V18z" class="c-e" />
+        <path d="M-9 18 V2 A9 9 0 0 1 9 2 V18z" class="c-f" />
+        <path d="M-5 18 V4 M0 18 V-6 M5 18 V4" class="ln k-e o6" stroke-width="1.2" />
+        <rect x="-21" y="2" width="8" height="10" rx="1.5" class="c-w" />
+        <rect x="13" y="2" width="8" height="10" rx="1.5" class="c-w" />
+        <path :d="d.v % 2 === 0 ? 'M-17 7 L-15 -1' : 'M-17 7 L-15 15'" class="ln k-f" stroke-width="2.2" />
+        <path :d="d.v % 3 !== 2 ? 'M17 7 L19 -1' : 'M17 7 L19 15'" class="ln k-f" stroke-width="2.2" />
+        <circle cx="0" cy="-8" r="4.5" :class="gateLit(d.v) ? 'c-d lamp-on' : 'c-w'" />
+        <circle cx="0" cy="-8" r="4.5" class="ln k-f" stroke-width="1.4" />
+      </template>
+      <template v-else-if="d.kind === 'matrixyard'">
+        <!-- a courtyard tiled as a 3 × 3 matrix between two big brackets; the diagonal tiles stand out -->
+        <rect v-for="tl in YARD.tiles" :key="`${tl.r}${tl.c}`" :x="tl.x" :y="tl.y" :width="tl.w" :height="tl.h" rx="1.5" :class="tl.r === tl.c ? 'c-a' : 'c-b'" />
+        <path :d="YARD.brackets" class="ln k-f" stroke-width="2.6" />
+      </template>
+      <template v-else-if="d.kind === 'vennfountain'">
+        <!-- two round basins that overlap like a Venn diagram: the shared water is A ∩ B -->
+        <circle :cx="FOUNTAIN.a[0]" :cy="FOUNTAIN.a[1]" r="15" class="c-water o6" />
+        <circle :cx="FOUNTAIN.b[0]" :cy="FOUNTAIN.b[1]" r="15" class="c-water o6" />
+        <path :d="FOUNTAIN.lens" class="c-water" />
+        <circle :cx="FOUNTAIN.a[0]" :cy="FOUNTAIN.a[1]" r="15" class="ln k-e" stroke-width="2.4" />
+        <circle :cx="FOUNTAIN.b[0]" :cy="FOUNTAIN.b[1]" r="15" class="ln k-e" stroke-width="2.4" />
+        <path d="M0 4 V-16 M0 -16 Q-6 -16 -8 -8 M0 -16 Q6 -16 8 -8" class="ln k-foam" stroke-width="1.8" />
+        <circle cx="0" cy="-12" r="1.5" class="c-water drip" />
+      </template>
+      <template v-else-if="d.kind === 'castletower'">
+        <!-- a round tower with battlements, a window and a pennant -->
+        <path d="M-12 22 V-8 h-3 v-8 h6 v4 h4 v-4 h6 v4 h4 v-4 h6 v8 h-3 V22z" class="c-e" />
+        <path d="M-12 22 V-8 h24 V22z" class="ln k-f o5" stroke-width="1" />
+        <path d="M-3 22 V12 A3 3 0 0 1 3 12 V22z" class="c-f" />
+        <rect x="-2" y="-3" width="4" height="7" rx="2" class="c-f" />
+        <path d="M0 -16 V-30" class="ln k-f" stroke-width="1.6" />
+        <path d="M0 -30 l11 3.5 -11 3.5z" class="c-c sway" />
+      </template>
+      <template v-else-if="d.kind === 'leverrow'">
+        <!-- one row of a truth table: two levers (up = true) and the lamp of p ∧ q for that row -->
+        <rect x="-26" y="-6" width="52" height="22" rx="4" class="c-e" />
+        <rect x="-26" y="-6" width="52" height="22" rx="4" class="ln k-f" stroke-width="1.6" />
+        <g transform="translate(-14 6)"><path :d="lever(leverRow(d.v).a)" class="ln k-f" stroke-width="2.4" /><circle r="2.6" class="c-f" /></g>
+        <g transform="translate(0 6)"><path :d="lever(leverRow(d.v).b)" class="ln k-f" stroke-width="2.4" /><circle r="2.6" class="c-f" /></g>
+        <circle cx="15" cy="5" r="5" :class="leverRow(d.v).lamp ? 'c-d lamp-on' : 'c-w'" />
+        <circle cx="15" cy="5" r="5" class="ln k-f" stroke-width="1.4" />
+      </template>
+      <template v-else-if="d.kind === 'bracketarch'">
+        <!-- an archway whose two sides are matrix brackets, ivy on top -->
+        <path d="M-16 -20 h-8 v42 h8 M16 -20 h8 v42 h-8" class="ln k-e" stroke-width="5" />
+        <path d="M-16 -20 h-8 v42 h8 M16 -20 h8 v42 h-8" class="ln k-f o5" stroke-width="1.2" />
+        <path d="M-24 -20 Q0 -36 24 -20" class="ln k-a" stroke-width="3" />
+        <circle cx="-14" cy="-26" r="3" class="c-a" />
+        <circle cx="0" cy="-29" r="3.4" class="c-a" />
+        <circle cx="14" cy="-26" r="3" class="c-a" />
+        <path d="M-12 22 H12" class="ln k-e o6" stroke-width="2" stroke-dasharray="3 3" />
+      </template>
+      <template v-else-if="d.kind === 'setbanner'">
+        <!-- a banner on a pole with the symbol of the intersection of two sets -->
+        <path d="M-14 24 V-26" class="ln k-f" stroke-width="2.4" />
+        <path d="M-14 -24 H16 V2 L1 -4 L-14 2z" class="c-c" />
+        <text x="1" y="-6" class="txt t-mid t-light">∩</text>
+        <circle cx="-14" cy="-27" r="2.4" class="c-d" />
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -875,6 +947,12 @@ const waveLine = computed(() => {
 </template>
 
 <style scoped>
+/* sprites an edge would cut in half (the map is 410–600px wide below 640px and from 900px): only where the whole scene shows */
+@media (max-width: 639px), (min-width: 900px) {
+  .decor-wide {
+    display: none;
+  }
+}
 .scenery {
   position: absolute;
   top: 0;
@@ -940,6 +1018,11 @@ const waveLine = computed(() => {
 }
 .t-boat {
   fill: var(--sf);
+}
+/* castle banner symbol (cycle 30): white on the red cloth */
+.t-light {
+  fill: #ffffff;
+  font-size: 15px;
 }
 .txt.zero {
   font-size: 13px;
@@ -1047,6 +1130,10 @@ const waveLine = computed(() => {
   --sa: #3f8f4a; --sb: #b9dc8a; --sc: #d0602c; --sd: #ffc94a; --se: #b6ab8a; --sf: #3e4a1a;
   --water: #8fd2ea; --foam: #5cb2d8; --pad: #ffffff; --pad-line: #b9cc7a;
 }
+.sc-castle {
+  --sa: #4f9a5a; --sb: #d6dde8; --sc: #c4473f; --sd: #ffc94a; --se: #b7b0a4; --sf: #3c4658;
+  --water: #8fcdef; --foam: #4aa3d6; --pad: #ffffff; --pad-line: #a9b8cc;
+}
 .sc-summit {
   --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e;
   --water: #8fcdef; --foam: #6fb6e0; --pad: #ffffff; --pad-line: #e6b59c;
@@ -1122,6 +1209,10 @@ const waveLine = computed(() => {
 :root[data-theme='dark'] .sc-delta {
   --sa: #4f8f3a; --sb: #3d5a26; --sc: #e08a4c; --sd: #e6c14a; --se: #5a6650; --sf: #cfe39a;
   --water: #1d4f6e; --foam: rgba(140, 200, 240, 0.55); --pad: #222c16; --pad-line: #56702a;
+}
+:root[data-theme='dark'] .sc-castle {
+  --sa: #3f8a50; --sb: #2c3648; --sc: #d0605a; --sd: #ffd95a; --se: #5a5a66; --sf: #b9c6dc;
+  --water: #1f5a86; --foam: rgba(150, 210, 255, 0.6); --pad: #1e2636; --pad-line: #4a5a78;
 }
 :root[data-theme='dark'] .sc-summit {
   --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #5a5470; --sf: #c9b8e6;

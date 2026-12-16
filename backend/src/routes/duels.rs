@@ -596,7 +596,8 @@ pub struct DuelQuestionOut {
 
 impl From<DuelQuestionRow> for DuelQuestionOut {
     fn from(r: DuelQuestionRow) -> Self {
-        let (choices, interactive) = crate::interactive::payload(&r.kind, r.choices.map(|c| c.0));
+        let (choices, interactive) =
+            crate::interactive::payload(&r.kind, &r.input, r.choices.map(|c| c.0));
         Self {
             id: r.id,
             index: r.idx,

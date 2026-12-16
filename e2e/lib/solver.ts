@@ -38,6 +38,14 @@ import {
 import { COORD_SKILLS, coordItemKey, coordMatches, coordTyped, solveCoords } from './solver-coords'
 import { EXPLOG_SKILLS, expLogItemKey, expLogMatches, expLogTyped, solveExpLog } from './solver-explog'
 import { ADVCALC_SKILLS, advCalcItemKey, advCalcMatches, advCalcTyped, solveAdvCalc } from './solver-advcalc'
+import {
+  LOGICMAT_SKILLS,
+  logicMatItemKey,
+  logicMatMatches,
+  logicMatTyped,
+  logicMatWrongTyped,
+  solveLogicMat,
+} from './solver-logicmat'
 
 export { SolverError } from './solver-core'
 
@@ -1105,7 +1113,15 @@ const HANDLERS: Record<string, Handler> = {
 // World 13 (cycle 27): lib/solver-coords.ts (points, vectors, lines and circles as answers).
 // World 14 (cycle 28): lib/solver-explog.ts (powers, logarithms, growth and series).
 // World 15 (cycle 29): lib/solver-advcalc.ts (derivatives, optima, areas, differential equations).
-export const SOLVER_SKILLS = [...Object.keys(HANDLERS), ...EXTRA_SKILLS, ...COORD_SKILLS, ...EXPLOG_SKILLS, ...ADVCALC_SKILLS]
+// World 16 (cycle 30): lib/solver-logicmat.ts (sets, truth tables, matrices, determinants).
+export const SOLVER_SKILLS = [
+  ...Object.keys(HANDLERS),
+  ...EXTRA_SKILLS,
+  ...COORD_SKILLS,
+  ...EXPLOG_SKILLS,
+  ...ADVCALC_SKILLS,
+  ...LOGICMAT_SKILLS,
+]
 
 // ------------------------------------------------------------------ interactive kinds
 
@@ -1116,6 +1132,7 @@ function matchKey(skill: string, q: Question, item: string, left: boolean): stri
   if (COORD_SKILLS.includes(skill)) return coordItemKey(skill, q, item, left)
   if (EXPLOG_SKILLS.includes(skill)) return expLogItemKey(skill, item, left)
   if (ADVCALC_SKILLS.includes(skill)) return advCalcItemKey(skill, item, left, q.match?.right ?? [])
+  if (LOGICMAT_SKILLS.includes(skill)) return logicMatItemKey(skill, q, item, left)
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1223,6 +1240,13 @@ export function solve(skill: string, q: Question): string {
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }
+  if (LOGICMAT_SKILLS.includes(skill)) {
+    const sol = solveLogicMat(skill, q)
+    if (q.kind !== 'choice') return logicMatTyped(sol, q.input)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => logicMatMatches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
   if (skill === 'ratios') {
     const r = ratio(q)
     if (typeof r === 'string') return r
@@ -1259,7 +1283,7 @@ export function wrongAnswer(skill: string, q: Question): string {
     const [a, b] = right.split(':').map(Number)
     return `${a + 1}:${b}`
   }
-  const typed = extraWrongTyped(q.input, right)
+  const typed = extraWrongTyped(q.input, right) ?? logicMatWrongTyped(q.input, right)
   if (typed) return typed
   const v = parseQ(right) ?? fail(`unparsable answer ${right}`)
   // far outside any tolerance (≤ 0.2)

@@ -437,8 +437,19 @@ fn figures_shade_areas_but_never_give_the_answer() {
                         areas_seen += 1;
                     }
                     ("area_under_curve", f) => panic!("area without graph: {f:?}"),
-                    ("optimisation", Some(Figure::Rect { labels, .. }))
-                    | ("optimisation", Some(Figure::Cuboid { labels, .. })) => {
+                    ("optimisation", Some(Figure::Rect { labels, wall, .. })) => {
+                        assert!(labels.values().all(|l| l.contains('x')), "{labels:?}");
+                        assert!(q.expression.starts_with("A(x)"));
+                        // Cycle 30: the wall side is marked exactly on wall problems.
+                        let walled = q.expression.contains(" − 2x)");
+                        assert_eq!(
+                            *wall,
+                            walled.then_some(crate::figure::Side::Top),
+                            "{}",
+                            q.expression
+                        );
+                    }
+                    ("optimisation", Some(Figure::Cuboid { labels, .. })) => {
                         assert!(labels.values().all(|l| l.contains('x')), "{labels:?}");
                         assert!(
                             q.expression.starts_with("A(x)") || q.expression.starts_with("V(x)")
@@ -669,8 +680,11 @@ fn dump_world_15_solver_cases() {
                     continue;
                 }
                 *k += 1;
-                let (choices, inter) =
-                    crate::interactive::payload(q.kind.as_str(), q.choices.clone());
+                let (choices, inter) = crate::interactive::payload(
+                    q.kind.as_str(),
+                    q.input.as_str(),
+                    q.choices.clone(),
+                );
                 let mut v = json!({
                     "skill": key,
                     "kind": q.kind.as_str(),

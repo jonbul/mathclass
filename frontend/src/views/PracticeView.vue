@@ -44,6 +44,8 @@ import { choiceLabel } from '@/utils/choiceLabels'
 import { choicesLayout } from '@/utils/math'
 import FigureView from '@/components/FigureView.vue'
 import InteractiveInput from '@/components/InteractiveInput.vue'
+import MatrixInput from '@/components/MatrixInput.vue'
+import { matrixShape } from '@/utils/matrix'
 import AnswerView from '@/components/AnswerView.vue'
 import WorldCelebration from '@/components/WorldCelebration.vue'
 import { enrichReview, instructionKey, interactiveKind, speakInteractiveAnswer } from '@/utils/interactive'
@@ -165,6 +167,9 @@ const choicesClass = computed(() => `choices-${choicesLayout(choices.value.filte
 const isChoice = computed(() => question.value?.kind === 'choice' && choices.value.length > 0)
 /** match / order / number_line (cycle 21): answered with InteractiveInput instead of the box. */
 const iKind = computed(() => interactiveKind(question.value))
+/** `input: "matrix"` (cycle 30): the grid of boxes (MatrixInput) instead of the answer box. */
+const mShape = computed(() => (isChoice.value || iKind.value ? null : matrixShape(question.value)))
+const matrixEl = ref<{ focus: () => void } | null>(null)
 const inputType = computed(() => question.value?.input ?? null)
 const negatives = computed(() =>
   negativesPossible(skillInfo.value?.world.key, question.value?.expression ?? '', skillInfo.value?.skill.key),
@@ -250,6 +255,7 @@ function resetQuestion() {
 function focusQuestion() {
   nextTick(() => {
     if (isChoice.value || iKind.value) questionEl.value?.focus()
+    else if (mShape.value) matrixEl.value?.focus()
     else inputEl.value?.focus({ preventScroll: true })
   })
 }
@@ -258,7 +264,7 @@ async function submit(answer: string) {
   const q = question.value
   if (!q || !session.value || feedback.value || submitting.value) return
   const value = answer.trim()
-  if (!isChoice.value && !iKind.value && !isSubmittable(value)) {
+  if (!isChoice.value && !iKind.value && !mShape.value && !isSubmittable(value)) {
     inputHint.value = t('practice.empty')
     doShake()
     inputEl.value?.focus()
@@ -540,10 +546,10 @@ function onKey(e: KeyboardEvent) {
     if (interactive) return // native behaviour (form submit / button click)
     e.preventDefault()
     if (feedback.value) next()
-    else if (!isChoice.value && !iKind.value) submit(input.value)
+    else if (!isChoice.value && !iKind.value && !mShape.value) submit(input.value)
     return
   }
-  if (feedback.value || tag === 'INPUT' || iKind.value) return
+  if (feedback.value || tag === 'INPUT' || iKind.value || mShape.value) return
   if (isChoice.value && /^[1-9]$/.test(e.key)) {
     const c = choices.value[Number(e.key) - 1]
     if (c !== undefined) {
@@ -756,6 +762,18 @@ onBeforeUnmount(() => {
           :question="question"
           :feedback="feedback"
           :submitting="submitting"
+          id-base="answer"
+          @submit="submit"
+        />
+
+        <!-- Matrix: a grid of boxes (cycle 30) -->
+        <MatrixInput
+          v-else-if="mShape"
+          ref="matrixEl"
+          :shape="mShape"
+          :feedback="feedback"
+          :submitting="submitting"
+          :locale="locale"
           id-base="answer"
           @submit="submit"
         />

@@ -213,7 +213,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "85", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "90", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -344,7 +344,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 84);
+        assert_eq!(cur.skills.len(), 89);
     }
 
     #[test]

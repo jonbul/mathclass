@@ -128,8 +128,11 @@ async function logout() {
         </span>
         <ThemeSwitcher />
         <LangSwitcher />
-        <button v-if="auth.isLoggedIn" type="button" class="hdr-btn" @click="logout">
-          {{ t('nav.logout') }}
+        <button v-if="auth.isLoggedIn" type="button" class="hdr-btn hdr-logout" data-testid="logout" @click="logout">
+          <svg class="hdr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="hdr-label">{{ t('nav.logout') }}</span>
         </button>
         <template v-else>
           <RouterLink to="/login" class="hdr-btn">{{ t('nav.login') }}</RouterLink>
@@ -297,6 +300,33 @@ async function logout() {
 }
 .hdr-btn:hover {
   background: rgba(255, 255, 255, 0.15);
+}
+.hdr-icon {
+  display: none;
+}
+/* 320 px (cycle 32): the header row (level, theme, language, log out) is 339px wide: log out is an icon,
+   still named "Log out" for screen readers */
+@media (max-width: 380px) {
+  .right {
+    gap: 0.4rem;
+  }
+  .hdr-logout {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .hdr-logout .hdr-icon {
+    display: block;
+  }
+  .hdr-logout .hdr-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 }
 @media (max-width: 420px) {
   /* hidden on phones but still the link's name (cycle 20) */

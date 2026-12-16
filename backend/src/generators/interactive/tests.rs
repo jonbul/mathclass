@@ -56,6 +56,11 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("product_quotient_rule", &["match"]),
     ("chain_rule", &["match"]),
     ("area_under_curve", &["match"]),
+    ("sets_venn", &["match"]),
+    ("logic_truth_tables", &["match"]),
+    ("matrix_operations", &["match"]),
+    ("matrix_multiplication", &["match"]),
+    ("determinants_systems", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -98,6 +103,11 @@ fn variant(key: &str) -> Variant {
         "product_quotient_rule" => calc_products,
         "chain_rule" => calc_chain,
         "area_under_curve" => calc_integrals,
+        "sets_venn" => lm_sets,
+        "logic_truth_tables" => lm_logic,
+        "matrix_operations" => lm_matrix_operations,
+        "matrix_multiplication" => lm_matrix_multiplication,
+        "determinants_systems" => lm_determinants,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -361,6 +371,9 @@ fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>
     if crate::curriculum::EXTRA_SKILLS.contains(&key) {
         let f = |v: &Vec<String>| v.iter().map(|s| extra_item(key, q, s)).collect();
         return (f(&m.left), f(&m.right), 1e-6);
+    }
+    if crate::diagnosis::logicmat::KEYS.contains(&key) {
+        return w16_keys(key, q, m);
     }
     let v = |s: &String| item_value(s).unwrap_or_else(|| panic!("{key}: cannot read {s:?}"));
     if key == "area_under_curve" {
@@ -806,4 +819,172 @@ fn interactive_questions_reach_every_session_kind() {
             .any(|p| p.question.kind == Kind::Order)
     });
     assert!(retried, "no interactive mistakes question");
+}
+
+/// World 16 (cycle 30): every item reduced to a number, worked out here with plain integer code
+/// (sets as bit masks, truth columns as bits, matrix entries and determinants as values).
+fn w16_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>, f64) {
+    let ints = |s: &str| -> Vec<i64> {
+        s.replace('\u{2212}', "-")
+            .split(|c: char| !(c.is_ascii_digit() || c == '-'))
+            .filter(|t| !t.is_empty())
+            .map(|t| t.parse().unwrap())
+            .collect()
+    };
+    let mask = |v: &[i64]| v.iter().fold(0u64, |acc, x| acc | 1 << x) as f64;
+    match key {
+        "sets_venn" => {
+            let mut sets = std::collections::HashMap::new();
+            for part in q.expression.split("}, ") {
+                let (name, list) = part.split_once(" = ").unwrap();
+                sets.insert(name.to_string(), mask(&ints(list)) as u64);
+            }
+            let (a, b) = (sets["A"], sets["B"]);
+            let u = sets.get("U").copied().unwrap_or(0);
+            let left = m
+                .left
+                .iter()
+                .map(|op| {
+                    (match op.as_str() {
+                        "A ∪ B" => a | b,
+                        "A ∩ B" => a & b,
+                        "A ∖ B" => a & !b,
+                        "B ∖ A" => b & !a,
+                        "A′" => u & !a,
+                        "B′" => u & !b,
+                        other => panic!("{other}"),
+                    }) as f64
+                })
+                .collect();
+            let right = m
+                .right
+                .iter()
+                .map(|r| if r == "∅" { 0.0 } else { mask(&ints(r)) })
+                .collect();
+            (left, right, 1e-9)
+        }
+        "logic_truth_tables" => {
+            assert_eq!(q.expression, "(p, q) = (T, T), (T, F), (F, T), (F, F)");
+            let rows = [(true, true), (true, false), (false, true), (false, false)];
+            let imp = |x: bool, y: bool| !x || y;
+            let left = m
+                .left
+                .iter()
+                .map(|st| {
+                    rows.iter().enumerate().fold(0.0, |acc, (k, &(p, q))| {
+                        let v = match st.as_str() {
+                            "p ∧ q" => p && q,
+                            "p ∨ q" => p || q,
+                            "p → q" => imp(p, q),
+                            "q → p" => imp(q, p),
+                            "p ↔ q" => p == q,
+                            "¬(p ∨ q)" => !(p || q),
+                            "¬(p ∧ q)" => !(p && q),
+                            "p ∧ ¬q" => p && !q,
+                            "¬p ∨ q" => !p || q,
+                            "¬p ∧ q" => !p && q,
+                            "¬p → ¬q" => imp(!p, !q),
+                            "(p ∨ q) ∧ ¬p" => (p || q) && !p,
+                            other => panic!("{other}"),
+                        };
+                        acc + if v { (1 << k) as f64 } else { 0.0 }
+                    })
+                })
+                .collect();
+            let right = m
+                .right
+                .iter()
+                .map(|c| {
+                    c.split(", ").enumerate().fold(0.0, |acc, (k, t)| {
+                        acc + if t == "T" { (1 << k) as f64 } else { 0.0 }
+                    })
+                })
+                .collect();
+            (left, right, 1e-9)
+        }
+        "determinants_systems" => {
+            let left = m
+                .left
+                .iter()
+                .map(|x| {
+                    let v = ints(x);
+                    (v[0] * v[3] - v[1] * v[2]) as f64
+                })
+                .collect();
+            let right = m.right.iter().map(|r| ints(r)[0] as f64).collect();
+            (left, right, 1e-9)
+        }
+        _ => {
+            let (sa, sb) = q.expression.split_once(", B = ").unwrap();
+            let a = ints(sa);
+            let b = ints(sb);
+            let at = |v: &[i64], i: usize, j: usize| v[2 * (i - 1) + (j - 1)];
+            let left = m
+                .left
+                .iter()
+                .map(|it| {
+                    let (e, sub) = it[1..].rsplit_once(')').unwrap();
+                    let d: Vec<usize> = sub.chars().map(|c| c as usize - 0x2080).collect();
+                    let (i, j) = (d[0], d[1]);
+                    let prod = |x: &[i64], y: &[i64]| {
+                        at(x, i, 1) * at(y, 1, j) + at(x, i, 2) * at(y, 2, j)
+                    };
+                    (match e {
+                        "A + B" => at(&a, i, j) + at(&b, i, j),
+                        "A − B" => at(&a, i, j) - at(&b, i, j),
+                        "2A" => 2 * at(&a, i, j),
+                        "3A" => 3 * at(&a, i, j),
+                        "Aᵀ" => at(&a, j, i),
+                        "AB" => prod(&a, &b),
+                        "BA" => prod(&b, &a),
+                        other => panic!("{other}"),
+                    }) as f64
+                })
+                .collect();
+            let right = m.right.iter().map(|r| ints(r)[0] as f64).collect();
+            (left, right, 1e-9)
+        }
+    }
+}
+
+/// World 16 match questions of one skill share a prompt and an (often empty) expression; the
+/// session no-repeat rule must still tell them apart through their items, never by prompt alone.
+#[test]
+fn world16_match_questions_in_a_session_are_never_identical() {
+    let mut same_prompt_seen = false;
+    for key in ["sets_venn", "logic_truth_tables", "determinants_systems"] {
+        for seed in 0..60u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let qs = generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap();
+            let matches: Vec<&Question> = qs.iter().filter(|q| q.kind == Kind::Match).collect();
+            for (i, a) in matches.iter().enumerate() {
+                for b in &matches[i + 1..] {
+                    if a.prompt.en == b.prompt.en && a.expression == b.expression {
+                        same_prompt_seen = true;
+                    }
+                    assert_ne!(
+                        question_fingerprint(a),
+                        question_fingerprint(b),
+                        "{key} seed {seed}: two identical match questions in a session"
+                    );
+                }
+            }
+        }
+    }
+    assert!(
+        same_prompt_seen,
+        "expected match questions sharing prompt and expression"
+    );
+    // Same prompt and expression, other items: not a repeat. Same items shuffled: a repeat.
+    let a = generate_at("determinants_systems", &mut StdRng::seed_from_u64(3), 2, 10).unwrap();
+    let mut b = a.clone();
+    let Some(Interactive::Match(mut md)) = decode("match", a.choices.as_deref().unwrap()) else {
+        panic!("position 2 of determinants_systems is a match question")
+    };
+    md.left[0].push('7');
+    b.choices = Some(Interactive::Match(md).encode());
+    let mut rules = SessionRules::new();
+    rules.accept(&a);
+    assert!(rules.is_repeat(&a));
+    assert!(!rules.is_repeat(&b));
 }

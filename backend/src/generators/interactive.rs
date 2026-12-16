@@ -1513,6 +1513,12 @@ mod world15;
 pub(super) use world15::{
     chain as calc_chain, integrals as calc_integrals, products as calc_products,
 };
+mod world16;
+pub(super) use world16::{
+    determinants as lm_determinants, logic as lm_logic,
+    matrix_multiplication as lm_matrix_multiplication, matrix_operations as lm_matrix_operations,
+    sets as lm_sets,
+};
 mod world13;
 pub(super) use world13::{
     line_equations as coord_line_equations, vector_length_dot as coord_vector_length_dot,

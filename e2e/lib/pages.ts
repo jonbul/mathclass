@@ -34,6 +34,11 @@ export const APP_PAGES: PageDef[] = [
   // and the shaded region(s); its match questions pair integrals `∫_0^2 (3x^2) dx` (limits as
   // sub/superscripts) with values. The first question may be a match, so wait for the card only.
   { name: 'practice-areas', path: (ids) => `/practice/${ids.area_under_curve}`, ready: '.qcard' },
+  // cycle 30: world 16 — sets_venn questions with a Venn figure (counts, the asked "?", shaded
+  // regions) and set notation; matrix_operations questions with matrices drawn as grids and the
+  // matrix answer grid (or a match of entries). Wait for the card only.
+  { name: 'practice-venn', path: (ids) => `/practice/${ids.sets_venn}`, ready: '.qcard' },
+  { name: 'practice-matrix', path: (ids) => `/practice/${ids.matrix_operations}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

@@ -131,6 +131,8 @@ pub enum Input {
     Time,
     /// Coordinates `(x, y)` (cycle 26), see [`parse_point`].
     Point,
+    /// A whole matrix `[[a, b], [c, d]]` (cycle 30), see [`parse_matrix`].
+    Matrix,
     Choice,
     /// Interactive kinds (cycle 21): `input` = `kind`, see `crate::interactive`.
     Match,
@@ -147,6 +149,7 @@ impl Input {
             Input::Ratio => "ratio",
             Input::Time => "time",
             Input::Point => "point",
+            Input::Matrix => "matrix",
             Input::Choice => "choice",
             Input::Match => "match",
             Input::Order => "order",
@@ -167,6 +170,7 @@ impl Input {
             "ratio" => Input::Ratio,
             "time" => Input::Time,
             "point" => Input::Point,
+            "matrix" => Input::Matrix,
             "choice" => Input::Choice,
             "match" => Input::Match,
             "order" => Input::Order,
@@ -243,6 +247,136 @@ pub fn parse_point(input: &str) -> Option<(i64, i64)> {
 /// `(x, y)` in ASCII (the form of `correct_answer`).
 pub fn point_str(x: i64, y: i64) -> String {
     format!("({x}, {y})")
+}
+
+/// Largest matrix side accepted (world 16 uses 2 × 2 up to 3 × 3).
+pub const MAX_MATRIX_SIDE: usize = 3;
+
+/// A matrix of exact values, row by row.
+pub type Matrix = Vec<Vec<Ratio>>;
+
+/// The 400 `validation_error` message for a matrix cell written as a fraction with denominator 0
+/// (`1/0`); documented in docs/API.md, "Matrix answers".
+pub const MATRIX_ZERO_DENOMINATOR: &str =
+    "a matrix cell has a zero denominator: a fraction cannot have 0 at the bottom";
+
+/// Whether a matrix answer contains a fraction `a/0` (a zero denominator).
+pub fn matrix_zero_denominator(input: &str) -> bool {
+    input
+        .replace('\u{2212}', "-")
+        .split(|c: char| "[],;".contains(c))
+        .any(|tok| {
+            let tok: String = tok.split_whitespace().collect();
+            tok.split_once('/').is_some_and(|(_, d)| {
+                !d.is_empty()
+                    && d.chars().all(|c| c.is_ascii_digit() || c == '.')
+                    && d.chars().any(|c| c.is_ascii_digit())
+                    && d.chars().all(|c| c == '0' || c == '.')
+            })
+        })
+}
+
+/// One matrix cell: a whole number, a fraction `a/b` or a decimal with `.` (never `,`).
+fn matrix_cell(s: &str) -> Option<Ratio> {
+    let s = s.trim();
+    if s.is_empty() || s.contains(',') {
+        return None;
+    }
+    parse_number(s)
+}
+
+/// Parse a matrix answer (cycle 30, docs/API.md "Matrix answers"). Canonical form
+/// `[[1, -2], [3/5, 4]]`; lenient: spaces anywhere, U+2212 minus, outer brackets optional, rows
+/// also separated by `;`, cells by spaces when a row has no comma. Every row must have the same
+/// length (at most [`MAX_MATRIX_SIDE`] rows and columns). A single row is returned as written
+/// (see [`reshape`]).
+pub fn parse_matrix(input: &str) -> Option<Matrix> {
+    let s = input.trim().replace('\u{2212}', "-");
+    if s.is_empty() || s.len() > 64 {
+        return None;
+    }
+    if !s
+        .chars()
+        .all(|c| c.is_ascii_digit() || " \t[],;/.-+".contains(c))
+    {
+        return None;
+    }
+    // Brackets must balance and nest at most two deep.
+    let mut depth = 0i32;
+    for c in s.chars() {
+        match c {
+            '[' => depth += 1,
+            ']' => depth -= 1,
+            _ => {}
+        }
+        if !(0..=2).contains(&depth) {
+            return None;
+        }
+    }
+    if depth != 0 {
+        return None;
+    }
+    // A closing bracket ends a row; `;` too.
+    let flat = s.replace(']', ";").replace('[', "");
+    let rows: Vec<&str> = flat
+        .split(';')
+        .map(|r| {
+            r.trim()
+                .trim_matches(|c: char| c == ',' || c.is_whitespace())
+        })
+        .filter(|r| !r.is_empty())
+        .collect();
+    if rows.is_empty() || rows.len() > MAX_MATRIX_SIDE * MAX_MATRIX_SIDE {
+        return None;
+    }
+    let mut out: Matrix = Vec::new();
+    for r in rows {
+        let cells: Vec<&str> = if r.contains(',') {
+            r.split(',').collect()
+        } else {
+            r.split_whitespace().collect()
+        };
+        let row: Option<Vec<Ratio>> = cells.into_iter().map(matrix_cell).collect();
+        out.push(row?);
+    }
+    let cols = out[0].len();
+    if cols == 0 || out.iter().any(|r| r.len() != cols) {
+        return None;
+    }
+    Some(out)
+}
+
+/// `m` read as a `rows × cols` matrix: as it is, or a single row of `rows × cols` cells read row
+/// by row. `None` for any other size.
+pub fn reshape(m: Matrix, rows: usize, cols: usize) -> Option<Matrix> {
+    if m.len() == rows && m.iter().all(|r| r.len() == cols) {
+        return Some(m);
+    }
+    if m.len() == 1 && m[0].len() == rows * cols && rows > 1 {
+        return Some(m[0].chunks(cols).map(<[Ratio]>::to_vec).collect());
+    }
+    None
+}
+
+/// A cell in ASCII (`-7/10`, `3`).
+fn cell_str(r: Ratio) -> String {
+    if r.den == 1 {
+        r.num.to_string()
+    } else {
+        format!("{}/{}", r.num, r.den)
+    }
+}
+
+/// The canonical matrix string `[[1, -2], [3/5, 4]]` (ASCII minus, lowest terms).
+pub fn matrix_str(m: &[Vec<Ratio>]) -> String {
+    let rows: Vec<String> = m
+        .iter()
+        .map(|r| {
+            let c: Vec<String> = r.iter().map(|v| cell_str(*v)).collect();
+            format!("[{}]", c.join(", "))
+        })
+        .collect();
+    format!("[{}]", rows.join(", "))
 }
 
 /// Whether a numeric answer is written in lowest terms: a whole number (`3`, `-2`) or a
@@ -331,6 +465,28 @@ pub fn check_answer_tol(
         Input::Point => {
             let g = parse_point(given).ok_or("answer must be coordinates like (3, -2)")?;
             Ok(parse_point(expected) == Some(g))
+        }
+        Input::Matrix => {
+            let Some(e) = parse_matrix(expected) else {
+                return Ok(false);
+            };
+            let (rows, cols) = (e.len(), e[0].len());
+            let g = parse_matrix(given)
+                .and_then(|m| reshape(m, rows, cols))
+                .ok_or(if matrix_zero_denominator(given) {
+                    MATRIX_ZERO_DENOMINATOR
+                } else {
+                    match (rows, cols) {
+                        (2, 2) => "answer must be a 2 × 2 matrix like [[1, 2], [3, 4]]",
+                        (2, 3) => "answer must be a 2 × 3 matrix like [[1, 2, 3], [4, 5, 6]]",
+                        (3, 2) => "answer must be a 3 × 2 matrix like [[1, 2], [3, 4], [5, 6]]",
+                        (3, 3) => {
+                            "answer must be a 3 × 3 matrix like [[1, 2, 3], [4, 5, 6], [7, 8, 9]]"
+                        }
+                        _ => "answer must be a matrix like [[1, 2], [3, 4]]",
+                    }
+                })?;
+            Ok(g == e)
         }
         Input::Ratio => {
             let (a, b) = parse_ratio(given).ok_or("answer must be a ratio like 3:2")?;
@@ -436,6 +592,7 @@ mod tests {
             Input::Ratio,
             Input::Time,
             Input::Point,
+            Input::Matrix,
             Input::Choice,
         ] {
             assert_eq!(Input::parse(i.as_str()), Some(i));
@@ -512,6 +669,80 @@ mod tests {
         assert_eq!(
             check_answer(Input::Choice, false, "(3, −2)", "(3, −2)", Some(&ch)),
             Ok(true)
+        );
+    }
+
+    /// Cycle 30: matrix answers (docs/API.md "Matrix answers").
+    #[test]
+    fn matrices_parse_leniently_and_compare_by_value() {
+        let r = |n, d| Ratio::new(n, d).unwrap();
+        let m = parse_matrix("[[1, -2], [3/5, 4]]").unwrap();
+        assert_eq!(m, vec![vec![r(1, 1), r(-2, 1)], vec![r(3, 5), r(4, 1)]]);
+        assert_eq!(matrix_str(&m), "[[1, -2], [3/5, 4]]");
+        for same in [
+            "[[1,-2],[3/5,4]]",
+            " [ [ 1 , −2 ] , [ 6/10 , 4 ] ] ",
+            "1, -2; 0.6, 4",
+            "1 -2; 3/5 4",
+            "[1, -2; 3/5, 4]",
+            "[[1, -2]; [3/5, 4]]",
+            "[[+1, -2], [3/5, 4.0]]",
+        ] {
+            assert_eq!(parse_matrix(same).as_ref(), Some(&m), "{same}");
+        }
+        for bad in [
+            "",
+            "[[1, 2], [3]]",
+            "[[1, 2], [3, x]]",
+            "[[1, 2], [3, 4]",
+            "[[[1, 2]]]",
+            "[[1, 2],, [3, ]]",
+            "1,5 2",
+            "[[1/0, 2], [3, 4]]",
+            "(1, 2)",
+        ] {
+            assert!(parse_matrix(bad).is_none(), "{bad}");
+        }
+        let c = |g: &str| check_answer(Input::Matrix, false, "[[1, -2], [3/5, 4]]", g, None);
+        assert_eq!(c("[[1, -2], [3/5, 4]]"), Ok(true));
+        assert_eq!(
+            c("1, −2, 0.6, 4"),
+            Ok(true),
+            "a single row is read row by row"
+        );
+        assert_eq!(c("[[1, 2], [3/5, 4]]"), Ok(false));
+        assert_eq!(c("[[1, 3/5], [-2, 4]]"), Ok(false));
+        assert!(c("[[1, -2, 0], [3/5, 4, 0]]").is_err());
+        assert!(c("[[1, -2], [3/5, ]]").is_err());
+        assert!(c("5").is_err());
+        assert!(c("abc").is_err());
+        let w = check_answer(Input::Matrix, false, "[[1, 2, 3], [4, 5, 6]]", "1", None);
+        assert_eq!(
+            w,
+            Err("answer must be a 2 × 3 matrix like [[1, 2, 3], [4, 5, 6]]")
+        );
+        assert!(!Input::Matrix.is_interactive());
+        for bad in [
+            "[[1/0, 2], [3, 4]]",
+            "1, 2; 3, 4/0",
+            "[[1, 2], [3, 4/ 0.0]]",
+            "1/0",
+        ] {
+            assert_eq!(
+                check_answer(Input::Matrix, false, "[[1, 2], [3, 4]]", bad, None),
+                Err(MATRIX_ZERO_DENOMINATOR),
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            check_answer(
+                Input::Matrix,
+                false,
+                "[[1, 2], [3, 4]]",
+                "[[1/10, 2], [3, 4]]",
+                None
+            ),
+            Ok(false)
         );
     }
 

@@ -456,8 +456,11 @@ fn dump_world_12_solver_cases() {
                     continue;
                 }
                 *n += 1;
-                let (choices, inter) =
-                    crate::interactive::payload(q.kind.as_str(), q.choices.clone());
+                let (choices, inter) = crate::interactive::payload(
+                    q.kind.as_str(),
+                    q.input.as_str(),
+                    q.choices.clone(),
+                );
                 let mut v = json!({
                     "skill": key,
                     "kind": q.kind.as_str(),

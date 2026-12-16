@@ -21,6 +21,8 @@ import { choiceLabel } from '@/utils/choiceLabels'
 import { choicesLayout } from '@/utils/math'
 import FigureView from '@/components/FigureView.vue'
 import InteractiveInput from '@/components/InteractiveInput.vue'
+import MatrixInput from '@/components/MatrixInput.vue'
+import { matrixShape } from '@/utils/matrix'
 import { interactiveKind } from '@/utils/interactive'
 
 /**
@@ -67,6 +69,9 @@ const choicesClass = computed(() => `choices-${choicesLayout(choices.value.filte
 const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
 /** match / order / number_line (cycle 21). */
 const iKind = computed(() => interactiveKind(props.question))
+/** `input: "matrix"` (cycle 30): the grid of boxes instead of the answer box. */
+const mShape = computed(() => (isChoice.value || iKind.value ? null : matrixShape(props.question)))
+const matrixEl = ref<{ focus: () => void } | null>(null)
 const inputType = computed(() => props.question.input ?? null)
 const keypadInfo = computed(() => keypadLayout({ input: inputType.value, decimal: decimalKey.value, negatives: props.negatives }))
 const hintText = computed(() => {
@@ -86,7 +91,7 @@ watch(
 function submit(answer: string) {
   if (props.feedback || props.submitting) return
   const value = answer.trim()
-  if (!isChoice.value && !iKind.value && !isSubmittable(value)) {
+  if (!isChoice.value && !iKind.value && !mShape.value && !isSubmittable(value)) {
     inputHint.value = t('practice.empty')
     inputEl.value?.focus({ preventScroll: true })
     return
@@ -99,6 +104,7 @@ function submit(answer: string) {
 function focus() {
   nextTick(() => {
     if (isChoice.value || iKind.value) questionEl.value?.focus({ preventScroll: true })
+    else if (mShape.value) matrixEl.value?.focus()
     else inputEl.value?.focus({ preventScroll: true })
   })
 }
@@ -142,10 +148,10 @@ function onKey(e: KeyboardEvent) {
     if (interactive) return
     e.preventDefault()
     if (props.feedback) emit('next')
-    else if (!isChoice.value && !iKind.value) submit(input.value)
+    else if (!isChoice.value && !iKind.value && !mShape.value) submit(input.value)
     return
   }
-  if (props.feedback || tag === 'INPUT' || iKind.value) return
+  if (props.feedback || tag === 'INPUT' || iKind.value || mShape.value) return
   if (isChoice.value && /^[1-9]$/.test(e.key)) {
     const c = choices.value[Number(e.key) - 1]
     if (c !== undefined) {
@@ -200,6 +206,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       :given="given"
       :id-base="id"
       :reveal="false"
+      @submit="submit"
+    />
+
+    <MatrixInput
+      v-else-if="mShape"
+      ref="matrixEl"
+      :shape="mShape"
+      :feedback="feedback"
+      :submitting="submitting"
+      :locale="locale"
+      :id-base="id"
+      :given="given"
       @submit="submit"
     />
 

@@ -190,6 +190,7 @@ fn rect_fig(w: i64, h: i64, square: bool, hl: Highlight, l: Labels) -> Figure {
         equal_sides: square,
         highlight: Some(hl),
         labels: l,
+        wall: None,
     }
 }
 

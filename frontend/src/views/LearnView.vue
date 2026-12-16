@@ -526,6 +526,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-soft: #eef4d8;
   --w-dark: #46580f;
 }
+.theme-slate {
+  --w-main: #4f6f96;
+  --w-node: #3c5878;
+  --w-shadow: #1c2a3c;
+  --w-soft: #e4ebf4;
+  --w-dark: #2f4562;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -631,6 +638,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-shadow: #222c06;
   --w-soft: #283014;
   --w-dark: #d8ec98;
+}
+:root[data-theme='dark'] .theme-slate {
+  --w-main: #8fb0dc;
+  --w-node: #3c5878;
+  --w-shadow: #142030;
+  --w-soft: #1e2a3a;
+  --w-dark: #c4d8f2;
 }
 
 /*
@@ -749,6 +763,13 @@ function nodeAria(s: Skill, si: number): string {
   --path-dot: #566c14;
   --path-dash: 12 5;
 }
+.scene-castle {
+  --g1: #eef2f7;
+  --g2: #e6eee2;
+  --path-bg: #d4dbe6;
+  --path-dot: #3c5878;
+  --path-dash: 8 8;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -835,6 +856,12 @@ function nodeAria(s: Skill, si: number): string {
   --g2: #0f1d22;
   --path-bg: #34401a;
   --path-dot: #b6d05a;
+}
+:root[data-theme='dark'] .scene-castle {
+  --g1: #121826;
+  --g2: #141e1a;
+  --path-bg: #2c3a50;
+  --path-dot: #8fb0dc;
 }
 :root[data-theme='dark'] .scene-observatory {
   --g1: #0e0f2e;
@@ -1074,6 +1101,16 @@ function nodeAria(s: Skill, si: number): string {
 :root[data-theme='dark'] .scene-delta {
   --g-tex: repeating-linear-gradient(115deg, transparent 0 26px, rgba(120, 190, 230, 0.07) 26px 29px),
     repeating-linear-gradient(65deg, transparent 0 34px, rgba(182, 208, 90, 0.06) 34px 36px);
+}
+/* castle (cycle 30): the flagstones of a courtyard, a square grid like the cells of a matrix */
+.scene-castle {
+  --g-tex: repeating-linear-gradient(0deg, transparent 0 30px, rgba(60, 88, 120, 0.08) 30px 32px),
+    repeating-linear-gradient(90deg, transparent 0 30px, rgba(60, 88, 120, 0.08) 30px 32px);
+  --g-tex-size: auto, auto;
+}
+:root[data-theme='dark'] .scene-castle {
+  --g-tex: repeating-linear-gradient(0deg, transparent 0 30px, rgba(143, 176, 220, 0.07) 30px 32px),
+    repeating-linear-gradient(90deg, transparent 0 30px, rgba(143, 176, 220, 0.07) 30px 32px);
 }
 :root[data-theme='dark'] .scene-fairground {
   --g-tex: repeating-linear-gradient(135deg, rgba(255, 122, 176, 0.06) 0 10px, transparent 10px 20px);

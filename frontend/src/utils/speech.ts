@@ -42,13 +42,41 @@ export const SYMBOL_WORDS: Record<string, string> = {
   // world 13 (cycle 27): u ⊥ v, a line parallel to another
   '⊥': 'perpendicularTo',
   '∥': 'parallelTo',
+  // world 16 (cycle 30): logic and sets
+  '¬': 'not',
+  '∧': 'and',
+  '∨': 'or',
+  '↔': 'iff',
+  '≡': 'equivalent',
+  '∪': 'union',
+  '∩': 'intersection',
+  '∖': 'setMinus',
+  '∈': 'elementOf',
+  '∉': 'notElementOf',
+  '⊂': 'subsetOf',
+  '⊆': 'subsetEqOf',
+  '∅': 'emptySet',
 }
 /**
  * The symbols that get their own labelled span in the page (MathTokens). `+ = < > °` are read
  * correctly by every screen reader in every language, so they stay plain text there (fewer
  * stops while reading); `speakMath` still turns them into words.
  */
-export const LABELLED_SYMBOLS = new Set(['×', '·', '⋅', '÷', '−', '±', '≤', '≥', '≠', '≈', 'π', '∞', '→', '⊥', '∥'])
+export const LABELLED_SYMBOLS = new Set(['×', '·', '⋅', '÷', '−', '±', '≤', '≥', '≠', '≈', 'π', '∞', '→', '⊥', '∥', '¬', '∧', '∨', '↔', '≡', '∪', '∩', '∖', '∈', '∉', '⊂', '⊆', '∅'])
+
+/**
+ * World 16 notation (cycle 30, docs/API.md "World 16 notation"): a set written out `{1, 3, 5}` is
+ * "the set 1, 3, 5" (`{}` the empty set) and `n(A)` is "the number of elements of A", both one
+ * labelled group in the page.
+ */
+const SET_BRACES = /\{([^{}]{0,60})\}/gu
+const SET_AT = /\{([^{}]{0,60})\}/uy
+const COUNT_OF = /(?<![\p{L}])n\(([^()]{1,24})\)/gu
+const COUNT_AT = /n\(([^()]{1,24})\)/uy
+function setWord(inner: string, t: (key: string, params?: Params) => string): string {
+  const list = inner.trim()
+  return list ? t('math.setOf', { list: speakSymbols(list, t).trim() }) : t('math.emptySet')
+}
 
 /**
  * World 13 notation (cycle 27, docs/API.md "World 13 notation"): `u · v` with spaces around the
@@ -87,6 +115,9 @@ export function speakSymbols(text: string, t: (key: string, params?: Params) => 
     // the differential after an integral (cycle 29): "dx" → "d x", so it is not read as one word
     .replace(/(?<![\p{L}])d([xty])(?![\p{L}])/gu, 'd $1')
     .replace(/(^|[\s(=])-(?=[\s\d(])/g, '$1−')
+    // world 16 (cycle 30): {1, 3, 5} = the set 1, 3, 5; n(A) = the number of elements of A
+    .replace(SET_BRACES, (_m, inner: string) => ` ${setWord(inner, t)} `)
+    .replace(COUNT_OF, (_m, inner: string) => ` ${t('math.countOf', { s: speakSymbols(inner, t).trim() })} `)
     // world 13 (cycle 27): |u| = the length of u (spoken before the symbols, its inside too)
     .replace(LENGTH_BARS, (_m, inner: string) => ` ${t('math.lengthOf', { v: inner })} `)
     .replace(SYMBOL_RE, (c, i: number, all: string) => {
@@ -125,6 +156,19 @@ export function symbolSegments(text: string, t: (key: string, params?: Params) =
         if (buf) out.push({ text: buf })
         buf = ''
         out.push({ text: m[0], word: t('math.lengthOf', { v: m[1] }) })
+        i += m[0].length - 1
+        continue
+      }
+    }
+    // world 16 (cycle 30): `{1, 3, 5}` and `n(A)` are one labelled group each
+    if (c === '{' || (c === 'n' && text[i + 1] === '(' && !/\p{L}/u.test(text[i - 1] ?? ''))) {
+      const re = c === '{' ? SET_AT : COUNT_AT
+      re.lastIndex = i
+      const m = re.exec(text)
+      if (m) {
+        if (buf) out.push({ text: buf })
+        buf = ''
+        out.push({ text: m[0], word: c === '{' ? setWord(m[1], t) : t('math.countOf', { s: speakSymbols(m[1], t).trim() }) })
         i += m[0].length - 1
         continue
       }

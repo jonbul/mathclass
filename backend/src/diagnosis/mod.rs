@@ -17,6 +17,7 @@ pub mod extra;
 mod fractions;
 pub mod geometry;
 mod integers;
+pub mod logicmat;
 mod numbers;
 mod percent;
 pub mod poly;
@@ -145,6 +146,12 @@ pub(crate) fn norm_text(s: &str) -> String {
     }
     if let Some((x, y)) = crate::answer::parse_point(&s) {
         return crate::answer::point_str(x, y);
+    }
+    // World 16 matrices: `[[1,-2],[3/5,4]]` and `[[1, −2], [0.6, 4]]` read the same.
+    if s.contains(['[', ';']) {
+        if let Some(m) = crate::answer::parse_matrix(&s) {
+            return crate::answer::matrix_str(&m);
+        }
     }
     s
 }
@@ -444,6 +451,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     coords::candidates(p, given, &mut out);
     explog::candidates(p, given, &mut out);
     advcalc::candidates(p, given, &mut out);
+    logicmat::candidates(p, given, &mut out);
     out
 }
 
@@ -711,6 +719,38 @@ pub const CODES: &[&str] = &[
     "constant_of_integration_missing",
     "initial_value_as_constant",
     "exponent_coefficient_swapped",
+    "union_intersection_swapped",
+    "difference_reversed",
+    "complement_not_taken",
+    "overlap_double_counted",
+    "triple_overlap_missed",
+    "neither_confused",
+    "region_not_subtracted",
+    "implication_false_antecedent",
+    "or_as_exclusive",
+    "negation_ignored",
+    "biconditional_as_implication",
+    "de_morgan_not_flipped",
+    "converse_confused",
+    "inverse_confused",
+    "subtraction_reversed",
+    "scalar_added",
+    "entry_indices_swapped",
+    "transpose_index_kept",
+    "scalar_missed",
+    "entrywise_product",
+    "factors_commuted",
+    "row_times_row",
+    "product_size_inner",
+    "product_defined_confused",
+    "det_diagonals_added",
+    "det_sign_reversed",
+    "cofactor_signs_ignored",
+    "inverse_not_divided",
+    "inverse_swap_missing",
+    "inverse_signs_missing",
+    "cramer_unknowns_swapped",
+    "cramer_inverted",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

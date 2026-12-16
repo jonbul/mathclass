@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { releaseGuardReason, assertSafeTarget } from '../../lib/guard.mjs'
 import { solve, value, type Q } from '../../lib/answers'
+import { readFileSync } from 'node:fs'
 import { rawKeysIn, englishOnlyTexts } from '../../lib/i18n'
 import { plan, newRunId, RUN_ID_RE, cleanupSql } from '../../seed/plan.mjs'
 
@@ -19,6 +20,30 @@ test.describe('release guard @unit', () => {
 const q = (o: Partial<Q>): Q => ({ id: 'x', kind: 'numeric', prompt: { en: '' }, expression: '', ...o }) as Q
 
 test.describe('answer finder @unit', () => {
+  // The exam test (modes.spec.ts) answers with this finder: a typed place-value question ("How many
+  // tens …", expression `47`) once got the whole number (`47`) and failed the 12/12 pass by chance.
+  test('place value: the digit asked for, never the whole number', () => {
+    expect(solve(q({ prompt: { en: 'How many tens does this number have?' }, expression: '47' }))).toBe('4')
+    expect(solve(q({ prompt: { en: 'How many ones does this number have?' }, expression: '83' }))).toBe('3')
+    expect(solve(q({ prompt: { en: 'How many hundreds does this number have?' }, expression: '519' }))).toBe('5')
+    expect(solve(q({ prompt: { en: 'What is the tens digit of 963?' }, expression: '963' }))).toBe('6')
+    expect(solve(q({ prompt: { en: 'How many tens does this number have?' }, expression: '21', kind: 'choice', choices: ['3', '1', '4', '2'] }))).toBe('2')
+    // unknown wording / shape: the finder says "unknown" instead of guessing
+    expect(solve(q({ prompt: { en: 'How many tens does this number have?' }, expression: '4.7' }))).toBeNull()
+  })
+  test('every captured world 1 question (all kinds) is solved right', () => {
+    const cases = JSON.parse(readFileSync(new URL('../deep/fixtures/solver-cases.json', import.meta.url), 'utf8')) as (Q & { skill: string; answer: string })[]
+    const w1 = ['count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting']
+    const bad: string[] = []
+    let n = 0
+    for (const c of cases.filter((x) => w1.includes(x.skill) && (x.kind === 'numeric' || x.kind === 'choice'))) {
+      n++
+      const got = solve(c)
+      if (got === null || Number(got) !== Number(c.answer.replace('−', '-'))) if (got !== c.answer) bad.push(`${c.skill}: ${c.prompt.en} | ${c.expression} → ${got} (server: ${c.answer})`)
+    }
+    expect(n).toBeGreaterThan(30)
+    expect(bad).toEqual([])
+  })
   test('arithmetic values', () => {
     expect(value('7 × 8')).toBe(56)
     expect(value('3/4')).toBe(0.75)

@@ -21,7 +21,10 @@ export interface RectFigure {
   equal_sides?: boolean
   highlight?: Highlight | null
   labels?: Labels<'w' | 'h'>
+  /** Since cycle 30: that side is a wall, not a fence (a thick hatched line); absent = none. */
+  wall?: RectSide | null
 }
+export type RectSide = 'top' | 'bottom' | 'left' | 'right'
 export type Vertex = 'A' | 'B' | 'C'
 export interface TriangleFigure {
   type: 'triangle'
@@ -185,7 +188,29 @@ export interface CoinsFigure {
   type: 'coins'
   items: number[]
 }
+/**
+ * Venn diagram (cycle 30, world 16, docs/API.md "Figures" → `venn`): a rectangle (the universal set
+ * `U`) with 2 or 3 overlapping circles named by `sets`. The API keys `regions` / `shaded` by the
+ * names of the circles a region is inside, in `sets` order (`"A"` only A, `"AB"` both, `""`
+ * outside); here they become the letters `a`, `b`, `c` (set 1, 2, 3) and `none`. The asked region
+ * holds `"?"`; a shaded-region question has `shaded` and no counts. Never the answer.
+ */
+export interface VennFigure {
+  type: 'venn'
+  sets: string[]
+  universe: string
+  regions: Partial<Record<VennRegion, string>>
+  shaded: VennRegion[]
+}
+export type VennRegion = 'a' | 'b' | 'c' | 'ab' | 'ac' | 'bc' | 'abc' | 'none'
+/** Regions of a 2- and a 3-set diagram, in reading order (the description follows it). */
+export const VENN_REGIONS: Record<2 | 3, VennRegion[]> = {
+  2: ['a', 'ab', 'b', 'none'],
+  3: ['a', 'b', 'c', 'ab', 'ac', 'bc', 'abc', 'none'],
+}
+
 export type Figure =
+  | VennFigure
   | ClockFigure
   | CoinsFigure
   | RectFigure
@@ -198,7 +223,7 @@ export type Figure =
   | BarChartFigure
   | PieChartFigure
   | TableFigure
-export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table', 'clock', 'coins'] as const
+export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table', 'clock', 'coins', 'venn'] as const
 
 // ---------------------------------------------------------------- validation
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -224,7 +249,16 @@ export function toFigure(raw: unknown): Figure | null {
   switch (raw.type) {
     case 'rect':
       if (!pos(raw.w) || !pos(raw.h)) return null
-      return { type: 'rect', w: raw.w, h: raw.h, equal_sides: raw.equal_sides === true, highlight: hl(raw.highlight), labels: labelsOf(raw.labels, ['w', 'h']) }
+      return {
+        type: 'rect',
+        w: raw.w,
+        h: raw.h,
+        equal_sides: raw.equal_sides === true,
+        highlight: hl(raw.highlight),
+        labels: labelsOf(raw.labels, ['w', 'h']),
+        // the wall (cycle 30) only when there is one, so earlier figures keep their exact shape
+        ...(raw.wall === 'top' || raw.wall === 'bottom' || raw.wall === 'left' || raw.wall === 'right' ? { wall: raw.wall } : {}),
+      }
     case 'triangle': {
       const p = raw.points
       if (!Array.isArray(p) || p.length !== 3) return null
@@ -294,9 +328,58 @@ export function toFigure(raw: unknown): Figure | null {
       return toPieChart(raw)
     case 'table':
       return toTable(raw)
+    case 'venn':
+      return toVenn(raw)
     default:
       return null
   }
+}
+
+// ---- Venn diagram (cycle 30)
+/**
+ * A region key of the API (`"A"`, `"AB"`, `"ABC"`, `""` = outside; names of the circles the region
+ * is inside, in `sets` order — any order and the letters a/b/c are accepted too) → our key, or null.
+ */
+export function vennRegionKey(k: string, sets: string[]): VennRegion | null {
+  const t = k.trim()
+  if (t === '' || /^(none|out|outside|neither)$/i.test(t)) return 'none'
+  const idx = new Set<number>()
+  let rest = t
+  while (rest) {
+    // set names (one letter each in the API; longer names matched whole)
+    const i = sets.findIndex((n) => rest.startsWith(n))
+    const j = i >= 0 ? i : 'abc'.indexOf(rest[0].toLowerCase()) < sets.length ? 'abc'.indexOf(rest[0].toLowerCase()) : -1
+    if (j < 0 || idx.has(j)) return null
+    idx.add(j)
+    rest = rest.slice(i >= 0 ? sets[i].length : 1)
+  }
+  return [...idx].sort().map((i) => 'abc'[i]).join('') as VennRegion
+}
+function toVenn(raw: Record<string, unknown>): VennFigure | null {
+  const sets = raw.sets
+  if (!Array.isArray(sets) || (sets.length !== 2 && sets.length !== 3)) return null
+  if (!sets.every((x) => typeof x === 'string' && x.trim() && x.trim().length <= 16)) return null
+  const names = (sets as string[]).map((x) => x.trim())
+  if (new Set(names).size !== names.length) return null
+  const regions: VennFigure['regions'] = {}
+  if (isObj(raw.regions)) {
+    for (const [k, v] of Object.entries(raw.regions)) {
+      const key = vennRegionKey(k, names)
+      const text = typeof v === 'number' && Number.isFinite(v) ? String(v) : typeof v === 'string' ? v.trim() : ''
+      if (key && text && text.length <= 24) regions[key] = text
+    }
+  }
+  const shaded: VennRegion[] = []
+  if (Array.isArray(raw.shaded)) {
+    for (const k of raw.shaded) {
+      const key = typeof k === 'string' ? vennRegionKey(k, names) : null
+      if (key && !shaded.includes(key)) shaded.push(key)
+    }
+  }
+  const order = VENN_REGIONS[names.length as 2 | 3]
+  shaded.sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  const u = typeof raw.universe === 'string' && raw.universe.trim() ? raw.universe.trim().slice(0, 8) : 'U'
+  return { type: 'venn', sets: names, universe: u, regions, shaded }
 }
 
 // ---- clock (cycle 26)
@@ -572,6 +655,16 @@ export interface FigModel {
   table?: { rows: string[][]; names?: (string | null)[] }
   /** Bar charts / pictograms (cycle 24): the data as drawn, for a visually hidden table (screen readers). */
   data?: { glyph: string | null; rows: { label: string; name: string | null; value: string; count: string | null }[] }
+  /**
+   * Venn diagrams (cycle 30): the universal box (x, y, w, h), the circles, the outlines drawn last,
+   * and each shaded region as the circles it is inside of and outside of.
+   */
+  venn?: {
+    box: [number, number, number, number]
+    circles: { cx: number; cy: number; r: number }[]
+    outlines: string[]
+    shaded: { key: VennRegion; inside: number[]; outside: number[] }[]
+  }
   /** Pictograms (cycle 24): the glyph, its font size and pitch, and where each copy goes (`frac` < 1 = its left part). */
   glyph?: { text: string; size: number; pitch: number; items: { x: number; y: number; frac: number }[] }
 }
@@ -702,12 +795,30 @@ function rectModel(f: RectFigure): FigModel {
     { d: poly(pts), cls: c.line },
   ]
   if (f.equal_sides) paths.push(tick(A, B), tick(B, C), tick(C, D), tick(D, A))
+  const extraPts: Pt[] = []
+  if (f.wall) {
+    // the wall (cycle 30): a thick line on that side and short hatch strokes behind it (outside)
+    const [p, q, out]: [Pt, Pt, Pt] =
+      f.wall === 'top' ? [D, C, [0, -1]] : f.wall === 'bottom' ? [A, B, [0, 1]] : f.wall === 'left' ? [D, A, [-1, 0]] : [C, B, [1, 0]]
+    paths.push({ d: line(p, q), cls: 'wall' })
+    const L = len(sub(q, p))
+    const u = unit(sub(q, p))
+    const hatch: string[] = []
+    for (let s = 4; s <= L - 2; s += 10) {
+      const a = add(p, mul(u, s))
+      const b = add(add(a, mul(out, 9)), mul(u, -6))
+      hatch.push(line(a, b))
+      extraPts.push(b)
+    }
+    paths.push({ d: hatch.join(' '), cls: 'wall-hatch' })
+  }
   const labels: FigLabel[] = []
   // equal-side ticks stick out 6 units: keep the labels clear of them
   const extra = f.equal_sides ? 5 : 0
-  if (f.labels?.w) labels.push(edgeLabel(A, B, [0, 1], f.labels.w, extra))
-  if (f.labels?.h) labels.push(edgeLabel(D, A, [-1, 0], f.labels.h, extra))
-  return finish('rect', paths, labels, pts)
+  if (f.labels?.w) labels.push(edgeLabel(A, B, [0, 1], f.labels.w, extra + (f.wall === 'bottom' ? 10 : 0)))
+  // a label on the wall side would sit on the hatching: pushed out past it
+  if (f.labels?.h) labels.push(edgeLabel(D, A, [-1, 0], f.labels.h, extra + (f.wall === 'left' ? 10 : 0)))
+  return finish('rect', paths, labels, pts, extraPts)
 }
 
 // ---- triangle
@@ -1679,6 +1790,85 @@ function coinsModel(f: CoinsFigure): FigModel {
   return finish('coins', paths, labels, extra, [], true)
 }
 
+// ---- Venn diagram (cycle 30)
+/**
+ * Venn geometry: circle radius, centres, where each region's text goes (a point inside that region
+ * and no other, checked by a test), where each set's name goes (outside every circle) and the
+ * universal rectangle (half-width, top, bottom).
+ */
+export const VENN = {
+  2: {
+    R: 62,
+    centres: [[-36, 0], [36, 0]] as Pt[],
+    spots: { a: [-64, 0], ab: [0, 0], b: [64, 0], none: [-104, 70] } as Partial<Record<VennRegion, Pt>>,
+    names: [[-78, -66], [78, -66]] as Pt[],
+    box: { hw: 122, top: -84, bottom: 84 },
+  },
+  3: {
+    R: 56,
+    centres: [[-32, -22], [32, -22], [0, 30]] as Pt[],
+    spots: { a: [-58, -36], b: [58, -36], c: [0, 62], ab: [0, -46], ac: [-31, 18], bc: [31, 18], abc: [0, -4], none: [-100, 92] } as Partial<Record<VennRegion, Pt>>,
+    names: [[-82, -74], [82, -74], [74, 74]] as Pt[],
+    box: { hw: 116, top: -96, bottom: 104 },
+  },
+} as const
+/** Line height of a list of elements broken over lines inside a region. */
+const VENN_LINE = 16
+/** A region's text in lines that fit its room: a long list of elements breaks after its commas. */
+export function vennLines(text: string, room = 46): string[] {
+  if (textWidth(text) <= room || !text.includes(',')) return [text]
+  const items = text.split(/,\s*/)
+  const lines: string[] = []
+  let cur = ''
+  for (const it of items) {
+    const next = cur ? `${cur}, ${it}` : it
+    if (cur && textWidth(`${next},`) > room) {
+      lines.push(`${cur},`)
+      cur = it
+    } else cur = next
+  }
+  if (cur) lines.push(cur)
+  return lines
+}
+function vennModel(f: VennFigure): FigModel {
+  const n = f.sets.length as 2 | 3
+  const G = VENN[n]
+  const paths: FigPath[] = []
+  const labels: FigLabel[] = []
+  const extra: Pt[] = []
+  const b: Pt[] = [[-G.box.hw, G.box.top], [G.box.hw, G.box.top], [G.box.hw, G.box.bottom], [-G.box.hw, G.box.bottom]]
+  paths.push({ d: poly(b), cls: 'venn-u' })
+  extra.push(...b)
+  labels.push({ ...lbl([-G.box.hw + 8, G.box.top + 13], f.universe, 'start', false), cls: 'lbl lbl-set' })
+  G.centres.forEach((c, i) => {
+    paths.push({ d: circlePath(c, G.R), cls: `venn-c venn-c${i}` })
+    extra.push([c[0] - G.R, c[1] - G.R], [c[0] + G.R, c[1] + G.R])
+  })
+  f.sets.forEach((name, i) => labels.push({ ...lbl(G.names[i], name, 'middle', false), cls: 'lbl lbl-set' }))
+  for (const key of VENN_REGIONS[n]) {
+    const text = f.regions[key]
+    const at = G.spots[key]
+    if (text === undefined || !at) continue
+    const unknown = isUnknownText(text)
+    const lines = vennLines(text, key === 'none' ? 60 : 46)
+    lines.forEach((ln, j) => {
+      const y = at[1] + (j - (lines.length - 1) / 2) * VENN_LINE
+      labels.push({ ...lbl([at[0], y], ln, 'middle', unknown), cls: unknown ? 'lbl lbl-x' : 'lbl' })
+    })
+  }
+  const m = finish('venn', paths, labels, [], extra, true)
+  // shaded regions (drawn by FigureView over the fills, under the outlines): inside the circles of
+  // `inside`, outside those of `outside` (clip paths and a mask), a translucent fill and a hatch
+  const idx = (k: VennRegion) => (k === 'none' ? [] : [...k].map((ch) => 'abc'.indexOf(ch)))
+  m.venn = {
+    box: [-G.box.hw, G.box.top, 2 * G.box.hw, G.box.bottom - G.box.top],
+    circles: G.centres.map((c) => ({ cx: c[0], cy: c[1], r: G.R })),
+    outlines: [poly(b), ...G.centres.map((c) => circlePath(c, G.R))],
+    shaded: f.shaded.map((k) => ({ key: k, inside: idx(k), outside: G.centres.map((_, i) => i).filter((i) => !idx(k).includes(i)) })),
+  }
+  return m
+}
+
 // ---- clock (cycle 26)
 /** Clock geometry: face radius, numbers' radius, hand lengths (share of the radius). */
 export const CLOCK = { R: 84, NUM_R: 0.75, HOUR: 0.5, MINUTE: 0.82 } as const
@@ -1735,7 +1925,9 @@ export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | nul
   if (!f) return null
   if (f.type === 'table') return tableModel(f, locale)
   const m =
-    f.type === 'clock'
+    f.type === 'venn'
+      ? vennModel(f)
+      : f.type === 'clock'
       ? clockModel(f)
       : f.type === 'coins'
         ? coinsModel(f)
@@ -1832,6 +2024,21 @@ function sectorSizes(f: PieChartFigure, t: Translate, locale: Locale): string[] 
     })
 }
 
+/** "A and B" / "A, B and C" with the language's own "and" (cycle 30). */
+function listText(names: string[], t: Translate): string {
+  if (names.length < 3) return t('figure.vennBoth', { a: names[0], b: names[1] ?? '' })
+  return `${names.slice(0, -2).join(', ')}, ${t('figure.vennBoth', { a: names[names.length - 2], b: names[names.length - 1] })}`
+}
+/** A Venn region's name as the API words it: "only A", "A and B" (two sets), "A and B only", "all three", "outside both". */
+export function vennRegionName(k: VennRegion, sets: string[], t: Translate): string {
+  const n = sets.length
+  const nm = (ch: string) => sets['abc'.indexOf(ch)]
+  if (k === 'none') return t(n === 3 ? 'figure.vennNone3' : 'figure.vennNone2')
+  if (k.length === 1) return t('figure.vennOnly', { a: nm(k) })
+  if (k.length === 3) return t('figure.vennAll')
+  return t(n === 2 ? 'figure.vennBoth' : 'figure.vennTwo', { a: nm(k[0]), b: nm(k[1]) })
+}
+
 /** aria-label of a figure ("Rectangle: width 8 cm, height 5 cm. The outline is highlighted."). */
 export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): string {
   const f = toFigure(raw)
@@ -1844,6 +2051,7 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       name = t(f.equal_sides ? 'figure.square' : 'figure.rect')
       if (f.labels?.w) parts.push(t(f.equal_sides ? 'figure.side' : 'figure.width', { v: v(f.labels.w) }))
       if (f.labels?.h) parts.push(t('figure.height', { v: v(f.labels.h) }))
+      if (f.wall) parts.push(t('figure.wall'))
       break
     case 'triangle':
       name = t(f.right_angle ? 'figure.rightTriangle' : 'figure.triangle')
@@ -1964,6 +2172,21 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       if (equal) parts.push(t('figure.equalSectors'))
       else parts.push(...sectorSizes(f, t, locale))
       parts.push(...shownParts(f.sectors, t, locale))
+      break
+    }
+    // Venn diagram (cycle 30): the sets, the universal set, and every written region as drawn —
+    // a count, a list of elements or the asked "?" (WCAG 1.1.1 parity), never the answer.
+    case 'venn': {
+      const n = f.sets.length as 2 | 3
+      name = t('figure.venn', { sets: listText(f.sets, t) })
+      parts.push(t('figure.vennUniverse', { u: f.universe }))
+      for (const key of VENN_REGIONS[n]) {
+        const text = f.regions[key]
+        if (text === undefined) continue
+        const val = text.trim() === '?' ? t('figure.vennAsked') : v(text)
+        parts.push(`${vennRegionName(key, f.sets, t)}: ${val}`)
+      }
+      if (f.shaded.length) parts.push(t('figure.vennShaded', { list: f.shaded.map((k) => vennRegionName(k, f.sets, t)).join(', ') }))
       break
     }
     case 'table': {

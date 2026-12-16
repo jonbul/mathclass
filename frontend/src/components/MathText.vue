@@ -12,7 +12,10 @@ import {
   localizePercent,
   parseMath,
   prettyMinus,
+  braceElements,
   splitAtOperators,
+  splitBraceList,
+  textWidth,
   widthClass,
   type MathGroup,
   type MathToken,
@@ -29,7 +32,13 @@ import {
  * `layoutExpression`: one unit per line, two or more given equations stacked and aligned on `=`,
  * sized down a little to fit its box and scrolling sideways inside that box when still too wide.
  */
-const props = defineProps<{ text: string; locale?: Locale; display?: boolean }>()
+const props = defineProps<{
+  text: string
+  locale?: Locale
+  display?: boolean
+  /** Inside a narrow box (a match item): a long brace list may break after its commas instead of scrolling (cycle 32). */
+  wrap?: boolean
+}>()
 const { locale: uiLocale, t } = useI18n()
 const scrollLabel = computed(() => t('a11y.mathScroll'))
 
@@ -57,30 +66,99 @@ let fitting = false
 let lastWidth = -1
 let ro: ResizeObserver | undefined
 const overflows = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1
+/** Brace lists split into this many pieces when nothing else makes a long set definition fit (cycle 32). */
+const chunks = ref(1)
+const CHUNK_MAX = 6
+/**
+ * With `chunks` = k the widest line is cut into k pieces and every other long list into as many
+ * pieces as keep it no wider than that (`ceil(width / (widest / k))`), so one short line never
+ * leaves the whole expression small.
+ */
+const splitter = (texts: string[]) => {
+  const widest = Math.max(0, ...texts.map(textWidth))
+  return (t: string) => {
+    if (chunks.value < 2 || braceElements(t) < 4) return [t]
+    const n = Math.ceil(textWidth(t) / (widest / chunks.value) - 0.05)
+    return n < 2 ? [t] : splitBraceList(t, n)
+  }
+}
+const hasLongList = computed(() => {
+  const l = layout.value
+  return !!l && !l.counting && l.lines.some((ln) => braceElements(ln.rhs ?? ln.text) >= 4)
+})
 const shownLines = computed(() => {
   const l = layout.value
   if (!l) return []
-  if (!wrapped.value || l.stacked || l.counting) return l.lines
-  return l.lines.flatMap((ln) => splitAtOperators(ln.text).map((text) => ({ text })))
+  if (l.stacked || l.counting) return l.lines
+  const base = wrapped.value ? l.lines.flatMap((ln) => splitAtOperators(ln.text).map((text) => ({ text }))) : l.lines
+  if (chunks.value < 2) return base
+  const split = splitter(base.map((ln) => ln.text))
+  return base.flatMap((ln) => split(ln.text).map((text) => ({ text })))
 })
+/** A stacked expression's lines with their long right sides (or whole lines) in pieces. */
+const stackLines = computed(() => {
+  const l = layout.value
+  if (!l?.stacked) return []
+  const split = splitter(l.lines.map((ln) => ln.rhs ?? ln.text))
+  return l.lines.map((ln) => ({ ...ln, parts: split(ln.lhs !== undefined ? (ln.rhs ?? '') : ln.text) }))
+})
+/** The layout's width class, from what is shown once a list has been split (the font grows back). */
+const shownWidth = computed(() => {
+  const l = layout.value
+  if (!l || chunks.value < 2) return l?.width ?? 0
+  if (!l.stacked) return Math.max(...shownLines.value.map((ln) => textWidth(ln.text)))
+  const sl = stackLines.value
+  const w = (xs: string[]) => Math.max(0, ...xs.map(textWidth))
+  const lw = w(sl.filter((ln) => ln.lhs !== undefined).map((ln) => ln.lhs!))
+  const rw = w(sl.filter((ln) => ln.lhs !== undefined).flatMap((ln) => ln.parts))
+  const full = w(sl.filter((ln) => ln.lhs === undefined).flatMap((ln) => ln.parts))
+  return Math.max(lw + rw + 2, full)
+})
+/** Below this share of the box's own font size a long set definition is better split than shrunk (cycle 32). */
+const READABLE = 0.62
 async function refit() {
   const box = boxEl.value
   const l = layout.value
   if (!box || !l || l.counting || fitting) return
   fitting = true
+  const shrink = () => Math.max(FIT_FLOOR, Math.min(1, (box.clientWidth / box.scrollWidth) * 0.97))
+  const small = () => {
+    const ex = box.firstElementChild as HTMLElement | null
+    return !!ex && parseFloat(getComputedStyle(ex).fontSize) < parseFloat(getComputedStyle(box).fontSize) * READABLE
+  }
+  // fits, and is not so small that a long set definition should be split instead
+  const good = () => !overflows(box) && !(hasLongList.value && small())
   try {
     fit.value = 1
     wrapped.value = false
+    chunks.value = 1
     await nextTick()
-    if (!overflows(box)) return
-    fit.value = Math.max(FIT_FLOOR, Math.min(1, (box.clientWidth / box.scrollWidth) * 0.97))
-    await nextTick()
-    if (!overflows(box) || l.stacked) return
-    wrapped.value = true
-    await nextTick()
+    if (good()) return
     if (overflows(box)) {
-      fit.value = Math.max(FIT_FLOOR, Math.min(fit.value, (box.clientWidth / box.scrollWidth) * 0.97))
+      fit.value = shrink()
       await nextTick()
+      if (good()) return
+    }
+    if (!l.stacked && overflows(box)) {
+      wrapped.value = true
+      await nextTick()
+      if (!overflows(box)) return
+      fit.value = Math.min(fit.value, shrink())
+      await nextTick()
+      if (!overflows(box)) return
+    }
+    // last: a long set definition breaks after its commas (`{1, 2, 3,` / `4, 5, 6}`), in as many pieces as it takes
+    if (!hasLongList.value) return
+    for (let k = 2; k <= CHUNK_MAX; k++) {
+      chunks.value = k
+      fit.value = 1
+      await nextTick()
+      if (good()) return
+      if (overflows(box)) {
+        fit.value = shrink()
+        await nextTick()
+        if (good()) return
+      }
     }
   } finally {
     fitting = false
@@ -100,7 +178,12 @@ onMounted(() => {
 watch([source, () => props.locale, uiLocale], () => nextTick(refit))
 onBeforeUnmount(() => ro?.disconnect())
 
-const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' : 'm-unit')
+const unitClass = (g: MathGroup) => {
+  // a short equation stays one unbreakable run; one wider than a line (`A ∪ B = {1, 3, 4, 5, 7, 9, 10}`) may
+  // break at its spaces (after the commas of a set, before `=`) instead of scrolling or being cut (cycle 32)
+  if (g.width > LONG_UNIT || (props.wrap && g.tokens.some((tk) => tk.type === 'text' && tk.text.includes('{')))) return 'm-unit-wrap'
+  return 'm-unit'
+}
 </script>
 
 <template>
@@ -109,16 +192,22 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
       ><span v-for="(row, ri) in layout.counting" :key="ri" class="m-count-row"
         ><span v-for="(grp, gi) in row" :key="gi" class="m-count-group">{{ grp }}</span></span
       ></span
-    ><span v-else class="m-expr" :class="[layout.stacked ? 'm-stack' : 'm-flow', widthClass(layout.width)]"
+    ><span v-else class="m-expr" :class="[layout.stacked ? 'm-stack' : 'm-flow', widthClass(shownWidth)]"
       :style="fit < 1 ? { '--m-fit': String(fit) } : undefined"
       ><template v-if="layout.stacked"
-        ><span v-for="(ln, li) in layout.lines" :key="li" class="m-line"
+        ><span v-for="(ln, li) in stackLines" :key="li" class="m-line"
           ><template v-if="ln.lhs !== undefined"
             ><span class="m-lhs m-unit"><MathText :text="ln.lhs" :locale="locale" /></span
             ><span class="m-eq">=</span
-            ><span class="m-rhs m-unit"><MathText :text="ln.rhs ?? ''" :locale="locale" /></span></template
-          ><span v-else class="m-full m-unit"><MathText :text="ln.text" :locale="locale" /></span
-          ><span v-if="li < layout.lines.length - 1" class="sr-only">, </span></span
+            ><span class="m-rhs m-unit" :class="{ 'm-pieces': ln.parts.length > 1 }"
+              ><template v-for="(part, pi) in ln.parts" :key="pi"
+                ><span v-if="ln.parts.length > 1" class="m-piece"><MathText :text="part" :locale="locale" /></span
+                ><MathText v-else :text="part" :locale="locale" /></template></span></template
+          ><span v-else class="m-full m-unit" :class="{ 'm-pieces': ln.parts.length > 1 }"
+            ><template v-for="(part, pi) in ln.parts" :key="pi"
+              ><span v-if="ln.parts.length > 1" class="m-piece"><MathText :text="part" :locale="locale" /></span
+              ><MathText v-else :text="part" :locale="locale" /></template></span
+          ><span v-if="li < stackLines.length - 1" class="sr-only">, </span></span
       ></template
       ><template v-else
         ><span v-for="(ln, li) in shownLines" :key="li" class="m-line m-unit"><MathText :text="ln.text" :locale="locale" /></span
@@ -224,6 +313,26 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   grid-column: 1 / -1;
   justify-self: center;
 }
+/* a set definition in pieces (cycle 32): one piece per line, the later ones under the first element */
+.m-pieces {
+  display: inline-flex;
+  flex-direction: column;
+}
+.m-pieces .m-piece {
+  white-space: nowrap;
+}
+.m-pieces .m-piece + .m-piece {
+  padding-left: 0.55em;
+}
+/* a long equation in prose, or a set in a match item: breaks at its spaces (a number is never cut) */
+.m-unit-wrap {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+/* inside a displayed expression the fit rule (shrink, split) decides: no breaks of its own */
+.m-expr .m-unit-wrap {
+  white-space: nowrap;
+}
 .m-w-6 { --m-w: 6; }
 .m-w-8 { --m-w: 8; }
 .m-w-10 { --m-w: 10; }
@@ -287,8 +396,49 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   margin-left: -0.3em;
 }
 .m-fn,
-.m-prime {
+.m-prime,
+.m-mop,
+.m-impl {
   white-space: nowrap;
+}
+/* inverse ⁻¹ / transpose ᵀ / complement ᶜ (cycle 30): the glyph is already raised */
+.m-mop-mark {
+  margin-left: 0.03em;
+}
+/* a matrix (cycle 30): a grid of entries between two square brackets drawn with borders */
+.m-mat {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  margin: 0.1em 0.15em;
+  white-space: nowrap;
+}
+.m-mat-br {
+  width: 0.28em;
+  border: max(2px, 0.07em) solid currentColor;
+}
+.m-mat-l {
+  border-right: none;
+}
+.m-mat-r {
+  border-left: none;
+}
+.m-mat-grid {
+  display: inline-grid;
+  grid-template-columns: repeat(2, auto);
+  align-items: center;
+  column-gap: 0.15em;
+  padding: 0.08em 0.05em;
+  font-size: 0.86em;
+  line-height: 1.2;
+}
+.m-mat-c1 { grid-template-columns: auto; }
+.m-mat-c3 { grid-template-columns: repeat(3, auto); }
+.m-mat-c4 { grid-template-columns: repeat(4, auto); }
+.m-mat-cell {
+  padding: 0.04em 0.28em;
+  text-align: center;
+  justify-self: center;
 }
 /* a prime ′ in its own font: system-ui fallbacks may draw it as an acute accent ´ */
 .m-prime-glyph {
