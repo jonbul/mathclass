@@ -363,6 +363,7 @@ const gl: MessageSchema = {
     level: 'Nivel {n}',
     streak: 'Racha: {days}',
     unlocked: 'Nova habilidade desbloqueada!',
+    nextTopic: 'Seguinte: {skill}',
     again: 'Xogar outra vez',
     backToMap: 'Volver ao mapa',
     starsLabel: '{n} de 3 estrelas',

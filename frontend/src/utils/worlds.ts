@@ -173,6 +173,22 @@ export function nextSkillAfter<S extends { id: number }>(worlds: { skills: S[] }
 }
 
 /**
+ * "Next: <skill>" on the practice results (cycle 32): the skill after `id` in curriculum order
+ * (`nextSkillAfter`), when it is unlocked after the session, i.e. unlocked in the refreshed
+ * curriculum or listed in the finish's `unlocked_skill_ids`. Null when it is locked, when `id` is
+ * the very last skill, or when `id` is unknown.
+ */
+export function nextTopicSkill<S extends { id: number; unlocked: boolean }>(
+  worlds: { skills: S[] }[],
+  id: number,
+  justUnlocked: readonly number[] = [],
+): S | null {
+  const next = nextSkillAfter(worlds, id)
+  if (!next) return null
+  return next.unlocked || justUnlocked.includes(next.id) ? next : null
+}
+
+/**
  * Results hint "Get 2 stars to unlock the next skill": the session got 1 star and the next skill
  * (as known when the session started) is still locked. No hint for the very last skill.
  */

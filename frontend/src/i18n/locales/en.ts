@@ -361,6 +361,7 @@ const en = {
     level: 'Level {n}',
     streak: 'Streak: {days}',
     unlocked: 'New skill unlocked!',
+    nextTopic: 'Next: {skill}',
     again: 'Play again',
     backToMap: 'Back to map',
     starsLabel: '{n} of 3 stars',

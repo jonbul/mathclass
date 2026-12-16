@@ -363,6 +363,7 @@ const ca: MessageSchema = {
     level: 'Nivell {n}',
     streak: 'Ratxa: {days}',
     unlocked: 'Nova habilitat desbloquejada!',
+    nextTopic: 'Següent: {skill}',
     again: 'Torna a jugar',
     backToMap: 'Torna al mapa',
     starsLabel: '{n} de 3 estrelles',
