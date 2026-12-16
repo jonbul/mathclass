@@ -21,6 +21,7 @@ const planets: PlanetsSchema = {
   next: 'Seguinte',
   prevLabel: 'Mundo anterior: Mundo {n}, {name}',
   nextLabel: 'Mundo seguinte: Mundo {n}, {name}',
+  examHint: 'Ou sáltao cun exame',
   notFound: 'Este mundo non existe.',
 }
 

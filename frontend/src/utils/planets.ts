@@ -7,9 +7,6 @@ import { UNLOCK_STARS } from '@/utils/worlds'
  * (`/learn/world/<key>`); "Map" is the long map of every world (cycles 9–33).
  */
 
-/** Worlds a player must have reached before the overview becomes their automatic view. */
-export const AUTO_PLANETS_MIN_WORLDS = 3
-
 type SkillLike = { id: number; unlocked: boolean; stars: number; is_new?: boolean }
 type WorldLike = {
   key: string
@@ -34,12 +31,11 @@ export function worldsReached(worlds: WorldLike[]): number {
 }
 
 /**
- * The view /learn shows: the account's choice when it made one; otherwise (null = automatic) the
- * overview once ≥3 worlds are reached, and the map for new players until then.
+ * The view /learn shows (owner decision, cycle 34): the planets for everyone; only an explicit
+ * "map" on the account shows the long map. Null (automatic) or anything unknown = planets.
  */
-export function effectiveLearnView(pref: unknown, worlds: WorldLike[]): LearnViewPref {
-  if (isLearnViewPref(pref)) return pref
-  return worldsReached(worlds) >= AUTO_PLANETS_MIN_WORLDS ? 'planets' : 'map'
+export function effectiveLearnView(pref: unknown): LearnViewPref {
+  return pref === 'map' ? 'map' : 'planets'
 }
 
 export type PlanetState = 'locked' | 'current' | 'completed' | 'open'
@@ -63,16 +59,25 @@ export function isCompleted(w: WorldLike): boolean {
 }
 
 /**
- * A planet's look: locked (not reached), current (holds the skill the map's "Play" points at),
- * completed (medal) or simply open. `playId` is `playTargetSkillId` of the whole curriculum.
+ * The planet the rocket sits on: the furthest reached world that is neither completed nor skipped
+ * by its exam (a skipped world never attracts the rocket). -1 when there is none.
  */
-export function planetInfo(w: WorldLike, playId: number | null): PlanetInfo {
+export function currentWorldIndex(worlds: WorldLike[]): number {
+  for (let i = worlds.length - 1; i >= 0; i--) {
+    const w = worlds[i]
+    if (isReached(w) && !isCompleted(w) && !w.unlocked_by_exam) return i
+  }
+  return -1
+}
+
+/** A planet's look: locked (not reached), current (see `currentWorldIndex`), completed (medal) or open. */
+export function planetInfo(w: WorldLike, current: boolean): PlanetInfo {
   const stars = w.skills.reduce((a, s) => a + (s.stars || 0), 0)
   const maxStars = w.skills.length * 3
   const reached = isReached(w)
   let state: PlanetState = 'open'
   if (!reached) state = 'locked'
-  else if (playId != null && w.skills.some((s) => s.id === playId)) state = 'current'
+  else if (current) state = 'current'
   else if (isCompleted(w)) state = 'completed'
   return {
     state,
@@ -111,3 +116,47 @@ export function swipeDirection(dx: number, dy: number): -1 | 0 | 1 {
   if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < 2 * Math.abs(dy)) return 0
   return dx > 0 ? -1 : 1
 }
+
+// ---------------------------------------------------------------- the space map (cycle 34 redesign)
+/**
+ * Planet sizes along the journey (the current one is always the biggest). Horizontal positions are
+ * CSS classes `slot-<i % 8>` (even slots on the left half, odd ones on the right at every width),
+ * so the trail zig-zags on phones and winds wider on desktop.
+ */
+export type PlanetSize = 's' | 'm' | 'l' | 'xl'
+const SIZES: PlanetSize[] = ['m', 's', 'l', 'm', 'l', 's', 'm', 'l']
+export const SPACE_SLOTS = 8
+export function planetSize(i: number, state: PlanetState): PlanetSize {
+  return state === 'current' ? 'xl' : SIZES[i % SIZES.length]
+}
+export const spaceSlot = (i: number) => i % SPACE_SLOTS
+/** Planets on the left half (even slots): their decoration goes to the right edge, and vice versa. */
+export const onLeft = (i: number) => spaceSlot(i) % 2 === 0
+
+/** Far-away scenery beside some planets, on the edge opposite the planet (never on the trail). */
+export type SpaceDeco = 'galaxy' | 'comet' | 'nebula' | 'ringed' | 'cluster'
+const DECOS: (SpaceDeco | null)[] = ['galaxy', null, 'comet', 'nebula', null, 'ringed', 'cluster', null]
+export function decoFor(i: number): SpaceDeco | null {
+  return DECOS[i % DECOS.length]
+}
+
+/**
+ * The dotted flight path through the planets' centres: one curve per hop that leaves a planet
+ * sideways (towards the next one, so it never runs under the planet's own label, which hangs
+ * below it) and comes down onto the next planet from above.
+ */
+export function trailSegments(points: { x: number; y: number }[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i]
+    const b = points[i + 1]
+    const c1 = { x: a.x + (b.x - a.x) * 0.75, y: a.y }
+    const c2 = { x: b.x, y: a.y + (b.y - a.y) * 0.3 }
+    out.push(`M ${r1(a.x)} ${r1(a.y)} C ${r1(c1.x)} ${r1(c1.y)}, ${r1(c2.x)} ${r1(c2.y)}, ${r1(b.x)} ${r1(b.y)}`)
+  }
+  return out
+}
+const r1 = (n: number) => Math.round(n * 10) / 10
+
+/** "All worlds" from a world's map: the overview gives focus back to that world's planet. */
+export const planetReturn: { key: string | null } = { key: null }

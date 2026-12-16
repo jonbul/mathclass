@@ -21,6 +21,7 @@ const planets = {
   next: 'Next',
   prevLabel: 'Previous world: World {n}, {name}',
   nextLabel: 'Next world: World {n}, {name}',
+  examHint: 'Or skip it with an exam',
   notFound: 'This world does not exist.',
 }
 

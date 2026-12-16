@@ -11,7 +11,7 @@ test('suggestions: statuses, notice, create one @full', async ({ page, loginAs, 
   await page.getByTestId('suggestion-notice-ok').click()
   await expect(notice).toHaveCount(0)
   await page.reload()
-  await expect(page.locator('a.node').first()).toBeVisible()
+  await expect(page.getByTestId('planet').first()).toBeVisible() // cycle 34: the planet overview
   await expect(notice).toHaveCount(0)
 
   await page.goto('/suggestions')

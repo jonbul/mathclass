@@ -25,7 +25,7 @@ test.describe('PWA', () => {
       await route.fulfill({ response: resp, body: (await resp.text()) + "\n// e2e old version\n" })
     })
     await page.goto('/learn')
-    await expect(page.locator('a.node').first()).toBeVisible()
+    await expect(page.getByTestId('planet').first()).toBeVisible() // cycle 34: the planet overview
     const scope = await page.evaluate(async () => {
       const reg = await Promise.race([
         navigator.serviceWorker.ready,

@@ -18,8 +18,13 @@ import { reducedMotion } from '@/utils/motion'
 import { dismissedUpdates } from '@/utils/contentUpdates'
 import { dismissedNotices } from '@/utils/suggestions'
 import {
-  AUTO_PLANETS_MIN_WORLDS,
+  currentWorldIndex,
+  decoFor,
   effectiveLearnView,
+  onLeft,
+  planetSize,
+  spaceSlot,
+  trailSegments,
   isReached,
   planetInfo,
   swipeDirection,
@@ -96,19 +101,13 @@ function beginner(): { worlds: W[] } {
 
 // ---------------------------------------------------------------- pure rules
 describe('default view rules', () => {
-  const reached = (n: number) => Array.from({ length: 5 }, (_, i) => ({ key: `w${i}`, unlocked: i < n, skills: [{ id: i, unlocked: i < n, stars: 0 }] }))
-  it('automatic: the map until 3 worlds are reached, then the planets', () => {
-    expect(AUTO_PLANETS_MIN_WORLDS).toBe(3)
-    expect(effectiveLearnView(null, reached(1))).toBe('map')
-    expect(effectiveLearnView(null, reached(2))).toBe('map')
-    expect(effectiveLearnView(null, reached(3))).toBe('planets')
-    expect(effectiveLearnView(undefined, reached(5))).toBe('planets')
-  })
-  it('the account choice wins both ways; anything else counts as automatic', () => {
-    expect(effectiveLearnView('map', reached(5))).toBe('map')
-    expect(effectiveLearnView('planets', reached(1))).toBe('planets')
-    expect(effectiveLearnView('Map', reached(1))).toBe('map')
-    expect(effectiveLearnView('', reached(4))).toBe('planets')
+  it('planets for everyone; only an explicit "map" shows the long map (owner decision)', () => {
+    expect(effectiveLearnView(null)).toBe('planets')
+    expect(effectiveLearnView(undefined)).toBe('planets')
+    expect(effectiveLearnView('planets')).toBe('planets')
+    expect(effectiveLearnView('map')).toBe('map')
+    expect(effectiveLearnView('Map')).toBe('planets')
+    expect(effectiveLearnView('')).toBe('planets')
   })
   it('a world is reached when it is open or any of its skills is (grandfathered skills too)', () => {
     expect(isReached({ key: 'a', unlocked: false, skills: [{ id: 1, unlocked: true, stars: 0 }] })).toBe(true)
@@ -121,9 +120,10 @@ describe('default view rules', () => {
 
 describe('planet states', () => {
   const c = curriculum()
-  const play = 31 // first unlocked skill without stars
   it('completed, skipped, current, locked, new', () => {
-    const [w1, w2, w3, w4, w5] = c.worlds.map((w) => planetInfo(w, play))
+    const cur = currentWorldIndex(c.worlds)
+    expect(cur).toBe(2)
+    const [w1, w2, w3, w4, w5] = c.worlds.map((w, i) => planetInfo(w, i === cur))
     expect(w1).toMatchObject({ state: 'completed', skipped: false, isNew: false, stars: 6, maxStars: 6, percent: 100 })
     expect(w2).toMatchObject({ state: 'open', skipped: true, stars: 5, maxStars: 9, percent: 56 })
     expect(w3).toMatchObject({ state: 'current', stars: 2, maxStars: 9, percent: 22 })
@@ -132,15 +132,46 @@ describe('planet states', () => {
   })
   it('completed by stars (every skill ≥2) or by the server (exam reason already_unlocked)', () => {
     const w = world(9, 'x', 'X', [skill(1, { unlocked: true, stars: 2 }), skill(2, { unlocked: true, stars: 2 })])
-    expect(planetInfo(w, null).state).toBe('completed')
+    expect(planetInfo(w, false).state).toBe('completed')
     w.skills[1].stars = 1
-    expect(planetInfo(w, null).state).toBe('open')
+    expect(planetInfo(w, false).state).toBe('open')
     w.exam = exam({ reason: 'already_unlocked' })
-    expect(planetInfo(w, null).state).toBe('completed')
+    expect(planetInfo(w, false).state).toBe('completed')
+  })
+  it('the rocket sits on the furthest reached world neither completed nor skipped', () => {
+    // a player who skipped worlds 1–4 by exam (0 stars) and reached world 5: world 5, not world 1
+    const skipper = curriculum().worlds.map((w, i) =>
+      i < 4 ? { ...w, unlocked: true, unlocked_by_exam: true, skills: w.skills.map((s) => ({ ...s, unlocked: true, stars: 0 })) } : { ...w, unlocked: true, skills: w.skills.map((s, k) => ({ ...s, unlocked: k === 0 })) },
+    )
+    expect(currentWorldIndex(skipper)).toBe(4)
+    // every reached world skipped: no current planet
+    expect(currentWorldIndex(skipper.slice(0, 4))).toBe(-1)
+    // a completed world never holds the rocket; nothing reached: none
+    expect(currentWorldIndex(curriculum().worlds.slice(0, 1))).toBe(-1)
   })
   it('a new skill alone makes the planet new', () => {
     const w = world(9, 'x', 'X', [skill(1, { unlocked: true, is_new: true })])
-    expect(planetInfo(w, null).isNew).toBe(true)
+    expect(planetInfo(w, false).isNew).toBe(true)
+  })
+})
+
+describe('space map helpers', () => {
+  it('planets alternate sides (even slots left), the current one is the biggest', () => {
+    expect([0, 1, 2, 3, 8, 9].map(onLeft)).toEqual([true, false, true, false, true, false])
+    expect(spaceSlot(9)).toBe(1)
+    expect(planetSize(3, 'current')).toBe('xl')
+    for (let i = 0; i < 16; i++) expect(planetSize(i, 'open')).not.toBe('xl')
+    expect(new Set(Array.from({ length: 8 }, (_, i) => planetSize(i, 'open'))).size).toBeGreaterThan(1)
+  })
+  it('decorations beside some planets only', () => {
+    const d = Array.from({ length: 16 }, (_, i) => decoFor(i))
+    expect(d.filter(Boolean).length).toBeGreaterThan(4)
+    expect(d.filter((x) => x === null).length).toBeGreaterThan(4)
+  })
+  it('the flight path: one curve per hop, leaving sideways and landing from above, through every centre in order', () => {
+    const segs = trailSegments([{ x: 10, y: 20 }, { x: 90, y: 120 }, { x: 30, y: 220 }])
+    expect(segs).toEqual(['M 10 20 C 70 20, 90 50, 90 120', 'M 90 120 C 45 120, 30 150, 30 220'])
+    expect(trailSegments([{ x: 1, y: 1 }])).toEqual([])
   })
 })
 
@@ -255,7 +286,7 @@ async function mountAt(path: string, o: { pref?: string | null; cur?: { worlds: 
 const planetsOf = (w: VueWrapper) => w.findAll('[data-testid="planet"]')
 
 describe('/learn: which view', () => {
-  it('3 worlds reached and no choice: the planet overview, no map nodes', async () => {
+  it('no choice: the planet overview, no map nodes', async () => {
     const { wrapper } = await mountAt('/learn')
     expect(wrapper.find('[data-testid="planets"]').exists()).toBe(true)
     expect(planetsOf(wrapper)).toHaveLength(5)
@@ -265,20 +296,21 @@ describe('/learn: which view', () => {
     expect(wrapper.get('[data-testid="view-map"]').attributes('aria-pressed')).toBe('false')
     wrapper.unmount()
   })
-  it('a new player keeps the full map', async () => {
+  it('a new player gets the planets too (owner decision), with the rocket on world 1', async () => {
     const { wrapper } = await mountAt('/learn', { cur: beginner() })
-    expect(wrapper.find('[data-testid="planets"]').exists()).toBe(false)
-    expect(wrapper.findAll('section.world')).toHaveLength(5)
-    expect(wrapper.find('.node').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="view-map"]').attributes('aria-pressed')).toBe('true')
+    expect(planetsOf(wrapper)).toHaveLength(5)
+    expect(wrapper.find('section.world').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="view-planets"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('li.planet')[0].attributes('data-state')).toBe('current')
+    expect(wrapper.findAll('li.planet')[0].find('[data-testid="planet-rocket"]').exists()).toBe(true)
     wrapper.unmount()
   })
-  it('the saved choice wins: map for an advanced player, planets for a beginner', async () => {
-    const a = await mountAt('/learn', { pref: 'map' })
+  it('only the saved "map" shows the long map', async () => {
+    const a = await mountAt('/learn', { pref: 'map', cur: beginner() })
     expect(a.wrapper.findAll('section.world')).toHaveLength(5)
     expect(a.wrapper.find('[data-testid="planets"]').exists()).toBe(false)
     a.wrapper.unmount()
-    const b = await mountAt('/learn', { pref: 'planets', cur: beginner() })
+    const b = await mountAt('/learn', { pref: 'planets' })
     expect(planetsOf(b.wrapper)).toHaveLength(5)
     b.wrapper.unmount()
   })
@@ -318,7 +350,14 @@ describe('/learn: the planets', () => {
       '/learn/world/fractions_decimals',
       '/learn/world/percent_ratio',
     ])
-    expect(wrapper.get('.planet-grid').element.tagName).toBe('OL')
+    expect(wrapper.get('[data-testid="planets"] ol').findAll('li > a').length).toBe(5)
+    // one scene, no card boxes: the planets sit on alternating sides with varied sizes
+    const items = wrapper.findAll('li.planet')
+    expect(items.map((i) => i.classes().find((c) => c.startsWith('slot-')))).toEqual(['slot-0', 'slot-1', 'slot-2', 'slot-3', 'slot-4'])
+    expect(items[2].classes()).toContain('size-xl')
+    expect(new Set(items.map((i) => i.classes().find((c) => c.startsWith('size-')))).size).toBeGreaterThan(2)
+    expect(wrapper.findAll('[data-testid="space-deco"]').length).toBeGreaterThan(0)
+    for (const d of wrapper.findAll('[data-testid="space-deco"]')) expect(d.attributes('aria-hidden')).toBe('true')
     wrapper.unmount()
   })
   it('states: completed medal, skipped badge, current glow + Continue, locked lock + hint, New', async () => {
@@ -329,6 +368,12 @@ describe('/learn: the planets', () => {
     expect(items[1].get('[data-testid="planet-skipped"]').text()).toContain('Skipped by exam')
     expect(items[2].get('[data-testid="planet-continue"]').text()).toBe('Continue')
     expect(items[2].find('.pa-current').exists()).toBe(true)
+    expect(items[2].find('[data-testid="planet-rocket"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="planet-rocket"]')).toHaveLength(1)
+    // its exam can be taken now: the label says so
+    expect(items[2].get('[data-testid="planet-exam-hint"]').text()).toBe('Or skip it with an exam')
+    expect(items[0].find('[data-testid="planet-exam-hint"]').exists()).toBe(false)
+    expect(items[1].find('[data-testid="planet-exam-hint"]').exists()).toBe(false)
     expect(items[3].find('[data-testid="planet-lock"]').exists()).toBe(true)
     expect(items[3].find('.pa-locked').exists()).toBe(true)
     // world 3's exam can be taken now: the hint says so
@@ -347,7 +392,7 @@ describe('/learn: the planets', () => {
     const labels = planetsOf(wrapper).map((l) => l.attributes('aria-label'))
     expect(labels[0]).toBe('World 1, Numbers, 6 of 6 stars, completed')
     expect(labels[1]).toBe('World 2, Adding, 5 of 9 stars, Skipped by exam')
-    expect(labels[2]).toBe('World 3, Times, 2 of 9 stars, current world. Continue')
+    expect(labels[2]).toBe('World 3, Times, 2 of 9 stars, current world. Continue. Or skip it with an exam')
     expect(labels[3]).toBe('World 4, Fractions, 0 of 6 stars, locked. Finish world 3 or skip it with its exam')
     expect(labels[4]).toBe('World 5, Percent, 0 of 6 stars, locked, New. Finish world 4 to get here')
     // the planet drawing and the progress ring are decorative
@@ -440,12 +485,51 @@ describe('/learn/world/<key>: one world', () => {
     expect(back.text()).toContain('All worlds')
     wrapper.unmount()
   })
-  it('scrolls to the next playable skill of that world', async () => {
-    const spy = vi.fn()
-    Element.prototype.scrollIntoView = spy
+  it('a deep link focuses the next playable skill (not BODY) and keeps the exam card on screen', async () => {
+    const scrolls: unknown[] = []
+    window.scrollTo = ((o: unknown) => scrolls.push(o)) as typeof window.scrollTo
     const { wrapper } = await mountAt('/learn/world/multiplication_division')
-    expect(spy).toHaveBeenCalled()
-    expect((spy.mock.contexts[0] as HTMLElement).dataset.skillId).toBe('31')
+    expect((document.activeElement as HTMLElement).dataset.skillId).toBe('31')
+    // the skill already shows on the first screen: no scroll, the header and exam card stay in view
+    expect(scrolls).toEqual([])
+    expect(wrapper.find('section.world .exam-card').exists()).toBe(true)
+    wrapper.unmount()
+  })
+  it('a skill below the first screen: scrolled to and focused, the exam stays reachable as a chip', async () => {
+    const scrolls: { top: number }[] = []
+    window.scrollTo = ((o: { top: number }) => void scrolls.push(o)) as unknown as typeof window.scrollTo
+    const real = Element.prototype.getBoundingClientRect
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.classList.contains('node') ? ({ top: 1500, bottom: 1576, left: 0, right: 76, width: 76, height: 76 } as DOMRect) : real.call(this)
+    })
+    const { wrapper } = await mountAt('/learn/world/multiplication_division')
+    expect(scrolls).toHaveLength(1)
+    expect(scrolls[0].top).toBeGreaterThan(1000)
+    expect((document.activeElement as HTMLElement).dataset.skillId).toBe('31')
+    const chip = wrapper.get('[data-testid="world-exam-chip"]')
+    expect(chip.attributes('href')).toBe('/exam/multiplication_division')
+    expect(chip.text()).toContain('Skip this world with an exam')
+    wrapper.unmount()
+    // no chip where the exam cannot be taken (world 1 is completed)
+    const done = await mountAt('/learn/world/numbers')
+    expect(done.wrapper.find('[data-testid="world-exam-chip"]').exists()).toBe(false)
+    done.wrapper.unmount()
+  })
+  it('the post-exam redirect focuses the next playable skill too', async () => {
+    const { wrapper, router } = await mountAt('/learn?world=multiplication_division')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/learn/world/multiplication_division')
+    expect((document.activeElement as HTMLElement).dataset.skillId).toBe('31')
+    wrapper.unmount()
+  })
+  it('"All worlds" gives focus back to the planet of that world', async () => {
+    const { wrapper, router } = await mountAt('/learn/world/fractions_decimals')
+    await wrapper.get('[data-testid="world-back"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/learn')
+    const a = document.activeElement as HTMLElement
+    expect(a.getAttribute('href')).toBe('/learn/world/fractions_decimals')
+    expect(a.closest('li')?.getAttribute('data-world-key')).toBe('fractions_decimals')
     wrapper.unmount()
   })
   it('previous / next world links with their names; none past either end', async () => {
@@ -537,15 +621,27 @@ describe('5 languages', () => {
 describe('layout and motion rules (CSS)', () => {
   const vue = readFileSync(resolve(process.cwd(), 'src/views/LearnView.vue'), 'utf8')
   const art = readFileSync(resolve(process.cwd(), 'src/components/PlanetArt.vue'), 'utf8')
-  it('2 columns on phones, 3–4 on tablets, 5 on desktop, columns that can shrink (no sideways scroll)', () => {
-    expect(vue).toMatch(/\.planet-grid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
-    expect(vue).toMatch(/@media \(min-width: 560px\) \{\s*\.planet-grid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
-    expect(vue).toMatch(/@media \(min-width: 760px\) \{\s*\.planet-grid \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
-    expect(vue).toMatch(/@media \(min-width: 1024px\) \{\s*\.planet-grid \{\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/)
+  it('the space map: one dark scene in both themes, alternating stops, no cards, white focus rings', () => {
+    expect(vue).toMatch(/\.space \{[^}]*--c-focus: #ffffff/)
+    expect(vue).toMatch(/:root\[data-theme='dark'\] \.space \{/)
+    expect(vue).toMatch(/\.planet-link \{[^}]*margin-left: clamp\(0px, calc\(var\(--x\) - var\(--stop-w\) \/ 2\), calc\(100% - var\(--stop-w\)\)\)/)
     expect(vue).toMatch(/\.planet-link \{[^}]*overflow-wrap: anywhere/)
+    expect(vue).not.toMatch(/\.planet-grid/)
+    // even slots left of centre, odd right, at every width (decorations go on the other edge)
+    for (const block of vue.split(/@media/)) {
+      for (const m of block.matchAll(/\.slot-(\d) \{ --x: (\d+)%; \}/g)) {
+        const x = Number(m[2])
+        expect(Number(m[1]) % 2 === 0 ? x < 50 : x > 50, `slot ${m[1]} at ${x}%`).toBe(true)
+      }
+    }
+  })
+  it("one world's map is as wide as a long-map column from 900px (same sprites, none cut)", () => {
+    expect(vue).toMatch(/@media \(min-width: 900px\) \{\s*\.learn-one \.worlds \{[^}]*max-width: 512px/)
   })
   it('the orbit animates only without reduced motion; no inline styles', () => {
-    expect(art).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.pa-orbit/)
+    expect(art).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.pa-orbit \{[^}]*\}\s*\.pa-rocket \{\s*animation/)
+    // nothing else in the overview animates
+    expect(art.match(/animation:/g)).toHaveLength(2)
     expect(art).not.toMatch(/\sstyle=/)
     expect(art).not.toMatch(/<image|href=/)
   })

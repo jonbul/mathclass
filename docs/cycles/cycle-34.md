@@ -4,11 +4,18 @@ Branch `cycle-34-planet-overview`. Player suggestion #15: "The maps scroll has b
 planet per world and open its map on tap. An option to choose between both views."
 
 ## Behaviour
-- Learn page gets two views: **Overview** (new, default for everyone once they have ≥3 worlds
-  reached; new players keep the map until then) and **Full map** (today's long map).
+- Learn page gets two views: **Overview** (new, the default for everyone — owner decision; shown as a space map with planets
+  along a flight path, not cards) and **Full map** (today's long map).
+- `learn_view` null = planets; only an explicit `"map"` shows the long map. The current planet (glow,
+  rocket, "Continue") is the furthest reached world that is neither completed nor skipped by exam.
+- `/learn/world/<key>` keeps the world header and skip-exam card in view when the next skill shows on
+  the first screen; otherwise it scrolls to the skill and a floating "Skip this world with an exam"
+  chip keeps the exam reachable. Focus always lands on the next skill (deep links and the post-exam
+  redirect too); "All worlds" returns focus to that world's planet. From 900px the world map is
+  capped at the long map's column width (512px) so the same scenery rules hold.
 - A view switch (segmented control "Planets | Map") at the top of Learn, remembered per user
   (server-side preference so it follows the account; additive column, PATCH /me like other prefs).
-- **Overview**: a grid of 16 planets (one per world, in order). Each planet is a themed SVG
+- **Overview**: a space map with 16 planets along a winding flight path (one per world, in order). Each planet is a themed SVG
   drawn from the world's map theme/colours (not a photo), with world number + name, stars
   earned / max, a progress ring, and state: locked (dimmed, lock, "Reach world N−1" / exam
   hint), current (glow + "Continue"), completed (medal), skipped by exam (badge as on the map).

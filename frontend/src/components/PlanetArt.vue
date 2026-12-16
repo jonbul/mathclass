@@ -9,10 +9,10 @@ import { reducedMotion } from '@/utils/motion'
  * the world's map theme (--w-* variables from the parent's `theme-<name>` class) with a motif from
  * its map scene (meadow fields, river, bakery icing, function-city graph, castle tiles…). A
  * progress ring around it shows stars earned / max. Purely decorative (aria-hidden): the parent
- * link says everything in words. The current planet gets a small moon on an orbit, never when
- * motion is reduced.
+ * link says everything in words. The current planet gets a small moon on an orbit and the player's
+ * rocket in its top-right corner (outside the ring); neither moves when motion is reduced.
  */
-const props = defineProps<{ scene: MapScene; state: PlanetState; percent: number }>()
+const props = withDefaults(defineProps<{ scene: MapScene; state: PlanetState; percent: number; rocket?: boolean }>(), { rocket: false })
 
 const R = 34
 const C = 60
@@ -131,6 +131,15 @@ const ring = computed(() => Math.max(0, Math.min(100, Math.round(props.percent))
     <path class="pa-shade" d="M 86 46 A 34 34 0 0 1 46 92 A 30 30 0 0 0 86 46 z" />
     <!-- front half of the ring -->
     <path v-if="ringed" class="pa-ring" d="M 106 58 A 46 12 -12 0 1 14 62" />
+    <!-- the player's rocket, flying on towards the next planet -->
+    <g v-if="rocket" class="pa-rocket" data-testid="planet-rocket">
+      <g transform="translate(104 16) rotate(45)">
+        <path class="rk-flame" d="M -4 11 L 0 20 L 4 11 Z" />
+        <path class="rk-body" d="M 0 -13 C 6 -7 6 4 5 11 L -5 11 C -6 4 -6 -7 0 -13 Z" />
+        <circle class="rk-window" cx="0" cy="-2" r="2.6" />
+        <path class="rk-fin" d="M -5 5 L -9 12 L -5 11 Z M 5 5 L 9 12 L 5 11 Z" />
+      </g>
+    </g>
     <g v-if="orbit" class="pa-orbit" data-testid="planet-orbit">
       <circle class="pa-moon" cx="60" cy="12" r="5" />
     </g>
@@ -226,11 +235,35 @@ const ring = computed(() => Math.max(0, Math.min(100, Math.round(props.percent))
 .pa-current {
   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--c-yellow) 75%, transparent));
 }
-/* The moon orbits only when motion is welcome (it is not rendered at all when reduced). */
+.rk-body {
+  fill: #f4f2ff;
+  stroke: #2a2160;
+  stroke-width: 1.2;
+}
+.rk-window {
+  fill: #4ab3ff;
+  stroke: #2a2160;
+  stroke-width: 1;
+}
+.rk-fin {
+  fill: #ff5c75;
+}
+.rk-flame {
+  fill: #ffc61a;
+}
+/* The moon orbits and the rocket bobs only when motion is welcome (no moon at all when reduced). */
 @media (prefers-reduced-motion: no-preference) {
   .pa-orbit {
     transform-origin: 60px 60px;
     animation: pa-orbit 9s linear infinite;
+  }
+  .pa-rocket {
+    animation: pa-bob 2.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes pa-bob {
+  to {
+    transform: translate(1.5px, -2px);
   }
 }
 @keyframes pa-orbit {

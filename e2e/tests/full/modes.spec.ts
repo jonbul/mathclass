@@ -38,8 +38,13 @@ test('world exam: start, 12 questions, pass unlocks the world @full', async ({ p
     // Cycle 31: the exam skips its own world, so the next one is open too.
     const w2 = cur.worlds.find((x: any) => x.key === 'addition_subtraction')
     expect(w2.skills[0].unlocked).toBe(true)
-    // ... and the map says so: "Skipped by exam" (the old "Opened by exam" wording is gone)
+    // ... and the map says so: "Skipped by exam" (the old "Opened by exam" wording is gone), on
+    // world 1's planet (cycle 34 overview) and on its own map
     await page.goto('/learn')
+    await expect(page.locator('li.planet[data-world-key="numbers"]').getByTestId('planet-skipped')).toContainText('Skipped by exam')
+    // the rocket moved on: a skipped world never holds it
+    await expect(page.locator('li.planet[data-world-key="numbers"]')).not.toHaveAttribute('data-state', 'current')
+    await page.goto('/learn/world/numbers')
     await expect(page.getByTestId('exam-unlocked').first()).toContainText('Skipped by exam')
   } else {
     test.info().annotations.push({ type: 'note', description: 'answer finder did not know every exam question; checked the flow only' })
