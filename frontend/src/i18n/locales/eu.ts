@@ -363,6 +363,7 @@ const eu: MessageSchema = {
     level: '{n}. maila',
     streak: 'Bolada: {days}',
     unlocked: 'Trebetasun berri bat desblokeatu duzu!',
+    nextTopic: 'Hurrengoa: {skill}',
     again: 'Jolastu berriro',
     backToMap: 'Itzuli mapara',
     starsLabel: '{n} izar 3tik',

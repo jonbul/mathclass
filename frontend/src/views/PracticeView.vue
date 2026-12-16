@@ -30,7 +30,7 @@ import {
 } from '@/utils/answer'
 import { errorKey } from '@/utils/errors'
 import { decimalSeparator, durationParts, formatDuration } from '@/utils/format'
-import { nextSkillAfter, showUnlockHint } from '@/utils/worlds'
+import { nextSkillAfter, nextTopicSkill, showUnlockHint } from '@/utils/worlds'
 import { xpPerCorrect } from '@/utils/level'
 import { isCoarsePointer } from '@/utils/device'
 import { needsLeaveConfirm } from '@/utils/leave'
@@ -448,9 +448,11 @@ async function finish() {
       badgesStore.award(r.new_badges)
       badgesOpen.value = true
     }
-    if (r.unlocked_skill_ids?.length) {
+    if (r.unlocked_skill_ids?.length || !isMistakes.value) {
+      // Practice: refresh now (stars, unlocks, lesson_seen) so "Next: <skill>" (cycle 32) sees
+      // the state after this session; the map then reuses it. A failed reload keeps the old data.
       await curriculum.load(true)
-      unlockedSkills.value = r.unlocked_skill_ids
+      unlockedSkills.value = (r.unlocked_skill_ids ?? [])
         .map((id) => curriculum.findSkill(id)?.skill)
         .filter((s): s is Skill => !!s)
     } else {
@@ -618,7 +620,23 @@ const resultTitle = computed(() => {
   return s >= 3 ? t('results.perfect') : s === 2 ? t('results.great') : s === 1 ? t('results.good') : t('results.tryAgain')
 })
 
-const unlockHint = computed(() => !!result.value && showUnlockHint(result.value.stars, nextAtStart.value))
+/**
+ * "Next: <skill>" (cycle 32): the next skill in curriculum order when it is unlocked after this
+ * session (refreshed curriculum or this finish's `unlocked_skill_ids`). Practice sessions only.
+ */
+const nextTopic = computed<Skill | null>(() => {
+  const r = result.value
+  if (isMistakes.value || !r || r.kind === 'mistakes') return null
+  const ids = r.unlocked_skill_ids ?? []
+  if (curriculum.data) return nextTopicSkill(curriculum.data.worlds, props.skillId, ids)
+  const n = nextAtStart.value
+  return n && (n.unlocked || ids.includes(n.id)) ? n : null
+})
+
+// hidden once the next skill turns out to be open after all (cycle 32: then "Next" shows instead)
+const unlockHint = computed(
+  () => !!result.value && !nextTopic.value && showUnlockHint(result.value.stars, nextAtStart.value),
+)
 const duration = computed(() => (typeof result.value?.duration_ms === 'number' ? result.value.duration_ms : null))
 const newRecord = computed(() => !!result.value?.new_record && duration.value !== null)
 /** Best time after this session: the new record, or the previous best. */
@@ -1104,7 +1122,16 @@ onBeforeUnmount(() => {
         </RouterLink>
       </section>
 
-      <div class="row">
+      <div class="row res-actions">
+        <!-- cycle 32: the same route as tapping the skill on the map (lesson first if never seen) -->
+        <RouterLink
+          v-if="nextTopic"
+          :to="{ name: 'practice', params: { skillId: nextTopic.id } }"
+          class="btn btn-lg btn-green next-topic"
+          data-testid="next-topic"
+        >
+          {{ t('results.nextTopic', { skill: l(nextTopic.title) }) }}
+        </RouterLink>
         <button type="button" class="btn btn-lg btn-ghost" @click="start">{{ t('results.again') }}</button>
         <RouterLink to="/learn" class="btn btn-lg btn-yellow">{{ t('results.backToMap') }}</RouterLink>
       </div>
@@ -1897,6 +1924,24 @@ onBeforeUnmount(() => {
 }
 .fb-arr-title {
   margin: 0;
+}
+
+/* results buttons (cycle 32): long skill names wrap inside the button; ≤380px they stack */
+.res-actions .btn {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .res-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .res-actions .btn {
+    width: 100%;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
 }
 
 /* ---- low-resolution screens (cycle 31): 320 / 360 / 375 px wide, up to 640 px tall ----

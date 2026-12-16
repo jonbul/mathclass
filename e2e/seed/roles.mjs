@@ -107,6 +107,11 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     newworld16: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },
     // cycle 30: a matrix_operations practice answered through the grid input
     matrix: { skills: { matrix_operations: 0 }, lessonsSeen: true },
+    // cycle 32: "Next: <skill>" after a session that earns the unlock. Only the first skill is
+    // unlocked; at 360px the next skill's lesson was never seen (Next opens the lesson first), at
+    // 1280px it was (Next starts the practice).
+    next_360: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    next_1280: { skills: { count_to_20: 0 }, lessonsSeen: ['count_to_20', 'before_after'] },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
