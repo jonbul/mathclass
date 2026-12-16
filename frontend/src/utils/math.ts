@@ -602,6 +602,34 @@ function splitTop(text: string, sep: string): string[] {
 }
 
 /**
+ * Where a line that cannot be made to fit may break (cycle 31): at the top-level operators
+ * ` + `, ` − `, ` × `, ` ÷ `, ` = `, ` → ` (the operator starts the next piece) and after `, `; never
+ * inside brackets, a number with its unit (no-break space), or a run of bar squares.
+ */
+export function splitAtOperators(text: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if ('([{'.includes(c)) depth++
+    else if (')]}'.includes(c)) depth = Math.max(0, depth - 1)
+    else if (depth === 0 && i > start) {
+      if (c === ',' && text[i + 1] === ' ') {
+        out.push(text.slice(start, i + 1))
+        start = i + 2
+        i++
+      } else if (c === ' ' && /^[+−\-×÷=→] /.test(text.slice(i + 1, i + 3))) {
+        out.push(text.slice(start, i))
+        start = i + 1
+      }
+    }
+  }
+  out.push(text.slice(start))
+  return out.filter((x) => x.length > 0)
+}
+
+/**
  * Lay out an expression line (`question.expression`, lesson expressions): `x + y = 10, x − y = 4
  * → x = ?` becomes three aligned lines; `f(x) = x^2 − 3x → f(−2) = ?` two units that sit side by
  * side when there is room and stack when there isn't; everything else one unit.

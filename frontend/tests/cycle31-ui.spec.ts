@@ -152,3 +152,74 @@ describe('lesson dialog (QA a11y finding)', () => {
     expect(w.find('.ld-error').exists()).toBe(false)
   })
 })
+
+describe('an expression never needs sideways scrolling (general fit rule)', () => {
+  const real = {
+    sw: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth'),
+    cw: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth'),
+  }
+  afterEach(() => {
+    for (const [k, d] of [['scrollWidth', real.sw], ['clientWidth', real.cw]] as const) {
+      if (d) Object.defineProperty(HTMLElement.prototype, k, d)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k]
+    }
+  })
+  /** The box is 258 wide; its content is `base` wide at full size, scales with --m-fit, and wrapped pieces are `wrappedW`. */
+  function measure(base: number, wrappedW: number) {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.classList.contains('m-expr-box') ? 258 : 0 } })
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get() {
+        if (!this.classList.contains('m-expr-box')) return 0
+        const e = this.querySelector('.m-expr') as HTMLElement | null
+        const fit = Number(e?.style.getPropertyValue('--m-fit') || 1)
+        const pieces = this.querySelectorAll(':scope > .m-expr > .m-line').length
+        return (pieces > 1 ? wrappedW : base) * fit
+      },
+    })
+  }
+  const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)) }
+  const show = async (text: string) => {
+    const w = mount(MathText, { props: { text, display: true }, global: { plugins: [i18n] }, attachTo: document.body })
+    await settle()
+    return w
+  }
+
+  it('nothing overflows: untouched', async () => {
+    measure(200, 100)
+    const w = await show('4:25 + 30 min = ?')
+    expect(w.get('.m-expr').attributes('style') ?? '').not.toContain('--m-fit')
+    w.unmount()
+  })
+  it('overflows a little: the font steps down until it fits (never below 70%)', async () => {
+    measure(282, 150)
+    const w = await show('7:30 + 2 h 40 min = ?')
+    const fit = Number((w.get('.m-expr').element as HTMLElement).style.getPropertyValue('--m-fit'))
+    expect(fit).toBeLessThan(1)
+    expect(fit).toBeGreaterThanOrEqual(0.7)
+    expect(fit * 282).toBeLessThanOrEqual(258)
+    expect(w.findAll('.m-expr > .m-line')).toHaveLength(1)
+    w.unmount()
+  })
+  it('still too wide at the floor: breaks at top-level operators, never inside a number and its unit', async () => {
+    measure(500, 200)
+    const w = await show('3,61 € + 6,28 € + 7,46 € = ?')
+    const lines = w.findAll('.m-expr > .m-line').map((l) => l.text())
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.join('|')).toContain('+ 6,28 €')
+    // every piece after the first starts with its operator; no piece is a bare unit
+    for (const l of lines.slice(1)) expect(l).toMatch(/^[+=−×÷→]/)
+    w.unmount()
+  })
+  it('splitAtOperators: operators start the next piece, commas end a piece, bars / units / brackets stay whole', async () => {
+    const { splitAtOperators } = await import('@/utils/math')
+    expect(splitAtOperators('a(n) = 7n − 6 = 92 → n = ?')).toEqual(['a(n)', '= 7n', '− 6', '= 92', '→ n', '= ?'])
+    expect(splitAtOperators('19, 25, 31, ?')).toEqual(['19,', '25,', '31,', '?'])
+    expect(splitAtOperators('■■■■■■□□□□□□')).toEqual(['■■■■■■□□□□□□'])
+    expect(splitAtOperators('f(2 + 3) = 5')).toEqual(['f(2 + 3)', '= 5'])
+    expect(splitAtOperators('8:05 + 30 min')).toEqual(['8:05', '+ 30 min'])
+  })
+  it('both question screens use this one component for the expression', () => {
+    for (const f of ['views/PracticeView.vue', 'components/QuestionCard.vue']) expect(src(f)).toMatch(/<MathText :text="question\.expression"[^>]*display/)
+  })
+})

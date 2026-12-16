@@ -89,11 +89,11 @@ for (const [w, h] of [[320, 568], [375, 640]] as const) {
     await page.setViewportSize({ width: w, height: h })
     await loginAs('layout')
     const api = await apiAs('layout')
-    for (const key of ['time_clock', 'count_to_20', 'compare_numbers', 'times_tables_2_5_10', 'sequences', 'fraction_of_shape']) {
+    for (const key of ['time_clock', 'count_to_20', 'compare_numbers', 'times_tables_2_5_10', 'sequences', 'fraction_of_shape', 'money_change']) {
       const feed = new QuestionFeed(page)
       await openPractice(page, await skillId(api, key))
       const first = await feed.next()
-      for (let i = 0; i < (key === 'sequences' || key === 'fraction_of_shape' ? feed.total : Math.min(feed.total, 4)); i++) {
+      for (let i = 0; i < (['sequences', 'fraction_of_shape', 'money_change', 'time_clock'].includes(key) ? feed.total : Math.min(feed.total, 4)); i++) {
         const q = i === 0 ? first : await feed.next()
         await expectFits(page, `${key} ${q.kind}`)
         await answerQuestion(page, q, { answer: q.kind === 'match' || q.kind === 'order' || q.kind === 'number_line' ? undefined : solved(key, q) })
