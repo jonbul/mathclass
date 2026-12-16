@@ -408,6 +408,23 @@ describe('Privacy note', () => {
     r.wrapper.unmount()
   })
 
+  it('register shows a specific message when the username is blocked (USERNAME_BLOCKED)', async () => {
+    stubFetch({
+      'POST /auth/register': { status: 400, body: { error: 'validation_error', message: 'USERNAME_BLOCKED' } },
+    })
+    const r = await mountAt(RegisterView, '/register', null)
+    await r.wrapper.get('#email').setValue('a@b.co')
+    await r.wrapper.get('#username').setValue('fuck_you')
+    const pw = r.wrapper.findAll('input[type="password"]')
+    for (const p of pw) await p.setValue('secret123')
+    await r.wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(r.wrapper.get('[role="alert"]').text()).toContain(en.auth.usernameBlocked)
+    for (const loc of [en, es, eu, ca, gl]) expect(loc.auth.usernameBlocked).toBeTruthy()
+    expect(ca.auth.usernameBlocked).toContain('’')
+    r.wrapper.unmount()
+  })
+
   it('names exactly the cookie and the storage keys the code uses (all languages)', () => {
     // every localStorage user in src/ — a new one must be added to the privacy note
     const files: string[] = []

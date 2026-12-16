@@ -72,6 +72,7 @@ const gl: MessageSchema = {
     confirmPassword: 'Repite o contrasinal',
     passwordsMismatch: 'Os contrasinais non coinciden',
     usernameInvalid: 'Usa de 3 a 24 letras, números ou _',
+    usernameBlocked: 'Escolle outro nome de usuario.',
     passwordTooShort: 'O contrasinal debe ter polo menos 8 caracteres',
     emailInvalid: 'Escribe un correo electrónico válido',
     registerSubmit: 'Crear conta',

@@ -26,6 +26,21 @@ pub fn validate_username(u: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Message of the 400 `validation_error` returned when a NEW username contains a rude word.
+/// Stable machine-readable value: the frontend matches it to show a translated message.
+pub const USERNAME_BLOCKED: &str = "USERNAME_BLOCKED";
+
+/// Format check plus the rude-word filter of class names. Only for choosing a username
+/// (registration); lookups of existing users must keep using [`validate_username`].
+/// Digits and `_` are handled by the class-name folding (`k4k4`, `f_u_c_k`, `puta_99`).
+pub fn validate_new_username(u: &str) -> Result<(), AppError> {
+    validate_username(u)?;
+    if crate::classroom::has_blocked_word(u) {
+        return Err(AppError::validation(USERNAME_BLOCKED));
+    }
+    Ok(())
+}
+
 pub fn validate_email(e: &str) -> Result<(), AppError> {
     let ok = e.len() <= 254
         && !e.chars().any(|c| c.is_whitespace() || c.is_control())
@@ -86,7 +101,7 @@ pub async fn register(
     let email = req.email.trim().to_lowercase();
     let username = req.username.trim().to_string();
     validate_email(&email)?;
-    validate_username(&username)?;
+    validate_new_username(&username)?;
     validate_password(&req.password)?;
     let locale = register_locale(req.locale.as_deref())?;
     if !st.register_limiter.check(&format!("register:{ip}")) {
@@ -288,6 +303,36 @@ mod tests {
         assert!(validate_username(&"a".repeat(25)).is_err());
         assert!(validate_username("ana!").is_err());
         assert!(validate_username("añá").is_err());
+    }
+
+    #[test]
+    fn new_usernames_blocked_and_allowed() {
+        for bad in [
+            "fuck_you", "puta_99", "k4k4", "f_u_c_k", "MIERDA", "Mierda_1",
+        ] {
+            let e = validate_new_username(bad).unwrap_err();
+            assert_eq!(e.to_string(), USERNAME_BLOCKED, "{bad:?}");
+        }
+        for ok in [
+            "ana",
+            "computadora_1",
+            "Escunthorpe",
+            "sexto_b",
+            "pepito",
+            "Ana_99",
+        ] {
+            assert!(validate_new_username(ok).is_ok(), "{ok:?}");
+        }
+        // Format errors keep the format message.
+        let e = validate_new_username("a!").unwrap_err();
+        assert_ne!(e.to_string(), USERNAME_BLOCKED);
+    }
+
+    #[test]
+    fn lookup_validation_does_not_filter() {
+        for existing in ["fuck_you", "puta_99", "MIERDA"] {
+            assert!(validate_username(existing).is_ok(), "{existing:?}");
+        }
     }
 
     #[test]

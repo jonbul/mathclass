@@ -72,6 +72,7 @@ const eu: MessageSchema = {
     confirmPassword: 'Errepikatu pasahitza',
     passwordsMismatch: 'Pasahitzak ez datoz bat',
     usernameInvalid: 'Erabili 3 eta 24 arteko letra, zenbaki edo _',
+    usernameBlocked: 'Aukeratu beste erabiltzaile-izen bat.',
     passwordTooShort: 'Pasahitzak gutxienez 8 karaktere izan behar ditu',
     emailInvalid: 'Idatzi baliozko helbide elektroniko bat',
     registerSubmit: 'Sortu kontua',

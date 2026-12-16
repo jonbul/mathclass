@@ -70,6 +70,7 @@ const en = {
     confirmPassword: 'Repeat password',
     passwordsMismatch: "Passwords don't match",
     usernameInvalid: 'Use 3–24 letters, numbers or _',
+    usernameBlocked: 'Please choose another username.',
     passwordTooShort: 'The password must have at least 8 characters',
     emailInvalid: 'Enter a valid email address',
     registerSubmit: 'Create account',

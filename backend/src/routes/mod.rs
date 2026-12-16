@@ -191,6 +191,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn register_blocked_username_is_400_username_blocked() {
+        let req = Request::post("/api/auth/register")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                r#"{"email":"a@b.co","username":"fuck_you","password":"secret123"}"#,
+            ))
+            .unwrap();
+        let (status, _, body) = send(req).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "validation_error");
+        assert_eq!(body["message"], "USERNAME_BLOCKED");
+    }
+
+    #[tokio::test]
     async fn method_not_allowed_is_contract_json() {
         let req = Request::post("/api/health").body(Body::empty()).unwrap();
         let (status, headers, body) = send(req).await;
