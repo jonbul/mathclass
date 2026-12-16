@@ -365,4 +365,11 @@ async function logout() {
     display: none;
   }
 }
+
+/* Short screens (cycle 31): the two-row header would eat a third of the height — it scrolls away. */
+@media (max-height: 640px) {
+  .header {
+    position: static;
+  }
+}
 </style>

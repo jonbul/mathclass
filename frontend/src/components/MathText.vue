@@ -5,6 +5,7 @@ import type { Locale } from '@/api/types'
 import { vScrollFocus } from '@/utils/scrollFocus'
 import MathTokens from './MathTokens.vue'
 import {
+  bindUnits,
   groupUnits,
   layoutExpression,
   localizeDecimals,
@@ -31,13 +32,15 @@ const props = defineProps<{ text: string; locale?: Locale; display?: boolean }>(
 const { locale: uiLocale, t } = useI18n()
 const scrollLabel = computed(() => t('a11y.mathScroll'))
 
+/** The text with each number tied to its unit ("30 min": no break between them, cycle 31). */
+const source = computed(() => bindUnits(props.text ?? ''))
 const tokens = computed<MathToken[]>(() => {
   // Decimals only when asked (prompts may contain lists like "3,4"); the percent sign always follows the locale.
-  const text = props.locale ? localizeDecimals(props.text, props.locale) : props.text
+  const text = props.locale ? localizeDecimals(source.value, props.locale) : source.value
   return parseMath(prettyMinus(localizePercent(text, props.locale ?? (uiLocale.value as Locale))))
 })
 const groups = computed<MathGroup[]>(() => (props.display ? [] : groupUnits(tokens.value)))
-const layout = computed(() => (props.display ? layoutExpression(props.text) : null))
+const layout = computed(() => (props.display ? layoutExpression(source.value) : null))
 /** Prose units wider than this (character cells) get their own horizontal scroll box. */
 const LONG_UNIT = 18
 const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' : 'm-unit')

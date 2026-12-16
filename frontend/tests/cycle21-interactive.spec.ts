@@ -597,7 +597,7 @@ describe('practice session with a match question', () => {
     }
     await w.get('[data-testid="ia-check"]').trigger('click')
     await flushPromises()
-    expect(calls.filter((c) => c.path === '/sessions/s1/answer').at(-1)!.body).toEqual({ question_id: 'q1', answer: '0,1,2' })
+    expect(calls.filter((c) => c.path === '/sessions/s1/answer').at(-1)!.body).toEqual({ question_id: 'q1', answer: '0,1,2', question_index: 1 })
     expect(announcement.value).toBe('Not quite. The correct answer is 3 times 4 with 12; 2 times 5 with 10; 6 times 1 with 6.')
     const arr = w.get('[data-testid="fb-arrangement"]')
     expect(arr.text()).toContain('The correct answer:')

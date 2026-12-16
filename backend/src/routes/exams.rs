@@ -34,6 +34,7 @@ const LOCK_USER_SQL: &str = crate::auth::LOCK_CALLER_SQL;
 /// Exam status of every world (curriculum order).
 pub(crate) fn world_statuses(
     cur: &Curriculum,
+    completed: &HashSet<i32>,
     unlocked: &HashSet<i32>,
     passed: &HashMap<i32, DateTime<Utc>>,
     attempts: &[Attempt],
@@ -48,14 +49,12 @@ pub(crate) fn world_statuses(
         .iter()
         .enumerate()
         .map(|(i, w)| {
-            let prev: &[i32] = if i == 0 { &[] } else { &ids[i - 1] };
             exam::status(
                 &WorldCtx {
                     world_id: w.id,
                     world_key: &w.key,
-                    index: i,
                     skill_ids: &ids[i],
-                    prev_skill_ids: prev,
+                    completed: completed.contains(&w.id),
                 },
                 unlocked,
                 passed,
@@ -149,7 +148,10 @@ pub(crate) async fn user_statuses(
     let unlocked = cur.unlocked(&progress);
     let passed = load_passed(&mut conn, user_id).await?;
     let attempts = load_attempts(&mut conn, user_id, now).await?;
-    Ok(world_statuses(cur, &unlocked, &passed, &attempts, now))
+    let completed = cur.completed_worlds(&progress);
+    Ok(world_statuses(
+        cur, &completed, &unlocked, &passed, &attempts, now,
+    ))
 }
 
 fn world_index(cur: &Curriculum, key: &str) -> AppResult<usize> {
@@ -163,12 +165,13 @@ fn world_index(cur: &Curriculum, key: &str) -> AppResult<usize> {
 pub(crate) fn start_error(s: &ExamStatus) -> Option<AppError> {
     let reason = s.reason?;
     Some(match reason {
-        Reason::FirstWorld => AppError::forbidden("the first world has no exam"),
         Reason::PreviousWorldLocked => {
-            AppError::forbidden("reach the previous world before taking this exam")
+            AppError::forbidden("reach this world before taking its exam")
         }
         Reason::Passed => AppError::ExamNotNeeded("you already passed this exam".into()),
-        Reason::AlreadyUnlocked => AppError::ExamNotNeeded("this world is already unlocked".into()),
+        Reason::AlreadyUnlocked => {
+            AppError::ExamNotNeeded("this world is already completed".into())
+        }
         Reason::InProgress | Reason::OtherExamInProgress => match &s.active_exam {
             Some(a) => AppError::ExamInProgress {
                 exam_id: a.exam_id.to_string(),
@@ -249,7 +252,8 @@ pub async fn start(
     let unlocked = cur.unlocked(&progress);
     let passed = load_passed(&mut tx, user.id).await?;
     let attempts = load_attempts(&mut tx, user.id, now).await?;
-    let s = world_statuses(&cur, &unlocked, &passed, &attempts, now).swap_remove(wi);
+    let completed = cur.completed_worlds(&progress);
+    let s = world_statuses(&cur, &completed, &unlocked, &passed, &attempts, now).swap_remove(wi);
     if let Some(e) = start_error(&s) {
         return Err(e);
     }
@@ -374,6 +378,15 @@ pub async fn answer(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(|| AppError::not_found("question not found"))?;
+    super::sessions::check_question_index(
+        &mut *conn,
+        super::sessions::EXAM_INDEX_SQL,
+        req.question_index,
+        question_id,
+        exam_id,
+        None,
+    )
+    .await?;
     if q.user_answer.is_some() {
         return Err(AppError::validation(
             "this question has already been answered",
@@ -675,10 +688,17 @@ mod tests {
     fn reasons(cur: &Curriculum, p: &UserProgress, attempts: &[Attempt]) -> Vec<Option<Reason>> {
         let passed: HashMap<i32, DateTime<Utc>> =
             p.exam_worlds.iter().map(|w| (*w, now())).collect();
-        world_statuses(cur, &cur.unlocked(p), &passed, attempts, now())
-            .into_iter()
-            .map(|s| s.reason)
-            .collect()
+        world_statuses(
+            cur,
+            &cur.completed_worlds(p),
+            &cur.unlocked(p),
+            &passed,
+            attempts,
+            now(),
+        )
+        .into_iter()
+        .map(|s| s.reason)
+        .collect()
     }
 
     #[test]
@@ -686,51 +706,96 @@ mod tests {
         let cur = curriculum();
         let r = reasons(&cur, &UserProgress::default(), &[]);
         assert_eq!(r.len(), WORLDS.len());
-        assert_eq!(r[0], Some(Reason::FirstWorld));
-        // World 1 is reachable → world 2's exam is available; the others are not.
-        assert_eq!(r[1], None);
-        for x in &r[2..] {
+        // World 1 is reached and has an exam; the other worlds are not reached yet.
+        assert_eq!(r[0], None);
+        for x in &r[1..] {
             assert_eq!(*x, Some(Reason::PreviousWorldLocked));
         }
     }
 
+    /// Passed the world 1 exam as a new user: world 1 is skipped, world 2 is open (and its exam
+    /// is available).
     #[test]
-    fn passing_an_exam_opens_the_next_exam_and_the_world() {
+    fn new_user_passes_the_world_one_exam() {
+        let cur = curriculum();
+        let p = progress(&[], &[1]);
+        let un = cur.unlocked(&p);
+        assert!(cur.world_skill_ids(1).iter().all(|id| un.contains(id)));
+        assert!(un.contains(&cur.world_skill_ids(2)[0]));
+        assert!(!un.contains(&cur.world_skill_ids(3)[0]));
+        let r = reasons(&cur, &p, &[]);
+        assert_eq!(r[0], Some(Reason::Passed));
+        assert_eq!(r[1], None);
+        assert_eq!(r[2], Some(Reason::PreviousWorldLocked));
+        // Stars are still 0 (the skip gives none).
+        assert!(p.skills.is_empty());
+    }
+
+    /// The niconiconi case: passed the world 2 exam with 0 stars, so world 3 is open.
+    #[test]
+    fn passing_an_exam_skips_its_world_and_opens_the_next() {
         let cur = curriculum();
         let w2 = cur.world_skill_ids(2);
         let w3 = cur.world_skill_ids(3);
+        let w4 = cur.world_skill_ids(4);
         let p = progress(&[], &[2]);
         let un = cur.unlocked(&p);
-        // Every skill of world 2 is open, with 0 stars; world 3's first skill is not.
         assert!(w2.iter().all(|id| un.contains(id)));
-        assert!(!un.contains(&w3[0]));
+        assert!(un.contains(&w3[0]), "world 3 is open");
+        assert!(!un.contains(&w3[1]));
+        assert!(!un.contains(&w4[0]));
         let r = reasons(&cur, &p, &[]);
         assert_eq!(r[1], Some(Reason::Passed));
-        // World 3 is now reachable through the passed world 2 → its exam is available.
+        // World 3 is reached: its exam is available; world 4 is not.
         assert_eq!(r[2], None);
         assert_eq!(r[3], Some(Reason::PreviousWorldLocked));
-        // Next world's first skill follows the normal rule: 2 stars on every skill of world 2.
-        let stars: Vec<(i32, i16)> = w2.iter().map(|id| (*id, 2)).collect();
-        let p = progress(&stars, &[2]);
-        assert!(cur.unlocked(&p).contains(&w3[0]));
-        // ... or world 3's own exam.
+        // World 1 was never played: its exam is still available (it is reached).
+        assert_eq!(r[0], None);
+        // World 3's own exam skips world 3 and opens world 4.
         let p = progress(&[], &[2, 3]);
-        assert!(cur.unlocked(&p).contains(&w3[0]));
+        assert!(cur.unlocked(&p).contains(&w4[0]));
+    }
+
+    /// Old `world_unlocks` rows (the exam of the world that was unlocked) now also open the next
+    /// world; nothing that was open before gets locked.
+    #[test]
+    fn old_exam_rows_only_unlock_more() {
+        let cur = curriculum();
+        for w in 1..=WORLDS.len() as i32 {
+            let p = progress(&[], &[w]);
+            let un = cur.unlocked(&p);
+            let next = cur.world_skill_ids(w + 1);
+            if let Some(first) = next.first() {
+                assert!(
+                    un.contains(first),
+                    "world {w} exam must open world {}",
+                    w + 1
+                );
+            }
+        }
     }
 
     #[test]
-    fn fully_unlocked_world_needs_no_exam() {
+    fn completed_world_needs_no_exam() {
         let cur = curriculum();
         let w1 = cur.world_skill_ids(1);
         let w2 = cur.world_skill_ids(2);
+        let two = |ids: &[i32]| -> Vec<(i32, i16)> { ids.iter().map(|id| (*id, 2)).collect() };
+        // Every non-extra skill of world 1 at 2 stars: completed.
+        let p = progress(&two(&w1), &[]);
+        let r = reasons(&cur, &p, &[]);
+        assert_eq!(r[0], Some(Reason::AlreadyUnlocked));
+        assert_eq!(r[1], None, "world 2 reached → its exam is available");
+        // Unlocked but with a skill under 2 stars (grandfathered / chain): still skippable.
         let stars: Vec<(i32, i16)> = w1
             .iter()
-            .chain(w2.iter().take(w2.len() - 1))
+            .chain(w2.iter().take(w2.len() - 2))
             .map(|id| (*id, 2))
             .collect();
         let r = reasons(&cur, &progress(&stars, &[]), &[]);
-        assert_eq!(r[1], Some(Reason::AlreadyUnlocked));
-        assert_eq!(r[2], None, "world 3 reachable → its exam is available");
+        assert_eq!(r[0], Some(Reason::AlreadyUnlocked));
+        assert_eq!(r[1], None);
+        assert_eq!(r[2], Some(Reason::PreviousWorldLocked));
     }
 
     #[test]
@@ -745,11 +810,18 @@ mod tests {
         let statuses = |p: &UserProgress, a: &[Attempt]| {
             let passed: HashMap<i32, DateTime<Utc>> =
                 p.exam_worlds.iter().map(|w| (*w, now())).collect();
-            world_statuses(&cur, &cur.unlocked(p), &passed, a, now())
+            world_statuses(
+                &cur,
+                &cur.completed_worlds(p),
+                &cur.unlocked(p),
+                &passed,
+                a,
+                now(),
+            )
         };
         let s = statuses(&UserProgress::default(), &[]);
-        assert_eq!(code(&s[0]), Some((StatusCode::FORBIDDEN, "forbidden")));
-        assert_eq!(code(&s[1]), None);
+        assert_eq!(code(&s[0]), None);
+        assert_eq!(code(&s[1]), Some((StatusCode::FORBIDDEN, "forbidden")));
         assert_eq!(code(&s[2]), Some((StatusCode::FORBIDDEN, "forbidden")));
         let s = statuses(&progress(&[], &[2]), &[]);
         assert_eq!(code(&s[1]), Some((StatusCode::CONFLICT, "exam_not_needed")));
@@ -776,7 +848,7 @@ mod tests {
         assert_eq!(v.status(), StatusCode::CONFLICT);
         let s = statuses(&UserProgress::default(), &[active]);
         assert_eq!(
-            code(&s[1]),
+            code(&s[0]),
             Some((StatusCode::CONFLICT, "exam_in_progress"))
         );
         // Cooldown after a fail.
@@ -788,7 +860,7 @@ mod tests {
             finished_at: Some(now() - Duration::hours(1)),
             passed: Some(false),
         };
-        let s = statuses(&UserProgress::default(), &[failed]);
+        let s = statuses(&progress(&[], &[1]), &[failed]);
         match start_error(&s[1]) {
             Some(AppError::ExamCooldown { retry_at }) => {
                 assert_eq!(retry_at, "2026-12-07T09:00:00Z")
@@ -802,10 +874,10 @@ mod tests {
         let cur = curriculum();
         let before = cur.unlocked(&progress(&[], &[]));
         let after = cur.unlocked(&progress(&[], &[2]));
-        assert_eq!(
-            newly_unlocked(&cur, &before, &after),
-            cur.world_skill_ids(2)
-        );
+        // Cycle 31: the skipped world's skills plus the first skill of the next world.
+        let mut expected = cur.world_skill_ids(2);
+        expected.push(cur.world_skill_ids(3)[0]);
+        assert_eq!(newly_unlocked(&cur, &before, &after), expected);
         assert!(newly_unlocked(&cur, &before, &before).is_empty());
     }
 

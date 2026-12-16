@@ -854,3 +854,24 @@ describe('Friends tab badge', () => {
     expect(auth.user?.duels_waiting).toBe(4)
   })
 })
+
+describe('duel play answer robustness (cycle 31)', () => {
+  it('sends the question index and shows the current question after a 409 question_mismatch', async () => {
+    const bodies: unknown[] = []
+    duelApi({
+      answer: (i) => {
+        bodies.push(i)
+        return { status: 409, body: { error: 'question_mismatch', message: 'x', current_index: 3 } }
+      },
+    })
+    const { wrapper } = await mountAt(`/duels/${ID}`)
+    await wrapper.find('[data-testid="duel-start"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('#duel-answer').setValue('1')
+    await wrapper.find('form.answer-form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="duel-header"]').text()).toContain('4/10')
+    expect(wrapper.find('.alert').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="duel-feedback"]').exists()).toBe(false)
+  })
+})

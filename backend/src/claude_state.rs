@@ -6,7 +6,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const AGENT_NAMES: [&str; 4] = ["manager", "frontend", "backend", "tester"];
+/// The team, in display order (cycle 31 added `infra`: deploys, CI, server health, Docker cleanup).
+pub const AGENT_NAMES: [&str; 5] = ["manager", "backend", "frontend", "tester", "infra"];
 
 /// Deserialize a field leniently: on type mismatch fall back to the default.
 fn lenient<'de, D, T>(d: D) -> Result<T, D::Error>
@@ -142,11 +143,23 @@ pub struct Plan {
     #[serde(default = "planned", deserialize_with = "lenient_plan_status")]
     pub status: String,
     /// Done items: when the cycle that finished them was deployed (owner request, cycle 29).
-    #[serde(default, deserialize_with = "lenient_string", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_string",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub done_at: Option<String>,
-    #[serde(default, deserialize_with = "lenient_i64", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_i64",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub cycle: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_string", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_string",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub commit: Option<String>,
 }
 
@@ -249,6 +262,22 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn five_agents_in_team_order_and_existing_ones_kept() {
+        assert_eq!(
+            AGENT_NAMES,
+            ["manager", "backend", "frontend", "tester", "infra"]
+        );
+        let s: Status = parse_object(Some(
+            json!({"agents": {"infra": {"state": "working", "task": "deploy"}}}),
+        ));
+        let s = normalize_status(s);
+        assert_eq!(s.agents.len(), 5);
+        assert_eq!(s.agents["infra"].state, "working");
+        assert_eq!(s.agents["infra"].task.as_deref(), Some("deploy"));
+        assert_eq!(s.agents["manager"].state, "idle");
+    }
+
+    #[test]
     fn defaults_for_garbage() {
         let s: Status = parse_object(Some(json!([1, 2])));
         assert_eq!(s.state, "idle");
@@ -259,7 +288,8 @@ mod tests {
         assert_eq!(s.cycle, Some(3));
         assert!(s.current_task.is_none());
         let s = normalize_status(s);
-        assert_eq!(s.agents.len(), 4);
+        assert_eq!(s.agents.len(), 5);
+        assert!(s.agents.contains_key("infra"));
         let plans: Vec<Plan> = parse_list(Some(
             json!([{"id": "a", "title": "A"}, 3, {"priority": null}]),
         ));
@@ -281,7 +311,10 @@ mod tests {
             {"id": "bad", "status": "done", "done_at": [1], "cycle": "x"},
             {"id": "next", "status": "planned"}
         ])));
-        assert_eq!(plans[0].done_at.as_deref(), Some("2026-12-10T11:24:00+00:00"));
+        assert_eq!(
+            plans[0].done_at.as_deref(),
+            Some("2026-12-10T11:24:00+00:00")
+        );
         assert_eq!(plans[0].cycle, Some(28));
         assert_eq!(plans[0].commit.as_deref(), Some("3a2aea7"));
         assert!(plans[1].cycle.is_none());
@@ -336,7 +369,7 @@ mod tests {
     async fn read_missing_dir_and_write_control() {
         let dir = std::env::temp_dir().join(format!("mc-claude-test-{}", std::process::id()));
         let all = read_all(&dir).await;
-        assert_eq!(all.status.agents.len(), 4);
+        assert_eq!(all.status.agents.len(), 5);
         assert!(all.plans.is_empty());
         tokio::fs::create_dir_all(&dir).await.unwrap();
         let c = Control {

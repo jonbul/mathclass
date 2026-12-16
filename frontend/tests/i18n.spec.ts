@@ -122,6 +122,7 @@ describe('cycle-3 QA text fixes (ca / gl / es / eu)', () => {
     expect(es.claude.agent.tester).toBe('Verificador')
     expect(eu.claude.agent.tester).toBe('Probatzailea')
     expect(en.claude.agent.tester).toBe('Tester')
+    for (const l of [en, es, eu, ca, gl]) expect(l.claude.agent.infra).toBeTruthy()
   })
 })
 

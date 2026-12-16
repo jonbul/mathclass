@@ -121,7 +121,7 @@ const minutes = computed(() => props.exam.time_limit_minutes || 30)
       <template v-else>
         <p class="exam-title">{{ t('exam.cardTitle') }}</p>
         <p class="exam-text soft">
-          {{ worldNumber > 2 ? t('exam.notAvailable', { n: worldNumber - 1 }) : t('exam.notAvailableAny') }}
+          {{ t('exam.notAvailable') }}
         </p>
       </template>
     </div>

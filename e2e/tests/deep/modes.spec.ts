@@ -5,7 +5,11 @@
 //    or sessions from exams and duels; the daily reward is paid once (50 XP for ≥7/8);
 //  - both duel players get identical questions; results stay private until the duel is over.
 import { test, expect } from '@playwright/test'
-import { answerAndCheck, as, expectQuestionShape, expectStatus, me, skills, stats } from './support'
+import { answerAndCheck, as, expectQuestionShape, expectStatus, me, skills, solved, startPractice, stats } from './support'
+
+function sendAnswerIdx(api: any, base: string, q: any, skill: string, index: number) {
+  return api.raw('POST', `${base}/answer`, { question_id: q.id, answer: solved(skill, q), question_index: index })
+}
 
 test.describe('exam, daily, duel @deep', () => {
   test('a perfect world exam passes, answers hidden until the review @deep', async () => {
@@ -14,9 +18,12 @@ test.describe('exam, daily, duel @deep', () => {
       const { byId } = await skills(api)
       const u0 = await me(api)
       const st0 = await stats(api)
-      const status = await api.get('/worlds/multiplication_division/exam')
-      expect(status.available).toBe(false) // world 2 not reachable yet for a world-1 player
-      const ex = await api.post('/worlds/addition_subtraction/exam/start')
+      // Cycle 31: an exam skips its own world; world 2's exam needs world 2 to be reached.
+      const status = await api.get('/worlds/addition_subtraction/exam')
+      expect(status.available).toBe(false)
+      expect(status.reason).toBe('previous_world_locked')
+      expect((await api.get('/worlds/numbers/exam')).available).toBe(true) // world 1 has an exam too
+      const ex = await api.post('/worlds/numbers/exam/start')
       expect(ex.total).toBe(12)
       expect(ex.questions).toHaveLength(12)
       const base = `/exams/${ex.exam_id}`
@@ -35,15 +42,51 @@ test.describe('exam, daily, duel @deep', () => {
       expect(fin.correct_count).toBe(12)
       expect(fin.passed).toBe(true)
       expect(fin.unlocked_skill_ids.length).toBeGreaterThan(0)
+      // Cycle 31: passing world 1's exam skips world 1 and opens world 2 (0 stars everywhere).
+      const cur = await api.get('/curriculum')
+      const w1 = cur.worlds.find((w: any) => w.key === 'numbers')
+      const w2 = cur.worlds.find((w: any) => w.key === 'addition_subtraction')
+      expect(w1.unlocked_by_exam).toBe(true)
+      expect(w1.skills.every((s: any) => s.unlocked && s.stars === 0)).toBe(true)
+      expect(w2.unlocked).toBe(true)
+      expect(w2.skills[0].unlocked).toBe(true)
+      expect(w2.skills[0].stars).toBe(0)
+      expect(w2.skills.slice(1).every((s: any) => !s.unlocked)).toBe(true)
+      expect(fin.unlocked_skill_ids).toContain(w2.skills[0].id)
+      expect((await api.get('/worlds/addition_subtraction/exam')).available).toBe(true)
       for (const k of ['stars', 'xp_gained', 'level', 'streak_days', 'new_record']) expect(fin).not.toHaveProperty(k)
       await expectStatus(await api.raw('POST', `${base}/finish`), 400, 'validation_error')
       const u1 = await me(api)
       expect(u1.xp).toBe(u0.xp)
       expect(u1.streak_days).toBe(u0.streak_days)
       expect((await stats(api)).sessions_played).toBe(st0.sessions_played)
-      await expectStatus(await api.raw('POST', '/worlds/addition_subtraction/exam/start'), 409, 'exam_not_needed')
+      await expectStatus(await api.raw('POST', '/worlds/numbers/exam/start'), 409, 'exam_not_needed')
       const review = await api.get(`${base}/review`)
       expect(review.questions.every((q: any) => q.correct === true && q.correct_answer !== null)).toBe(true)
+    } finally {
+      await api.dispose()
+    }
+  })
+
+  test('answer with a wrong question_index -> 409 question_mismatch, not consumed @deep', async () => {
+    const api = await as('deep_6') // unfinished practice session: no XP, no stats
+    try {
+      const s = await startPractice(api, 'count_to_20')
+      const base = `/sessions/${s.session_id}`
+      const [q0, q1, q2, q3] = s.questions
+      // an answer written for question 0 sent against question 1's id: mismatch, nothing consumed
+      const r = await api.raw('POST', `${base}/answer`, { question_id: q1.id, answer: '1', question_index: 0 })
+      await expectStatus(r, 409, 'question_mismatch')
+      expect((await r.json()).current_index).toBe(0)
+      // no index (old clients) and the right index still work
+      const a0 = await sendAnswerIdx(api, base, q0, 'count_to_20', 0)
+      expect(a0.status()).toBe(200)
+      await answerAndCheck(api, base, 'count_to_20', q1)
+      const r2 = await api.raw('POST', `${base}/answer`, { question_id: q3.id, answer: '1', question_index: 2 })
+      await expectStatus(r2, 409, 'question_mismatch')
+      expect((await r2.json()).current_index).toBe(2)
+      // the mismatch precedes the answer validation: a malformed answer is a mismatch too
+      await expectStatus(await api.raw('POST', `${base}/answer`, { question_id: q2.id, answer: 'zz', question_index: 5 }), 409, 'question_mismatch')
     } finally {
       await api.dispose()
     }

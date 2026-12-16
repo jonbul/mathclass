@@ -218,6 +218,18 @@ export function prettyMinus(text: string): string {
   return text.replace(/(^|[\s(=])-(?=\d)/g, '$1−')
 }
 
+/**
+ * Units that stay with their number (cycle 31): "30 min" must never break between "30" and "min"
+ * on a narrow screen ("8:05 + 30" / "min"). Symbols and the words used in the five languages.
+ */
+const UNIT =
+  '(?:min|h|s|ms|km|m|dm|cm|mm|kg|g|mg|l|L|dl|cl|ml|km/h|m/s|°C|°F|€|\\$|£|cent|cents|céntimos|cèntims|cèntimos|zentimo|euros?|minutos|minuts|minutu|horas|hores|ordu|segundos|segons|segundu)'
+const NUMBER_UNIT = new RegExp(`(\\d)[ \\t]+(?=${UNIT}(?![\\p{L}\\d]))`, 'gu')
+/** Join a number and its unit with a no-break space (the break happens elsewhere in the line). */
+export function bindUnits(text: string): string {
+  return text.replace(NUMBER_UNIT, '$1\u00a0')
+}
+
 export type Translate = (key: string, params: Record<string, string>) => string
 
 /** Screen-reader wording of a text ("3/4 + 1" → "3 over 4 + 1"), via the `math.*` messages. */

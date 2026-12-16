@@ -81,10 +81,18 @@ export function applyUpdate() {
   reloadRequested = true
   if (waiting) {
     waiting.postMessage({ type: 'SKIP_WAITING' })
+    // If the worker never takes over (stuck / already gone) the page must not stay frozen: reload anyway.
+    const win = deps?.win
+    setTimeout(() => win?.location.reload(), APPLY_TIMEOUT_MS)
   } else {
     deps?.win.location.reload()
   }
 }
+
+/** A new worker is installed and waiting for the page to let it take over. */
+export const hasWaitingWorker = () => !!waiting
+/** Reload anyway when a waiting worker has not taken control after this long. */
+export const APPLY_TIMEOUT_MS = 4000
 
 /** "Later": hide the toast; the new version is used on the next visit. */
 export function dismissUpdate() {

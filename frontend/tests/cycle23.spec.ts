@@ -190,7 +190,8 @@ describe('ClaudeView: tab menu', () => {
     expect(status.find('.state-card').text()).toContain('Cycle 23')
     expect(status.find('.task-card').exists()).toBe(true)
     expect(status.find('.control-card').exists()).toBe(true)
-    expect(status.findAll('.agent')).toHaveLength(4)
+    expect(status.findAll('.agent')).toHaveLength(5)
+    expect(status.findAll('.agent h3').map((h) => h.text())).toEqual(['Manager', 'Backend', 'Frontend', 'Tester', 'Infra'])
   })
 
   it('clicking a tab selects it and writes the hash', async () => {

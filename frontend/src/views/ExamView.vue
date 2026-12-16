@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router'
 import { api, ApiError } from '@/api/client'
+import { isUnknownOutcome, isValidationError, mismatchOf, recoverAnswer, resyncOutcomes, safely } from '@/utils/answerFlow'
 import type {
   AnswerResult,
   ExamFinishResult,
@@ -84,6 +85,7 @@ const coarse = isCoarsePointer()
 const worldIndex = computed(() => curriculum.data?.worlds.findIndex((w) => w.key === props.worldKey) ?? -1)
 const world = computed(() => (worldIndex.value >= 0 ? curriculum.data!.worlds[worldIndex.value] : null))
 const worldNumber = computed(() => worldIndex.value + 1)
+const nextWorld = computed(() => (worldIndex.value >= 0 ? (curriculum.data!.worlds[worldIndex.value + 1] ?? null) : null))
 const prevWorld = computed(() => (worldIndex.value > 0 ? curriculum.data!.worlds[worldIndex.value - 1] : null))
 const worldName = computed(() => (world.value ? l(world.value.title) : ''))
 
@@ -288,14 +290,26 @@ async function submit(answer: string) {
   submitting.value = true
   actionError.value = null
   try {
-    const r = await api.examAnswer(exam.value.exam_id, { question_id: q.id, answer: value })
+    let r: AnswerResult
+    try {
+      r = await api.examAnswer(exam.value.exam_id, { question_id: q.id, answer: value, question_index: q.index })
+    } catch (e) {
+      const mm = mismatchOf(e)
+      if (mm) {
+        await resync(mm.current)
+        return
+      }
+      // the reply of an earlier try may have been lost (the server then refuses a second answer
+      // as "already answered"): rebuild the result from the review instead of leaving the player stuck
+      const cid = exam.value.exam_id
+      const recovered = isUnknownOutcome(e) || isValidationError(e) ? await recoverAnswer(() => api.examReview(cid), q.id) : null
+      if (!recovered) throw e
+      r = { ...recovered, correct_answer: null }
+    }
+    if (question.value?.id !== q.id || feedback.value) return
     feedback.value = r
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
-    announce(
-      feedbackAnnouncement(tt, locale.value, r, {
-        hideAnswer: true,
-      }),
-    )
+    safely(() => announce(feedbackAnnouncement(tt, locale.value, r, { hideAnswer: true })), 'announcement')
     answers.value = [
       ...answers.value,
       {
@@ -329,6 +343,33 @@ async function submit(answer: string) {
 
 function scrollToTop() {
   if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+}
+
+/**
+ * The server says this is not its current question (409 question_mismatch): mark what it already
+ * holds as answered and show its current question (nothing left: finish), not an error.
+ */
+async function resync(current: number | null) {
+  const e0 = exam.value
+  const qs = e0?.questions ?? []
+  if (!e0 || !qs.length) return
+  let rev: { id?: string; correct: boolean | null }[] = []
+  try {
+    rev = (await api.examReview(e0.exam_id)).questions
+  } catch {
+    /* unknown outcomes of the skipped questions count as right */
+  }
+  const r = resyncOutcomes(qs, current, rev, outcomes.value)
+  if (!r) return
+  outcomes.value = r.outcomes
+  if (current == null) {
+    finish()
+    return
+  }
+  idx.value = r.pos
+  feedback.value = null
+  actionError.value = null
+  focusQuestion()
 }
 
 function next() {
@@ -438,14 +479,14 @@ const firstOpenSkill = computed(() => {
   }
   return null
 })
+/** After a pass the player continues in the next world (the passed one is skipped); the last world stays. */
+const continueWorld = computed(() => nextWorld.value ?? world.value)
 function goToWorld() {
-  router.push({ name: 'learn', query: { world: props.worldKey } })
+  router.push({ name: 'learn', query: { world: continueWorld.value?.key ?? props.worldKey } })
 }
 
 const isForbidden = computed(() => loadError.value instanceof ApiError && (loadError.value.code === 'forbidden' || loadError.value.code === 'not_found'))
 const introReason = computed(() => status.value?.reason ?? null)
-/** World 1 is where everyone starts: it has no exam (cycle 12: say so instead of "not available yet"). */
-const isFirstWorld = computed(() => introReason.value === 'first_world' || worldIndex.value === 0)
 /** Time left on the exam running in another world. */
 const runningLeft = computed(() => msUntil(status.value?.active_exam?.expires_at, now.value))
 
@@ -469,9 +510,9 @@ onBeforeUnmount(() => {
     <div v-if="phase === 'loading'" class="loading"><span class="spinner" />{{ t('exam.loading') }}</div>
 
     <div v-else-if="phase === 'error'" class="card center">
-      <p class="big-emoji" aria-hidden="true">{{ isForbidden ? (isFirstWorld ? '🏁' : '🔒') : '😕' }}</p>
+      <p class="big-emoji" aria-hidden="true">{{ isForbidden ? '🔒' : '😕' }}</p>
       <p role="alert" class="err-text">
-        {{ isForbidden ? (isFirstWorld ? t('exam.firstWorld') : t('exam.notAvailableAny')) : t(errorKey(loadError)) }}
+        {{ isForbidden ? t('exam.notAvailable') : t(errorKey(loadError)) }}
       </p>
       <div class="row">
         <RouterLink to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>
@@ -513,11 +554,7 @@ onBeforeUnmount(() => {
                 ? t('exam.alreadyUnlocked')
                 : introReason === 'other_exam_in_progress'
                   ? t('exam.otherRunningAny')
-                  : isFirstWorld
-                    ? t('exam.firstWorld')
-                    : worldNumber > 2
-                      ? t('exam.notAvailable', { n: worldNumber - 1 })
-                      : t('exam.notAvailableAny')
+                  : t('exam.notAvailable')
           }}
         </p>
         <p v-if="introReason === 'other_exam_in_progress' && runningLeft > 0" class="intro-lead" data-testid="running-left">
@@ -733,7 +770,7 @@ onBeforeUnmount(() => {
       <div class="row">
         <template v-if="passed">
           <button type="button" class="btn btn-lg btn-green" data-testid="go-to-world" @click="goToWorld">
-            {{ t('exam.goToWorld', { n: worldNumber }) }}
+            {{ t('exam.goToWorld', { n: worldNumber + (nextWorld ? 1 : 0) }) }}
           </button>
         </template>
         <template v-else>
