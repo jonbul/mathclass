@@ -80,6 +80,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'confirm_mismatch',
   'no_mistakes',
   'invalid_answer',
+  'question_mismatch',
   'suggestion_wrong_state',
   'network',
 ]
@@ -200,36 +201,65 @@ export async function request<T>(
   method: string,
   path: string,
   body?: unknown,
-  opts: { signal?: AbortSignal } = {},
+  opts: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<T> {
   let res: Response
-  try {
-    res = await fetch(BASE + path, {
-      method,
-      credentials: 'include',
-      headers: body !== undefined ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: opts.signal,
-    })
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw networkError(e, path)
-  }
-
-  if (res.status === 204) return undefined as T
-
-  let data: unknown = null
-  const text = await res.text()
-  if (text) {
-    try {
-      data = JSON.parse(text)
-    } catch {
-      data = null
+  // A request that never answers (a flaky mobile connection) is cut after `timeoutMs` and reported
+  // as a network error, so the screen is never stuck waiting for it (cycle 31).
+  let timedOut = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let signal = opts.signal
+  if (opts.timeoutMs) {
+    const ctl = new AbortController()
+    const outer = opts.signal
+    if (outer) {
+      if (outer.aborted) ctl.abort()
+      else outer.addEventListener('abort', () => ctl.abort(), { once: true })
     }
+    timer = setTimeout(() => {
+      timedOut = true
+      ctl.abort()
+    }, opts.timeoutMs)
+    signal = ctl.signal
   }
+  try {
+    try {
+      res = await fetch(BASE + path, {
+        method,
+        credentials: 'include',
+        headers: body !== undefined ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal,
+      })
+    } catch (e) {
+      if (timedOut) throw networkError(new Error('timeout'), path)
+      if (e instanceof DOMException && e.name === 'AbortError') throw e
+      throw networkError(e, path)
+    }
 
-  if (!res.ok) throw apiErrorFrom(res.status, data, path)
-  return data as T
+    if (res.status === 204) return undefined as T
+
+    let data: unknown = null
+    let text = ''
+    try {
+      text = await res.text()
+    } catch (e) {
+      // the connection dropped while the body was coming in
+      throw networkError(timedOut ? new Error('timeout') : e, path)
+    }
+    if (text) {
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = null
+      }
+    }
+
+    if (!res.ok) throw apiErrorFrom(res.status, data, path)
+    return data as T
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /** Lists may come bare (`[...]`) or wrapped (`{"suggestions": [...]}`). */
@@ -245,7 +275,15 @@ function one<T>(r: unknown, key: string): T {
 }
 
 const get = <T>(p: string, o?: { signal?: AbortSignal }) => request<T>('GET', p, undefined, o)
-const post = <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {})
+const post = <T>(p: string, b?: unknown, o?: { timeoutMs?: number }) => request<T>('POST', p, b ?? {}, o)
+/** Answers are cut after this long (the outcome is then recovered from the review, cycle 31). */
+export const ANSWER_TIMEOUT_MS = 20000
+export interface AnswerBody {
+  question_id: string
+  answer: string
+  /** `index` of the question on screen: the server refuses a mismatch with 409 `question_mismatch`. */
+  question_index?: number
+}
 const patch = <T>(p: string, b: unknown) => request<T>('PATCH', p, b)
 
 export const api = {
@@ -268,8 +306,8 @@ export const api = {
   // learning
   curriculum: () => get<Curriculum>('/curriculum'),
   startSession: (skillId: number) => post<PracticeSession>(`/skills/${skillId}/sessions`),
-  answer: (sessionId: string, b: { question_id: string; answer: string }) =>
-    post<AnswerResult>(`/sessions/${encodeURIComponent(sessionId)}/answer`, b),
+  answer: (sessionId: string, b: AnswerBody) =>
+    post<AnswerResult>(`/sessions/${encodeURIComponent(sessionId)}/answer`, b, { timeoutMs: ANSWER_TIMEOUT_MS }),
   finish: (sessionId: string) => post<FinishResult>(`/sessions/${encodeURIComponent(sessionId)}/finish`),
   review: (sessionId: string) =>
     get<unknown>(`/sessions/${encodeURIComponent(sessionId)}/review`).then((r) => ({
@@ -293,8 +331,8 @@ export const api = {
   // world skip exams (cycle 11)
   examStatus: (worldKey: string) => get<ExamStatus>(`/worlds/${encodeURIComponent(worldKey)}/exam`),
   startExam: (worldKey: string) => post<ExamSession>(`/worlds/${encodeURIComponent(worldKey)}/exam/start`),
-  examAnswer: (examId: string, b: { question_id: string; answer: string }) =>
-    post<AnswerResult>(`/exams/${encodeURIComponent(examId)}/answer`, b),
+  examAnswer: (examId: string, b: AnswerBody) =>
+    post<AnswerResult>(`/exams/${encodeURIComponent(examId)}/answer`, b, { timeoutMs: ANSWER_TIMEOUT_MS }),
   examFinish: (examId: string) => post<ExamFinishResult>(`/exams/${encodeURIComponent(examId)}/finish`),
   examReview: (examId: string) =>
     get<ExamReview>(`/exams/${encodeURIComponent(examId)}/review`).then((r) => ({
@@ -304,8 +342,8 @@ export const api = {
   // daily challenge (cycle 14)
   dailyStatus: () => get<DailyStatus>('/daily-challenge'),
   startDaily: () => post<DailySession>('/daily-challenge/start'),
-  dailyAnswer: (id: string, b: { question_id: string; answer: string }) =>
-    post<AnswerResult>(`/daily-challenge/${encodeURIComponent(id)}/answer`, b),
+  dailyAnswer: (id: string, b: AnswerBody) =>
+    post<AnswerResult>(`/daily-challenge/${encodeURIComponent(id)}/answer`, b, { timeoutMs: ANSWER_TIMEOUT_MS }),
   dailyFinish: (id: string) => post<DailyFinishResult>(`/daily-challenge/${encodeURIComponent(id)}/finish`),
   dailyReview: (id: string) =>
     get<DailyReview>(`/daily-challenge/${encodeURIComponent(id)}/review`).then((r) => ({
@@ -349,8 +387,8 @@ export const api = {
   declineDuel: (id: string) => post<unknown>(`/duels/${encodeURIComponent(id)}/decline`).then((r) => one<Duel>(r, 'duel')),
   cancelDuel: (id: string) => post<unknown>(`/duels/${encodeURIComponent(id)}/cancel`).then((r) => one<Duel>(r, 'duel')),
   startDuel: (id: string) => post<DuelPlay>(`/duels/${encodeURIComponent(id)}/start`),
-  duelAnswer: (id: string, b: { question_id: string; answer: string }) =>
-    post<AnswerResult>(`/duels/${encodeURIComponent(id)}/answer`, b),
+  duelAnswer: (id: string, b: AnswerBody) =>
+    post<AnswerResult>(`/duels/${encodeURIComponent(id)}/answer`, b, { timeoutMs: ANSWER_TIMEOUT_MS }),
   duelFinish: (id: string) => post<DuelFinishResult>(`/duels/${encodeURIComponent(id)}/finish`),
   duelReview: (id: string) =>
     get<DuelReview>(`/duels/${encodeURIComponent(id)}/review`).then((r) => ({

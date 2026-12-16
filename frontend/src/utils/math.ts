@@ -218,6 +218,18 @@ export function prettyMinus(text: string): string {
   return text.replace(/(^|[\s(=])-(?=\d)/g, '$1−')
 }
 
+/**
+ * Units that stay with their number (cycle 31): "30 min" must never break between "30" and "min"
+ * on a narrow screen ("8:05 + 30" / "min"). Symbols and the words used in the five languages.
+ */
+const UNIT =
+  '(?:min|h|s|ms|km|m|dm|cm|mm|kg|g|mg|l|L|dl|cl|ml|km/h|m/s|°C|°F|€|\\$|£|cent|cents|céntimos|cèntims|cèntimos|zentimo|euros?|minutos|minuts|minutu|horas|hores|ordu|segundos|segons|segundu)'
+const NUMBER_UNIT = new RegExp(`(\\d)[ \\t]+(?=${UNIT}(?![\\p{L}\\d]))`, 'gu')
+/** Join a number and its unit with a no-break space (the break happens elsewhere in the line). */
+export function bindUnits(text: string): string {
+  return text.replace(NUMBER_UNIT, '$1\u00a0')
+}
+
 export type Translate = (key: string, params: Record<string, string>) => string
 
 /** Screen-reader wording of a text ("3/4 + 1" → "3 over 4 + 1"), via the `math.*` messages. */
@@ -372,7 +384,8 @@ export function tokensWidth(tokens: MathToken[]): number {
         w += textWidth(tk.base) + 0.6 * tk.sub.length + 0.1
         break
       case 'bar':
-        w += tk.text.length
+        // a filled / empty square is wider than a digit cell (cycle 31: 12 squares must fit at 320 px)
+        w += tk.text.length * 1.4
         break
       case 'lim':
         w += 3
@@ -589,6 +602,34 @@ function splitTop(text: string, sep: string): string[] {
 }
 
 /**
+ * Where a line that cannot be made to fit may break (cycle 31): at the top-level operators
+ * ` + `, ` − `, ` × `, ` ÷ `, ` = `, ` → ` (the operator starts the next piece) and after `, `; never
+ * inside brackets, a number with its unit (no-break space), or a run of bar squares.
+ */
+export function splitAtOperators(text: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if ('([{'.includes(c)) depth++
+    else if (')]}'.includes(c)) depth = Math.max(0, depth - 1)
+    else if (depth === 0 && i > start) {
+      if (c === ',' && text[i + 1] === ' ') {
+        out.push(text.slice(start, i + 1))
+        start = i + 2
+        i++
+      } else if (c === ' ' && /^[+−\-×÷=→] /.test(text.slice(i + 1, i + 3))) {
+        out.push(text.slice(start, i))
+        start = i + 1
+      }
+    }
+  }
+  out.push(text.slice(start))
+  return out.filter((x) => x.length > 0)
+}
+
+/**
  * Lay out an expression line (`question.expression`, lesson expressions): `x + y = 10, x − y = 4
  * → x = ?` becomes three aligned lines; `f(x) = x^2 − 3x → f(−2) = ?` two units that sit side by
  * side when there is room and stack when there isn't; everything else one unit.
@@ -616,7 +657,9 @@ export function layoutExpression(text: string): ExprLayout {
   // domain / condition clause wraps to its own line instead of being clipped; the comma stays put.
   // Short lists stay whole (`(1, 3), (3, 7)`): they fit, and read better together.
   const condition = parts.slice(1).some((t) => /[<>≤≥∈]/.test(t))
-  const split = parts.length > 1 && (condition || textWidth(given) > 16)
+  // A list of four or more terms (`19, 25, 31, 37, 43, ?`) wraps from a lower width: its last terms
+  // (and the `?` the answer depends on) must never sit hidden under the scroll fade (cycle 31, 320 px).
+  const split = parts.length > 1 && (condition || textWidth(given) > 16 || (parts.length >= 4 && textWidth(given) > 10))
   const givenUnits = (split ? parts : [given]).map((t, i) => ({ text: split && i < parts.length - 1 ? `${t},` : t }))
   const lines: ExprLine[] = [...givenUnits, ...(asked !== null ? [{ text: `→ ${asked}` }] : [])]
   return { stacked: false, lines, width: Math.max(...lines.map((l) => textWidth(l.text))) }

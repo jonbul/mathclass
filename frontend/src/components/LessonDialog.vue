@@ -79,12 +79,12 @@ function onBackdrop(e: MouseEvent) {
         </button>
       </div>
       <div v-if="loading" class="loading"><span class="spinner" />{{ t('lesson.loading') }}</div>
-      <div v-else-if="error || !lesson" class="ld-error">
+      <div v-else-if="error" class="ld-error">
         <h2 id="lesson-dlg-title" tabindex="-1">{{ t('lesson.kicker') }}</h2>
         <p role="alert">{{ t(errorKey(error)) }}</p>
         <button type="button" class="btn btn-ghost" @click="load">{{ t('common.retry') }}</button>
       </div>
-      <LessonContent v-else :lesson="lesson" :level="2" id-prefix="lesson-dlg" />
+      <LessonContent v-else-if="lesson" :lesson="lesson" :level="2" id-prefix="lesson-dlg" />
       <div class="ld-actions">
         <button type="button" class="btn btn-lg btn-green ld-back" @click="emit('close')">
           {{ t('lesson.backToPractice') }}

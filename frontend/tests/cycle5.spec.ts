@@ -172,7 +172,7 @@ describe('percent in the locale typography (MathText)', () => {
   it.each<[Locale, string, string]>([
     ['en', '10% of 80 = ?', '10% of 80 = ?'],
     ['es', '10% of 80 = ?', '10 % of 80 = ?'],
-    ['ca', '220 € + 25 % = ?', '220 € + 25 % = ?'],
+    ['ca', '220 € + 25 % = ?', '220 € + 25 % = ?'],
     ['gl', '12.5%', '12,5 %'],
     ['eu', '10% of 80 = ?', '% 10 of 80 = ?'],
     ['eu', '12.5%', '% 12,5'],

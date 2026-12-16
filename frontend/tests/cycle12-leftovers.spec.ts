@@ -181,19 +181,20 @@ describe('exam review: "No answer" is readable on the pink box', () => {
   })
 })
 
-describe('/exam/<world 1>', () => {
-  it('explains that World 1 is the start (no exam) instead of "not available yet"', async () => {
-    examApi({ statusFor: { numbers: { world_id: 1, has_exam: false, available: false, reason: 'first_world' } } })
+describe('/exam/<world 1> (cycle 31: World 1 has an exam too)', () => {
+  it('offers the exam of World 1 like any other world', async () => {
+    examApi({ statusFor: { numbers: { world_id: 1, has_exam: true, available: true, reason: null } } })
     const { wrapper } = await mountAt('/exam/numbers')
     mounted = wrapper
-    expect(wrapper.text()).toContain('World 1 is where everyone starts')
-    expect(wrapper.text()).not.toContain('not available yet')
+    expect(wrapper.find('[data-testid="exam-start"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('skip this world and start the next one')
+    expect(wrapper.text()).not.toContain('World 1 is where everyone starts')
   })
-  it('also when the API refuses the status of world 1', async () => {
-    stubApi((_m, p) => (p === '/curriculum' ? { body: curriculum() } : { status: 404, body: { error: 'not_found', message: 'x' } }))
+  it('a refused status says the exam opens once the world is reached', async () => {
+    stubApi((_m, p) => (p === '/curriculum' ? { body: curriculum() } : { status: 403, body: { error: 'forbidden', message: 'x' } }))
     const { wrapper } = await mountAt('/exam/numbers')
     mounted = wrapper
-    expect(wrapper.text()).toContain('World 1 is where everyone starts')
+    expect(wrapper.text()).toContain('The exam opens once you reach this world.')
   })
 })
 

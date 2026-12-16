@@ -347,7 +347,7 @@ describe('PracticeView — question input types (cycle 4)', () => {
     expect((wrapper.find('input#answer').element as HTMLInputElement).value).toBe('3:4')
     await wrapper.find('form.answer-form').trigger('submit')
     await flushPromises()
-    expect(calls.find((c) => c.path === '/sessions/s1/answer')?.body).toEqual({ question_id: 'q0', answer: '3:4' })
+    expect(calls.find((c) => c.path === '/sessions/s1/answer')?.body).toEqual({ question_id: 'q0', answer: '3:4', question_index: 0 })
     wrapper.unmount()
   })
 

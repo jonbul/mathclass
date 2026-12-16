@@ -130,10 +130,10 @@ test.describe('malformed answers have no side effects @deep', () => {
   }
 
   test('exam and daily answers: malformed → 400, not consumed @deep', async () => {
-    // deep_2 (world 1 only): its world 2 exam is failed on purpose here (cooldown is fine)
+    // deep_2 (world 1 only): its world 1 exam is failed on purpose here (cooldown is fine)
     const api = await as('deep_2')
     try {
-      const ex = await api.post('/worlds/addition_subtraction/exam/start')
+      const ex = await api.post('/worlds/numbers/exam/start')
       const q = ex.questions[0]
       for (const [a, code] of malformed(q)) await expectStatus(await sendAnswer(api, `/exams/${ex.exam_id}`, q.id, a), 400, code)
       let rev = await api.get(`/exams/${ex.exam_id}/review`)

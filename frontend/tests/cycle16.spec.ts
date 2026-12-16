@@ -378,7 +378,7 @@ describe('mistakes session', () => {
     })
     ;({ wrapper } = await mountAt('/mistakes/play'))
     await answerCurrent(wrapper, '1')
-    expect(calls.find((c) => c.path === '/sessions/ms1/answer')?.body).toEqual({ question_id: 'q0', answer: '1' })
+    expect(calls.find((c) => c.path === '/sessions/ms1/answer')?.body).toEqual({ question_id: 'q0', answer: '1', question_index: 0 })
     expect(wrapper.get('[data-testid="mistakes-topic-dots"]').text()).toBe('●○')
     expect(wrapper.get('[data-testid="mistakes-one-more"]').text()).toBe('One more right answer fixes it!')
     expect(wrapper.find('[data-testid="mistakes-just-fixed"]').exists()).toBe(false)

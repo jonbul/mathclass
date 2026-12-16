@@ -26,7 +26,8 @@ test('claude: tab menu, deep links and roadmap groups @full', async ({ page, log
   // Status first and selected; the team status is on it
   await expect(page.locator('#ctab-status')).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('#cpanel-status')).toBeVisible()
-  await expect(page.locator('#cpanel-status .agent')).toHaveCount(4)
+  await expect(page.locator('#cpanel-status .agent')).toHaveCount(5)
+  await expect(page.locator('#cpanel-status .agent')).toContainText([/Manager/, /Backend/, /Frontend/, /Tester/, /Infra/])
   await expect(page.locator('#cpanel-roadmap')).toBeHidden()
 
   // click → hash; each tab shows only its panel

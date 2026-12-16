@@ -51,6 +51,10 @@ it on Sonnet. Small fixes (QA minors, wording, layout) → Sonnet. Keep agent re
 Content updates (owner): whenever a cycle adds a world or skills, players must be notified (one-time
 notice on Learn + 'New' badge on the map) via the content-updates list.
 
+Infra agent (owner, 2026-12-16): a 5th agent, "Infra", always Sonnet, handles deployments (`ops/deploy.sh qa|release`), watching GitHub CI runs, release checks (health/version), server health (CPU/RAM/disk), Docker cleanup of its own leftovers (never prune, never other projects' containers), and the APK release check. Token rule (owner, 2026-12-16): use whichever is cheaper. Quick single commands (one deploy.sh call, one CI status check, a health curl) the Manager runs itself; Infra is spawned only for long, noisy, batched jobs (e.g. deploy QA + wait CI + health in one run, or merge-release + version check + APK check + cleanup) and reports in a few lines. The Manager keeps decisions (merge, release go/no-go).
+
+Before finishing a plan (owner, 2026-12-16): re-read player comments/suggestions (all statuses, newest first) for possible bugs, and check the release API/nginx logs for repeated 4xx/5xx on gameplay endpoints; fix bugs before calling the plan done.
+
 QA automation (owner, 2026-12-09, from cycle 22): once the CI e2e suite exists, the Tester first reads the CI e2e/axe/load results for the cycle commit, then spends its effort only on exploratory testing of the new feature, and saves that cycle's new scripts into the suite (repo tests). Don't re-run by hand what CI already covers.
 
 Rules: never commit secrets (`.state/`, `*.env`). Never add chat/messaging between users.

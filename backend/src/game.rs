@@ -133,7 +133,8 @@ pub fn effective_streak(last_active: Option<NaiveDate>, stored: i32, today: Naiv
 pub struct WorldSkills {
     /// Skill ids ordered by skill order.
     pub skill_ids: Vec<i32>,
-    /// The user passed this world's skip exam: every skill of it is unlocked.
+    /// The user passed this world's skip exam (cycle 31: the world is *skipped*): every skill of
+    /// it is unlocked and the next world opens as if all of its skills had >= 2 stars.
     pub exam_unlocked: bool,
     /// Extra skills (cycle 26, `curriculum::EXTRA_SKILLS`) of this world: they unlock in the
     /// chain like the others but do not gate the next world.
@@ -153,8 +154,10 @@ pub const UNLOCK_STARS: i16 = 2;
 ///   one never re-locks a world a player had opened;
 /// * grandfathering: every skill in `practised` (progress row or finished session) stays
 ///   unlocked. It doesn't unlock anything after it unless it has >= 2 stars itself.
-/// * a world unlocked by exam (`exam_unlocked`) has every skill unlocked. That gives no stars:
-///   the next world still needs >= 2 stars on every skill of it (or its own exam).
+/// * a world skipped by its own exam (`exam_unlocked`) has every skill unlocked and counts as
+///   completed: the next world opens as if every skill of it had >= 2 stars (cycle 31; the old
+///   rule only unlocked the world itself, so old exam rows now open one world more). It gives no
+///   stars: the world after that follows the normal rule.
 ///
 /// `worlds` must be ordered by world order.
 pub fn unlocked_skills(
@@ -175,11 +178,12 @@ pub fn unlocked_skills(
             prev_open = open && enough(id);
         }
         if !world.skill_ids.is_empty() {
-            world_open = world
-                .skill_ids
-                .iter()
-                .filter(|id| !world.extra_ids.contains(id))
-                .all(enough);
+            world_open = world.exam_unlocked
+                || world
+                    .skill_ids
+                    .iter()
+                    .filter(|id| !world.extra_ids.contains(id))
+                    .all(enough);
         }
     }
     unlocked
@@ -484,34 +488,50 @@ mod tests {
         w
     }
 
+    /// Cycle 31: a world's exam skips its own world: all its skills open (0 stars) and the next
+    /// world opens as if it had been completed.
     #[test]
-    fn exam_unlocks_every_skill_of_its_world_only() {
+    fn exam_skips_its_own_world() {
         let none = HashSet::new();
-        // Passed world 2's exam with nothing played: all of world 2 opens, world 3 stays shut.
+        // Passed world 2's exam with nothing played: world 2 opens and world 3 opens too.
         let w = with_exam(worlds3(), &[1]);
-        assert_eq!(
-            unlocked_skills(&w, &HashMap::new(), &none),
-            HashSet::from([1, 4, 5])
-        );
-        // Exam-unlocked skills have 0 stars: the next world's first skill still needs
-        // 2 stars on every skill of world 2 ...
-        let stars = HashMap::from([(4, 2)]);
-        assert!(!unlocked_skills(&w, &stars, &none).contains(&6));
-        let stars = HashMap::from([(4, 2), (5, 3)]);
-        assert!(unlocked_skills(&w, &stars, &none).contains(&6));
-        // ... or world 3's own exam.
-        let w = with_exam(worlds3(), &[1, 2]);
         assert_eq!(
             unlocked_skills(&w, &HashMap::new(), &none),
             HashSet::from([1, 4, 5, 6])
         );
-        // World 3's exam alone opens only world 3.
+        // Passed world 1's exam as a new user: world 2's first skill opens (not the rest).
+        let w = with_exam(worlds3(), &[0]);
+        assert_eq!(
+            unlocked_skills(&w, &HashMap::new(), &none),
+            HashSet::from([1, 2, 3, 4])
+        );
+        // World 3's exam alone opens only world 3 (world 2 stays shut).
         let w = with_exam(worlds3(), &[2]);
         assert_eq!(
             unlocked_skills(&w, &HashMap::new(), &none),
             HashSet::from([1, 6])
         );
-        // Without any exam nothing changes (regression guard for the old rule).
+        // Skipping never chains by itself: world 1 skipped, world 2 not -> world 3 stays shut
+        // until world 2 has 2 stars on every skill (or its own exam).
+        let w = with_exam(worlds3(), &[0]);
+        let stars = HashMap::from([(4, 2)]);
+        assert!(!unlocked_skills(&w, &stars, &none).contains(&6));
+        let stars = HashMap::from([(4, 2), (5, 2)]);
+        assert!(unlocked_skills(&w, &stars, &none).contains(&6));
+        // Every world skipped: everything open, stars irrelevant.
+        let w = with_exam(worlds3(), &[0, 1, 2]);
+        assert_eq!(
+            unlocked_skills(&w, &HashMap::new(), &none),
+            HashSet::from([1, 2, 3, 4, 5, 6])
+        );
+        // A skipped world without skills passes the state on; an extra skill of a skipped world
+        // opens too.
+        let mut w = with_exam(worlds3(), &[1]);
+        w[1].skill_ids.push(9);
+        w[1].extra_ids.insert(9);
+        let u = unlocked_skills(&w, &HashMap::new(), &none);
+        assert!(u.contains(&9) && u.contains(&6));
+        // Without any exam nothing changes (regression guard for the stars rule).
         assert_eq!(
             unlocked_skills(&worlds3(), &HashMap::new(), &none),
             HashSet::from([1])

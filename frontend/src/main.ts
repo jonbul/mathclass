@@ -8,6 +8,7 @@ import { useAuthStore } from './stores/auth'
 import { initTheme } from './utils/theme'
 import { watchReducedMotion } from './utils/motion'
 import { initServiceWorker } from './pwa/register'
+import { installRecovery, recoveryWanted } from './pwa/recovery'
 import { listenForInstall } from './pwa/install'
 import './styles/main.css'
 
@@ -43,3 +44,6 @@ app.mount('#app')
 
 // Installable web app (cycle 18): cache the app files, offline page, update toast. Never /api.
 void initServiceWorker()
+
+// Deploys (cycle 31): chunk-load errors and version changes reload safely, never mid-answer.
+if (recoveryWanted()) installRecovery(router, undefined, { watchVersion: import.meta.env.PROD })

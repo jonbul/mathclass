@@ -115,6 +115,8 @@ pub struct Candidate {
     pub username: String,
     pub total_xp: i64,
     pub period_xp: i64,
+    /// Kept for tests/inspection: admins follow the same rule as everyone since cycle 31.
+    #[allow(dead_code)]
     pub is_admin: bool,
     pub show_on_leaderboard: bool,
 }
@@ -151,7 +153,7 @@ pub fn build_scoped(
     scope: Scope,
 ) -> (Vec<Entry>, Option<Me>) {
     let listable = |c: &Candidate| match scope {
-        Scope::Global => !c.is_admin && c.show_on_leaderboard && c.period_xp > 0,
+        Scope::Global => c.show_on_leaderboard && c.period_xp > 0,
         Scope::Friends => true,
     };
     let mut listed: Vec<&Candidate> = cands.iter().filter(|c| listable(c)).collect();
@@ -176,9 +178,7 @@ pub fn build_scoped(
     }
     let me = cands
         .iter()
-        .find(|c| {
-            c.user_id == me_id && (scope == Scope::Friends || (!c.is_admin && c.period_xp > 0))
-        })
+        .find(|c| c.user_id == me_id && (scope == Scope::Friends || c.period_xp > 0))
         .map(|m| Me {
             rank: 1 + listed
                 .iter()
@@ -189,13 +189,13 @@ pub fn build_scoped(
     (entries, me)
 }
 
-/// Candidates for the week: XP events in [$1, $2). Admins are dropped here and (again) in
-/// `build`; hidden users are only loaded when they are the caller ($3).
+/// Candidates for the week: XP events in [$1, $2). Admins are candidates like anyone (cycle 31);
+/// hidden users are only loaded when they are the caller ($3).
 pub const WEEK_SQL: &str = "SELECT u.id AS user_id, u.username, u.xp AS total_xp,
             SUM(e.amount)::BIGINT AS period_xp, u.is_admin, u.show_on_leaderboard
      FROM xp_events e JOIN users u ON u.id = e.user_id
      WHERE e.created_at >= $1 AND e.created_at < $2
-       AND NOT u.is_admin AND (u.show_on_leaderboard OR u.id = $3)
+       AND (u.show_on_leaderboard OR u.id = $3)
      GROUP BY u.id
      HAVING SUM(e.amount) > 0";
 
@@ -203,7 +203,7 @@ pub const WEEK_SQL: &str = "SELECT u.id AS user_id, u.username, u.xp AS total_xp
 pub const ALL_SQL: &str = "SELECT id AS user_id, username, xp AS total_xp, xp AS period_xp,
             is_admin, show_on_leaderboard
      FROM users
-     WHERE xp > 0 AND NOT is_admin AND (show_on_leaderboard OR id = $1)";
+     WHERE xp > 0 AND (show_on_leaderboard OR id = $1)";
 
 /// The caller ($1) and their friends, as a CTE body (`circle(id)`).
 const CIRCLE_CTE: &str = "WITH circle AS (
@@ -414,19 +414,31 @@ mod tests {
         assert_eq!(me, Some(Me { rank: 1, xp: 300 }));
     }
 
+    /// Cycle 31 (owner): admins follow the same `show_on_leaderboard` rule as everyone.
     #[test]
-    fn admins_are_excluded() {
+    fn admins_follow_the_same_visibility_rule() {
         let mut admin = cand(9, "admin", 5000);
         admin.is_admin = true;
-        let cands = vec![admin, cand(1, "ana", 10)];
+        let cands = vec![admin.clone(), cand(1, "ana", 10)];
+        let (e, me) = build(&cands, 9, TOP_N);
+        assert_eq!(e.len(), 2);
+        assert_eq!((e[0].rank, e[0].username.as_str()), (1, "admin"));
+        assert_eq!(me, Some(Me { rank: 1, xp: 5000 }));
+        let (_, me) = build(&cands, 1, TOP_N);
+        assert_eq!(me, Some(Me { rank: 2, xp: 10 }));
+        // Hidden admin: not listed, still gets `me` like any hidden user.
+        let mut hidden = admin;
+        hidden.show_on_leaderboard = false;
+        let cands = vec![hidden, cand(1, "ana", 10)];
         let (e, me) = build(&cands, 9, TOP_N);
         assert_eq!(e.len(), 1);
-        assert_eq!(e[0].rank, 1);
-        assert_eq!(me, None);
-        let (_, me) = build(&cands, 1, TOP_N);
-        assert_eq!(me, Some(Me { rank: 1, xp: 10 }));
+        assert_eq!(me, Some(Me { rank: 1, xp: 5000 }));
         for sql in [WEEK_SQL, ALL_SQL] {
-            assert!(sql.contains("NOT ") && sql.contains("is_admin"), "{sql}");
+            assert!(
+                !sql.contains("NOT u.is_admin") && !sql.contains("NOT is_admin"),
+                "{sql}"
+            );
+            assert!(sql.contains("show_on_leaderboard"), "{sql}");
         }
     }
 
@@ -510,10 +522,10 @@ mod tests {
             .collect();
         assert_eq!(got, [(1, "admin", 5000), (2, "ana", 10), (3, "zed", 0)]);
         assert_eq!(me, Some(Me { rank: 2, xp: 10 }));
-        // An admin caller gets `me` in the friends scope (never in the global one).
+        // An admin caller gets `me` in both scopes (cycle 31).
         let (_, me) = build_scoped(&cands, 9, TOP_N, Scope::Friends);
         assert_eq!(me, Some(Me { rank: 1, xp: 5000 }));
-        assert_eq!(build(&cands, 9, TOP_N).1, None);
+        assert_eq!(build(&cands, 9, TOP_N).1, Some(Me { rank: 1, xp: 5000 }));
         // And a 0-XP caller too.
         let (_, me) = build_scoped(&cands, 2, TOP_N, Scope::Friends);
         assert_eq!(me, Some(Me { rank: 3, xp: 0 }));

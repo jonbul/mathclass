@@ -63,7 +63,7 @@ test.describe('concurrency @deep', () => {
       expect((await me(api)).xp - xp0).toBe(50)
 
       // exam: parallel finish of a perfect exam → one pass, one badge
-      const ex = await api.post('/worlds/addition_subtraction/exam/start')
+      const ex = await api.post('/worlds/numbers/exam/start')
       const eb = `/exams/${ex.exam_id}`
       await Promise.all(ex.questions.map((q: any) => answerAndCheck(api, eb, byId[q.skill_id], q, { hidden: true })))
       const efins = await Promise.all(Array.from({ length: N }, () => api.raw('POST', `${eb}/finish`)))
