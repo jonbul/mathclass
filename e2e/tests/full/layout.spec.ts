@@ -52,21 +52,27 @@ async function actionButtonReachable(page: Page, what: string) {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   })
   const vh = page.viewportSize()!.height
-  let last = ''
-  await expect
-    .poll(
-      async () => {
-        const info = await btn.evaluate((el) => {
-          el.scrollIntoView({ block: 'nearest' })
-          const r = el.getBoundingClientRect()
-          return { y: r.y, h: r.height, scrollY: window.scrollY, max: document.documentElement.scrollHeight - innerHeight }
-        })
-        last = JSON.stringify(info)
-        return info.y >= -2 && info.y + info.h <= vh + 2
-      },
-      { message: `${what}: action button inside the ${vh}px screen after scrolling (last box ${last})`, timeout: 5000, intervals: [100, 200, 400] },
-    )
-    .toBe(true)
+  let last = 'never measured'
+  const fits = async () => {
+    // short timeout: a button that left the page counts as "not measured", not as a 15s hang
+    const info = await btn
+      .evaluate((el) => {
+        el.scrollIntoView({ block: 'nearest' })
+        const r = el.getBoundingClientRect()
+        return { y: r.y, h: r.height, scrollY: window.scrollY, max: document.documentElement.scrollHeight - innerHeight }
+      }, undefined, { timeout: 1000 })
+      .catch((e: Error) => ({ error: e.message.split('\n')[0] }))
+    last = JSON.stringify(info)
+    return 'y' in info && info.y >= -2 && info.y + info.h <= vh + 2
+  }
+  let ok = false
+  try {
+    await expect.poll(fits, { timeout: 5000, intervals: [100, 200, 400] }).toBe(true)
+    ok = true
+  } catch {
+    /* reported below, with the last measured box (expect.poll's message is built before polling) */
+  }
+  expect(ok, `${what}: action button inside the ${vh}px screen after scrolling (last box ${last})`).toBe(true)
 }
 
 test('time_clock session through a match question to the next question at 360px @full', async ({ page, loginAs, apiAs }) => {
@@ -176,6 +182,9 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844]] as const) {
       await answerQuestion(page, q, { answer: q.kind === 'match' || q.kind === 'order' || q.kind === 'number_line' ? undefined : solved('sets_venn', q) })
       await expectFits(page, `sets_venn feedback ${i + 1}`)
       await nextQuestion(page)
+      // the feed already holds the next question: wait until the page shows it, or the checks above
+      // measure the old feedback (whose Next button then vanishes mid-measure on a choice question)
+      if (i < feed.total - 1) await expect(page.locator('.feedback')).toHaveCount(0)
     }
   })
 }
