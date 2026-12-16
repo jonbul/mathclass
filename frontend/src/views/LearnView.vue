@@ -132,7 +132,7 @@ onMounted(async () => {
     if (returnToPlanet()) return
   }
   if ((await waitForNotice()) || noticeShown) return
-  if (view.value === 'planets') scrollToPlanet()
+  if (view.value === 'planets') keepPlanetInView()
   else if (!scrollToWorld()) scrollToNext()
 })
 
@@ -321,17 +321,51 @@ function neighbourLabel(kind: 'prev' | 'next', w: World): string {
   return t(kind === 'prev' ? 'planets.prevLabel' : 'planets.nextLabel', { n, name: l(w.title) })
 }
 
-/** Overview: bring the current planet into view when it is below the fold (focus as on the map). */
-function scrollToPlanet() {
+/** Overview: bring the current planet into view (centred, instantly) when it is not on screen. */
+function scrollToPlanet(): boolean {
   const el = document.querySelector<HTMLElement>('.planet[data-state="current"] .planet-link')
-  if (!el) return
+  if (!el) return false
   const r = el.getBoundingClientRect()
   const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0
-  const visible = r.top >= header + 8 && r.bottom <= window.innerHeight - 80
-  if (!visible && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-  if (shouldMoveFocus(document.activeElement, document.body)) el.focus({ preventScroll: true })
-  else resetTabStart()
+  const bar = document.querySelector('.header .nav')?.getBoundingClientRect()
+  const bottom = bar && bar.height > 0 && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight
+  const visible = r.top >= header + 8 && r.bottom <= bottom - 8
+  if (!visible && typeof window.scrollTo === 'function') {
+    const mid = header + (bottom - header) / 2
+    window.scrollTo({ top: Math.max(0, window.scrollY + r.top + r.height / 2 - mid), behavior: 'auto' })
+  }
+  return true
 }
+
+/**
+ * Keep the current planet in view while the content above the map settles: the daily challenge
+ * card, the assigned strip and the mistakes card load on their own and push the map down. Each
+ * time the page's size changes the planet is brought back, until the player scrolls, touches,
+ * clicks or presses a key (never fight them), or after a few seconds.
+ */
+const KEEP_PLANET_MS = 6000
+const USER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+let stopKeeping: (() => void) | null = null
+function keepPlanetInView() {
+  stopKeeping?.()
+  if (!scrollToPlanet()) return
+  if (shouldMoveFocus(document.activeElement, document.body)) {
+    document.querySelector<HTMLElement>('.planet[data-state="current"] .planet-link')?.focus({ preventScroll: true })
+  } else resetTabStart()
+  const root = document.querySelector('.learn')
+  const ro = root && typeof ResizeObserver === 'function' ? new ResizeObserver(() => scrollToPlanet()) : null
+  ro?.observe(root as Element)
+  const stop = () => {
+    ro?.disconnect()
+    clearTimeout(timer)
+    for (const e of USER_MOVES) window.removeEventListener(e, stop)
+    stopKeeping = null
+  }
+  for (const e of USER_MOVES) window.addEventListener(e, stop, { passive: true })
+  const timer = setTimeout(stop, KEEP_PLANET_MS)
+  stopKeeping = stop
+}
+onBeforeUnmount(() => stopKeeping?.())
 
 /**
  * A world's own map: scroll to the skill asked for (`?skill=<id>`, "Take me there") or the next

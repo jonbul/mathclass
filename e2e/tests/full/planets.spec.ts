@@ -88,6 +88,10 @@ for (const c of CASES) {
     await page.goto('/learn')
     const planets = page.getByTestId('planet')
     await expect(planets).toHaveCount(worlds.length)
+    // on load the page goes to the rocket (world 4), also once the daily card and the other cards
+    // above the map have loaded and pushed it down (checked before axe, which scrolls to the top)
+    await expect(page.getByTestId('daily-card').or(page.getByTestId('planets')).first()).toBeVisible()
+    await expect(page.locator('li.planet').nth(3).getByTestId('planet-continue')).toBeInViewport()
     await expect(page.getByTestId('view-planets')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('a.node')).toHaveCount(0)
     await settled(page)
@@ -110,7 +114,6 @@ for (const c of CASES) {
     const current = items.nth(3)
     await expect(current).toHaveAttribute('data-state', 'current')
     await expect(current.getByTestId('planet-rocket')).toBeAttached()
-    await expect(current.getByTestId('planet-continue')).toBeInViewport()
     const w4 = worlds[3]
     await expect(planets.nth(3)).toHaveAttribute('aria-label', new RegExp(`^World 4, ${w4.title.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, 0 of ${w4.skills.length * 3} stars, current world`))
     await expect(items.nth(4)).toHaveAttribute('data-state', 'locked')

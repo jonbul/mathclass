@@ -340,6 +340,58 @@ describe('/learn: which view', () => {
 })
 
 describe('/learn: the planets', () => {
+  it('on load: goes to the rocket, and back again when late cards above the map push it away, until the player moves', async () => {
+    // a ResizeObserver we can fire by hand: "the daily card has just loaded above the map"
+    const observers: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        cb: () => void
+        constructor(cb: () => void) {
+          this.cb = cb
+        }
+        observe() {
+          observers.push(this.cb)
+        }
+        disconnect() {
+          const i = observers.indexOf(this.cb)
+          if (i >= 0) observers.splice(i, 1)
+        }
+        unobserve() {}
+      },
+    )
+    let planetTop = 1400 // the current planet's link, below the fold
+    const real = Element.prototype.getBoundingClientRect
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('planet-link') && this.closest('[data-state="current"]')) return { top: planetTop, bottom: planetTop + 200, left: 0, right: 140, width: 140, height: 200 } as DOMRect
+      return real.call(this)
+    })
+    const scrolls: { top: number }[] = []
+    window.scrollTo = ((o: { top: number }) => {
+      scrolls.push(o)
+      planetTop = 300 // now in view
+    }) as unknown as typeof window.scrollTo
+    const { wrapper } = await mountAt('/learn', { extra: [{ path: '/content-updates/unseen', body: [] }, { path: '/suggestions/unseen', body: [] }] })
+    await flushPromises()
+    expect(scrolls).toHaveLength(1)
+    expect(scrolls[0].top).toBeGreaterThan(1000)
+    const watching = observers.length // the flight path's and the keeper's
+    // a late card pushes the map down: the planet is brought back, instantly
+    planetTop = 1700
+    for (const cb of [...observers]) cb()
+    expect(scrolls).toHaveLength(2)
+    expect(scrolls[1]).toMatchObject({ behavior: 'auto' })
+    // nothing moved: no scroll
+    for (const cb of [...observers]) cb()
+    expect(scrolls).toHaveLength(2)
+    // the player scrolls: never fought
+    window.dispatchEvent(new Event('wheel'))
+    planetTop = 2000
+    for (const cb of [...observers]) cb()
+    expect(scrolls).toHaveLength(2)
+    expect(observers).toHaveLength(watching - 1) // the keeper let go
+    wrapper.unmount()
+  })
   it('one link per world, in order, to its own map; locked planets too (never a dead tap)', async () => {
     const { wrapper } = await mountAt('/learn')
     const links = planetsOf(wrapper)
