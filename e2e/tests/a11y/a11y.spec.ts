@@ -180,7 +180,7 @@ test('claude tabs at 390 and 1280, light and dark @a11y', async ({ page, loginAs
     await page.goto('/claude')
     await expect(page.getByRole('tablist')).toBeVisible()
     await settled(page)
-    for (const id of ['status', 'roadmap', 'suggestions', 'history']) {
+    for (const id of ['status', 'roadmap', 'suggestions', 'history', 'teachers']) {
       await page.locator(`#ctab-${id}`).click()
       await expect(page.locator(`#cpanel-${id}`)).toBeVisible()
       await axe.scan(`claude ${id} ${c.id}`)

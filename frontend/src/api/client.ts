@@ -1,6 +1,16 @@
 import type { ThemePref } from '@/utils/theme'
 import type {
   AdminSuggestion,
+  AdminTeacher,
+  ClassLimits,
+  ClassPreview,
+  JoinedClass,
+  NewAssignment,
+  Pupil,
+  PupilAssignment,
+  TeacherAssignment,
+  TeacherClass,
+  WorldOverview,
   ContentUpdate,
   AnswerResult,
   BadgesResponse,
@@ -82,6 +92,12 @@ const KNOWN_CODES: ErrorCode[] = [
   'invalid_answer',
   'question_mismatch',
   'suggestion_wrong_state',
+  'limit_reached',
+  'own_class',
+  'already_member',
+  'class_archived',
+  'assignment_exists',
+  'assignment_closed',
   'network',
 ]
 
@@ -436,6 +452,53 @@ export const api = {
     post<unknown>(`/admin/suggestions/${id}/applied`, version ? { version } : {}).then((r) =>
       one<AdminSuggestion>(r, 'suggestion'),
     ),
+  // classroom (cycle 33) — pupil side
+  previewClass: (code: string) => post<ClassPreview>('/classes/preview', { code }),
+  joinClass: (code: string) =>
+    post<unknown>('/classes/join', { code, accept_privacy: true }).then((r) => one<JoinedClass>(r, 'class')),
+  myClasses: () => get<unknown>('/classes').then((r) => list<JoinedClass>(r, 'classes')),
+  leaveClass: (id: number) => request<void>('DELETE', `/classes/${id}`),
+  myAssignments: (o?: { signal?: AbortSignal }) =>
+    get<{ assignments?: PupilAssignment[]; done_total?: number } | null>('/classes/assignments', o).then((r) => ({
+      assignments: Array.isArray(r?.assignments) ? r.assignments : [],
+      done_total: typeof r?.done_total === 'number' ? r.done_total : 0,
+    })),
+  // classroom — teacher side (`/teacher/…`: 403 when not a teacher, 404 for others' classes)
+  teacherClasses: () =>
+    get<{ classes?: TeacherClass[]; limits?: Partial<ClassLimits> } | null>('/teacher/classes').then((r) => ({
+      classes: Array.isArray(r?.classes) ? r.classes : [],
+      limits: { teacher_classes: 10, class_pupils: 50, open_assignments: 20, ...(r?.limits ?? {}) } as ClassLimits,
+    })),
+  createClass: (name: string) => post<unknown>('/teacher/classes', { name }).then((r) => one<TeacherClass>(r, 'class')),
+  teacherClass: (id: number) =>
+    get<{ class: TeacherClass; pupils?: Pupil[] }>(`/teacher/classes/${id}`).then((r) => ({
+      class: r.class,
+      pupils: Array.isArray(r?.pupils) ? r.pupils : [],
+    })),
+  renameClass: (id: number, name: string) =>
+    patch<unknown>(`/teacher/classes/${id}`, { name }).then((r) => one<TeacherClass>(r, 'class')),
+  regenerateClassCode: (id: number) => post<unknown>(`/teacher/classes/${id}/code`).then((r) => one<TeacherClass>(r, 'class')),
+  archiveClass: (id: number) => post<unknown>(`/teacher/classes/${id}/archive`).then((r) => one<TeacherClass>(r, 'class')),
+  removePupil: (id: number, username: string) =>
+    request<void>('DELETE', `/teacher/classes/${id}/pupils/${encodeURIComponent(username)}`),
+  classWorld: (id: number, worldKey: string, o?: { signal?: AbortSignal }) =>
+    get<WorldOverview>(`/teacher/classes/${id}/worlds/${encodeURIComponent(worldKey)}`, o).then((r) => ({
+      ...r,
+      skills: Array.isArray(r?.skills) ? r.skills : [],
+    })),
+  classAssignments: (id: number) =>
+    get<unknown>(`/teacher/classes/${id}/assignments`).then((r) => list<TeacherAssignment>(r, 'assignments')),
+  createAssignment: (id: number, b: NewAssignment) =>
+    post<unknown>(`/teacher/classes/${id}/assignments`, b).then((r) => one<TeacherAssignment>(r, 'assignment')),
+  closeAssignment: (id: number, assignmentId: number) =>
+    post<unknown>(`/teacher/classes/${id}/assignments/${assignmentId}/close`).then((r) =>
+      one<TeacherAssignment>(r, 'assignment'),
+    ),
+  // classroom admin (on /claude)
+  adminTeachers: () => get<unknown>('/admin/teachers').then((r) => list<AdminTeacher>(r, 'teachers')),
+  addTeacher: (username: string) =>
+    request<unknown>('PUT', `/admin/teachers/${encodeURIComponent(username)}`).then((r) => one<AdminTeacher>(r, 'teacher')),
+  removeTeacher: (username: string) => request<void>('DELETE', `/admin/teachers/${encodeURIComponent(username)}`),
   claudeStatus: (o?: { signal?: AbortSignal }) => get<ClaudeStatus>('/claude/status', o),
   claudeControl: (action: ControlAction) =>
     post<{ control: Control }>('/claude/control', { action }).then((r) => r.control),

@@ -1,4 +1,5 @@
 import type { MessageSchema } from './en'
+import classes from './classes/ca'
 
 const ca: MessageSchema = {
   app: {
@@ -1117,7 +1118,14 @@ const ca: MessageSchema = {
     invalid_answer: "No s’ha pogut llegir aquesta resposta. Revisa la col·locació i torna-ho a provar.",
     question_mismatch: "Aquesta pregunta ja havia avançat. Et mostrem l’actual.",
     suggestion_wrong_state: "Aquest suggeriment ja ha canviat. Torna a carregar la llista.",
+    limit_reached: "Has arribat al límit per a això.",
+    own_class: "És la teva pròpia classe: no t’hi pots unir.",
+    already_member: "Ja ets en aquesta classe.",
+    class_archived: "Aquesta classe està arxivada: ja no es pot canviar.",
+    assignment_exists: "Aquesta ja és una tasca oberta d’aquesta classe.",
+    assignment_closed: "Aquesta tasca ja està tancada.",
   },
+  classes,
   common: {
     loading: 'S’està carregant…',
     retry: 'Torna-ho a provar',

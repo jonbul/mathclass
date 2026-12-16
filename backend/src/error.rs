@@ -106,6 +106,24 @@ pub enum AppError {
     /// consumed).
     #[error("{0}")]
     InvalidAnswer(String),
+    /// 409 `limit_reached` (cycle 33, classroom count limits; extra fields `limit`, `max`).
+    #[error("limit reached: at most {max} ({limit})")]
+    LimitReached { limit: &'static str, max: i64 },
+    /// 409: a teacher can't join their own class (cycle 33).
+    #[error("you can't join your own class")]
+    OwnClass,
+    /// 409: already a member of the class (cycle 33).
+    #[error("you are already in this class")]
+    AlreadyMember,
+    /// 409: the class is archived (read-only) (cycle 33).
+    #[error("this class is archived")]
+    ClassArchived,
+    /// 409: the same skill / exam is already an open assignment of the class (cycle 33).
+    #[error("this is already an open assignment of the class")]
+    AssignmentExists,
+    /// 409: the assignment is already closed (cycle 33).
+    #[error("this assignment is already closed")]
+    AssignmentClosed,
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -159,6 +177,12 @@ impl AppError {
             Self::AdminCannotDelete => "admin_cannot_delete",
             Self::ConfirmMismatch => "confirm_mismatch",
             Self::InvalidAnswer(_) => "invalid_answer",
+            Self::LimitReached { .. } => "limit_reached",
+            Self::OwnClass => "own_class",
+            Self::AlreadyMember => "already_member",
+            Self::ClassArchived => "class_archived",
+            Self::AssignmentExists => "assignment_exists",
+            Self::AssignmentClosed => "assignment_closed",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -193,7 +217,13 @@ impl AppError {
             | Self::DailyDone
             | Self::DailyExpired
             | Self::NoMistakes
-            | Self::SuggestionWrongState(_) => StatusCode::CONFLICT,
+            | Self::SuggestionWrongState(_)
+            | Self::LimitReached { .. }
+            | Self::OwnClass
+            | Self::AlreadyMember
+            | Self::ClassArchived
+            | Self::AssignmentExists
+            | Self::AssignmentClosed => StatusCode::CONFLICT,
             Self::RateLimited
             | Self::TooManyRequests(_)
             | Self::TooManyPending(_)
@@ -210,6 +240,8 @@ impl AppError {
 /// a test parses the migrations and fails if one is missing or extra).
 pub const USER_FK_CONSTRAINTS: &[&str] = &[
     "auth_sessions_user_id_fkey",
+    "class_members_user_id_fkey",
+    "classes_teacher_id_fkey",
     "content_opened_user_id_fkey",
     "content_update_seen_user_id_fkey",
     "daily_challenges_user_id_fkey",
@@ -278,6 +310,10 @@ impl IntoResponse for AppError {
             Self::DuelSkillLocked { locked_for } => body["locked_for"] = json!(locked_for),
             Self::DuelExists { duel_id } => body["duel_id"] = json!(duel_id),
             Self::TooManyDuels { limit_for } => body["limit_for"] = json!(limit_for),
+            Self::LimitReached { limit, max } => {
+                body["limit"] = json!(limit);
+                body["max"] = json!(max);
+            }
             _ => {}
         }
         (self.status(), Json(body)).into_response()

@@ -13,6 +13,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => user.value !== null)
   const isAdmin = computed(() => !!user.value?.is_admin)
+  const isTeacher = computed(() => !!user.value?.is_teacher)
   const mustChangePassword = computed(() => !!user.value?.must_change_password)
 
   /**
@@ -169,6 +170,7 @@ export const useAuthStore = defineStore('auth', () => {
     ready,
     isLoggedIn,
     isAdmin,
+    isTeacher,
     mustChangePassword,
     init,
     refresh,

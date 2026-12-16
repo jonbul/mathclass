@@ -22,7 +22,7 @@ test('claude: tab menu, deep links and roadmap groups @full', async ({ page, log
   await page.goto('/claude')
   const tabs = page.getByRole('tablist')
   await expect(tabs).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveText([/Status/, /Roadmap/, /Suggestions/, /History/])
+  await expect(page.getByRole('tab')).toHaveText([/Status/, /Roadmap/, /Suggestions/, /History/, /Teachers/])
   // Status first and selected; the team status is on it
   await expect(page.locator('#ctab-status')).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('#cpanel-status')).toBeVisible()
@@ -49,7 +49,7 @@ test('claude: tab menu, deep links and roadmap groups @full', async ({ page, log
   await expect(page.locator('#ctab-roadmap')).toBeFocused()
   await expect(page.locator('#ctab-roadmap')).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('End')
-  await expect(page.locator('#ctab-history')).toBeFocused()
+  await expect(page.locator('#ctab-teachers')).toBeFocused()
   await page.keyboard.press('Home')
   await expect(page.locator('#ctab-status')).toHaveAttribute('aria-selected', 'true')
 

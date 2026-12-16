@@ -1,4 +1,5 @@
 import type { MessageSchema } from './en'
+import classes from './classes/es'
 
 const es: MessageSchema = {
   app: {
@@ -1117,7 +1118,14 @@ const es: MessageSchema = {
     invalid_answer: "No se ha podido leer esa respuesta. Revisa tu colocación y vuelve a intentarlo.",
     question_mismatch: "Esa pregunta ya había avanzado. Te mostramos la actual.",
     suggestion_wrong_state: "Esta sugerencia ya ha cambiado. Vuelve a cargar la lista.",
+    limit_reached: "Has llegado al límite para esto.",
+    own_class: "Es tu propia clase: no puedes unirte.",
+    already_member: "Ya estás en esta clase.",
+    class_archived: "Esta clase está archivada: ya no se puede cambiar.",
+    assignment_exists: "Esa ya es una tarea abierta de esta clase.",
+    assignment_closed: "Esta tarea ya está cerrada.",
   },
+  classes,
   common: {
     loading: 'Cargando…',
     retry: 'Reintentar',

@@ -21,6 +21,9 @@ Answers (since cycle 31): `question_mismatch` (409, extra field `current_index`)
 question index".
 Interactive questions (since cycle 21): `invalid_answer` (400) — a malformed answer to a `match`,
 `order` or `number_line` question (the question stays unanswered) — see "Interactive questions".
+Classroom (since cycle 33): `limit_reached` (409, extra fields `limit`, `max`), `own_class` (409),
+`already_member` (409), `class_archived` (409), `assignment_exists` (409), `assignment_closed`
+(409) — see "Classroom".
 Since cycle 16, a request whose account is deleted while it runs (it passed the session check
 just before the deletion committed) gets 401 `unauthorized`, never 500.
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
@@ -54,6 +57,9 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | `RATE_LIMIT_FRIEND_REQUESTS` | 30 / 3600 s | user (`POST /api/friends/requests`, every call counts) |
 | `RATE_LIMIT_DELETE_ACCOUNT` | 5 / 900 s | user (`DELETE /api/me`, every call counts) |
 | `RATE_LIMIT_EXPORT` | 10 / 600 s | user (`GET /api/me/export`) |
+| `RATE_LIMIT_CLASS_JOIN` | 10 / 600 s | user (`POST /api/classes/preview` and `POST /api/classes/join`, every call counts; since cycle 33) |
+| `RATE_LIMIT_CLASS_WRITES` | 30 / 3600 s | teacher (create / rename / new code / archive a class, remove a pupil; every call counts; since cycle 33) |
+| `RATE_LIMIT_ASSIGNMENTS` | 60 / 3600 s | teacher (create / close an assignment; every call counts; since cycle 33) |
 
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>"}`
@@ -80,8 +86,10 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
  "must_change_password": false, "locale": "eu", "xp": 120, "level": 2,
  "streak_days": 3, "show_on_leaderboard": true, "theme": "system",
  "created_at": "RFC3339", "incoming_friend_requests": 2, "duels_waiting": 1,
- "daily_challenge_pending": true}
+ "daily_challenge_pending": true, "is_teacher": false}
 ```
+`is_teacher` (since cycle 33): the admin made this user a teacher (see "Classroom"); the client
+shows the "My classes" page only when it is true. Present in every `{user}` response.
 `daily_challenge_pending` (since cycle 14): `true` while today's (Europe/Madrid day) daily
 challenge is not done — not started or in progress — for the header/nav dot; present in every
 `{user}` response (see "Daily challenge").
@@ -121,7 +129,10 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
   took part in, in any state** (with its questions, answers, plays and reactions): the opponent
   keeps no "deleted player" entry — the duel vanishes from their list and their duel stats /
   head-to-head drop it (badges already earned stay). Since cycle 24 also the content-update
-  state (notices seen, new worlds/skills opened). Other users' XP, stars and badges are not
+  state (notices seen, new worlds/skills opened). Since cycle 33 also every class membership
+  (the user leaves every class at once and disappears from the teachers' views) and, for a
+  teacher, **every class they own** (active or archived) with its assignments and memberships
+  (its pupils simply are no longer in that class). Other users' XP, stars and badges are not
   changed. Afterwards the username and the email can be registered again; the old session
   cookie returns 401.
 - `GET /api/me/export` (auth, also admin) → 200 JSON download of the caller's own data, with
@@ -135,7 +146,7 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
 {"format": "mathclass-export", "version": 1, "exported_at": "RFC3339",
  "profile": {"id": 7, "username": "ana", "email": "a@b.c", "is_admin": false, "locale": "eu",
    "theme": "system", "show_on_leaderboard": true, "xp": 120, "level": 2, "streak_days": 3,
-   "last_active_date": "2026-12-01" | null, "created_at": "RFC3339"},
+   "last_active_date": "2026-12-01" | null, "created_at": "RFC3339", "is_teacher": false},
  "login_sessions": [{"created_at": "RFC3339", "expires_at": "RFC3339"}],
  "progress": [{"skill_key": "add_within_100", "world_key": "addition_subtraction", "stars": 2,
    "best_score": 90, "best_time_ms": 83500 | null, "updated_at": "RFC3339"}],
@@ -170,8 +181,20 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
    "reason": "…" | null, "created_at": "RFC3339", "reviewed_at": "RFC3339" | null,
    "applied_at": "RFC3339" | null, "applied_version": "a1b2c3d" | null}],
  "content_updates": {"seen": [{"id": "2026-12-world-12", "seen_at": "RFC3339"}],
-   "opened": [{"kind": "world" | "skill", "key": "statistics", "opened_at": "RFC3339"}]}}
+   "opened": [{"kind": "world" | "skill", "key": "statistics", "opened_at": "RFC3339"}]},
+ "classes": {"joined": [{"name": "5B Maths", "teacher": "mrs_smith", "joined_at": "RFC3339"}],
+   "assignments": [{"class_name": "5B Maths", "kind": "skill" | "exam",
+     "skill_key": "add_within_100" | null, "world_key": "addition_subtraction",
+     "due_date": "2026-12-20" | null, "created_at": "RFC3339", "closed_at": "RFC3339" | null,
+     "status": "not_started" | "in_progress" | "done"}],
+   "teaching": [{"name": "5B Maths", "created_at": "RFC3339", "archived_at": "RFC3339" | null,
+     "pupils": 24, "assignments": 7}]}}
 ```
+  Since cycle 33: `profile.is_teacher`, and `classes` = the caller's class data (see
+  "Classroom"): `joined` = the classes the caller is a pupil of (class name + teacher username
+  only), `assignments` = every assignment (open and closed) of those classes with the caller's
+  own status, `teaching` = the classes the caller owns as a teacher with **counts only** (no
+  pupil names or data). Oldest first.
   Since cycle 24: `content_updates` = the caller's content-update state (see "Content updates"):
   the notices marked seen and the new worlds/skills opened, oldest first.
   `duels`: only the opponent's **username** is shared; `outcome` (from the caller's side) and
@@ -2108,12 +2131,13 @@ Catalogue (key → icon, category, rule; `progress.current` is shown in brackets
 | `duel_wins_5`, `duel_wins_25` | `trophy` | `duels` | (since cycle 12) win N duels (forfeit wins count) — titles "Duelist", "Champion" [duels won] |
 | `daily_3`, `daily_7`, `daily_30` | `calendar` | `daily` | (since cycle 14) a daily-challenge streak of N Madrid days (best ever) — titles "On a roll", "Week warrior", "Monthly master" [current daily streak] |
 | `mistakes_fixed_10` | `bug` | `mistakes` | (since cycle 16) fix 10 distinct mistake topics in "Fix my mistakes" — title "Bug fixer" [distinct topics fixed, `fixed_total` of `GET /api/mistakes`]; awarded by the next session finish (any session kind, also duels/daily) or at startup |
+| `homework_hero` | `homework` | `classroom` | (since cycle 33) 10 class assignments done (see "Classroom": status `done`, counted over the assignments of the classes the user is in now, open or closed) — title "Homework hero" [assignments done]; awarded by the next session/exam finish or at startup |
 
 Icon keys are a closed set: `play`, `target`, `sessions`, `flame`, `star`, `globe`, `crown`, `level`,
-`shortcut` (since cycle 11), `duel`, `trophy` (since cycle 12), `calendar` (since cycle 14), `bug` (since cycle 16) (the frontend draws them; the same
+`shortcut` (since cycle 11), `duel`, `trophy` (since cycle 12), `calendar` (since cycle 14), `bug` (since cycle 16), `homework` (since cycle 33) (the frontend draws them; the same
 icon may appear with different numbers/colours). Categories: `sessions`, `streak`, `stars`,
 `worlds`, `mastery`, `level`, `exams` (since cycle 11), `duels` (since cycle 12), `daily` (since
-cycle 14), `mistakes` (since cycle 16). "Fix my mistakes" sessions count for the streak and level
+cycle 14), `mistakes` (since cycle 16), `classroom` (since cycle 33; last in the catalogue). "Fix my mistakes" sessions count for the streak and level
 badges only (plus `mistakes_fixed_10`). Exams, duels and daily challenges never count for the session, star, world or mastery
 badges (daily-challenge XP does count for the level badges). New badges may be appended later;
 clients must tolerate unknown keys/icons/categories.
@@ -2576,6 +2600,230 @@ Admin only (`is_admin`, else 403 `forbidden`):
   `rejected` or already `applied` → 409 `suggestion_wrong_state` (so a second call is a 409 and
   changes nothing). Unknown or non-numeric id → 404 `not_found`. Anonymous → 401, non-admin →
   403 `forbidden`.
+
+## Classroom (since cycle 33)
+Teachers create classes, pupils join them with a code, teachers follow their pupils' progress and
+give **assignments** (a skill to practise or a world's skip exam). **No messaging or free text
+between users**: the only user-written text is the class name (validated like a username, see
+below); everything else is usernames, numbers, keys and fixed translated texts. Leaderboards are
+unchanged. All endpoints require auth (`CurrentUser`: 401 / 403 `password_change_required` as
+usual).
+
+### Roles
+- **Teacher**: a user with `is_teacher: true` (in every `{user}`). Only the admin grants or
+  revokes it (see "Classroom admin" below). A teacher keeps playing like any user and may also be
+  a pupil of *other* teachers' classes.
+- **Pupil**: any user who joined a class (a teacher too). At most **3 classes** per user.
+
+### Limits
+| What | Max | Error |
+|------|-----|-------|
+| active (not archived) classes per teacher | 10 | 409 `limit_reached`, `limit: "teacher_classes"` |
+| classes a user is a member of | 3 | 409 `limit_reached`, `limit: "joined_classes"` |
+| pupils per class | 50 | 409 `limit_reached`, `limit: "class_pupils"` |
+| open assignments per class | 20 | 409 `limit_reached`, `limit: "open_assignments"` |
+
+`limit_reached` body: `{"error": "limit_reached", "message": "…", "limit": "<name>", "max": 10}`.
+Rate limits (429 `rate_limited`, see "Rate limits"): `RATE_LIMIT_CLASS_JOIN` 10 per 10 min per
+user for preview + join together (**every** call counts, also wrong codes and invalid bodies:
+this is the brute-force guard for join codes); `RATE_LIMIT_CLASS_WRITES` 30 per hour per teacher
+(create, rename, new code, archive, remove a pupil); `RATE_LIMIT_ASSIGNMENTS` 60 per hour per
+teacher (create, close). Rate limits are checked first, before the body/code is looked at.
+
+### Class name
+`name` is trimmed, then it must be **1–40 characters** (Unicode characters) made only of letters
+(any alphabet, accents included), digits, single spaces and the punctuation `- _ . ' ’ ( ) º ª #`;
+no control characters, no two spaces in a row; and it must not contain a blocked (offensive)
+word. Else 400 `validation_error`. Names don't have to be unique.
+
+Blocked-word rule (`has_blocked_word`, five languages en/es/eu/ca/gl), applied to the name
+after folding it: lowercase, Unicode NFD with all combining marks (accents) removed (`ñ` is the
+one exception and is kept, so "coño" is blocked but "cono", a cone, is not), and the look-alikes
+`0→o 1→i 3→e 4→a 5→s @→a $→s`. The name is blocked if, after folding, (a) any whole word is on
+the list (words are split at every non-letter/digit; a run of single letters such as "k a k a"
+or "f-u-c-k" counts as one word), or (b) the letters/digits with all separators removed contain
+one of a short list of distinctive substrings ("fuck", "cunt", "nigga", "hijoputa", "hostia",
+"gilipoll", ...; innocent words containing one, such as "Scunthorpe", are exempt). So "FÚCK",
+"fúck", "k4ka", "Ó-s-t-i-a" and "f u c k" are rejected; "Matemáticas", "Clase de 3ºA" and
+"Escunthorpe" are accepted. Usernames are **not** subject to this check (only charset/length).
+
+### Join code
+8 characters from the unambiguous alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `I L O 0 1`),
+generated by the server, unique. Input is **case-insensitive**: the server trims it, removes
+spaces and `-`, uppercases it; the result must be 8 characters of the alphabet, else 400
+`validation_error`. Codes of archived classes never match. Regenerating the code (teacher) makes
+the old one invalid at once (pupils already in the class stay).
+
+### Shapes
+`TeacherClass` (only ever sent to its teacher):
+```json
+{"id": 12, "name": "5B Maths", "join_code": "K7QX2MPA" | null, "created_at": "RFC3339",
+ "archived_at": "RFC3339" | null, "purge_at": "RFC3339" | null, "pupils": 24,
+ "open_assignments": 3}
+```
+`join_code` is `null` once archived; `purge_at` = `archived_at` + 30 days (when the class and its
+assignments are deleted for good), `null` while active.
+
+`Pupil` (teacher's class view) — **exactly these fields, nothing else** of the pupil (no email,
+id, XP, friends, duels, suggestions, badges, sessions or answers):
+```json
+{"username": "ana", "joined_at": "RFC3339", "level": 4, "stars_total": 37,
+ "last_active_date": "2026-12-15" | null, "current_world": "fractions_decimals" | null,
+ "sessions_this_week": 5,
+ "weak_skills": [{"skill_id": 14, "skill_key": "add_fractions", "accuracy": 0.55, "answers": 20}]}
+```
+- `level` from total XP (same formula as `User.level`); `stars_total` = sum of best stars per
+  skill; `last_active_date` = like `Friend.last_active_date`.
+- `current_world` = key of the last world (curriculum order) in which the pupil has at least one
+  unlocked skill (same unlock rules as `GET /api/curriculum`), `null` only if nothing is unlocked.
+- `sessions_this_week` = finished practice sessions (normal and "Fix my mistakes") since this
+  week's Monday 00:00 Europe/Madrid (the leaderboard week).
+- `weak_skills` = up to **3** skills with the lowest accuracy over the **last 30 days** of
+  answered practice questions (normal + mistakes sessions; a mistakes question counts for its own
+  skill), only skills with **≥ 10 answers** in that period and accuracy **< 0.8** (below the
+  2-star level); sorted by accuracy ascending, then more answers first, then curriculum order.
+  `accuracy` is 0..1 rounded to 2 decimals. Exams, duels and daily challenges are not counted.
+- The pupils list is sorted by username (case-insensitive); the client sorts by any column.
+
+`JoinedClass` (pupil side): `{"id": 12, "name": "5B Maths", "teacher": "mrs_smith", "joined_at": "RFC3339"}`
+
+`Assignment status` (per pupil): `"not_started" | "in_progress" | "done"`.
+- **Skill** assignment: `done` when the pupil finished a practice session of that skill with
+  **≥ 2 stars** that was **finished after the assignment was created** (stars from before don't
+  count: a pupil who already had 3 stars plays it once more). `in_progress` when the pupil
+  started a practice session of that skill after the assignment was created (finished with < 2
+  stars or still running). Else `not_started`. "Fix my mistakes" sessions don't count.
+- **Exam** assignment (a world's skip exam): `done` when the pupil has passed that world's exam
+  (at any time: an exam can only be passed once) **or** the world is completed (≥ 2 stars on
+  every main skill — the exam is then not needed and can't be taken). `in_progress` when an exam
+  of that world was started after the assignment was created (failed, expired or running).
+  Else `not_started`.
+- The status is computed live from the pupil's data; it never goes back from `done`.
+
+`TeacherAssignment`:
+```json
+{"id": 31, "kind": "skill" | "exam", "skill_id": 14 | null, "skill_key": "add_fractions" | null,
+ "world_key": "fractions_decimals", "title": L10n, "due_date": "2026-12-20" | null,
+ "created_at": "RFC3339", "closed_at": "RFC3339" | null,
+ "counts": {"not_started": 10, "in_progress": 4, "done": 10},
+ "pupils": [{"username": "ana", "status": "done"}]}
+```
+`title` = the skill's title (skill) or the world's title (exam). `pupils` = the class's current
+members (sorted like the class view). An assignment is **open** until the teacher closes it (the
+due date is informative: an overdue open assignment stays open).
+
+`PupilAssignment`:
+```json
+{"id": 31, "class_id": 12, "class_name": "5B Maths", "kind": "skill" | "exam",
+ "skill_id": 14 | null, "skill_key": "add_fractions" | null, "world_key": "fractions_decimals",
+ "title": L10n, "due_date": "2026-12-20" | null, "created_at": "RFC3339", "status": "done"}
+```
+Tapping opens the skill (`skill_id`) or the world's exam (`world_key`). A skill may still be
+locked for the pupil (the teacher can assign any skill); it then stays `not_started`.
+
+### Pupil endpoints
+- `POST /api/classes/preview` `{"code": "k7qx-2mpa"}` → 200
+  ```json
+  {"class": {"name": "5B Maths", "teacher": "mrs_smith"},
+   "privacy": L10n,
+   "shared": ["username", "level", "stars_total", "last_active_date", "current_world",
+              "sessions_this_week", "weak_skills", "skill_stars", "skill_accuracy",
+              "assignment_status"]}
+  ```
+  Shows what joining means **before** joining: `privacy` is a fixed text (5 languages) saying
+  exactly what the teacher sees (the fields of `Pupil`, the pupil's stars and accuracy per skill
+  in the per-skill overview, and their assignment status) and what they never see (email,
+  friends, duels, suggestions, anything else), and that leaving is possible at any time.
+  `shared` lists the same items as keys (stable; the client may render its own list from them).
+  Same checks and errors as `join` (below) but nothing is written.
+- `POST /api/classes/join` `{"code": "K7QX2MPA", "accept_privacy": true}` → **201**
+  `{"class": JoinedClass}`. `accept_privacy` must be JSON `true` (the user confirmed the privacy
+  text) else 400 `validation_error`. Errors, in this order:
+  1. rate limit (preview + join, 10 per 10 min per user, every call counts) → 429 `rate_limited`;
+  2. body / code format → 400 `validation_error`;
+  3. no active class with that code → 404 `not_found`;
+  4. the caller is the class's teacher → 409 `own_class`;
+  5. already a member → 409 `already_member`;
+  6. already in 3 classes → 409 `limit_reached` (`joined_classes`);
+  7. the class has 50 pupils → 409 `limit_reached` (`class_pupils`).
+- `GET /api/classes` → `{"classes": [JoinedClass]}` (joined first → last).
+- `DELETE /api/classes/{id}` → **204**: leave the class. The pupil disappears from the
+  teacher's views immediately (class view, assignments, per-skill overview). Not a member,
+  unknown or non-numeric id → 404 `not_found`. The teacher is not notified. Rejoining later with
+  the code is allowed.
+- `GET /api/classes/assignments` → `{"assignments": [PupilAssignment], "done_total": 7}`: the
+  **open** assignments of every class the caller is in, with the caller's own status (done ones
+  included, for the ticks), sorted by `due_date` (earliest first, no date last), then
+  `created_at`, then `id`. `done_total` = assignments done over all the caller's current classes
+  (open and closed; the `homework_hero` badge progress).
+
+### Teacher endpoints (`/api/teacher/…`)
+Every endpoint: not a teacher → 403 `forbidden`; a class id that is unknown, non-numeric or
+**not owned by the caller** → 404 `not_found` (never reveals other teachers' classes); an
+assignment id that is not in that class → 404 `not_found`. Writes on an **archived** class
+(rename, new code, archive, remove pupil, create/close assignment) → 409 `class_archived`; reads
+still work (an archived class has no pupils). Order of checks: auth → teacher → rate limit (for
+writes) → body → class ownership → archived → the rest.
+
+- `GET /api/teacher/classes` →
+  `{"classes": [TeacherClass], "limits": {"teacher_classes": 10, "class_pupils": 50, "open_assignments": 20}}`
+  — active classes first (newest first), then archived ones (newest archived first).
+- `POST /api/teacher/classes` `{"name": "5B Maths"}` → **201** `{"class": TeacherClass}` (new
+  join code). 10 active classes → 409 `limit_reached` (`teacher_classes`).
+- `GET /api/teacher/classes/{id}` → `{"class": TeacherClass, "pupils": [Pupil]}`.
+- `PATCH /api/teacher/classes/{id}` `{"name": "…"}` → `{"class": TeacherClass}`.
+- `POST /api/teacher/classes/{id}/code` (no body) → `{"class": TeacherClass}` with a new
+  `join_code`.
+- `POST /api/teacher/classes/{id}/archive` (no body) → `{"class": TeacherClass}`: every pupil
+  leaves the class automatically (memberships deleted, their class slot is free again), the code
+  stops working, open assignments are closed; the class and its assignments are kept read-only
+  for 30 days (`purge_at`), then deleted. Not reversible. Archived classes don't count for the
+  10-class limit.
+- `DELETE /api/teacher/classes/{id}/pupils/{username}` → **204**: remove a pupil
+  (case-insensitive username). Not a member → 404 `not_found`. The pupil is not notified (the
+  class just disappears from their list) and may rejoin with the code (regenerate it to prevent
+  that).
+- `GET /api/teacher/classes/{id}/worlds/{world_key}` → per-skill overview of one world:
+  ```json
+  {"world_key": "fractions_decimals", "title": L10n, "pupils": 24,
+   "skills": [{"skill_id": 14, "skill_key": "add_fractions", "title": L10n,
+               "stars": [10, 4, 6, 4], "accuracy": 0.74 | null, "answers": 310}]}
+  ```
+  `stars[n]` = how many current pupils have exactly `n` best stars on that skill (a pupil
+  without progress counts as 0; the four numbers add up to `pupils`); `accuracy` = the class's
+  share of right answers on that skill over the last 30 days (same data as `weak_skills`,
+  rounded to 2 decimals), `null` when `answers` is 0. Skills in curriculum order. Unknown world
+  key → 404 `not_found`.
+- `GET /api/teacher/classes/{id}/assignments` →
+  `{"assignments": [TeacherAssignment]}`: open ones first (newest first), then at most 50
+  closed ones (most recently closed first).
+- `POST /api/teacher/classes/{id}/assignments`
+  `{"skill_key": "add_fractions"}` **or** `{"exam_world_key": "fractions_decimals"}`, plus
+  optional `"due_date": "YYYY-MM-DD" | null` → **201** `{"assignment": TeacherAssignment}`.
+  Exactly one of `skill_key` / `exam_world_key` (else 400 `validation_error`); unknown key → 400
+  `validation_error`; `due_date` must be a valid date from today (Europe/Madrid) up to 365 days
+  ahead, else 400 `validation_error`. The same skill (or the same world's exam) already open in
+  this class → 409 `assignment_exists`. 20 open assignments → 409 `limit_reached`
+  (`open_assignments`).
+- `POST /api/teacher/classes/{id}/assignments/{assignment_id}/close` (no body) →
+  `{"assignment": TeacherAssignment}` with `closed_at` set; pupils no longer see it in their
+  strip (it still counts for `done_total` / the badge). Already closed → 409 `assignment_closed`.
+
+Concurrency: joins lock the caller's row and the class row, so the 3-class and 50-pupil limits
+hold under parallel requests; creating a class or an assignment locks the teacher's row / the
+class row for the 10 / 20 limits.
+
+### Classroom admin (admin only, `is_admin`, else 403 `forbidden`)
+Shown on the admin-only /claude page.
+- `GET /api/admin/teachers` →
+  `{"teachers": [{"username": "mrs_smith", "teacher_since": "RFC3339", "classes": 3}]}`
+  (`classes` = active classes; sorted by username, case-insensitive).
+- `PUT /api/admin/teachers/{username}` (no body) → 200 `{"teacher": {"username", "teacher_since", "classes"}}`:
+  makes the user a teacher (case-insensitive username; idempotent — an existing teacher keeps
+  `teacher_since`). The admin may make themselves a teacher. Unknown user → 404 `not_found`.
+- `DELETE /api/admin/teachers/{username}` → **204**: no longer a teacher. Every active class of
+  that user is **archived** (pupils leave, see archive above). Unknown user or not a teacher →
+  404 `not_found`.
 
 ## Claude status (admin only — `is_admin`, else 403)
 - `GET /api/claude/status` →

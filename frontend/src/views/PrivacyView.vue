@@ -24,6 +24,7 @@ const auth = useAuthStore()
         <li>{{ t('privacy.storeAccount') }}</li>
         <li>{{ t('privacy.storeProgress') }}</li>
         <li>{{ t('privacy.storeSocial') }}</li>
+        <li data-testid="privacy-classes-store">{{ t('classes.privacyStore') }}</li>
         <li>{{ t('privacy.storeSettings') }}</li>
       </ul>
     </section>
@@ -43,6 +44,7 @@ const auth = useAuthStore()
       <ul>
         <li>{{ t('privacy.seeBoard') }}</li>
         <li>{{ t('privacy.seeFriends') }}</li>
+        <li data-testid="privacy-classes-see">{{ t('classes.privacySee') }}</li>
         <li>{{ t('privacy.seeTeam') }}</li>
       </ul>
     </section>

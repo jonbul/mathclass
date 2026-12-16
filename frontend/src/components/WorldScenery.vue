@@ -960,6 +960,7 @@ const waveLine = computed(() => {
   transform: translateX(-50%);
   pointer-events: none;
   overflow: visible;
+  max-width: none; /* the SVG is 600px wide on purpose: its .map clips it */
   /* Paint off-screen worlds' scenery lazily (its size never depends on its content). */
   content-visibility: auto;
 }

@@ -66,6 +66,10 @@ export async function plan({ runId = newRunId(), admin = false, loadUsers = 0 } 
     sql.push(
       `INSERT INTO users (email, username, password_hash, locale, theme, is_admin) VALUES (${q(email)}, ${q(username)}, ${q(hash)}, ${q(def.locale ?? 'en')}, ${q(def.theme ?? 'system')}, ${def.admin ? 'TRUE' : 'FALSE'});`,
     )
+    if (def.teacher) {
+      // cycle 33: a teacher (granted by the admin in production; here by SQL on the test db)
+      sql.push(`UPDATE users SET is_teacher = TRUE, teacher_since = now() WHERE username = ${q(username)};`)
+    }
     if (def.registeredAt) {
       // backdated account (cycle 24): registered before a content update was released, so it
       // gets the "New in MathClass" notice and the New badges (docs/API.md "Content updates")

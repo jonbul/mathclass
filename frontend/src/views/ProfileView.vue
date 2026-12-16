@@ -15,6 +15,7 @@ import AndroidAppLink from '@/components/AndroidAppLink.vue'
 import InstallAppCard from '@/components/InstallAppCard.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import YourDataCard from '@/components/YourDataCard.vue'
+import ClassesCard from '@/components/ClassesCard.vue'
 import { isNativeApp } from '@/utils/native'
 
 const { t } = useI18n()
@@ -168,6 +169,9 @@ const tiles = computed(() => {
       <p v-if="privacySaved" class="saved" role="status">{{ t('profile.saved') }}</p>
       <ErrorAlert v-if="privacyError" :error="privacyError" />
     </section>
+
+    <!-- cycle 33: join a class with a code, see / leave joined classes -->
+    <ClassesCard v-if="auth.user" />
 
     <section class="card appearance" aria-labelledby="pt-title" data-testid="appearance">
       <h2 id="pt-title">{{ t('profile.appearanceTitle') }}</h2>

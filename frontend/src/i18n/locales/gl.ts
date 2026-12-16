@@ -1,4 +1,5 @@
 import type { MessageSchema } from './en'
+import classes from './classes/gl'
 
 const gl: MessageSchema = {
   app: {
@@ -1117,7 +1118,14 @@ const gl: MessageSchema = {
     invalid_answer: "Non se puido ler esa resposta. Revisa a túa colocación e téntao de novo.",
     question_mismatch: "Esa pregunta xa avanzara. Amosámosche a actual.",
     suggestion_wrong_state: "Esta suxestión xa cambiou. Volve cargar a lista.",
+    limit_reached: "Chegaches ao límite para isto.",
+    own_class: "É a túa propia clase: non podes unirte.",
+    already_member: "Xa estás nesta clase.",
+    class_archived: "Esta clase está arquivada: xa non se pode cambiar.",
+    assignment_exists: "Esa xa é unha tarefa aberta desta clase.",
+    assignment_closed: "Esta tarefa xa está pechada.",
   },
+  classes,
   common: {
     loading: 'Cargando…',
     retry: 'Tentar de novo',

@@ -1,4 +1,5 @@
 import type { MessageSchema } from './en'
+import classes from './classes/eu'
 
 const eu: MessageSchema = {
   app: {
@@ -1117,7 +1118,14 @@ const eu: MessageSchema = {
     invalid_answer: "Ezin izan da erantzun hori irakurri. Berrikusi zure kokapena eta saiatu berriro.",
     question_mismatch: "Galdera hori aurrera joana zen. Oraingoa erakusten dugu.",
     suggestion_wrong_state: "Iradokizun hau aldatu da jada. Kargatu berriro zerrenda.",
+    limit_reached: "Honetarako mugara iritsi zara.",
+    own_class: "Zure gela da: ezin zara bertan sartu.",
+    already_member: "Dagoeneko gela honetan zaude.",
+    class_archived: "Gela hau artxibatuta dago: ezin da gehiago aldatu.",
+    assignment_exists: "Hori dagoeneko gela honetako ataza ireki bat da.",
+    assignment_closed: "Ataza hau itxita dago jada.",
   },
+  classes,
   common: {
     loading: 'Kargatzen…',
     retry: 'Saiatu berriro',

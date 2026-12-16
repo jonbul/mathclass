@@ -51,16 +51,25 @@ pub struct RateLimits {
     pub delete_account: Limit,
     /// `GET /api/me/export` downloads per user.
     pub export: Limit,
+    /// Class code attempts (`POST /api/classes/preview` + `/join`) per user (cycle 33).
+    pub class_join: Limit,
+    /// Class writes (create, rename, new code, archive, remove pupil) per teacher (cycle 33).
+    pub class_writes: Limit,
+    /// Assignment writes (create, close) per teacher (cycle 33).
+    pub assignments: Limit,
 }
 
 /// `(env prefix, getter)` of every limit: `<PREFIX>_MAX` and `<PREFIX>_WINDOW_SECS`.
 type LimitField = fn(&mut RateLimits) -> &mut Limit;
-const LIMIT_VARS: [(&str, LimitField); 5] = [
+const LIMIT_VARS: [(&str, LimitField); 8] = [
     ("RATE_LIMIT_LOGIN", |r| &mut r.login),
     ("RATE_LIMIT_REGISTER", |r| &mut r.register),
     ("RATE_LIMIT_FRIEND_REQUESTS", |r| &mut r.friend_requests),
     ("RATE_LIMIT_DELETE_ACCOUNT", |r| &mut r.delete_account),
     ("RATE_LIMIT_EXPORT", |r| &mut r.export),
+    ("RATE_LIMIT_CLASS_JOIN", |r| &mut r.class_join),
+    ("RATE_LIMIT_CLASS_WRITES", |r| &mut r.class_writes),
+    ("RATE_LIMIT_ASSIGNMENTS", |r| &mut r.assignments),
 ];
 
 impl RateLimits {
@@ -76,6 +85,18 @@ impl RateLimits {
         export: Limit::new(
             crate::account::EXPORTS,
             crate::account::EXPORT_WINDOW.as_secs(),
+        ),
+        class_join: Limit::new(
+            crate::classroom::JOIN_ATTEMPTS,
+            crate::classroom::JOIN_WINDOW_SECS,
+        ),
+        class_writes: Limit::new(
+            crate::classroom::CLASS_WRITES,
+            crate::classroom::WRITES_WINDOW_SECS,
+        ),
+        assignments: Limit::new(
+            crate::classroom::ASSIGNMENT_WRITES,
+            crate::classroom::WRITES_WINDOW_SECS,
         ),
     };
 
@@ -175,6 +196,9 @@ mod tests {
         assert_eq!(secs(d.friend_requests), (30, 3600));
         assert_eq!(secs(d.delete_account), (5, 900));
         assert_eq!(secs(d.export), (10, 600));
+        assert_eq!(secs(d.class_join), (10, 600));
+        assert_eq!(secs(d.class_writes), (30, 3600));
+        assert_eq!(secs(d.assignments), (60, 3600));
         // Nothing set (or only empty values) → exactly the defaults.
         assert_eq!(RateLimits::from_lookup(lookup(&[])).unwrap(), d);
         assert_eq!(
@@ -205,6 +229,12 @@ mod tests {
                 "RATE_LIMIT_DELETE_ACCOUNT_WINDOW_SECS",
                 "RATE_LIMIT_EXPORT_MAX",
                 "RATE_LIMIT_EXPORT_WINDOW_SECS",
+                "RATE_LIMIT_CLASS_JOIN_MAX",
+                "RATE_LIMIT_CLASS_JOIN_WINDOW_SECS",
+                "RATE_LIMIT_CLASS_WRITES_MAX",
+                "RATE_LIMIT_CLASS_WRITES_WINDOW_SECS",
+                "RATE_LIMIT_ASSIGNMENTS_MAX",
+                "RATE_LIMIT_ASSIGNMENTS_WINDOW_SECS",
             ]
         );
         for (i, name) in names.iter().enumerate() {
@@ -215,6 +245,9 @@ mod tests {
                 got.friend_requests,
                 got.delete_account,
                 got.export,
+                got.class_join,
+                got.class_writes,
+                got.assignments,
             ];
             let defaults = [
                 RateLimits::DEFAULT.login,
@@ -222,6 +255,9 @@ mod tests {
                 RateLimits::DEFAULT.friend_requests,
                 RateLimits::DEFAULT.delete_account,
                 RateLimits::DEFAULT.export,
+                RateLimits::DEFAULT.class_join,
+                RateLimits::DEFAULT.class_writes,
+                RateLimits::DEFAULT.assignments,
             ];
             for (j, (g, d)) in fields.iter().zip(defaults).enumerate() {
                 if j != i / 2 {

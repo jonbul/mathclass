@@ -120,7 +120,7 @@ afterEach(() => {
 // ---------------------------------------------------------------- pure helpers
 describe('roadmap helpers', () => {
   it('tabFromHash: known hashes select their tab, anything else is Status', () => {
-    expect(CLAUDE_TABS).toEqual(['status', 'roadmap', 'suggestions', 'history'])
+    expect(CLAUDE_TABS).toEqual(['status', 'roadmap', 'suggestions', 'history', 'teachers'])
     expect(tabFromHash('#roadmap')).toBe('roadmap')
     expect(tabFromHash('#Suggestions')).toBe('suggestions')
     expect(tabFromHash('history')).toBe('history')
@@ -172,7 +172,7 @@ describe('ClaudeView: tab menu', () => {
     expect(list.exists()).toBe(true)
     expect(list.attributes('aria-label')).toBe('Sections of the Claude page')
     const tabs = wrapper.findAll('[role="tab"]')
-    expect(tabs.map((t) => t.attributes('data-tab'))).toEqual(['status', 'roadmap', 'suggestions', 'history'])
+    expect(tabs.map((t) => t.attributes('data-tab'))).toEqual(['status', 'roadmap', 'suggestions', 'history', 'teachers'])
     expect(tabs[0].find('.ctab-label').text()).toBe('Status')
     for (const t of tabs) {
       const id = t.attributes('data-tab')!
@@ -183,7 +183,7 @@ describe('ClaudeView: tab menu', () => {
       expect(panel.attributes('aria-labelledby')).toBe(`ctab-${id}`)
     }
     expect(selectedTab(wrapper)).toEqual(['status'])
-    expect(tabs.map((t) => t.attributes('tabindex'))).toEqual(['0', '-1', '-1', '-1'])
+    expect(tabs.map((t) => t.attributes('tabindex'))).toEqual(['0', '-1', '-1', '-1', '-1'])
     expect(visiblePanels(wrapper)).toEqual(['status'])
     // the status panel holds the team status: state, task, control, agents
     const status = panelEl(wrapper, 'status')
@@ -221,13 +221,14 @@ describe('ClaudeView: tab menu', () => {
     expect(document.activeElement?.id).toBe('ctab-roadmap')
     expect(router.currentRoute.value.hash).toBe('#roadmap')
     await press('roadmap', 'End')
-    expect(selectedTab(wrapper)).toEqual(['history'])
-    expect(document.activeElement?.id).toBe('ctab-history')
-    await press('history', 'ArrowRight')
+    // cycle 33: Teachers is the last tab
+    expect(selectedTab(wrapper)).toEqual(['teachers'])
+    expect(document.activeElement?.id).toBe('ctab-teachers')
+    await press('teachers', 'ArrowRight')
     expect(selectedTab(wrapper)).toEqual(['status'])
     await press('status', 'ArrowLeft')
-    expect(selectedTab(wrapper)).toEqual(['history'])
-    await press('history', 'Home')
+    expect(selectedTab(wrapper)).toEqual(['teachers'])
+    await press('teachers', 'Home')
     expect(selectedTab(wrapper)).toEqual(['status'])
     expect(document.activeElement?.id).toBe('ctab-status')
     // other keys do nothing

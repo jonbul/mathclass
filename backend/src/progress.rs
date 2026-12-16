@@ -115,20 +115,25 @@ impl UserProgress {
 /// Worlds the user unlocked by exam.
 pub const WORLD_UNLOCKS_SQL: &str = "SELECT world_id FROM world_unlocks WHERE user_id = $1";
 
+const WORLDS_SQL: &str = "SELECT id, key, ord, title, description FROM worlds ORDER BY ord, id";
+const SKILLS_SQL: &str = "SELECT s.id, s.key, s.world_id, s.ord, s.title, s.description
+     FROM skills s JOIN worlds w ON w.id = s.world_id
+     ORDER BY w.ord, w.id, s.ord, s.id";
+
 pub async fn load_curriculum<'e>(
     ex: impl PgExecutor<'e> + Copy,
 ) -> Result<Curriculum, sqlx::Error> {
-    let worlds: Vec<WorldRow> =
-        sqlx::query_as("SELECT id, key, ord, title, description FROM worlds ORDER BY ord, id")
-            .fetch_all(ex)
-            .await?;
-    let skills: Vec<SkillRow> = sqlx::query_as(
-        "SELECT s.id, s.key, s.world_id, s.ord, s.title, s.description
-         FROM skills s JOIN worlds w ON w.id = s.world_id
-         ORDER BY w.ord, w.id, s.ord, s.id",
-    )
-    .fetch_all(ex)
-    .await?;
+    let worlds: Vec<WorldRow> = sqlx::query_as(WORLDS_SQL).fetch_all(ex).await?;
+    let skills: Vec<SkillRow> = sqlx::query_as(SKILLS_SQL).fetch_all(ex).await?;
+    Ok(Curriculum { worlds, skills })
+}
+
+/// [`load_curriculum`] inside a transaction / on one connection (cycle 33: badge facts).
+pub async fn load_curriculum_conn(
+    conn: &mut sqlx::PgConnection,
+) -> Result<Curriculum, sqlx::Error> {
+    let worlds: Vec<WorldRow> = sqlx::query_as(WORLDS_SQL).fetch_all(&mut *conn).await?;
+    let skills: Vec<SkillRow> = sqlx::query_as(SKILLS_SQL).fetch_all(&mut *conn).await?;
     Ok(Curriculum { worlds, skills })
 }
 

@@ -20,11 +20,14 @@ pub struct User {
     /// UI theme: `system` | `light` | `dark` (since cycle 9).
     pub theme: String,
     pub created_at: DateTime<Utc>,
+    /// Granted by the admin (cycle 33, classroom mode).
+    pub is_teacher: bool,
 }
 
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
-     locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at";
+     locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at, \
+     is_teacher";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -46,6 +49,8 @@ pub struct UserOut {
     pub duels_waiting: i64,
     /// Today's (Madrid day) daily challenge is not done yet (since cycle 14).
     pub daily_challenge_pending: bool,
+    /// The admin made this user a teacher (since cycle 33).
+    pub is_teacher: bool,
 }
 
 impl User {
@@ -81,6 +86,7 @@ impl User {
             incoming_friend_requests,
             duels_waiting,
             daily_challenge_pending,
+            is_teacher: self.is_teacher,
         }
     }
 }
@@ -148,6 +154,7 @@ mod tests {
             show_on_leaderboard: true,
             theme: "dark".into(),
             created_at: Utc::now(),
+            is_teacher: true,
         };
         let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2, true)).unwrap();
         assert_eq!(v["user"]["daily_challenge_pending"], true);
@@ -155,6 +162,7 @@ mod tests {
         assert_eq!(v["user"]["duels_waiting"], 2);
         assert_eq!(v["user"]["level"], 2);
         assert_eq!(v["user"]["theme"], "dark");
+        assert_eq!(v["user"]["is_teacher"], true);
         assert!(v["user"].get("password_hash").is_none());
         let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0, false)).unwrap();
         assert_eq!(v["user"]["daily_challenge_pending"], false);

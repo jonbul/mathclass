@@ -431,6 +431,7 @@ mod tests {
             show_on_leaderboard: true,
             theme: "system".into(),
             created_at: chrono::Utc::now(),
+            is_teacher: false,
         };
         let err = require_admin(user(false)).err().unwrap();
         assert_eq!(err.status(), axum::http::StatusCode::FORBIDDEN);

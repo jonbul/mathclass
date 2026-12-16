@@ -235,6 +235,8 @@ fn migrations_parse_every_foreign_key() {
         .collect();
     let expected = [
         "auth_sessions",
+        "class_members",
+        "classes",
         "content_opened",
         "content_update_seen",
         "daily_challenges",
@@ -422,6 +424,7 @@ fn user(is_admin: bool) -> User {
         show_on_leaderboard: false,
         theme: "dark".into(),
         created_at: Utc::now(),
+        is_teacher: true,
     }
 }
 
@@ -488,7 +491,8 @@ fn profile_never_has_the_password_hash() {
     assert_eq!(v["theme"], "dark");
     assert_eq!(v["show_on_leaderboard"], false);
     let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
-    assert_eq!(keys.len(), 12, "{keys:?}");
+    assert_eq!(keys.len(), 13, "{keys:?}");
+    assert_eq!(v["is_teacher"], true);
 }
 
 #[test]
@@ -641,4 +645,60 @@ fn export_suggestion_has_the_applied_fields() {
         .starts_with("2026-12-07T09:30:00"));
     assert_eq!(v.as_object().unwrap().len(), 8);
     assert!(v.get("author_seen_status").is_none());
+}
+
+/// Cycle 33: deleting an account removes the user's memberships and every class they teach
+/// (assignments and the other pupils' memberships first); the export carries the class data
+/// with the teacher's username only and, for a teacher, counts but no pupils.
+#[test]
+fn classroom_data_is_deleted_and_exported() {
+    let fks = migration_fks();
+    let has = |t: &str, c: &str, to: &str| {
+        fks.iter()
+            .any(|f| f.table == t && f.column == c && f.target == to)
+    };
+    assert!(has("classes", "teacher_id", "users"));
+    assert!(has("class_members", "user_id", "users"));
+    assert!(has("class_members", "class_id", "classes"));
+    assert!(has("class_assignments", "class_id", "classes"));
+    // Dropping any classroom statement is caught by the coverage rules.
+    for t in ["class_members", "class_assignments", "classes"] {
+        let stmts: Vec<&str> = DELETE_ACCOUNT_SQL
+            .iter()
+            .copied()
+            .filter(|s| target(s) != t)
+            .collect();
+        assert!(!coverage_errors(&stmts, &fks).is_empty(), "{t}");
+    }
+    let members = DELETE_ACCOUNT_SQL
+        .iter()
+        .find(|s| target(s) == "class_members")
+        .unwrap();
+    assert!(filters_on(members, "user_id"), "{members}");
+    assert!(members.contains("class_id IN (SELECT id FROM classes WHERE teacher_id = $1)"));
+    // Export: own memberships only; other users (the teacher) by username only; taught classes
+    // as counts.
+    assert!(EXPORT_JOINED_SQL.contains("WHERE m.user_id = $1"));
+    assert!(EXPORT_TEACHING_SQL.contains("WHERE c.teacher_id = $1"));
+    assert!(!EXPORT_TEACHING_SQL.contains("username"));
+    let t = Utc::now();
+    let row = crate::classroom::AssignmentRow {
+        id: 1,
+        class_id: 2,
+        class_name: "5B".into(),
+        skill_id: None,
+        skill_key: None,
+        world_id: 3,
+        world_key: "fractions_decimals".into(),
+        title: sqlx::types::Json(crate::l10n::L10n::same("x")),
+        due_date: None,
+        created_at: t,
+        closed_at: None,
+    };
+    let v = serde_json::to_value(class_assignment(row, crate::classroom::Status::Done)).unwrap();
+    assert_eq!(v["kind"], "exam");
+    assert_eq!(v["status"], "done");
+    assert!(v["skill_key"].is_null());
+    let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
+    assert_eq!(keys.len(), 8, "{keys:?}");
 }

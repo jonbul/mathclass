@@ -2,6 +2,7 @@
 
 mod auth;
 mod badges;
+mod classroom;
 mod claude;
 mod content_updates;
 mod curriculum;
@@ -24,7 +25,7 @@ use crate::{
     state::AppState,
 };
 use axum::{
-    routing::{delete, get, patch, post},
+    routing::{delete, get, patch, post, put},
     Router,
 };
 
@@ -99,6 +100,45 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/admin/suggestions/{id}/applied",
             post(suggestions::admin_applied),
+        )
+        .route("/classes", get(classroom::my_classes))
+        .route("/classes/preview", post(classroom::preview))
+        .route("/classes/join", post(classroom::join))
+        .route("/classes/assignments", get(classroom::my_assignments))
+        .route("/classes/{id}", delete(classroom::leave))
+        .route(
+            "/teacher/classes",
+            get(classroom::list_classes).post(classroom::create_class),
+        )
+        .route(
+            "/teacher/classes/{id}",
+            get(classroom::class_view).patch(classroom::rename_class),
+        )
+        .route("/teacher/classes/{id}/code", post(classroom::new_code))
+        .route(
+            "/teacher/classes/{id}/archive",
+            post(classroom::archive_class),
+        )
+        .route(
+            "/teacher/classes/{id}/pupils/{username}",
+            delete(classroom::remove_pupil),
+        )
+        .route(
+            "/teacher/classes/{id}/worlds/{world_key}",
+            get(classroom::world_overview),
+        )
+        .route(
+            "/teacher/classes/{id}/assignments",
+            get(classroom::list_assignments).post(classroom::create_assignment),
+        )
+        .route(
+            "/teacher/classes/{id}/assignments/{assignment_id}/close",
+            post(classroom::close_assignment),
+        )
+        .route("/admin/teachers", get(classroom::admin_teachers))
+        .route(
+            "/admin/teachers/{username}",
+            put(classroom::admin_grant).delete(classroom::admin_revoke),
         )
         .route("/claude/status", get(claude::status))
         .route("/claude/control", post(claude::control))
@@ -426,6 +466,77 @@ mod tests {
             let req = Request::builder()
                 .method(method)
                 .uri(&uri)
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(
+                send(req).await.0,
+                StatusCode::METHOD_NOT_ALLOWED,
+                "{method} {uri}"
+            );
+        }
+    }
+
+    /// Cycle 33: every classroom endpoint needs a session; no message/comment routes exist and
+    /// the wrong methods are 405.
+    #[tokio::test]
+    async fn classroom_endpoints_require_auth_and_have_no_text_routes() {
+        for (method, uri) in [
+            ("GET", "/api/classes"),
+            ("POST", "/api/classes/preview"),
+            ("POST", "/api/classes/join"),
+            ("GET", "/api/classes/assignments"),
+            ("DELETE", "/api/classes/1"),
+            ("GET", "/api/teacher/classes"),
+            ("POST", "/api/teacher/classes"),
+            ("GET", "/api/teacher/classes/1"),
+            ("PATCH", "/api/teacher/classes/1"),
+            ("POST", "/api/teacher/classes/1/code"),
+            ("POST", "/api/teacher/classes/1/archive"),
+            ("DELETE", "/api/teacher/classes/1/pupils/bob"),
+            ("GET", "/api/teacher/classes/1/worlds/numbers"),
+            ("GET", "/api/teacher/classes/1/assignments"),
+            ("POST", "/api/teacher/classes/1/assignments"),
+            ("POST", "/api/teacher/classes/1/assignments/2/close"),
+            ("GET", "/api/admin/teachers"),
+            ("PUT", "/api/admin/teachers/bob"),
+            ("DELETE", "/api/admin/teachers/bob"),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"code":"K7QX2MPA","name":"5B"}"#))
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        for (method, uri) in [
+            ("POST", "/api/classes/1/message"),
+            ("GET", "/api/classes/1/pupils"),
+            ("POST", "/api/teacher/classes/1/message"),
+            ("POST", "/api/teacher/classes/1/pupils/bob/message"),
+            ("GET", "/api/users?q=a"),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            assert_eq!(send(req).await.0, StatusCode::NOT_FOUND, "{method} {uri}");
+        }
+        for (method, uri) in [
+            ("GET", "/api/classes/join"),
+            ("GET", "/api/classes/preview"),
+            ("PATCH", "/api/classes/1"),
+            ("DELETE", "/api/teacher/classes/1"),
+            ("GET", "/api/teacher/classes/1/code"),
+            ("PATCH", "/api/teacher/classes/1/assignments/2/close"),
+            ("POST", "/api/admin/teachers"),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
                 .body(Body::empty())
                 .unwrap();
             assert_eq!(

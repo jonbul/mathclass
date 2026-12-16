@@ -64,11 +64,17 @@ function onKey(e: KeyboardEvent, index: number) {
 .ctabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* cycle 33: 5 tabs — the last one spans the row on phones */
   gap: 0.4rem;
   padding: 0.35rem;
   border-radius: var(--radius);
   background: var(--c-surface-2);
   border: 2px solid var(--c-line);
+}
+@media (max-width: 559px) {
+  .ctab:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 .ctab {
   display: inline-flex;
@@ -111,7 +117,7 @@ function onKey(e: KeyboardEvent, index: number) {
 }
 @media (min-width: 560px) {
   .ctabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 </style>
