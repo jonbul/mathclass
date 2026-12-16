@@ -19,7 +19,7 @@ test('daily challenge: start, play, result @full', async ({ page, loginAs }) => 
 
 test('world exam: start, 12 questions, pass unlocks the world @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('exam')
-  await page.goto('/exam/addition_subtraction')
+  await page.goto('/exam/numbers')
   const feed = new QuestionFeed(page)
   await page.getByTestId('exam-start').click()
   await expect(page.getByTestId('exam-header')).toBeVisible()
@@ -32,9 +32,15 @@ test('world exam: start, 12 questions, pass unlocks the world @full', async ({ p
     expect(res.every((r) => r.correct), 'every independently solved exam answer is right').toBe(true)
     await expect(result).toHaveAttribute('data-result', 'pass')
     const cur = await (await apiAs('exam')).get('/curriculum')
-    const w = cur.worlds.find((x: any) => x.key === 'addition_subtraction')
+    const w = cur.worlds.find((x: any) => x.key === 'numbers')
     expect(w.unlocked_by_exam).toBe(true)
     expect(w.skills.every((s: any) => s.unlocked)).toBe(true)
+    // Cycle 31: the exam skips its own world, so the next one is open too.
+    const w2 = cur.worlds.find((x: any) => x.key === 'addition_subtraction')
+    expect(w2.skills[0].unlocked).toBe(true)
+    // ... and the map says so: "Skipped by exam" (the old "Opened by exam" wording is gone)
+    await page.goto('/learn')
+    await expect(page.getByTestId('exam-unlocked').first()).toContainText('Skipped by exam')
   } else {
     test.info().annotations.push({ type: 'note', description: 'answer finder did not know every exam question; checked the flow only' })
     await expect(result).toHaveAttribute('data-result', /pass|fail/)

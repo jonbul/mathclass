@@ -51,6 +51,11 @@ const placed = computed(() => idx.value >= 0)
 const shownIdx = computed(() => (placed.value ? idx.value : mid.value))
 const value = computed(() => (placed.value ? ticks.value[idx.value].text : ''))
 const valueText = computed(() => (placed.value ? speakMath(value.value, locale.value) : t('interactive.notPlaced')))
+/** Near the ends the bubble leans inwards so it is never cut off. */
+const bubbleEdge = computed(() => {
+  const p = ticks.value[shownIdx.value]?.pos ?? 0.5
+  return p < 0.1 ? 'edge-l' : p > 0.9 ? 'edge-r' : ''
+})
 const correctIdx = computed(() => (props.feedback ? tickIndexOf(ticks.value, props.feedback.correct_answer) : -1))
 const state = computed<'' | 'right' | 'wrong'>(() => (props.feedback ? (props.feedback.correct ? 'right' : 'wrong') : ''))
 const ends = computed(() => ({
@@ -183,6 +188,17 @@ defineExpose({ focus })
           @keydown="onKey"
         >
           <span aria-hidden="true">{{ state === 'right' ? '✓' : state === 'wrong' ? '✗' : placed ? '' : '?' }}</span>
+          <!-- the value above the thumb, so a finger on it never hides it (cycle 31); the slider
+               itself announces it through aria-valuetext -->
+          <span
+            v-if="placed"
+            class="nl-bubble"
+            :class="bubbleEdge"
+            :data-state="state || undefined"
+            aria-hidden="true"
+            data-testid="nl-bubble"
+            ><MathText :text="value" :locale="locale"
+          /></span>
         </div>
       </div>
     </div>
@@ -218,7 +234,8 @@ defineExpose({ focus })
 }
 .nl-area {
   position: relative;
-  padding: 0.25rem 0;
+  /* room above the line for the value bubble */
+  padding: 3rem 0 0.25rem;
   touch-action: none;
   cursor: pointer;
   user-select: none;
@@ -229,7 +246,7 @@ defineExpose({ focus })
 }
 .nl-overlay {
   position: absolute;
-  top: 0.25rem;
+  top: 3.25rem;
   left: 18px;
   right: 18px;
   height: 48px;
@@ -282,6 +299,65 @@ defineExpose({ focus })
 .nl-thumb:focus-visible {
   box-shadow: var(--focus);
 }
+.nl-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 2.4rem;
+  max-width: 7rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 12px;
+  border: 2px solid var(--c-primary-shadow);
+  background: var(--c-card);
+  color: var(--c-ink);
+  font-family: var(--font-num);
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 0 var(--c-primary-shadow);
+}
+/* a little pointer towards the thumb */
+.nl-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -6px 0 0 -5px;
+  background: inherit;
+  border: inherit;
+  border-top: 0;
+  border-left: 0;
+  transform: rotate(45deg);
+}
+.nl-bubble.edge-l {
+  left: -6px;
+  transform: none;
+}
+.nl-bubble.edge-l::after {
+  left: 24px;
+}
+.nl-bubble.edge-r {
+  left: auto;
+  right: -6px;
+  transform: none;
+}
+.nl-bubble.edge-r::after {
+  left: auto;
+  right: 19px;
+  margin-right: 0;
+}
+.nl-bubble[data-state='right'] {
+  border-color: var(--c-green-strong);
+}
+.nl-bubble[data-state='wrong'] {
+  border-color: var(--c-red-strong);
+}
 .nl-value {
   margin: 0;
   min-height: 1.6em;
@@ -295,6 +371,15 @@ defineExpose({ focus })
 @media (prefers-reduced-motion: reduce) {
   .nl-thumb {
     transition: none;
+  }
+}
+
+@media (max-height: 640px) {
+  .nl-area {
+    padding-top: 2.6rem;
+  }
+  .nl-overlay {
+    top: 2.85rem;
   }
 }
 </style>

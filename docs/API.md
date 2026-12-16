@@ -17,6 +17,8 @@ Daily challenge (since cycle 14): `daily_done` (409), `daily_expired` (409) — 
 Your data (since cycle 15): `admin_cannot_delete` (403), `confirm_mismatch` (400) — see "Your data".
 Mistakes practice (since cycle 16): `no_mistakes` (409) — see "Mistakes practice".
 Suggestions (since cycle 19): `suggestion_wrong_state` (409) — see "Suggestions".
+Answers (since cycle 31): `question_mismatch` (409, extra field `current_index`) — see "Answer
+question index".
 Interactive questions (since cycle 21): `invalid_answer` (400) — a malformed answer to a `match`,
 `order` or `number_line` question (the question stays unanswered) — see "Interactive questions".
 Since cycle 16, a request whose account is deleted while it runs (it passed the session check
@@ -184,6 +186,26 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
   exams and expired daily challenges (exactly like opening those pages would), so their
   `status`/`finished_at`/`expired`/`xp_gained` are final, never "still running" past the deadline.
 
+## Answer question index (since cycle 31)
+Every answer endpoint — `POST /api/sessions/{id}/answer` (practice and mistakes sessions),
+`POST /api/exams/{id}/answer`, `POST /api/daily-challenge/{id}/answer` and
+`POST /api/duels/{id}/answer` — accepts an optional extra body field `question_index` (integer):
+the `index` of the question the client is showing and the answer was written for.
+- Omitted or `null` → exactly as before (backward compatible; nothing is checked).
+- When present it is compared with the stored `idx` of the question `question_id` (checked right
+  after the question is found, **before** the answer is validated or consumed). A different value →
+  409 `question_mismatch`:
+  `{"error": "question_mismatch", "message": "…", "current_index": 4}`. `current_index` is the
+  `idx` of the first question the caller has not answered yet (`null` when every question is
+  answered). The question is **not** consumed and nothing changes: the client must reload the
+  session state (the questions come from the `start` response; the answered ones from the
+  `review` endpoint or the counts in the last answer) and show question `current_index` instead of a
+  generic validation error.
+- A `question_index` that is not an integer → 400 `validation_error` as any bad body.
+- Order of errors: auth, unknown/finished/expired container (404 / 400 / 409 as documented for
+  each endpoint), unknown question (404), **`question_mismatch`**, already answered (400),
+  malformed answer (400).
+
 ## Curriculum
 `GET /api/curriculum` (auth) →
 ```json
@@ -212,20 +234,29 @@ there is none yet. Sessions finished before cycle 6 were backfilled.
 lesson automatically before the first practice of a skill while it is `false`.
 
 `unlocked_by_exam` (since cycle 11): `true` when the user passed this world's skip exam (then every
-skill of the world is unlocked). `exam` (since cycle 11): the world's skip-exam status, the same
-`ExamStatus` object as `GET /api/worlds/{key}/exam` (see "World exams"); world 1 has one too, with
-`has_exam: false`.
+skill of the world is unlocked). **Since cycle 31 the same flag means the world was _skipped_ by its
+own exam** (the same stored fact; the field name and meaning "passed this world's exam" do not
+change, only what the pass does: it also opens the next world, see the unlock rules). `exam` (since
+cycle 11): the world's skip-exam status, the same `ExamStatus` object as
+`GET /api/worlds/{key}/exam` (see "World exams"); **since cycle 31 world 1 has an exam too**
+(`has_exam: true` for every world).
 
 Unlock rules (since cycle 6 — 2 stars = ≥80%; exam rule since cycle 11):
 - the first skill of world 1 is always unlocked;
 - **every** skill of a world whose skip exam the user passed is unlocked (stars stay as they are,
   usually 0 — the player can still practise them and earn stars);
+- since cycle 31 a world **skipped** by its own exam also counts as completed for the next world:
+  the first skill of the next world is unlocked exactly as if every skill of the skipped world had
+  ≥2 stars (the world after that still follows the normal rule). Old passes (`world_unlocks` rows
+  from before cycle 31, which unlocked only that world) are read with the new rule automatically:
+  the next world opens for those users too (only more is unlocked, never less);
 - the next skill in a world unlocks when the previous one has **≥2 stars** (or the world was
   unlocked by exam, see above);
 - the first skill of the next world unlocks when **every** skill of the previous world has
-  **≥2 stars** (a world without skills never blocks) **or** the next world's own exam was passed.
-  Passing world N's exam does **not** count as stars on world N: world N+1 still needs ≥2 stars on
-  every skill of N, or its own exam;
+  **≥2 stars** (a world without skills never blocks) **or** the previous world was skipped by its
+  own exam (since cycle 31; before it, the rule was "or the next world's own exam was passed" — now
+  an exam skips *its own* world and opens the one after). A skip never gives stars: they stay 0
+  until the player practises;
 - grandfathering: a skill the user has already practised (it has a progress row or any finished
   session) stays unlocked even if the rule above would lock it. Grandfathering does not unlock
   further skills by itself: the skill after it still needs ≥2 stars on it.
@@ -338,24 +369,33 @@ Exported in `GET /api/me/export` (`content_updates`) and deleted with the accoun
 Testing note: a seeded user only gets the notice/`is_new` when its `users.created_at` is earlier
 than the release time (`content_update_releases.released_at`).
 
-## World exams (since cycle 11)
-A skip exam lets a player unlock a whole world without practising the worlds before it. It needs a
+## World exams (since cycle 11; skip-own-world rule since cycle 31)
+A skip exam lets a player **skip a whole world**: passing the exam of world N unlocks every skill of
+N (0 stars) and **opens world N+1 as if N had been completed**. It needs a
 **perfect score**. Exams never give stars, XP, best times, streak days or leaderboard XP, and do not
 count as practice sessions anywhere (stats, `sessions_played`, session badges, friends'
 `last_active_date`).
 
+Cycle 31 change (owner decision): until cycle 30 the exam of world N unlocked N only, was offered
+while N was still locked, and world 1 had none. Now the exam skips **its own** world. The stored fact
+(`world_unlocks` row, `unlocked_by_exam`, `passed`, `passed_at`, `exam_passed` badge) is the same, so
+old passes keep working and simply also open the next world. The `ExamStatus` shape is unchanged.
+
 Rules:
-- Every world with `order ≥ 2` has an exam (world 1 has none: `has_exam: false`).
-- It is **available** while the world is **not fully unlocked** (some skill still locked) **and** the
-  user can already reach the previous world (any skill of world N−1 unlocked — also when N−1 was
-  itself unlocked by exam), there is no cooldown running for it and no exam is in progress.
+- **Every** world has an exam, world 1 included (`has_exam` is always `true`).
+- It is **available** once the world is **reached** (any skill of the world is unlocked: by the
+  previous world completed or skipped, by stars, or by grandfathering; world 1 is always reached) and
+  while the world is **not completed** (not every non-extra skill has ≥2 stars, and the exam was not
+  passed), there is no cooldown running for it and no exam is in progress. A world with all skills
+  unlocked but fewer than 2 stars somewhere can still be skipped.
 - An exam has **12 questions** that mix **all** skills of the world (every skill at least once; with
   6 skills that is 2 each, with 5 skills two of them get 3), in random order, made by the same
   generators, answer checker, tolerance and figures as practice, mostly at the harder levels of a
   session. No lessons, hints or explanations during the exam (`explanation` and `diagnosis` are
   `null` in answer responses; the review shows them after `finish`).
-- **12/12 passes**: every skill of the world becomes unlocked (recorded server-side, permanent; never
-  revoked), and the one-off badge `exam_passed` is awarded. Anything less fails.
+- **12/12 passes**: the world is **skipped** — every skill of it becomes unlocked and the next world
+  opens (recorded server-side, permanent; never revoked), and the one-off badge `exam_passed` is
+  awarded. Stars stay as they are. Anything less fails.
 - After a **failed** (or expired) exam the same world has a **24 h cooldown**, counted from the end of
   that attempt (`finish` time, or `expires_at` for an expired one). Cooldowns are per world.
 - An exam expires **30 minutes** after it starts (`expires_at`). Answers after that → 409
@@ -364,7 +404,7 @@ Rules:
   status or starts an exam; `finish` on an expired, unclosed exam also closes it (200, `expired:
   true`).
 - Only **one exam in progress** per user (any world).
-- Admins can take exams like anyone (they never appear on leaderboards anyway).
+- Admins can take exams like anyone (and, since cycle 31, appear on leaderboards like anyone).
 
 `ExamStatus`:
 ```json
@@ -377,8 +417,10 @@ Rules:
  "total": 12, "time_limit_minutes": 30, "cooldown_hours": 24}
 ```
 - `available` = `reason == null`. `reason` is the first that applies, in this order:
-  `"first_world"` (world 1), `"passed"` (this exam was passed), `"already_unlocked"` (every skill is
-  already unlocked by stars), `"previous_world_locked"` (no skill of world N−1 unlocked),
+  `"passed"` (this exam was passed → the world is skipped), `"already_unlocked"` (since cycle 31:
+  the world is **completed** — every non-extra skill has ≥2 stars — so there is nothing to skip),
+  `"previous_world_locked"` (since cycle 31: the world is **not reached** yet — none of its skills is
+  unlocked; the name is kept for compatibility), `"first_world"` (no longer returned since cycle 31),
   `"in_progress"` (an exam for **this** world is running: resume it with `GET
   /api/exams/{exam_id}/review`), `"other_exam_in_progress"` (an exam for another world is running;
   `active_exam.world_key` says which), `"cooldown"` (see `retry_at`).
@@ -398,14 +440,14 @@ Endpoints (all auth; `CurrentUser` rules as usual):
    "choices": ["10","12"] | null, "figure": Figure | null}]}
 ```
   Questions are like practice questions plus `skill_id` (which skill it tests). Errors, checked in
-  this order: unknown world → 404 `not_found`; world 1 or previous world not reachable → 403
-  `forbidden`; exam already passed or world already fully unlocked → 409 `exam_not_needed`; an exam
+  this order: unknown world → 404 `not_found`; world not reached yet → 403
+  `forbidden`; exam already passed or world already completed → 409 `exam_not_needed`; an exam
   already running (any world) → 409 `exam_in_progress` with extra fields `"exam_id"`,
   `"world_key"` and (since cycle 12) `"expires_at"` (RFC3339) of the running exam — show its
   remaining time; cooldown → 429 `exam_cooldown` with extra field
   `"retry_at": "RFC3339"`, e.g.
   `{"error": "exam_cooldown", "message": "you can retry this exam at …", "retry_at": "2026-12-07T10:15:00Z"}`.
-- `POST /api/exams/{exam_id}/answer` `{question_id, answer}` → same shape and validation as the
+- `POST /api/exams/{exam_id}/answer` `{question_id, answer, question_index?}` → same shape and validation as the
   practice answer:
   `{"correct": false, "correct_answer": null, "explanation": null, "diagnosis": null,
    "answered": 3, "correct_count": 2}` — `correct_answer`, `explanation` and `diagnosis` are
@@ -422,7 +464,8 @@ Endpoints (all auth; `CurrentUser` rules as usual):
  "new_badges": [Badge], "duration_ms": 312000}
 ```
   Unanswered questions count as wrong. `passed` = 12/12. `unlocked_skill_ids`: skills that became
-  unlocked by this pass (curriculum order; `[]` on a fail). `retry_at`: end of the 24 h cooldown on a
+  unlocked by this pass (curriculum order; since cycle 31 this includes the first skill of the next
+  world when it was locked; `[]` on a fail). `retry_at`: end of the 24 h cooldown on a
   fail, `null` on a pass. `expired`: the exam was finished after `expires_at` (answers after it were
   refused). `duration_ms`: server clock, from start to finish (capped at the expiry time). There are
   **no** `stars`, `xp_gained`, `level`, `streak_days` or `new_record` fields. `new_badges`: usually
@@ -1319,7 +1362,7 @@ Every skill has a hand-written lesson (all five languages).
     they contain interactive questions whenever such a position is drawn. Session rules apply:
     a question's identity also includes its kind and items (in any order), and a match/order
     answer is only ever "the same answer" as an identical match/order answer of the same kind.
-- `POST /api/sessions/{session_id}/answer` `{question_id, answer}` →
+- `POST /api/sessions/{session_id}/answer` `{question_id, answer, question_index?}` →
   `{"correct": true, "correct_answer": "12", "explanation": L10n | null, "diagnosis": Diagnosis | null,
    "answered": 3, "correct_count": 2}`
   Answer is a string: integers, decimals (`.` or `,`), fractions `a/b` (compared by value),
@@ -1350,6 +1393,7 @@ Every skill has a hand-written lesson (all five languages).
   wrong for "simplify 12:8", and a decimal is wrong where a fraction in lowest terms is asked.
   Whole numbers count as reduced. `correct_answer` uses ASCII (`-5`, `2/3`, `0.75`, `3:2`).
   Each question can be answered once (second time → 400 `validation_error`).
+  Since cycle 31 the body may also carry `question_index` (see "Answer question index").
 
   `diagnosis` (since cycle 7; the field is always present): for a **wrong** answer, the most
   likely mistake, found by per-skill heuristics that compare the answer with typical errors;
@@ -2084,11 +2128,13 @@ and `scope` to `global` when omitted; any other value of either → 400 `validat
 - `all`: all-time XP (= the user's total `xp`).
 - `entries`: top 50, ordered by `xp` desc, then username (case-insensitive). `level` is the user's
   overall level (from total XP), `xp` is the XP in the period. Ties share the rank and the next
-  rank skips (competition ranking: 1, 2, 2, 4). Users with 0 XP in the period, admin accounts and
+  rank skips (competition ranking: 1, 2, 2, 4). Users with 0 XP in the period and
   users with `show_on_leaderboard: false` never appear in `entries` (not even in their own list).
+  Since cycle 31 **admin accounts follow the same rule as everyone** (listed when they have XP
+  and `show_on_leaderboard` is true; before they were always excluded).
 - `me`: the caller's rank and period XP, computed as if listed (rank = 1 + number of listed users
   with more XP), so it is also present when the caller is hidden or outside the top 50. `null`
-  when the caller has 0 XP in the period or is an admin.
+  when the caller has 0 XP in the period (since cycle 31 admins have a `me` like anyone).
 - XP history: every finish records an XP event (amount = `xp_gained`, time = finish time); existing
   finished sessions were backfilled from `practice_sessions` (idempotent). Since cycle 14 a
   completed daily challenge records one too (once per challenge), so its XP counts here.
@@ -2096,9 +2142,9 @@ and `scope` to `global` when omitted; any other value of either → 400 `validat
 - `scope` (since cycle 8) echoes the scope. `scope=friends`: the same shape, but the candidates are
   the caller **and** their friends only, and **everyone** in that circle is listed — friends and the
   caller even with `show_on_leaderboard: false` (the flag only hides you from strangers), admins
-  (they can be friends like anyone) and users with 0 XP in the period (shown with `xp: 0`). Same
+  (like anyone) and users with 0 XP in the period (shown with `xp: 0`). Same
   ordering, competition ranking and top-50 cut. `me` is never `null` in the friends scope (rank
-  within the circle, also for an admin or at 0 XP). A user without friends gets just themselves.
+  within the circle, also at 0 XP). A user without friends gets just themselves.
 
 ## Friends (since cycle 8)
 Mutual friendships, created by request + accept. **No chat or free text between users**: friends
@@ -2295,7 +2341,7 @@ Endpoints:
   (practice question shape). Allowed for the challenger while `pending` or `active`, for the
   challenged player while `active`; else 409 `duel_wrong_state` (also when your play is already
   finished).
-- `POST /api/duels/{id}/answer` `{question_id, answer}` → same shape and validation as the
+- `POST /api/duels/{id}/answer` `{question_id, answer, question_index?}` → same shape and validation as the
   practice answer, with `correct_answer`, `explanation` and `diagnosis` **always `null`** (the
   answers are only revealed by the review):
   `{"correct": false, "correct_answer": null, "explanation": null, "diagnosis": null,
@@ -2382,7 +2428,7 @@ Rules:
   not completed yet; a missed day resets it to 0. `best` is the longest run ever.
 - Daily badges: `daily_3` "On a roll", `daily_7` "Week warrior", `daily_30` "Monthly master"
   (best daily streak ≥ 3 / 7 / 30; see Badges).
-- Admins may play like anyone (they never appear on leaderboards anyway).
+- Admins may play like anyone (since cycle 31 they appear on leaderboards like anyone).
 - Concurrency: a unique `(user, day)` row plus the user row lock make a double `start` return the
   same challenge, and a double `finish` give XP exactly once (the second gets 400).
 
@@ -2424,7 +2470,7 @@ Endpoints (all auth; `CurrentUser` rules as usual):
   Creates today's challenge, or returns today's running one unchanged (`resumed: true`, same ids,
   same questions, same `expires_at`; use `GET …/review` to see which are already answered).
   Today's challenge already finished or expired → 409 `daily_done`.
-- `POST /api/daily-challenge/{id}/answer` `{question_id, answer}` → same shape and validation as
+- `POST /api/daily-challenge/{id}/answer` `{question_id, answer, question_index?}` → same shape and validation as
   the practice answer: `{"correct", "correct_answer": null, "explanation": null, "diagnosis": null,
   "answered", "correct_count"}` (`correct_answer`/`explanation`/`diagnosis` always `null`; the
   answers are only revealed by the review). Unknown/other user's/
@@ -2532,11 +2578,13 @@ Admin only (`is_admin`, else 403 `forbidden`):
 - `POST /api/claude/control` `{"action": "stop_after_current" | "resume"}` → `{"control": Control}`
 
 Data comes from JSON files in `CLAUDE_STATE_DIR` (written by the Manager agent; backend only
-writes `control.json`). Missing/invalid files → sensible empty defaults, never 500.
+writes `control.json`). Missing/invalid files → sensible empty defaults, never 500. Since cycle 31 `status.agents` always has
+five entries, in team order: `manager`, `backend`, `frontend`, `tester`, `infra` (Infrastructure &
+deployments; missing ones are filled with `{"state": "idle", "task": null, "updated_at": null}`).
 ```
 status.json   Status = {"state": "planning|developing|testing|fixing|deploying|idle|paused",
                         "cycle": 1, "current_task": {"title","description","branch","started_at"} | null,
-                        "agents": {"manager"|"frontend"|"backend"|"tester":
+                        "agents": {"manager"|"backend"|"frontend"|"tester"|"infra":
                                    {"state": "working|waiting|idle", "task": "...", "updated_at"}},
                         "updated_at": "RFC3339"}
 history.json  [{"cycle","title","summary","branch","commit","merged_at","qa_rounds"}]  (newest first)

@@ -460,4 +460,59 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     display: none;
   }
 }
+
+/* ---- low-resolution screens (cycle 31): 320 / 360 / 375 px wide, up to 640 px tall ----
+   text shrinks or wraps, nothing is cut, the buttons stay in reach */
+@media (max-width: 380px) {
+  .qcard {
+    padding: 1rem 0.75rem;
+  }
+  .prompt {
+    font-size: 1.05rem;
+  }
+  .expression {
+    font-size: clamp(1.7rem, 9vw, 2.4rem);
+    margin-bottom: 0.9rem;
+  }
+  .choices,
+  .choices.choices-wide {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+    gap: 0.5rem;
+  }
+  .choices.choices-long {
+    grid-template-columns: 1fr;
+  }
+  .choice {
+    min-height: 60px;
+    font-size: 1.35rem;
+    padding: 0.35rem 0.4rem;
+    overflow-wrap: anywhere;
+  }
+  .keypad {
+    gap: 0.4rem;
+  }
+}
+@media (max-height: 640px) {
+  .qcard {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+  .prompt {
+    margin-bottom: 0.25rem;
+  }
+  .expression {
+    font-size: clamp(1.7rem, 8vw, 2.4rem);
+    margin: 0.15rem 0 0.6rem;
+  }
+  .choice {
+    min-height: 56px;
+  }
+  .key {
+    min-height: 44px;
+    font-size: 1.3rem;
+  }
+  .keypad {
+    gap: 0.35rem;
+  }
+}
 </style>

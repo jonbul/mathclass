@@ -242,7 +242,8 @@ mod tests {
             status(accessible_skill(&cur, &p, "3")),
             StatusCode::FORBIDDEN
         );
-        // World 2 passed by exam: its lessons open (skills 6..=10), world 3 stays locked.
+        // World 2 skipped by exam: its lessons open (skills 6..=10) and so does world 3's first
+        // skill (cycle 31); the rest of world 3 stays locked.
         let ex = UserProgress {
             exam_worlds: std::collections::HashSet::from([2]),
             ..Default::default()
@@ -254,8 +255,9 @@ mod tests {
                 "{id}"
             );
         }
+        assert_eq!(status(accessible_skill(&cur, &ex, "11")), StatusCode::OK);
         assert_eq!(
-            status(accessible_skill(&cur, &ex, "11")),
+            status(accessible_skill(&cur, &ex, "12")),
             StatusCode::FORBIDDEN
         );
     }
@@ -403,7 +405,8 @@ mod tests {
         let v = links(&cur, &ex, 65);
         assert_eq!(v["prev"]["skill_id"], 10);
         assert_eq!(v["next"]["skill_id"], 11);
-        assert_eq!(v["next"]["unlocked"], false);
+        // Cycle 31: the exam skips world 2, so world 3's first skill is open.
+        assert_eq!(v["next"]["unlocked"], true);
         // Grandfathered: skill 3 practised with 0 stars stays open even though skill 2 has
         // only 1 star; skill 4 after it stays locked.
         let mut g = stars_on([1], 2);

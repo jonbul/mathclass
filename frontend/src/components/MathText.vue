@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
 import { vScrollFocus } from '@/utils/scrollFocus'
 import MathTokens from './MathTokens.vue'
 import {
+  bindUnits,
   groupUnits,
   layoutExpression,
   localizeDecimals,
   localizePercent,
   parseMath,
   prettyMinus,
+  splitAtOperators,
   widthClass,
   type MathGroup,
   type MathToken,
@@ -31,25 +33,84 @@ const props = defineProps<{ text: string; locale?: Locale; display?: boolean }>(
 const { locale: uiLocale, t } = useI18n()
 const scrollLabel = computed(() => t('a11y.mathScroll'))
 
+/** The text with each number tied to its unit ("30 min": no break between them, cycle 31). */
+const source = computed(() => bindUnits(props.text ?? ''))
 const tokens = computed<MathToken[]>(() => {
   // Decimals only when asked (prompts may contain lists like "3,4"); the percent sign always follows the locale.
-  const text = props.locale ? localizeDecimals(props.text, props.locale) : props.text
+  const text = props.locale ? localizeDecimals(source.value, props.locale) : source.value
   return parseMath(prettyMinus(localizePercent(text, props.locale ?? (uiLocale.value as Locale))))
 })
 const groups = computed<MathGroup[]>(() => (props.display ? [] : groupUnits(tokens.value)))
-const layout = computed(() => (props.display ? layoutExpression(props.text) : null))
+const layout = computed(() => (props.display ? layoutExpression(source.value) : null))
 /** Prose units wider than this (character cells) get their own horizontal scroll box. */
 const LONG_UNIT = 18
+
+// ---- an expression never needs sideways scrolling to be read (cycle 31) ----
+// After rendering and on every resize the box is measured: too wide → the font steps down to a
+// floor (70%), and only if it still does not fit the line breaks at top-level operators. The
+// scroll box remains only as a last resort.
+const FIT_FLOOR = 0.7
+const boxEl = ref<HTMLElement | null>(null)
+const fit = ref(1)
+const wrapped = ref(false)
+let fitting = false
+let lastWidth = -1
+let ro: ResizeObserver | undefined
+const overflows = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1
+const shownLines = computed(() => {
+  const l = layout.value
+  if (!l) return []
+  if (!wrapped.value || l.stacked || l.counting) return l.lines
+  return l.lines.flatMap((ln) => splitAtOperators(ln.text).map((text) => ({ text })))
+})
+async function refit() {
+  const box = boxEl.value
+  const l = layout.value
+  if (!box || !l || l.counting || fitting) return
+  fitting = true
+  try {
+    fit.value = 1
+    wrapped.value = false
+    await nextTick()
+    if (!overflows(box)) return
+    fit.value = Math.max(FIT_FLOOR, Math.min(1, (box.clientWidth / box.scrollWidth) * 0.97))
+    await nextTick()
+    if (!overflows(box) || l.stacked) return
+    wrapped.value = true
+    await nextTick()
+    if (overflows(box)) {
+      fit.value = Math.max(FIT_FLOOR, Math.min(fit.value, (box.clientWidth / box.scrollWidth) * 0.97))
+      await nextTick()
+    }
+  } finally {
+    fitting = false
+    lastWidth = box.clientWidth
+  }
+}
+onMounted(() => {
+  if (!props.display) return
+  void refit()
+  if (typeof ResizeObserver !== 'undefined' && boxEl.value) {
+    ro = new ResizeObserver(() => {
+      if (boxEl.value && boxEl.value.clientWidth !== lastWidth && !fitting) void refit()
+    })
+    ro.observe(boxEl.value)
+  }
+})
+watch([source, () => props.locale, uiLocale], () => nextTick(refit))
+onBeforeUnmount(() => ro?.disconnect())
+
 const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' : 'm-unit')
 </script>
 
 <template>
-  <span v-if="layout" v-scroll-focus="scrollLabel" class="m-expr-box"
+  <span v-if="layout" ref="boxEl" v-scroll-focus="scrollLabel" class="m-expr-box"
     ><span v-if="layout.counting" class="m-count" data-testid="m-count"
       ><span v-for="(row, ri) in layout.counting" :key="ri" class="m-count-row"
         ><span v-for="(grp, gi) in row" :key="gi" class="m-count-group">{{ grp }}</span></span
       ></span
     ><span v-else class="m-expr" :class="[layout.stacked ? 'm-stack' : 'm-flow', widthClass(layout.width)]"
+      :style="fit < 1 ? { '--m-fit': String(fit) } : undefined"
       ><template v-if="layout.stacked"
         ><span v-for="(ln, li) in layout.lines" :key="li" class="m-line"
           ><template v-if="ln.lhs !== undefined"
@@ -60,7 +121,7 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
           ><span v-if="li < layout.lines.length - 1" class="sr-only">, </span></span
       ></template
       ><template v-else
-        ><span v-for="(ln, li) in layout.lines" :key="li" class="m-line m-unit"><MathText :text="ln.text" :locale="locale" /></span
+        ><span v-for="(ln, li) in shownLines" :key="li" class="m-line m-unit"><MathText :text="ln.text" :locale="locale" /></span
       ></template></span
   ></span>
   <span v-else class="m-text"
@@ -111,7 +172,7 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   max-width: none;
   vertical-align: middle;
   /* 0.64em ≈ one character cell of the bold rounded number font; never below half size (then it scrolls) */
-  font-size: max(0.5em, min(1em, calc(100cqi / (var(--m-w) * 0.64))));
+  font-size: calc(max(0.5em, min(1em, calc(100cqi / (var(--m-w) * 0.64)))) * var(--m-fit, 1));
 }
 .m-flow {
   display: inline-flex;

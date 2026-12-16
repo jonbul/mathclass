@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router'
 import { api, ApiError } from '@/api/client'
+import { isUnknownOutcome, isValidationError, mismatchOf, recoverAnswer, resyncOutcomes, safely } from '@/utils/answerFlow'
 import type { AnswerResult, Badge, Duel, DuelPlay, DuelReaction, DuelReviewQuestion } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useBadgesStore } from '@/stores/badges'
@@ -255,14 +256,26 @@ async function submit(value: string) {
   submitting.value = true
   actionError.value = null
   try {
-    const r = await api.duelAnswer(props.id, { question_id: q.id, answer: value })
+    let r: AnswerResult
+    try {
+      r = await api.duelAnswer(props.id, { question_id: q.id, answer: value, question_index: q.index })
+    } catch (e) {
+      const mm = mismatchOf(e)
+      if (mm) {
+        await resync(mm.current)
+        return
+      }
+      // the reply of an earlier try may have been lost (the server then refuses a second answer
+      // as "already answered"): rebuild the result from the review instead of leaving the player stuck
+      const cid = props.id
+      const recovered = isUnknownOutcome(e) || isValidationError(e) ? await recoverAnswer(() => api.duelReview(cid), q.id) : null
+      if (!recovered) throw e
+      r = { ...recovered, correct_answer: null }
+    }
+    if (question.value?.id !== q.id || feedback.value) return
     feedback.value = r
     outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
-    announce(
-      feedbackAnnouncement(tt, locale.value, r, {
-        hideAnswer: true,
-      }),
-    )
+    safely(() => announce(feedbackAnnouncement(tt, locale.value, r, { hideAnswer: true })), 'announcement')
     await nextTick()
     nextBtn.value?.focus({ preventScroll: true })
   } catch (e) {
@@ -271,6 +284,32 @@ async function submit(value: string) {
   } finally {
     submitting.value = false
   }
+}
+
+/**
+ * The server says this is not its current question (409 question_mismatch): mark what it already
+ * holds as answered and show its current question (nothing left: finish), not an error.
+ */
+async function resync(current: number | null) {
+  const qs = play.value?.questions ?? []
+  if (!qs.length) return
+  let rev: { id?: string; correct: boolean | null }[] = []
+  try {
+    rev = (await api.duelReview(props.id)).questions
+  } catch {
+    /* unknown outcomes of the skipped questions count as right */
+  }
+  const r = resyncOutcomes(qs, current, rev, outcomes.value)
+  if (!r) return
+  outcomes.value = r.outcomes
+  if (current == null) {
+    finish()
+    return
+  }
+  idx.value = r.pos
+  feedback.value = null
+  actionError.value = null
+  focusQuestion()
 }
 
 function next() {

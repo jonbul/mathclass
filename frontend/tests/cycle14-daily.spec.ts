@@ -674,3 +674,40 @@ describe('daily badges', () => {
     expect(formatCountdown(5 * 3600_000 + 4 * 60_000 + 3000)).toBe('5:04:03')
   })
 })
+
+// ---------------------------------------------------------------- cycle 31: answer robustness
+describe('DailyView: question index and question_mismatch (cycle 31)', () => {
+  it('sends the question index; a 409 question_mismatch shows the server\'s current question, no error', async () => {
+    const bodies: unknown[] = []
+    playApi({
+      answer: (b) => {
+        bodies.push(b)
+        return { status: 409, body: { error: 'question_mismatch', message: 'x', current_index: 2 } }
+      },
+      review: { challenge_id: 'dc1', finished: false, questions: [reviewQ(0, true), reviewQ(1, false), reviewQ(2, null)] },
+    })
+    ;({ wrapper } = await mountAt('/daily'))
+    await wrapper.get('[data-testid="daily-start"]').trigger('click')
+    await flushPromises()
+    await answer(wrapper, '1')
+    expect((bodies[0] as { question_index: number }).question_index).toBe(0)
+    expect(wrapper.get('[data-testid="daily-header"]').text()).toContain('3/8')
+    expect(wrapper.find('.alert').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="daily-feedback"]').exists()).toBe(false)
+    expect(wrapper.findAll('.dot.bad')).toHaveLength(1)
+  })
+
+  it('a lost reply: the second try is refused as already answered, the result comes from the review', async () => {
+    let n = 0
+    playApi({
+      answer: () => (++n === 1 ? { status: 400, body: { error: 'validation_error', message: 'already answered' } } : { status: 400, body: {} }),
+      review: { challenge_id: 'dc1', finished: false, questions: [reviewQ(0, true), reviewQ(1, null)] },
+    })
+    ;({ wrapper } = await mountAt('/daily'))
+    await wrapper.get('[data-testid="daily-start"]').trigger('click')
+    await flushPromises()
+    await answer(wrapper, '1')
+    expect(wrapper.find('[data-testid="daily-feedback"]').exists()).toBe(true)
+    expect(wrapper.find('.alert').exists()).toBe(false)
+  })
+})

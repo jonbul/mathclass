@@ -147,7 +147,6 @@ pub fn active(attempts: &[Attempt], now: DateTime<Utc>) -> Option<&Attempt> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
-    FirstWorld,
     Passed,
     AlreadyUnlocked,
     PreviousWorldLocked,
@@ -188,11 +187,9 @@ pub fn rfc3339(t: DateTime<Utc>) -> String {
 pub struct WorldCtx<'a> {
     pub world_id: i32,
     pub world_key: &'a str,
-    /// Position in curriculum order (0 = first world).
-    pub index: usize,
     pub skill_ids: &'a [i32],
-    /// Skill ids of the previous world (empty for the first world).
-    pub prev_skill_ids: &'a [i32],
+    /// Every non-extra skill has >= 2 stars: nothing left to skip.
+    pub completed: bool,
 }
 
 /// Exam status of one world for a user.
@@ -203,21 +200,17 @@ pub fn status(
     attempts: &[Attempt],
     now: DateTime<Utc>,
 ) -> ExamStatus {
-    let has_exam = w.index > 0;
+    // Cycle 31: every world has an exam, it skips the world itself.
+    let has_exam = true;
     let passed_at = passed.get(&w.world_id).copied();
     let act = active(attempts, now);
-    let retry = if has_exam {
-        retry_at(attempts, w.world_id, now)
-    } else {
-        None
-    };
-    let reason = if !has_exam {
-        Some(Reason::FirstWorld)
-    } else if passed_at.is_some() {
+    let retry = retry_at(attempts, w.world_id, now);
+    let reason = if passed_at.is_some() {
         Some(Reason::Passed)
-    } else if w.skill_ids.iter().all(|id| unlocked.contains(id)) {
+    } else if w.completed {
         Some(Reason::AlreadyUnlocked)
-    } else if !w.prev_skill_ids.iter().any(|id| unlocked.contains(id)) {
+    } else if !w.skill_ids.iter().any(|id| unlocked.contains(id)) {
+        // The world is not reached yet (name kept for compatibility).
         Some(Reason::PreviousWorldLocked)
     } else if let Some(a) = act {
         Some(if a.world_id == w.world_id {
@@ -403,7 +396,7 @@ mod tests {
 
     #[test]
     fn every_world_exam_mixes_all_its_skills() {
-        for (wi, w) in WORLDS.iter().enumerate().skip(1) {
+        for (wi, w) in WORLDS.iter().enumerate() {
             let skills: Vec<(i32, String)> = w
                 .skills
                 .iter()
@@ -499,50 +492,54 @@ mod tests {
 
     struct W {
         skills: Vec<i32>,
-        prev: Vec<i32>,
+        completed: bool,
     }
 
-    fn ctx(w: &W, index: usize) -> WorldCtx<'_> {
+    fn ctx(w: &W) -> WorldCtx<'_> {
         WorldCtx {
             world_id: 2,
             world_key: "addition_subtraction",
-            index,
             skill_ids: &w.skills,
-            prev_skill_ids: &w.prev,
+            completed: w.completed,
+        }
+    }
+
+    fn open(skills: Vec<i32>) -> W {
+        W {
+            skills,
+            completed: false,
         }
     }
 
     #[test]
     fn availability_per_world() {
-        let w = W {
-            skills: vec![6, 7, 8],
-            prev: vec![1, 2, 3, 4, 5],
-        };
+        let w = open(vec![6, 7, 8]);
         let none = HashMap::new();
         let now = t0();
-        // World 1 never has an exam.
-        let s = status(&ctx(&w, 0), &HashSet::from([1]), &none, &[], now);
-        assert!(!s.has_exam && !s.available);
-        assert_eq!(s.reason, Some(Reason::FirstWorld));
-        // Previous world reachable (any skill unlocked), this one locked → available.
-        let s = status(&ctx(&w, 1), &HashSet::from([1]), &none, &[], now);
+        // Reached (first skill unlocked) and not completed → available, world 1 included.
+        let s = status(&ctx(&w), &HashSet::from([6]), &none, &[], now);
         assert!(s.has_exam && s.available && s.reason.is_none());
         assert_eq!(
             (s.total, s.time_limit_minutes, s.cooldown_hours),
             (12, 30, 24)
         );
-        // Partly unlocked still counts as "not fully unlocked".
-        let s = status(&ctx(&w, 1), &HashSet::from([1, 6]), &none, &[], now);
+        // Partly or fully unlocked by chain/grandfathering but not completed: still skippable.
+        let s = status(&ctx(&w), &HashSet::from([6, 7, 8]), &none, &[], now);
         assert!(s.available);
-        // Previous world not reachable.
-        let s = status(&ctx(&w, 1), &HashSet::new(), &none, &[], now);
+        // Not reached: no skill of the world unlocked.
+        let s = status(&ctx(&w), &HashSet::from([1, 2]), &none, &[], now);
         assert_eq!(s.reason, Some(Reason::PreviousWorldLocked));
-        // Fully unlocked by stars.
-        let s = status(&ctx(&w, 1), &HashSet::from([1, 6, 7, 8]), &none, &[], now);
+        assert!(s.has_exam && !s.available);
+        // Completed by stars: nothing to skip.
+        let done = W {
+            skills: vec![6, 7, 8],
+            completed: true,
+        };
+        let s = status(&ctx(&done), &HashSet::from([6, 7, 8]), &none, &[], now);
         assert_eq!(s.reason, Some(Reason::AlreadyUnlocked));
         // Passed.
         let passed = HashMap::from([(2, now)]);
-        let s = status(&ctx(&w, 1), &HashSet::from([1, 6, 7, 8]), &passed, &[], now);
+        let s = status(&ctx(&w), &HashSet::from([6, 7, 8]), &passed, &[], now);
         assert_eq!(s.reason, Some(Reason::Passed));
         assert!(s.passed);
         assert_eq!(s.passed_at.as_deref(), Some("2026-12-06T10:00:00Z"));
@@ -550,44 +547,38 @@ mod tests {
 
     #[test]
     fn one_active_exam_and_cooldown_block_availability() {
-        let w = W {
-            skills: vec![6, 7],
-            prev: vec![1],
-        };
-        let un = HashSet::from([1]);
+        let w = open(vec![6, 7]);
+        let un = HashSet::from([6]);
         let none = HashMap::new();
         let now = t0() + Duration::minutes(5);
         // Running exam for this world.
         let a = attempt(2, 0);
-        let s = status(&ctx(&w, 1), &un, &none, std::slice::from_ref(&a), now);
+        let s = status(&ctx(&w), &un, &none, std::slice::from_ref(&a), now);
         assert_eq!(s.reason, Some(Reason::InProgress));
         assert_eq!(s.active_exam.as_ref().unwrap().exam_id, a.id);
         // Running exam for another world.
         let b = attempt(5, 0);
-        let s = status(&ctx(&w, 1), &un, &none, std::slice::from_ref(&b), now);
+        let s = status(&ctx(&w), &un, &none, std::slice::from_ref(&b), now);
         assert_eq!(s.reason, Some(Reason::OtherExamInProgress));
         assert_eq!(s.active_exam.unwrap().world_key, "w5");
         // Expired: no longer active, now cooling down.
         let later = t0() + Duration::minutes(31);
-        let s = status(&ctx(&w, 1), &un, &none, std::slice::from_ref(&a), later);
+        let s = status(&ctx(&w), &un, &none, std::slice::from_ref(&a), later);
         assert_eq!(s.reason, Some(Reason::Cooldown));
         assert!(s.active_exam.is_none());
         assert_eq!(s.retry_at.as_deref(), Some("2026-12-07T10:30:00Z"));
         // After the cooldown it is available again.
-        let s = status(&ctx(&w, 1), &un, &none, &[a], t0() + Duration::hours(25));
+        let s = status(&ctx(&w), &un, &none, &[a], t0() + Duration::hours(25));
         assert!(s.available);
         assert!(s.retry_at.is_none());
     }
 
     #[test]
     fn status_serializes_as_documented() {
-        let w = W {
-            skills: vec![6],
-            prev: vec![1],
-        };
+        let w = open(vec![6]);
         let v = serde_json::to_value(status(
-            &ctx(&w, 1),
-            &HashSet::from([1]),
+            &ctx(&w),
+            &HashSet::from([6]),
             &HashMap::new(),
             &[],
             t0(),

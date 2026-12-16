@@ -708,6 +708,15 @@ pub async fn answer(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(|| AppError::not_found("question not found"))?;
+    super::sessions::check_question_index(
+        &mut *conn,
+        super::sessions::DUEL_INDEX_SQL,
+        req.question_index,
+        question_id,
+        id,
+        Some(user.id),
+    )
+    .await?;
     if q.user_answer.is_some() {
         return Err(AppError::validation(
             "this question has already been answered",

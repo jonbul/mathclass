@@ -264,7 +264,7 @@ describe('exam card on the map', () => {
   it('not available yet (previous world not reached)', () => {
     const w = mountCard(status({ available: false, reason: 'previous_world_locked' }))
     expect(w.attributes('data-exam-state')).toBe('not_available')
-    expect(w.text()).toContain('The exam opens once you reach World 2.')
+    expect(w.text()).toContain('The exam opens once you reach this world.')
     expect(w.find('a').exists()).toBe(false)
   })
 
@@ -287,7 +287,7 @@ describe('exam card on the map', () => {
 
 // ---------------------------------------------------------------- map with exam-unlocked worlds
 describe('map after an exam', () => {
-  it('shows exam-unlocked skills as open (0 stars), the "Opened by exam" pill and the cards', async () => {
+  it('shows exam-unlocked skills as open (0 stars), the "Skipped by exam" pill and the cards', async () => {
     stubApi((m, p) => (m === 'GET' && p === '/curriculum' ? { body: curriculum({ byExam: true }) } : undefined))
     const { wrapper } = await mountAt('/learn')
     mounted = wrapper
@@ -299,7 +299,7 @@ describe('map after an exam', () => {
     }
     expect(wrapper.find('.node[data-skill-id="11"]').element.tagName).toBe('BUTTON')
     const worlds = wrapper.findAll('section.world')
-    expect(worlds[1].find('[data-testid="exam-unlocked"]').text()).toContain('Opened by exam')
+    expect(worlds[1].find('[data-testid="exam-unlocked"]').text()).toContain('Skipped by exam')
     expect(worlds[0].find('.exam-card').exists()).toBe(false)
     expect(worlds[1].find('.exam-card').attributes('data-exam-state')).toBe('passed')
     expect(worlds[2].find('.exam-card').attributes('data-exam-state')).toBe('available')
@@ -413,7 +413,7 @@ describe('exam screen', () => {
     expect(wrapper.find('.dot.ok').exists()).toBe(true)
   })
 
-  it('12/12: celebration, "World 2 unlocked!", the new skills and a way to the world', async () => {
+  it('12/12: celebration, "World 2 skipped!", the new skills and a way to the world', async () => {
     examApi()
     const { wrapper, router } = await mountAt('/exam/addition_subtraction')
     mounted = wrapper
@@ -427,7 +427,7 @@ describe('exam screen', () => {
     const res = wrapper.find('[data-result]')
     expect(res.attributes('data-result')).toBe('pass')
     expect(res.find('.confetti').exists()).toBe(true)
-    expect(res.find('h1').text()).toBe('World 2 unlocked!')
+    expect(res.find('h1').text()).toBe('World 2 skipped!')
     expect(res.text()).toContain('12 out of 12. Perfect!')
     expect(res.findAll('.unlocked li').map((l) => l.text())).toEqual(['Skill 6', 'Skill 7', 'Skill 8'])
     expect(res.text()).not.toMatch(/XP|stars? earned/)
@@ -435,7 +435,8 @@ describe('exam screen', () => {
     expect(localStorage.getItem('mathclass.exam.ex1')).toBeNull()
     await res.find('[data-testid="go-to-world"]').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/learn?world=addition_subtraction')
+    expect(router.currentRoute.value.fullPath).toBe('/learn?world=multiplication_division')
+    expect(res.find('[data-testid="go-to-world"]').text()).toBe('Go to World 3')
   })
 
   it('a fail: score, kind words, the review with diagnoses, the cooldown and practice instead', async () => {
@@ -528,5 +529,28 @@ describe('cooldown screen suggests practice anywhere', () => {
     mounted = wrapper
     expect(wrapper.find('[data-testid="cooldown"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/practice/1"]').text()).toContain('Practise: Skill 1')
+  })
+})
+
+describe('exam screen answer robustness (cycle 31)', () => {
+  it('sends the question index and shows the current question after a 409 question_mismatch', async () => {
+    examApi()
+    const bodies: unknown[] = []
+    const inner = (globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>)
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit = {}) => {
+      if (u.endsWith('/exams/ex1/answer')) {
+        bodies.push(JSON.parse(String(init.body)))
+        return new Response(JSON.stringify({ error: 'question_mismatch', message: 'x', current_index: 4 }), { status: 409 })
+      }
+      return inner(u, init)
+    }))
+    const { wrapper } = await mountAt('/exam/addition_subtraction')
+    mounted = wrapper
+    await wrapper.find('[data-testid="exam-start"]').trigger('click')
+    await flushPromises()
+    await answer(wrapper, '1')
+    expect((bodies[0] as { question_index: number }).question_index).toBe(0)
+    expect(wrapper.find('[data-testid="exam-header"]').text()).toContain('5/12')
+    expect(wrapper.find('.alert').exists()).toBe(false)
   })
 })

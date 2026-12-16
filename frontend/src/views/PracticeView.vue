@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { prefersReducedMotion } from '@/utils/motion'
+import { isUnknownOutcome, isValidationError, mismatchOf, recoverAnswer, safely } from '@/utils/answerFlow'
 import { announce, feedbackAnnouncement, questionAnnouncement, resultsAnnouncement } from '@/composables/useAnnouncer'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -269,29 +270,35 @@ async function submit(answer: string) {
     inputEl.value?.focus()
     return
   }
+  const sid = session.value.session_id
   submitting.value = true
   actionError.value = null
   chosen.value = isChoice.value ? answer : null
   try {
-    const r = await api.answer(session.value.session_id, { question_id: q.id, answer: value })
+    let r: AnswerResult
+    try {
+      r = await api.answer(sid, { question_id: q.id, answer: value, question_index: q.index })
+    } catch (e) {
+      // The answer is for another question than the server's current one: show that one.
+      const mm = mismatchOf(e)
+      if (mm) {
+        chosen.value = null
+        await resync(mm.current)
+        return
+      }
+      // The reply of an earlier try may have been lost: the server then already holds the answer
+      // and refuses a second one as a generic 400 ("already answered"). Rebuild the result from
+      // the review instead of leaving the player stuck on an answered question.
+      const recovered =
+        isUnknownOutcome(e) || isValidationError(e) ? await recoverAnswer(() => api.review(sid), q.id) : null
+      if (!recovered) throw e
+      r = recovered
+    }
+    // the screen moved on while waiting (e.g. a resync): this answer no longer belongs here
+    if (question.value?.id !== q.id || feedback.value) return
+    // 1. state first: the feedback and Next button must show whatever happens next
     feedback.value = r
     outcomes.value = [...outcomes.value, r.correct]
-    if (isMistakes.value && r.topic) {
-      const key = topicKey(r.topic)
-      const prev = topicStates.value[key]
-      if (prev) {
-        topicStates.value = {
-          ...topicStates.value,
-          [key]: {
-            ...prev,
-            progress: r.topic.fixed_progress ?? prev.progress,
-            target: r.topic.fixed_target || prev.target,
-            fixed: !!r.topic.fixed,
-          },
-        }
-      }
-      justFixed.value = !!r.topic.just_fixed
-    }
     answers.value = [
       ...answers.value,
       {
@@ -313,22 +320,47 @@ async function submit(answer: string) {
         diagnosis: r.diagnosis ?? null,
       },
     ]
-    if (r.correct) praiseKey.value = `p${Math.floor(Math.random() * 5)}`
-    else doShake()
-    announce(
-      feedbackAnnouncement(
-        tt,
-        locale.value,
-        r,
-        r.correct
-          ? { praise: t(`practice.praise.${praiseKey.value}`), xp: answerXp.value }
-          : {
-              spokenAnswer:
-                interactiveKind(q) && r.correct_answer
-                  ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt)
-                  : (choiceLabel(q, r.correct_answer, locale.value, (k) => t(k)) ?? undefined),
+    // 2. the extras: a failure here is logged, never shown as an error nor left half-done
+    safely(() => {
+      if (isMistakes.value && r.topic) {
+        const key = topicKey(r.topic)
+        const prev = topicStates.value[key]
+        if (prev) {
+          topicStates.value = {
+            ...topicStates.value,
+            [key]: {
+              ...prev,
+              progress: r.topic.fixed_progress ?? prev.progress,
+              target: r.topic.fixed_target || prev.target,
+              fixed: !!r.topic.fixed,
             },
-      ),
+          }
+        }
+        justFixed.value = !!r.topic.just_fixed
+      }
+    }, 'topic update')
+    safely(() => {
+      if (r.correct) praiseKey.value = `p${Math.floor(Math.random() * 5)}`
+      else doShake()
+    }, 'feedback effect')
+    safely(
+      () =>
+        announce(
+          feedbackAnnouncement(
+            tt,
+            locale.value,
+            r,
+            r.correct
+              ? { praise: t(`practice.praise.${praiseKey.value}`), xp: answerXp.value }
+              : {
+                  spokenAnswer:
+                    interactiveKind(q) && r.correct_answer
+                      ? speakInteractiveAnswer(q, r.correct_answer, locale.value, tt)
+                      : (choiceLabel(q, r.correct_answer, locale.value, (k) => t(k)) ?? undefined),
+                },
+          ),
+        ),
+      'announcement',
     )
     await nextTick()
     nextBtn.value?.focus()
@@ -338,6 +370,35 @@ async function submit(answer: string) {
   } finally {
     submitting.value = false
   }
+}
+
+/**
+ * The server says our question is not its current one (409 question_mismatch): reload what was
+ * answered and show question `current` (null = all answered: finish) instead of an error.
+ */
+async function resync(current: number | null) {
+  const s = session.value
+  if (!s) return
+  let rev: ReviewQuestion[] = []
+  try {
+    rev = (await api.review(s.session_id)).questions
+  } catch {
+    /* the outcomes of the skipped questions stay unknown (counted as right) */
+  }
+  const pos = current == null ? s.questions.length : s.questions.findIndex((x) => x.index === current)
+  if (pos < 0) return
+  const before = s.questions.slice(0, pos)
+  outcomes.value = before.map((x) => rev.find((r) => r.id === x.id)?.correct ?? true)
+  answers.value = rev.filter((r) => r.your_answer != null && before.some((x) => x.id === r.id))
+  if (current == null) {
+    idx.value = Math.max(0, s.questions.length - 1)
+    resetQuestion()
+    await finish()
+    return
+  }
+  idx.value = pos
+  resetQuestion()
+  focusQuestion()
 }
 
 function next() {
@@ -1836,5 +1897,60 @@ onBeforeUnmount(() => {
 }
 .fb-arr-title {
   margin: 0;
+}
+
+/* ---- low-resolution screens (cycle 31): 320 / 360 / 375 px wide, up to 640 px tall ----
+   text shrinks or wraps, nothing is cut, the buttons stay in reach */
+@media (max-width: 380px) {
+  .qcard {
+    padding: 1rem 0.75rem;
+  }
+  .prompt {
+    font-size: 1.05rem;
+  }
+  .expression {
+    font-size: clamp(1.7rem, 9vw, 2.4rem);
+    margin-bottom: 0.9rem;
+  }
+  .choices,
+  .choices.choices-wide {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+    gap: 0.5rem;
+  }
+  .choices.choices-long {
+    grid-template-columns: 1fr;
+  }
+  .choice {
+    min-height: 60px;
+    font-size: 1.35rem;
+    padding: 0.35rem 0.4rem;
+    overflow-wrap: anywhere;
+  }
+  .keypad {
+    gap: 0.4rem;
+  }
+}
+@media (max-height: 640px) {
+  .qcard {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+  .prompt {
+    margin-bottom: 0.25rem;
+  }
+  .expression {
+    font-size: clamp(1.7rem, 8vw, 2.4rem);
+    margin: 0.15rem 0 0.6rem;
+  }
+  .choice {
+    min-height: 56px;
+  }
+  .key {
+    min-height: 44px;
+    font-size: 1.3rem;
+  }
+  .keypad {
+    gap: 0.35rem;
+  }
 }
 </style>

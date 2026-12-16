@@ -70,6 +70,10 @@ pub enum AppError {
     /// 409: the duel (or the caller's play) is not in a state that allows this.
     #[error("{0}")]
     DuelWrongState(String),
+    /// 409: the answer was written for another question than `question_id` (cycle 31; extra
+    /// field `current_index`: the first unanswered question, null when all are answered).
+    #[error("this is not the question you are answering; reload to continue")]
+    QuestionMismatch { current_index: Option<i32> },
     /// 409: the play's time is over.
     #[error("your time for this duel is over")]
     DuelExpired,
@@ -139,6 +143,7 @@ impl AppError {
             Self::ExamNotNeeded(_) => "exam_not_needed",
             Self::ExamInProgress { .. } => "exam_in_progress",
             Self::ExamExpired => "exam_expired",
+            Self::QuestionMismatch { .. } => "question_mismatch",
             Self::ExamCooldown { .. } => "exam_cooldown",
             Self::NotFriends => "not_friends",
             Self::DuelSkillLocked { .. } => "duel_skill_locked",
@@ -179,6 +184,7 @@ impl AppError {
             | Self::ExamNotNeeded(_)
             | Self::ExamInProgress { .. }
             | Self::ExamExpired
+            | Self::QuestionMismatch { .. }
             | Self::DuelSkillLocked { .. }
             | Self::DuelExists { .. }
             | Self::DuelWrongState(_)
@@ -266,6 +272,9 @@ impl IntoResponse for AppError {
                 body["expires_at"] = json!(expires_at);
             }
             Self::ExamCooldown { retry_at } => body["retry_at"] = json!(retry_at),
+            Self::QuestionMismatch { current_index } => {
+                body["current_index"] = json!(current_index)
+            }
             Self::DuelSkillLocked { locked_for } => body["locked_for"] = json!(locked_for),
             Self::DuelExists { duel_id } => body["duel_id"] = json!(duel_id),
             Self::TooManyDuels { limit_for } => body["limit_for"] = json!(limit_for),
@@ -579,6 +588,24 @@ mod tests {
         let v = body_json(AppError::ExamExpired.into_response()).await;
         assert_eq!(v["error"], "exam_expired");
         assert_eq!(v.as_object().unwrap().len(), 2);
+        let res = AppError::QuestionMismatch {
+            current_index: Some(4),
+        }
+        .into_response();
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        let v = body_json(res).await;
+        assert_eq!(
+            (v["error"].as_str(), v["current_index"].as_i64()),
+            (Some("question_mismatch"), Some(4))
+        );
+        let v = body_json(
+            AppError::QuestionMismatch {
+                current_index: None,
+            }
+            .into_response(),
+        )
+        .await;
+        assert!(v["current_index"].is_null());
         let res = AppError::ExamNotNeeded("already unlocked".into()).into_response();
         assert_eq!(res.status(), StatusCode::CONFLICT);
         assert_eq!(body_json(res).await["error"], "exam_not_needed");

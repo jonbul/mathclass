@@ -166,6 +166,79 @@ pub struct AnswerReq {
     pub(crate) question_id: String,
     /// Normally a string; numbers are accepted too.
     pub(crate) answer: Value,
+    /// Cycle 31: the `index` of the question the client is showing. When present and different
+    /// from the stored index of `question_id` → 409 `question_mismatch`. Absent = no check.
+    #[serde(default)]
+    pub(crate) question_index: Option<i32>,
+}
+
+/// `(idx of the question, first unanswered idx)` for a question of a session
+/// (`$1` question id, `$2` session id).
+pub(crate) const SESSION_INDEX_SQL: &str = "SELECT q.idx,
+            (SELECT MIN(o.idx) FROM session_questions o
+             WHERE o.session_id = $2 AND o.user_answer IS NULL)
+     FROM session_questions q WHERE q.id = $1 AND q.session_id = $2";
+
+/// Same for an exam (`$1` question id, `$2` exam id).
+pub(crate) const EXAM_INDEX_SQL: &str = "SELECT q.idx,
+            (SELECT MIN(o.idx) FROM exam_questions o
+             WHERE o.exam_id = $2 AND o.user_answer IS NULL)
+     FROM exam_questions q WHERE q.id = $1 AND q.exam_id = $2";
+
+/// Same for a daily challenge (`$1` question id, `$2` challenge id).
+pub(crate) const DAILY_INDEX_SQL: &str = "SELECT q.idx,
+            (SELECT MIN(o.idx) FROM daily_questions o
+             WHERE o.challenge_id = $2 AND o.user_answer IS NULL)
+     FROM daily_questions q WHERE q.id = $1 AND q.challenge_id = $2";
+
+/// Same for a duel, for the caller (`$1` question id, `$2` duel id, `$3` user id): answers live
+/// in `duel_answers`.
+pub(crate) const DUEL_INDEX_SQL: &str = "SELECT q.idx,
+            (SELECT MIN(o.idx) FROM duel_questions o
+             WHERE o.duel_id = $2
+               AND NOT EXISTS (SELECT 1 FROM duel_answers a
+                               WHERE a.question_id = o.id AND a.user_id = $3))
+     FROM duel_questions q WHERE q.id = $1 AND q.duel_id = $2";
+
+/// Pure rule: a mismatch when the client sent an index that differs from the question's.
+pub(crate) fn index_mismatch(
+    sent: Option<i32>,
+    actual: i32,
+    current: Option<i32>,
+) -> Option<AppError> {
+    match sent {
+        Some(i) if i != actual => Some(AppError::QuestionMismatch {
+            current_index: current,
+        }),
+        _ => None,
+    }
+}
+
+/// Rejects an answer written for another question (cycle 31). No-op without `question_index`.
+/// `user_id` is only bound by the duel statement (`$3`).
+pub(crate) async fn check_question_index<'e>(
+    ex: impl sqlx::PgExecutor<'e>,
+    sql: &'static str,
+    sent: Option<i32>,
+    question_id: Uuid,
+    container_id: Uuid,
+    user_id: Option<i64>,
+) -> AppResult<()> {
+    if sent.is_none() {
+        return Ok(());
+    }
+    let mut q = sqlx::query_as::<_, (i32, Option<i32>)>(sql)
+        .bind(question_id)
+        .bind(container_id);
+    if let Some(u) = user_id {
+        q = q.bind(u);
+    }
+    if let Some((actual, current)) = q.fetch_optional(ex).await? {
+        if let Some(e) = index_mismatch(sent, actual, current) {
+            return Err(e);
+        }
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -342,7 +415,15 @@ pub async fn answer(
         .fetch_optional(&st.pool)
         .await?;
     if check_open(state)? == KIND_MISTAKES {
-        return answer_mistakes(&st, user.id, session_id, &req.question_id, &given).await;
+        return answer_mistakes(
+            &st,
+            user.id,
+            session_id,
+            &req.question_id,
+            req.question_index,
+            &given,
+        )
+        .await;
     }
 
     let question_id = parse_question_id(&req.question_id)?;
@@ -352,6 +433,15 @@ pub async fn answer(
         .fetch_optional(&st.pool)
         .await?
         .ok_or_else(|| AppError::not_found("question not found"))?;
+    check_question_index(
+        &st.pool,
+        SESSION_INDEX_SQL,
+        req.question_index,
+        question_id,
+        session_id,
+        None,
+    )
+    .await?;
 
     if q.user_answer.is_some() {
         return Err(already_answered());
@@ -395,6 +485,7 @@ async fn answer_mistakes(
     user_id: i64,
     session_id: Uuid,
     raw_question_id: &str,
+    question_index: Option<i32>,
     given: &str,
 ) -> AppResult<Json<AnswerResp>> {
     let cur = load_curriculum(&st.pool).await?;
@@ -414,6 +505,15 @@ async fn answer_mistakes(
         .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(|| AppError::not_found("question not found"))?;
+    check_question_index(
+        &mut *tx,
+        SESSION_INDEX_SQL,
+        question_index,
+        question_id,
+        session_id,
+        None,
+    )
+    .await?;
     if q.user_answer.is_some() {
         return Err(already_answered());
     }
@@ -920,6 +1020,50 @@ async fn award_badges(conn: &mut sqlx::PgConnection, user_id: i64) -> AppResult<
 
 #[cfg(test)]
 mod tests {
+    /// Cycle 31: an answer for another question than the one named is a 409 `question_mismatch`
+    /// carrying the current index; no index = no check (backward compatible).
+    #[test]
+    fn question_index_mismatch_rule_and_body() {
+        use axum::response::IntoResponse;
+        assert!(index_mismatch(None, 3, Some(3)).is_none());
+        assert!(index_mismatch(Some(3), 3, Some(3)).is_none());
+        let e = index_mismatch(Some(2), 3, Some(3)).unwrap();
+        assert_eq!(e.code(), "question_mismatch");
+        assert_eq!(e.status(), axum::http::StatusCode::CONFLICT);
+        let r = e.into_response();
+        assert_eq!(r.status(), axum::http::StatusCode::CONFLICT);
+        let none = index_mismatch(Some(0), 3, None).unwrap();
+        assert!(matches!(
+            none,
+            AppError::QuestionMismatch {
+                current_index: None
+            }
+        ));
+        // The body field is optional for old clients and parsed as an integer.
+        let r: AnswerReq = serde_json::from_str(r#"{"question_id":"x","answer":"1"}"#).unwrap();
+        assert_eq!(r.question_index, None);
+        let r: AnswerReq =
+            serde_json::from_str(r#"{"question_id":"x","answer":"1","question_index":4}"#).unwrap();
+        assert_eq!(r.question_index, Some(4));
+        let r: AnswerReq =
+            serde_json::from_str(r#"{"question_id":"x","answer":"1","question_index":null}"#)
+                .unwrap();
+        assert_eq!(r.question_index, None);
+        assert!(serde_json::from_str::<AnswerReq>(
+            r#"{"question_id":"x","answer":"1","question_index":"a"}"#
+        )
+        .is_err());
+        for sql in [
+            SESSION_INDEX_SQL,
+            EXAM_INDEX_SQL,
+            DAILY_INDEX_SQL,
+            DUEL_INDEX_SQL,
+        ] {
+            assert!(sql.contains("MIN(o.idx)") && sql.contains("$2"), "{sql}");
+        }
+        assert!(DUEL_INDEX_SQL.contains("a.user_id = $3"));
+    }
+
     use super::*;
 
     #[test]

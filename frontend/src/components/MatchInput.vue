@@ -330,4 +330,41 @@ defineExpose({ focus })
   justify-self: center;
   width: min(100%, 280px);
 }
+
+/* low-resolution screens (cycle 31): smaller items, units never split from their number */
+@media (max-width: 380px) {
+  .mt-cols {
+    gap: 0.5rem;
+  }
+  .mt-item {
+    min-height: 48px;
+    gap: 0.3rem;
+    padding: 0.3rem 0.4rem;
+    border-width: 2px;
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+  .mt-badge {
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 0.72rem;
+  }
+}
+@media (max-height: 640px) {
+  .mt-input {
+    gap: 0.4rem;
+  }
+  .mt-col {
+    gap: 0.35rem;
+  }
+  .mt-item {
+    min-height: 46px;
+  }
+  .mt-tools {
+    gap: 0.35rem;
+  }
+  .mt-tool {
+    min-height: 40px;
+  }
+}
 </style>

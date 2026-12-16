@@ -44,7 +44,7 @@ pub struct Curriculum {
 }
 
 impl Curriculum {
-    /// Unlock structure; `exam_worlds` = world ids unlocked by a passed exam.
+    /// Unlock structure; `exam_worlds` = world ids skipped by a passed exam.
     pub fn structure(&self, exam_worlds: &HashSet<i32>) -> Vec<WorldSkills> {
         self.worlds
             .iter()
@@ -67,6 +67,26 @@ impl Curriculum {
             .iter()
             .filter(|s| s.world_id == world_id)
             .map(|s| s.id)
+            .collect()
+    }
+
+    /// World ids that are completed: at least one skill, every non-extra skill with >= 2 stars
+    /// (the same rule that opens the next world). A world skipped by exam is not "completed"
+    /// here: its exam is simply `passed`.
+    pub fn completed_worlds(&self, progress: &UserProgress) -> HashSet<i32> {
+        self.worlds
+            .iter()
+            .zip(self.structure(&HashSet::new()))
+            .filter(|(_, w)| !w.skill_ids.is_empty())
+            .filter(|(_, w)| {
+                w.skill_ids
+                    .iter()
+                    .filter(|id| !w.extra_ids.contains(id))
+                    .all(|id| {
+                        progress.get(id).map(|p| p.stars).unwrap_or(0) >= crate::game::UNLOCK_STARS
+                    })
+            })
+            .map(|(w, _)| w.id)
             .collect()
     }
 
@@ -426,5 +446,44 @@ mod tests {
         };
         assert_eq!(cur.unlocked(&exam), HashSet::from([10, 20]));
         assert!(WORLD_UNLOCKS_SQL.contains("FROM world_unlocks WHERE user_id = $1"));
+    }
+
+    /// Cycle 31: the niconiconi case on the real curriculum — passed the world 2 exam with 0
+    /// stars, so world 3 is open; as a new user, the world 1 exam opens world 2.
+    #[test]
+    fn exam_skips_its_world_on_the_real_curriculum() {
+        let cur = real_curriculum(true);
+        let first = |w: i32| cur.world_skill_ids(w)[0];
+        let exam = |w: i32| UserProgress {
+            skills: HashMap::new(),
+            exam_worlds: HashSet::from([w]),
+        };
+        let u = cur.unlocked(&exam(2));
+        assert!(cur.world_skill_ids(2).iter().all(|id| u.contains(id)));
+        assert!(u.contains(&first(3)) && !u.contains(&cur.world_skill_ids(3)[1]));
+        assert!(!u.contains(&first(4)));
+        let u = cur.unlocked(&exam(1));
+        assert!(cur.world_skill_ids(1).iter().all(|id| u.contains(id)));
+        assert!(u.contains(&first(2)) && !u.contains(&first(3)));
+        // `completed_worlds`: needs 2 stars on every non-extra skill; extras don't count.
+        let done: HashMap<i32, SkillProgress> = cur
+            .world_skill_ids(1)
+            .iter()
+            .map(|id| {
+                (
+                    *id,
+                    SkillProgress {
+                        stars: 2,
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
+        let p = UserProgress {
+            skills: done,
+            exam_worlds: HashSet::new(),
+        };
+        assert_eq!(cur.completed_worlds(&p), HashSet::from([1]));
+        assert!(cur.completed_worlds(&exam(1)).is_empty());
     }
 }

@@ -6,7 +6,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub const AGENT_NAMES: [&str; 4] = ["manager", "frontend", "backend", "tester"];
+/// The team, in display order (cycle 31 added `infra`: deploys, CI, server health, Docker cleanup).
+pub const AGENT_NAMES: [&str; 5] = ["manager", "backend", "frontend", "tester", "infra"];
 
 /// Deserialize a field leniently: on type mismatch fall back to the default.
 fn lenient<'de, D, T>(d: D) -> Result<T, D::Error>
@@ -261,6 +262,22 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn five_agents_in_team_order_and_existing_ones_kept() {
+        assert_eq!(
+            AGENT_NAMES,
+            ["manager", "backend", "frontend", "tester", "infra"]
+        );
+        let s: Status = parse_object(Some(
+            json!({"agents": {"infra": {"state": "working", "task": "deploy"}}}),
+        ));
+        let s = normalize_status(s);
+        assert_eq!(s.agents.len(), 5);
+        assert_eq!(s.agents["infra"].state, "working");
+        assert_eq!(s.agents["infra"].task.as_deref(), Some("deploy"));
+        assert_eq!(s.agents["manager"].state, "idle");
+    }
+
+    #[test]
     fn defaults_for_garbage() {
         let s: Status = parse_object(Some(json!([1, 2])));
         assert_eq!(s.state, "idle");
@@ -271,7 +288,8 @@ mod tests {
         assert_eq!(s.cycle, Some(3));
         assert!(s.current_task.is_none());
         let s = normalize_status(s);
-        assert_eq!(s.agents.len(), 4);
+        assert_eq!(s.agents.len(), 5);
+        assert!(s.agents.contains_key("infra"));
         let plans: Vec<Plan> = parse_list(Some(
             json!([{"id": "a", "title": "A"}, 3, {"priority": null}]),
         ));
@@ -351,7 +369,7 @@ mod tests {
     async fn read_missing_dir_and_write_control() {
         let dir = std::env::temp_dir().join(format!("mc-claude-test-{}", std::process::id()));
         let all = read_all(&dir).await;
-        assert_eq!(all.status.agents.len(), 4);
+        assert_eq!(all.status.agents.len(), 5);
         assert!(all.plans.is_empty());
         tokio::fs::create_dir_all(&dir).await.unwrap();
         let c = Control {

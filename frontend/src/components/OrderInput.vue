@@ -382,4 +382,15 @@ defineExpose({ focus })
   width: min(100%, 280px);
   margin-top: 0.25rem;
 }
+
+/* low-resolution screens (cycle 31) */
+@media (max-width: 380px) {
+  .ord-row {
+    gap: 0.3rem;
+  }
+  .ord-val {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+}
 </style>

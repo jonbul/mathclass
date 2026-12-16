@@ -86,6 +86,8 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     deleteme: { skills: { count_to_20: 1 }, lessonsSeen: true },
     pwa: {},
     worlds: { worldsDone: 3, lessonsSeen: true },
+    // cycle 31: small-phone layout, the time_clock match flow and the slider value bubble
+    layout: { worldsDone: 3, skills: { sequences: 3, fraction_of_shape: 3, money_change: 3 }, lessonsSeen: true },
     // cycle 24: an old account (before the world 12 release) that has world 12 unlocked
     newcontent: { registeredAt: '2026-01-01', worldsDone: 11, lessonsSeen: true },
     // cycle 26: an old account (before the extra-skills release) for the "skills" notice (no lesson

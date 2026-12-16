@@ -41,6 +41,7 @@ export type ErrorCode =
   | 'admin_cannot_delete' // cycle 15: DELETE /me by the admin (403)
   | 'confirm_mismatch' // cycle 15: DELETE /me `confirm` is not the username (400)
   | 'no_mistakes' // cycle 16: POST /mistakes/start with no open topic (409)
+  | 'question_mismatch' // cycle 31: the answer was for another question than the server's current one (409, current_index)
   | 'invalid_answer' // cycle 21: malformed match / order / number_line answer (400; question not consumed)
   | 'suggestion_wrong_state' // cycle 19: review/mark applied in the wrong state (409)
   | 'network' // client-side: request never reached the server / no JSON
@@ -581,8 +582,9 @@ export type ClaudeState =
   | 'deploying'
   | 'idle'
   | 'paused'
-export type AgentName = 'manager' | 'frontend' | 'backend' | 'tester'
-export const AGENT_NAMES: AgentName[] = ['manager', 'frontend', 'backend', 'tester']
+export type AgentName = 'manager' | 'backend' | 'frontend' | 'tester' | 'infra'
+/** Display order of the team on /claude (cycle 31: Infra, Sonnet, joins). */
+export const AGENT_NAMES: AgentName[] = ['manager', 'backend', 'frontend', 'tester', 'infra']
 
 export interface AgentStatus {
   state: 'working' | 'waiting' | 'idle' | string

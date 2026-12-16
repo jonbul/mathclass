@@ -22,7 +22,7 @@ test.describe('privacy @deep', () => {
       await answerAndCheck(A, `/sessions/${done.session_id}`, 'count_to_20', done.questions[0], { wrong: true })
       await A.post(`/sessions/${done.session_id}/finish`)
       const ms = await A.post('/mistakes/start')
-      const ex = await A.post('/worlds/addition_subtraction/exam/start')
+      const ex = await A.post('/worlds/numbers/exam/start')
       const d = await A.post('/daily-challenge/start')
 
       const resources: { name: string; base: string; q: string }[] = [
@@ -80,7 +80,7 @@ test.describe('privacy @deep', () => {
         ['GET', '/auth/me'], ['GET', '/me/export'], ['GET', '/me/stats'], ['GET', '/curriculum'],
         ['GET', '/mistakes'], ['POST', '/mistakes/start'], ['GET', '/daily-challenge'], ['POST', '/daily-challenge/start'],
         ['GET', '/duels'], ['POST', '/duels'], ['GET', '/friends'], ['POST', '/skills/1/sessions'],
-        ['GET', '/worlds/addition_subtraction/exam'], ['POST', '/worlds/addition_subtraction/exam/start'],
+        ['GET', '/worlds/numbers/exam'], ['POST', '/worlds/numbers/exam/start'],
         ['GET', `/duels/${UNKNOWN}`], ['GET', `/sessions/${UNKNOWN}/review`], ['DELETE', '/me'],
       ] as const) {
         await expectStatus(await anon.raw(m, p, m === 'GET' ? undefined : {}), 401)
