@@ -125,6 +125,8 @@ test('teacher creates a class → pupil joins by code → assignment → pupil c
 
     // ---- pupil: the Learn strip shows it; tapping it opens the skill; 2+ stars ----
     await pp.goto('/learn')
+    // the feed listens from before the sessions start response (tapping the item starts the session)
+    const feed = new QuestionFeed(pp)
     const item = pp.getByTestId('assigned-item').filter({ hasText: first.title.en })
     await expect(item).toBeVisible()
     await expect(item).toHaveAttribute('data-status', 'not_started')
@@ -133,7 +135,6 @@ test('teacher creates a class → pupil joins by code → assignment → pupil c
     await item.click()
     await expect(pp).toHaveURL(new RegExp(`/practice/${first.id}$`))
     await startFromLessonIfShown(pp)
-    const feed = new QuestionFeed(pp)
     const results = await playSession(pp, feed, (q) => ({ answer: solved(first.key, q) }))
     const right = results.filter((r) => r.correct).length
     expect(right / results.length, 'session scored ≥80% (2 stars)').toBeGreaterThanOrEqual(0.8)

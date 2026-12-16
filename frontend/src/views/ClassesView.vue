@@ -91,7 +91,7 @@ async function create() {
               type="text"
               name="class-name"
               autocomplete="off"
-              :maxlength="NAME_MAX + 10"
+              :maxlength="NAME_MAX"
               :aria-invalid="showInvalid ? 'true' : 'false'"
               aria-describedby="cl-hint cl-error"
               data-testid="class-name"

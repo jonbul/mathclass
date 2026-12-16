@@ -162,18 +162,27 @@ pub const NAME_RULES: &str =
     "class name must be 1-40 characters: letters, digits, single spaces and - _ . ' ( ) º ª #";
 pub const NAME_BLOCKED: &str = "please choose another class name";
 
-/// Offensive words (lowercase, whole words) in en/es/eu/ca/gl. Accents are *not* stripped on
-/// purpose (es "cono" is a cone), so accented and plain spellings are both listed.
+/// Offensive words in en/es/eu/ca/gl, written in the *folded* form of [`fold_for_check`]
+/// (lowercase, no accents; `ñ` is kept because es "coño" is vulgar but "cono" is a cone).
+/// Matched as whole words.
 const BLOCKED_WORDS: &[&str] = &[
     // en
     "fuck",
+    "fucks",
+    "fucked",
     "fucking",
     "fucker",
     "shit",
+    "shitty",
     "bitch",
+    "bitches",
     "cunt",
     "dick",
+    "dickhead",
     "asshole",
+    "ass",
+    "arse",
+    "arsehole",
     "bastard",
     "whore",
     "slut",
@@ -182,98 +191,195 @@ const BLOCKED_WORDS: &[&str] = &[
     "faggot",
     "fag",
     "retard",
+    "retarded",
     "cock",
     "wanker",
     "twat",
+    "piss",
+    "pussy",
+    "penis",
+    "vagina",
+    "tits",
     "porn",
     "sex",
+    "rape",
     "nazi",
-    "hitler", // es
+    "hitler",
+    // es
     "puta",
     "putas",
     "puto",
     "putos",
+    "putada",
     "mierda",
+    "mierdas",
     "joder",
+    "jodete",
     "cabron",
-    "cabrón",
     "cabrona",
+    "cabrones",
     "polla",
+    "pollas",
     "zorra",
     "maricon",
-    "maricón",
     "marica",
     "follar",
+    "follando",
     "capullo",
     "imbecil",
-    "imbécil",
     "subnormal",
+    "mongolo",
     "pendejo",
     "verga",
     "chingada",
+    "chingar",
     "gilipollas",
+    "gilipolla",
     "coño",
     "culo",
+    "culos",
+    "cojones",
+    "cojon",
+    "carajo",
     "idiota",
-    "mamón",
     "mamon",
+    "mamada",
+    "pajero",
+    "lameculos",
     "tonto",
     "tontos",
     "tonta",
     "tontas",
-    "estúpido",
-    "estupido", // eu
+    "estupido",
+    "estupida",
+    "puñeta",
+    "puñetas",
+    "pene",
+    "tetas",
+    "cago",
+    "caca",
+    "cacas",
+    "kaka",
+    "kakas",
+    "ostia",
+    "ostias",
+    "hostia",
+    "hostias",
+    // eu
     "putakume",
     "kabroi",
     "kabroia",
     "zakil",
     "zakila",
     "ergel",
-    "txotxolo", // ca
+    "txotxolo",
+    "sasikume",
+    "madarikatu",
+    "madarikatua",
+    "ipurdi",
+    "pixa",
+    "pixar",
+    // ca
     "merda",
     "collons",
     "cony",
     "gilipolles",
-    "imbècil",
-    "mamó",
+    "mamo",
     "puteta",
-    "estúpid",
-    "estúpida",
-    "estupid", // gl
+    "estupid",
+    "cabrons",
+    "fotre",
+    "fotut",
+    "fotuda",
+    "cagada",
+    "cul",
+    // gl
     "carallo",
     "cona",
+    "foder",
+    "fodido",
 ];
 
-/// Substrings that are offensive anywhere (glued words like "fuckyou").
+/// Substrings that are offensive anywhere in the name with the separators removed (glued words
+/// like "fuckyou" or "f u c k"). Only long, distinctive strings: short ones would hit normal
+/// words ("puta" is in "computadora").
 const BLOCKED_PARTS: &[&str] = &[
     "fuck",
     "cunt",
     "nigger",
     "nigga",
     "faggot",
+    "bullshit",
     "gilipoll",
     "putakume",
     "hijoputa",
+    "hijueputa",
     "hijodeputa",
     "fillodeputa",
+    "fillodaputa",
     "filldeputa",
+    "soplapollas",
+    "hostia",
 ];
+
+/// Innocent words that contain a blocked part; removed before the glued check.
+const ALLOWED_WORDS: &[&str] = &["scunthorpe"];
 
 fn name_char_ok(c: char) -> bool {
     c.is_alphanumeric() || c == ' ' || NAME_PUNCTUATION.contains(c)
 }
 
-/// Whether `name` contains a blocked word (case-insensitive, whole words; or a blocked part).
+/// Normal form used by the blocked-word check: lowercase, NFD with the combining marks
+/// removed (`ñ` is kept as is), and the look-alikes `0→o 1→i 3→e 4→a 5→s @→a $→s` folded.
+pub fn fold_for_check(name: &str) -> String {
+    use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
+    let mut out = String::with_capacity(name.len());
+    for c in name.to_lowercase().nfd() {
+        if c == '\u{303}' && out.ends_with('n') {
+            out.pop();
+            out.push('ñ');
+        } else if !is_combining_mark(c) {
+            out.push(match c {
+                '0' => 'o',
+                '1' => 'i',
+                '3' => 'e',
+                '4' => 'a',
+                '5' | '$' => 's',
+                '@' => 'a',
+                c => c,
+            });
+        }
+    }
+    out
+}
+
+/// Whether `name` contains a blocked word: after [`fold_for_check`], either a whole word
+/// (words are split at anything that is not a letter/digit; runs of single letters such as
+/// "k a k a" or "f-u-c-k" count as one word) or a blocked part of the name with all separators
+/// removed.
 pub fn has_blocked_word(name: &str) -> bool {
-    let lower = name.to_lowercase();
-    let glued: String = lower.chars().filter(|c| c.is_alphanumeric()).collect();
+    let folded = fold_for_check(name);
+    let mut glued: String = folded.chars().filter(|c| c.is_alphanumeric()).collect();
+    for w in ALLOWED_WORDS {
+        glued = glued.replace(w, "");
+    }
     if BLOCKED_PARTS.iter().any(|p| glued.contains(p)) {
         return true;
     }
-    lower
+    let mut words: Vec<String> = Vec::new();
+    let mut prev_single = false;
+    for w in folded
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
-        .any(|w| BLOCKED_WORDS.contains(&w))
+    {
+        let single = w.chars().count() == 1;
+        match words.last_mut() {
+            Some(last) if single && prev_single => last.push_str(w),
+            _ => words.push(w.to_string()),
+        }
+        prev_single = single;
+    }
+    words.iter().any(|w| BLOCKED_WORDS.contains(&w.as_str()))
 }
 
 /// `name` of create/rename: trimmed, 1–40 chars, letters/digits/single spaces/a few marks, no

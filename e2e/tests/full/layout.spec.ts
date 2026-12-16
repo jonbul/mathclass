@@ -1,6 +1,9 @@
 import { test, expect } from '../../lib/fixtures'
 import { answerQuestion, nextQuestion, QuestionFeed } from '../../lib/play'
-import { openPractice, skillId } from '../../lib/nav'
+import { openPractice, settled, skillId } from '../../lib/nav'
+import { horizontalOverflow } from '../../lib/a11y'
+import { BASE_URL, type World } from '../../lib/api'
+import { freshUsername, runPassword } from '../../lib/users'
 import type { Page } from '@playwright/test'
 import { solve as solveSkill } from '../../lib/solver'
 
@@ -307,3 +310,30 @@ test('a long equation in review prose breaks instead of being cut at 360px @full
   expect(cut, 'no prose unit hides text at its right edge').toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
+
+// Cycle 33 QA: /learn for a pupil with a few skills played scrolled sideways at 320 (+69px) and 360
+// (+29px): the map scenery SVGs are 600px wide and must stay clipped inside their map.
+for (const w of [320, 360]) {
+  test(`/learn with progress never scrolls sideways at ${w}px @full`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 740 })
+    const username = freshUsername('lrn')
+    const reg = await page.request.post(`${BASE_URL}/api/auth/register`, { data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' } })
+    expect(reg.status(), await reg.text()).toBe(201)
+    const cur = (await (await page.request.get(`${BASE_URL}/api/curriculum`)).json()) as { worlds: World[] }
+    const skills = cur.worlds.flatMap((s) => s.skills).filter((s) => s.unlocked).slice(0, 3)
+    for (const s of skills) {
+      const st = await (await page.request.post(`${BASE_URL}/api/skills/${s.id}/sessions`, { data: {} })).json()
+      for (let i = 0; i < st.questions.length; i++) {
+        const q = st.questions[i]
+        let ans: string | undefined
+        try { ans = solveSkill(s.key, q) } catch { /* the answer helper below */ }
+        await page.request.post(`${BASE_URL}/api/sessions/${st.session_id}/answer`, { data: { question_id: q.id, answer: ans ?? '0', question_index: i } })
+      }
+      await page.request.post(`${BASE_URL}/api/sessions/${st.session_id}/finish`, { data: {} })
+    }
+    await page.goto('/learn')
+    await expect(page.getByTestId('scenery').first()).toBeAttached()
+    await settled(page)
+    expect(await horizontalOverflow(page), `no sideways scroll at ${w}px`).toBeLessThanOrEqual(0)
+  })
+}

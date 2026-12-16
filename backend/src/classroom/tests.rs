@@ -417,6 +417,76 @@ fn class_names_are_validated_like_usernames() {
     }
 }
 
+#[test]
+fn blocked_check_ignores_accents_case_leet_and_separators() {
+    for bad in [
+        "fúck",
+        "FÚCK",
+        "Fùck class",
+        "kaka",
+        "KAKA",
+        "ostia",
+        "Óstia",
+        "hóstia",
+        "COÑO",
+        "cóño",
+        "mi3rd4",
+        "M1ERD4",
+        "f u c k",
+        "f-u-c-k",
+        "F.U.C.K",
+        "k a k a",
+        "o-s-t-i-a",
+        "5hit",
+        "sh1t",
+        "pvt4 y 5h1t",
+        "fúckyou",
+        "Gilipóllas",
+        "put4",
+    ] {
+        assert!(has_blocked_word(bad), "{bad:?}");
+    }
+    assert!(has_blocked_word("$hit"));
+    assert!(has_blocked_word("put@"));
+    for bad in ["fúck", "FÚCK", "kaka", "ostia", "f u c k", "k4k4", "0stia"] {
+        let e = validate_class_name(bad).unwrap_err();
+        assert_eq!(e.to_string(), NAME_BLOCKED, "{bad:?}");
+    }
+}
+
+#[test]
+fn blocked_check_keeps_normal_names() {
+    for ok in [
+        "Escunthorpe",
+        "Scunthorpe",
+        "Clase de 3ºA",
+        "Matemáticas",
+        "MATEMÁTICAS 4º B",
+        "Cono de helado",
+        "Computadora",
+        "Clase 1 A",
+        "5A Maths",
+        "Ikasgela 2B",
+        "Classe de 4t",
+        "Álgebra y cálculo",
+        "Año 2025",
+        "Pass the class",
+        "Grupo A B C",
+        "Sexto B",
+        "Kakadu",
+    ] {
+        assert!(!has_blocked_word(ok), "{ok:?}");
+        assert!(validate_class_name(ok).is_ok(), "{ok:?}");
+    }
+}
+
+#[test]
+fn blocked_lists_are_in_folded_form() {
+    for w in BLOCKED_WORDS.iter().chain(BLOCKED_PARTS) {
+        assert_eq!(fold_for_check(w), *w, "{w:?}");
+    }
+}
+
 // ------------------------------------------------------------------ codes
 
 #[test]

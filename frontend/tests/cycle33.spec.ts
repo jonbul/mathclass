@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -633,5 +635,49 @@ describe('/claude → Teachers (admin)', () => {
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(w.text()).toContain('No user with that username.')
+  })
+})
+
+// ---------------------------------------------------------------- QA round 1 fixes
+describe('cycle 33 QA fixes', () => {
+  const preview = {
+    class: { name: '5B Maths', teacher: 'mrs_smith' },
+    privacy: L('…'),
+    shared: ['username', 'level', 'stars_total', 'last_active_date', 'current_world', 'sessions_this_week', 'weak_skills', 'skill_stars', 'skill_accuracy', 'assignment_status'],
+  }
+  async function openJoin() {
+    const routes: Route[] = [
+      { path: '/classes', body: { classes: [] } },
+      { method: 'POST', path: '/classes/preview', body: preview },
+    ]
+    const { w } = await mountIt(ClassesCard, routes)
+    await w.find('[data-testid="class-code"]').setValue('K7QX2MPA')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    return w
+  }
+  it('the join confirm gives focus back to the Join button after Cancel and Escape', async () => {
+    let w = await openJoin()
+    await w.findAll('dialog .btn-ghost')[0].trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(w.find('[data-testid="class-join"]').element)
+    w.unmount()
+    w = await openJoin()
+    w.get('dialog').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(document.activeElement).toBe(w.find('[data-testid="class-join"]').element)
+  })
+  it('class name inputs allow 40 characters, not 50', async () => {
+    const { w } = await mountIt(ClassesView, [{ path: '/teacher/classes', body: { classes: [] } }], { me: { is_teacher: true } })
+    expect(w.find('[data-testid="class-name"]').attributes('maxlength')).toBe('40')
+    for (const f of ['ClassView', 'ClassesView']) {
+      expect(readFileSync(resolve(process.cwd(), `src/views/${f}.vue`), 'utf8')).not.toContain('NAME_MAX + 10')
+    }
+  })
+  it('muted text on the tinted joined row uses the AA-contrast ink; the map clips its scenery', () => {
+    const card = readFileSync(resolve(process.cwd(), 'src/components/ClassesCard.vue'), 'utf8')
+    expect(card).toMatch(/\.joined-row \.muted \{\s*[^}]*color: var\(--c-ink-soft\)/)
+    const learn = readFileSync(resolve(process.cwd(), 'src/views/LearnView.vue'), 'utf8')
+    expect(learn).toMatch(/\.map \{[^}]*overflow: hidden;[^}]*contain: paint;/)
   })
 })

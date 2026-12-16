@@ -2634,8 +2634,18 @@ teacher (create, close). Rate limits are checked first, before the body/code is 
 `name` is trimmed, then it must be **1–40 characters** (Unicode characters) made only of letters
 (any alphabet, accents included), digits, single spaces and the punctuation `- _ . ' ’ ( ) º ª #`;
 no control characters, no two spaces in a row; and it must not contain a blocked (offensive)
-word (case- and accent-insensitive whole-word check in the five languages). Else 400
-`validation_error`. Names don't have to be unique.
+word. Else 400 `validation_error`. Names don't have to be unique.
+
+Blocked-word rule (`has_blocked_word`, five languages en/es/eu/ca/gl), applied to the name
+after folding it: lowercase, Unicode NFD with all combining marks (accents) removed (`ñ` is the
+one exception and is kept, so "coño" is blocked but "cono", a cone, is not), and the look-alikes
+`0→o 1→i 3→e 4→a 5→s @→a $→s`. The name is blocked if, after folding, (a) any whole word is on
+the list (words are split at every non-letter/digit; a run of single letters such as "k a k a"
+or "f-u-c-k" counts as one word), or (b) the letters/digits with all separators removed contain
+one of a short list of distinctive substrings ("fuck", "cunt", "nigga", "hijoputa", "hostia",
+"gilipoll", ...; innocent words containing one, such as "Scunthorpe", are exempt). So "FÚCK",
+"fúck", "k4ka", "Ó-s-t-i-a" and "f u c k" are rejected; "Matemáticas", "Clase de 3ºA" and
+"Escunthorpe" are accepted. Usernames are **not** subject to this check (only charset/length).
 
 ### Join code
 8 characters from the unambiguous alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `I L O 0 1`),

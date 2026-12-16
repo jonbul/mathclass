@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError } from '@/api/client'
 import type { ClassPreview, JoinedClass } from '@/api/types'
@@ -27,6 +27,7 @@ const joinError = ref<unknown>(null)
 const preview = ref<{ code: string; data: ClassPreview } | null>(null)
 const toLeave = ref<JoinedClass | null>(null)
 const flash = ref('')
+const joinBtn = ref<HTMLButtonElement | null>(null)
 
 const codeOk = computed(() => isValidCode(code.value))
 const showInvalid = computed(() => touched.value && code.value.trim() !== '' && !codeOk.value)
@@ -85,6 +86,14 @@ async function confirmJoin() {
   }
 }
 
+/** Cancel / Escape on the join confirm: back to the Join button (it was disabled while checking, so the dialog cannot restore focus to it). */
+async function cancelJoin() {
+  preview.value = null
+  await nextTick()
+  await nextTick()
+  joinBtn.value?.focus()
+}
+
 async function confirmLeave() {
   const c = toLeave.value
   if (!c || busy.value) return
@@ -130,7 +139,7 @@ async function confirmLeave() {
             data-testid="class-code"
             @blur="touched = code.trim() !== ''"
           />
-          <button type="submit" class="btn" :disabled="busy" data-testid="class-join">
+          <button ref="joinBtn" type="submit" class="btn" :disabled="busy" data-testid="class-join">
             {{ busy && !toLeave ? t('classes.joining') : t('classes.join') }}
           </button>
         </div>
@@ -174,7 +183,7 @@ async function confirmLeave() {
       :confirm-label="t('classes.joinConfirm')"
       :busy="busy"
       @confirm="confirmJoin"
-      @cancel="preview = null"
+      @cancel="cancelJoin"
     >
       <div class="sees" data-testid="join-privacy">
         <p class="sees-title">{{ t('classes.joinSees') }}</p>
@@ -274,6 +283,10 @@ async function confirmLeave() {
   display: grid;
   min-width: 0;
   flex: 1 1 10rem;
+}
+.joined-row .muted {
+  /* --c-muted is 4.33:1 on the tinted row; ink-soft passes AA in both themes */
+  color: var(--c-ink-soft);
 }
 .cname {
   overflow-wrap: anywhere;

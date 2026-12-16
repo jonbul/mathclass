@@ -879,6 +879,8 @@ function nodeAria(s: Skill, si: number): string {
   border: 3px solid var(--w-soft);
   box-shadow: var(--shadow);
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 .world-head {
   position: relative;
@@ -1012,6 +1014,9 @@ function nodeAria(s: Skill, si: number): string {
 .map {
   position: relative;
   overflow: hidden;
+  /* the 600px scenery SVGs are clipped to the map and never widen the page (320/360px phones) */
+  contain: paint;
+  max-width: 100%;
   /* a cheap ground texture (CSS gradient, no extra nodes) over the scene's ground colours */
   background-image: var(--g-tex), linear-gradient(180deg, var(--g1), var(--g2));
   background-size: var(--g-tex-size), auto;

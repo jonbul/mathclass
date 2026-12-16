@@ -337,7 +337,7 @@ async function assign() {
               class="input"
               type="text"
               autocomplete="off"
-              :maxlength="NAME_MAX + 10"
+              :maxlength="NAME_MAX"
               :aria-invalid="renameInvalid ? 'true' : 'false'"
               aria-describedby="cv-name-hint cv-name-error"
               data-testid="rename-input"
