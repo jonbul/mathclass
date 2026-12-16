@@ -6,7 +6,8 @@ import { defineComponent } from 'vue'
 import { applyLocale, i18n } from '@/i18n'
 import { WORLD_THEMES, worldTheme } from '@/utils/worlds'
 import LearnView from '@/views/LearnView.vue'
-import { routeFetch } from './helpers'
+import { useAuthStore } from '@/stores/auth'
+import { routeFetch, user } from './helpers'
 
 const KEYS = [
   'numbers',
@@ -85,6 +86,8 @@ describe('LearnView with six worlds', () => {
     })
     router.push('/learn')
     await router.isReady()
+    // the long map (cycle 34: four worlds reached would open the planet overview by default)
+    useAuthStore().setUser(user({ learn_view: 'map' }) as never)
     const w = mount(defineComponent({ template: '<RouterView />' }), {
       global: { plugins: [pinia, router, i18n] },
     })

@@ -1,5 +1,6 @@
 import type { MessageSchema } from './en'
 import classes from './classes/eu'
+import planets from './planets/eu'
 
 const eu: MessageSchema = {
   app: {
@@ -1126,6 +1127,7 @@ const eu: MessageSchema = {
     assignment_closed: "Ataza hau itxita dago jada.",
   },
   classes,
+  planets,
   common: {
     loading: 'Kargatzen…',
     retry: 'Saiatu berriro',

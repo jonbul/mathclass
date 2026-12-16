@@ -79,12 +79,16 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
   `theme` (since cycle 9) exactly `system|light|dark` (no trimming, case-sensitive); anything else
   (including `""`, `"Dark"`, numbers) → 400 `validation_error`. `null` or omitted fields are left
   unchanged. Any combination of fields may be sent together.
+  `learn_view` (since cycle 34) exactly `"planets"|"map"` or `null`; unlike the other fields an
+  explicit `null` CLEARS it back to automatic (omitted = unchanged); anything else (`""`, `"Map"`,
+  numbers) → 400 `validation_error`.
 
 `User`:
 ```json
 {"id": 1, "username": "ana", "email": "a@b.c", "is_admin": false,
  "must_change_password": false, "locale": "eu", "xp": 120, "level": 2,
  "streak_days": 3, "show_on_leaderboard": true, "theme": "system",
+ "learn_view": null,
  "created_at": "RFC3339", "incoming_friend_requests": 2, "duels_waiting": 1,
  "daily_challenge_pending": true, "is_teacher": false}
 ```
@@ -101,6 +105,9 @@ received (for a nav badge); present in every `{user}` response (register, login,
 change-password, PATCH /me).
 `show_on_leaderboard` (since cycle 5, default `true`): when false the user is hidden from other
 people's leaderboards (see Leaderboards).
+`learn_view` (since cycle 34, default `null`): preferred Learn page view, `"planets"`, `"map"` or
+`null` (automatic: the client picks). Present in every `{user}` response and in the account
+export `profile`.
 `theme` (since cycle 9, default `"system"`): UI color theme, one of `"system"` (follow the OS
 `prefers-color-scheme`), `"light"`, `"dark"`. Stored per user; present in every `{user}` response.
 While `must_change_password` is true, every endpoint except `auth/me`, `auth/logout`,
@@ -145,8 +152,8 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
 ```json
 {"format": "mathclass-export", "version": 1, "exported_at": "RFC3339",
  "profile": {"id": 7, "username": "ana", "email": "a@b.c", "is_admin": false, "locale": "eu",
-   "theme": "system", "show_on_leaderboard": true, "xp": 120, "level": 2, "streak_days": 3,
-   "last_active_date": "2026-12-01" | null, "created_at": "RFC3339", "is_teacher": false},
+   "theme": "system", "learn_view": null, "show_on_leaderboard": true, "xp": 120, "level": 2,
+   "streak_days": 3, "last_active_date": "2026-12-01" | null, "created_at": "RFC3339", "is_teacher": false},
  "login_sessions": [{"created_at": "RFC3339", "expires_at": "RFC3339"}],
  "progress": [{"skill_key": "add_within_100", "world_key": "addition_subtraction", "stars": 2,
    "best_score": 90, "best_time_ms": 83500 | null, "updated_at": "RFC3339"}],

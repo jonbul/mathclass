@@ -19,6 +19,8 @@ pub struct User {
     pub show_on_leaderboard: bool,
     /// UI theme: `system` | `light` | `dark` (since cycle 9).
     pub theme: String,
+    /// Learn page view: `planets` | `map` | NULL = automatic (since cycle 34).
+    pub learn_view: Option<String>,
     pub created_at: DateTime<Utc>,
     /// Granted by the admin (cycle 33, classroom mode).
     pub is_teacher: bool,
@@ -27,7 +29,7 @@ pub struct User {
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
      locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at, \
-     is_teacher";
+     is_teacher, learn_view";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -42,6 +44,8 @@ pub struct UserOut {
     pub streak_days: i32,
     pub show_on_leaderboard: bool,
     pub theme: String,
+    /// `planets` | `map` | null = automatic (since cycle 34).
+    pub learn_view: Option<String>,
     pub created_at: String,
     /// Pending friend requests received (since cycle 8).
     pub incoming_friend_requests: i64,
@@ -80,6 +84,7 @@ impl User {
             streak_days: self.current_streak(),
             show_on_leaderboard: self.show_on_leaderboard,
             theme: self.theme.clone(),
+            learn_view: self.learn_view.clone(),
             created_at: self
                 .created_at
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
@@ -153,6 +158,7 @@ mod tests {
             last_active_date: None,
             show_on_leaderboard: true,
             theme: "dark".into(),
+            learn_view: None,
             created_at: Utc::now(),
             is_teacher: true,
         };
@@ -162,6 +168,8 @@ mod tests {
         assert_eq!(v["user"]["duels_waiting"], 2);
         assert_eq!(v["user"]["level"], 2);
         assert_eq!(v["user"]["theme"], "dark");
+        assert!(v["user"]["learn_view"].is_null());
+        assert!(v["user"].as_object().unwrap().contains_key("learn_view"));
         assert_eq!(v["user"]["is_teacher"], true);
         assert!(v["user"].get("password_hash").is_none());
         let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0, false)).unwrap();

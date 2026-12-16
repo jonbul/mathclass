@@ -1,5 +1,6 @@
 import type { MessageSchema } from './en'
 import classes from './classes/ca'
+import planets from './planets/ca'
 
 const ca: MessageSchema = {
   app: {
@@ -1126,6 +1127,7 @@ const ca: MessageSchema = {
     assignment_closed: "Aquesta tasca ja està tancada.",
   },
   classes,
+  planets,
   common: {
     loading: 'S’està carregant…',
     retry: 'Torna-ho a provar',

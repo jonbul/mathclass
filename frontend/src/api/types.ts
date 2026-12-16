@@ -75,7 +75,12 @@ export interface User {
   daily_challenge_pending?: boolean
   /** The admin made this user a teacher (cycle 33): shows "My classes". Older APIs omit it. */
   is_teacher?: boolean
+  /** Preferred Learn view (cycle 34): `planets`, `map`, or null = automatic. Older APIs omit it. */
+  learn_view?: LearnViewPref | null
 }
+
+/** Learn page views (cycle 34): the planet overview or the full long map. */
+export type LearnViewPref = 'planets' | 'map'
 
 export interface Health {
   ok: boolean

@@ -238,11 +238,28 @@ test('the app header fits at 320px, log out stays reachable by name @full', asyn
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
 })
 
-for (const w of [360, 1280]) {
-  test(`castle map at ${w}px: no sprite cut by the map's edge or lying on a label or button @full`, async ({ page, loginAs }) => {
+// Cycle 34: the same scenery rules on the long map (picked on the account) and on one world's own
+// map (`/learn/world/<key>`, opened from its planet; from 900px as wide as a long-map column).
+async function registerFresh(page: Page, tag: string) {
+  const username = freshUsername(tag)
+  const reg = await page.request.post(`${BASE_URL}/api/auth/register`, { data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' } })
+  expect(reg.status(), await reg.text()).toBe(201)
+}
+for (const w of [360, 1024, 1280]) for (const where of ['long map', 'world map'] as const) {
+  test(`castle ${where} at ${w}px: no sprite cut by the map's edge or lying on a label or button @full`, async ({ page, loginAs }) => {
     await page.setViewportSize({ width: w, height: 800 })
-    await loginAs('layout')
-    await page.goto('/learn')
+    if (where === 'long map') {
+      await registerFresh(page, `cst${w}`)
+      // cycle 34: planets are the default for everyone; pick the long map like the "Map" switch
+      expect((await page.request.patch(`${BASE_URL}/api/me`, { data: { learn_view: 'map' } })).status()).toBe(200)
+      await page.goto('/learn')
+      await expect(page.locator('section.world').first()).toBeVisible()
+      await expect(page.getByTestId('planets')).toHaveCount(0)
+    } else {
+      await loginAs('layout')
+      await page.goto('/learn/world/logic_matrices')
+      await expect(page.locator('section.world')).toHaveCount(1)
+    }
     const world = page.locator('.world').filter({ has: page.locator('.sc-castle') }).first()
     await world.scrollIntoViewIfNeeded()
     const bad = await world.evaluate((el) => {
@@ -271,7 +288,7 @@ for (const role of ['layout', 'i18n_eu', 'i18n_gl', 'i18n_ca']) {
     await page.setViewportSize({ width: 320, height: 568 })
     await loginAs(role)
     const wide: string[] = []
-    for (const path of ['/learn', '/profile', '/badges', '/leaderboard', '/friends', '/duels', '/mistakes', '/daily', '/suggestions', '/change-password', '/privacy', '/exam/numbers']) {
+    for (const path of ['/learn', '/learn/world/numbers', '/learn/world/logic_matrices', '/profile', '/badges', '/leaderboard', '/friends', '/duels', '/mistakes', '/daily', '/suggestions', '/change-password', '/privacy', '/exam/numbers']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       const w = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -331,6 +348,8 @@ for (const w of [320, 360]) {
       }
       await page.request.post(`${BASE_URL}/api/sessions/${st.session_id}/finish`, { data: {} })
     }
+    // the long map (cycle 34: planets are the default; this test is about the map's scenery)
+    expect((await page.request.patch(`${BASE_URL}/api/me`, { data: { learn_view: 'map' } })).status()).toBe(200)
     await page.goto('/learn')
     await expect(page.getByTestId('scenery').first()).toBeAttached()
     await settled(page)

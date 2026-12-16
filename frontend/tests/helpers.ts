@@ -54,6 +54,9 @@ export function user(over: Record<string, unknown> = {}) {
     level: 1,
     streak_days: 0,
     created_at: '2026-01-01T00:00:00Z',
+    // cycle 34: Learn opens the planet overview unless the account picked the long map; the tests
+    // written before it are about the long map (cycle34.spec.ts sets its own)
+    learn_view: 'map',
     ...over,
   }
 }

@@ -29,6 +29,9 @@ test('register, lesson, practice to results, XP/stars on the map, language, logo
 
   const feed = new QuestionFeed(page)
   await test.step('open the first skill: its lesson comes first', async () => {
+    // cycle 34: Learn opens the planet overview; world 1's planet opens its map
+    await page.locator('[data-testid="planet"][href="/learn/world/numbers"]').click()
+    await expect(page).toHaveURL(/\/learn\/world\/numbers$/)
     await page.locator(`a.node[data-skill-id="${first.id}"]`).click()
     await expect(page.locator('.practise-now, .qcard').first()).toBeVisible()
     await expect(page.locator('.practise-now')).toBeVisible() // auto lesson before the first practice
@@ -64,6 +67,8 @@ test('register, lesson, practice to results, XP/stars on the map, language, logo
   await test.step('XP and stars show on the map', async () => {
     await page.locator('.results a[href="/learn"]').last().click()
     await expect(page).toHaveURL(/\/learn$/)
+    await expect(page.locator('[data-testid="planet"][href="/learn/world/numbers"]')).toHaveAttribute('aria-label', /^World 1, .+, 3 of \d+ stars/)
+    await page.goto('/learn/world/numbers')
     const node = page.locator(`a.node[data-skill-id="${first.id}"]`)
     await expect(node).toHaveAttribute('aria-label', /3/)
     await expect(page.locator('.lvl')).toHaveAttribute('title', `${finish.total_xp} XP`)

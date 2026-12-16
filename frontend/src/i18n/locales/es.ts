@@ -1,5 +1,6 @@
 import type { MessageSchema } from './en'
 import classes from './classes/es'
+import planets from './planets/es'
 
 const es: MessageSchema = {
   app: {
@@ -1126,6 +1127,7 @@ const es: MessageSchema = {
     assignment_closed: "Esta tarea ya está cerrada.",
   },
   classes,
+  planets,
   common: {
     loading: 'Cargando…',
     retry: 'Reintentar',

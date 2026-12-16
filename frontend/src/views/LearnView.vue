@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { prefersReducedMotion } from '@/utils/motion'
-import { computed, nextTick, onMounted, reactive, ref, watchEffect } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useL10n } from '@/composables/useL10n'
-import type { ContentUpdate, Skill, World } from '@/api/types'
+import type { ContentUpdate, LearnViewPref, Skill, World } from '@/api/types'
 import StarRow from '@/components/StarRow.vue'
 import RewardIcon from '@/components/RewardIcon.vue'
 import { rewardFor } from '@/utils/rewards'
@@ -33,12 +33,37 @@ import ContentUpdateNotice from '@/components/ContentUpdateNotice.vue'
 import AssignedStrip from '@/components/AssignedStrip.vue'
 import { pickNotice, updateTarget, type NoticeKind, type NoticeState } from '@/utils/contentUpdates'
 import { durationParts, formatDuration } from '@/utils/format'
+import PlanetArt from '@/components/PlanetArt.vue'
+import {
+  currentWorldIndex,
+  decoFor,
+  effectiveLearnView,
+  onLeft,
+  planetInfo,
+  planetReturn,
+  planetSize,
+  spaceSlot,
+  swipeDirection,
+  trailSegments,
+  worldNeighbours,
+  worldScrollTarget,
+  type PlanetInfo,
+} from '@/utils/planets'
+
+/**
+ * Cycle 34 (player suggestion #15): `/learn` shows either the planet overview (one planet per
+ * world) or the full long map, by the account's `learn_view` choice (automatic: planets once ≥3
+ * worlds are reached). `/learn/world/<key>` (the `worldKey` prop) shows that one world's map, with
+ * a way back to the overview and to the previous / next world.
+ */
+const props = defineProps<{ worldKey?: string }>()
 
 const { t } = useI18n()
 const { l } = useL10n()
 const auth = useAuthStore()
 const store = useCurriculumStore()
 const route = useRoute()
+const router = useRouter()
 
 const hint = ref('')
 let hintTimer: ReturnType<typeof setTimeout> | undefined
@@ -92,8 +117,23 @@ function waitForNotice(): Promise<boolean> {
 onMounted(async () => {
   await store.load(true)
   await nextTick()
+  if (view.value === 'world') {
+    enterWorld()
+    return
+  }
+  // after an exam pass (`/learn?world=<key>`) the overview opens that world's own map
+  if (view.value === 'planets' && typeof route.query.world === 'string' && worlds.value.some((w) => w.key === route.query.world)) {
+    router.replace({ name: 'learn-world', params: { worldKey: route.query.world } })
+    return
+  }
+  if (view.value === 'planets') {
+    await nextTick()
+    layoutTrail()
+    if (returnToPlanet()) return
+  }
   if ((await waitForNotice()) || noticeShown) return
-  if (!scrollToWorld()) scrollToNext()
+  if (view.value === 'planets') keepPlanetInView()
+  else if (!scrollToWorld()) scrollToNext()
 })
 
 /** "Take me there" (cycle 24): bring the new world (or its first new skill) into view and focus it. */
@@ -106,6 +146,11 @@ function goToUpdate(u: ContentUpdate) {
   if (u.kind === 'world' && w) {
     w.is_new = false
     api.markContentOpened({ world_keys: [w.key] }).catch(() => undefined)
+  }
+  if (view.value === 'planets' && w) {
+    // the overview has no nodes: open the world's own map at the new skill
+    router.push({ name: 'learn-world', params: { worldKey: w.key }, query: target.skillId != null ? { skill: String(target.skillId) } : {} })
+    return
   }
   nextTick(() => {
     const node = target.skillId != null ? document.querySelector<HTMLElement>(`.node[data-skill-id="${target.skillId}"]`) : null
@@ -162,20 +207,245 @@ function scrollToNext() {
   if (shouldMoveFocus(document.activeElement, document.body)) {
     el.focus({ preventScroll: true })
   } else {
-    // Chrome starts sequential Tab navigation near the scrolled-to content; reset the starting
-    // point to the top of the document so the first Tab still lands on the skip link.
-    const body = document.body
-    const had = body.hasAttribute('tabindex')
-    if (!had) body.setAttribute('tabindex', '-1')
-    body.focus({ preventScroll: true })
-    if (!had) body.removeAttribute('tabindex')
+    resetTabStart()
   }
+}
+
+/**
+ * Chrome starts sequential Tab navigation near the scrolled-to content; reset the starting point
+ * to the top of the document so the first Tab still lands on the skip link.
+ */
+function resetTabStart() {
+  const body = document.body
+  const had = body.hasAttribute('tabindex')
+  if (!had) body.setAttribute('tabindex', '-1')
+  body.focus({ preventScroll: true })
+  if (!had) body.removeAttribute('tabindex')
 }
 
 const worlds = computed<World[]>(() => store.data?.worlds ?? [])
 
 /** The skill the learner should play next (first without stars, else the one blocking progress). */
 const nextSkillId = computed(() => playTargetSkillId(worlds.value))
+
+// ---------------------------------------------------------------- views (cycle 34)
+/** `world` = one world's map; `planets` / `map` by the account's choice; null until known. */
+const view = computed<LearnViewPref | 'world'>(() => (props.worldKey ? 'world' : effectiveLearnView(auth.user?.learn_view)))
+function setView(v: LearnViewPref) {
+  if (view.value !== v) auth.setLearnView(v)
+}
+
+/** The world of `/learn/world/<key>` and its neighbours (unknown key: index -1). */
+const around = computed(() => worldNeighbours(worlds.value, props.worldKey ?? ''))
+const shownWorld = computed(() => (around.value.index >= 0 ? worlds.value[around.value.index] : null))
+function showWorld(wi: number): boolean {
+  if (view.value === 'map') return true
+  return view.value === 'world' && wi === around.value.index
+}
+
+/** Where the rocket is: the furthest reached world neither completed nor skipped. */
+const currentIndex = computed(() => currentWorldIndex(worlds.value))
+const planets = computed<PlanetInfo[]>(() => worlds.value.map((w, i) => planetInfo(w, i === currentIndex.value)))
+
+// ---------------------------------------------------------------- the space map's flight path
+/** Measured from the planets on screen (labels may wrap): one dotted curve per hop. */
+const spaceList = ref<HTMLElement | null>(null)
+const trail = reactive<{ w: number; h: number; segs: { d: string; done: boolean }[] }>({ w: 0, h: 0, segs: [] })
+function layoutTrail() {
+  const ol = spaceList.value
+  if (!ol) return
+  const box = ol.getBoundingClientRect()
+  const pts = Array.from(ol.querySelectorAll<HTMLElement>('.planet-figure')).map((f) => {
+    const r = f.getBoundingClientRect()
+    return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }
+  })
+  trail.w = Math.round(box.width)
+  trail.h = Math.round(box.height)
+  trail.segs = trailSegments(pts).map((d, i) => ({ d, done: planets.value[i + 1]?.state !== 'locked' }))
+}
+let resizeObs: ResizeObserver | null = null
+watch(spaceList, (el) => {
+  resizeObs?.disconnect()
+  if (!el) return
+  nextTick(layoutTrail)
+  if (typeof ResizeObserver === 'function') {
+    resizeObs = new ResizeObserver(() => layoutTrail())
+    resizeObs.observe(el)
+  }
+})
+watch(planets, () => nextTick(layoutTrail))
+onBeforeUnmount(() => resizeObs?.disconnect())
+
+// "All worlds" (and any way back to the overview): give focus back to the planet of that world
+onBeforeRouteLeave((to) => {
+  if (props.worldKey && to.name === 'learn') planetReturn.key = props.worldKey
+})
+/** Focus (and show) the planet of the world the player came back from; true when done. */
+function returnToPlanet(): boolean {
+  const key = planetReturn.key
+  planetReturn.key = null
+  const el = key ? document.querySelector<HTMLElement>(`.planet[data-world-key="${key}"] .planet-link`) : null
+  if (!el) return false
+  if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'auto' })
+  el.focus({ preventScroll: true })
+  return true
+}
+
+/** "World 5, Percentages and ratios, 12 of 18 stars, current world" (+ what the planet shows). */
+function planetLabel(w: World, wi: number): string {
+  const p = planets.value[wi]
+  const parts = [t('learn.world', { n: wi + 1 }), l(w.title), t('planets.starsOf', { n: p.stars, total: p.maxStars })]
+  if (p.state === 'current') parts.push(t('planets.stateCurrent'))
+  else if (p.state === 'completed') parts.push(t('planets.stateCompleted'))
+  else if (p.state === 'locked') parts.push(t('planets.stateLocked'))
+  if (p.skipped) parts.push(t('exam.unlockedPill'))
+  if (p.isNew) parts.push(t('learn.newPill'))
+  let label = parts.join(', ')
+  if (p.state === 'current') label += `. ${t('planets.continue')}`
+  else if (p.state === 'locked') label += `. ${lockedHint(wi)}`
+  if (p.state !== 'locked' && examOpen(wi)) label += `. ${t('planets.examHint')}`
+  return label
+}
+/** "Finish world 4 to get here" / "… or skip it with its exam" (when that exam can be taken now). */
+function lockedHint(wi: number): string {
+  const prev = worlds.value[wi - 1]
+  if (!prev) return t('learn.lockedWorld')
+  return prev.exam?.available ? t('planets.lockedHintExam', { n: wi }) : t('planets.lockedHint', { n: wi })
+}
+/** The world can be skipped with its exam right now (reached, not completed, no cooldown). */
+function examOpen(wi: number): boolean {
+  return planets.value[wi]?.state !== 'locked' && !!worlds.value[wi]?.exam?.available
+}
+function neighbourLabel(kind: 'prev' | 'next', w: World): string {
+  const n = worlds.value.indexOf(w) + 1
+  return t(kind === 'prev' ? 'planets.prevLabel' : 'planets.nextLabel', { n, name: l(w.title) })
+}
+
+/** Overview: bring the current planet into view (centred, instantly) when it is not on screen. */
+function scrollToPlanet(): boolean {
+  const el = document.querySelector<HTMLElement>('.planet[data-state="current"] .planet-link')
+  if (!el) return false
+  const r = el.getBoundingClientRect()
+  const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0
+  const bar = document.querySelector('.header .nav')?.getBoundingClientRect()
+  const bottom = bar && bar.height > 0 && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight
+  const visible = r.top >= header + 8 && r.bottom <= bottom - 8
+  if (!visible && typeof window.scrollTo === 'function') {
+    const mid = header + (bottom - header) / 2
+    window.scrollTo({ top: Math.max(0, window.scrollY + r.top + r.height / 2 - mid), behavior: 'auto' })
+  }
+  return true
+}
+
+/**
+ * Keep the current planet in view while the content above the map settles: the daily challenge
+ * card, the assigned strip and the mistakes card load on their own and push the map down. Each
+ * time the page's size changes the planet is brought back, until the player scrolls, touches,
+ * clicks or presses a key (never fight them), or after a few seconds.
+ */
+const KEEP_PLANET_MS = 6000
+const USER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+let stopKeeping: (() => void) | null = null
+function keepPlanetInView() {
+  stopKeeping?.()
+  if (!scrollToPlanet()) return
+  if (shouldMoveFocus(document.activeElement, document.body)) {
+    document.querySelector<HTMLElement>('.planet[data-state="current"] .planet-link')?.focus({ preventScroll: true })
+  } else resetTabStart()
+  const root = document.querySelector('.learn')
+  const ro = root && typeof ResizeObserver === 'function' ? new ResizeObserver(() => scrollToPlanet()) : null
+  ro?.observe(root as Element)
+  const stop = () => {
+    ro?.disconnect()
+    clearTimeout(timer)
+    for (const e of USER_MOVES) window.removeEventListener(e, stop)
+    stopKeeping = null
+  }
+  for (const e of USER_MOVES) window.addEventListener(e, stop, { passive: true })
+  const timer = setTimeout(stop, KEEP_PLANET_MS)
+  stopKeeping = stop
+}
+onBeforeUnmount(() => stopKeeping?.())
+
+/**
+ * A world's own map: scroll to the skill asked for (`?skill=<id>`, "Take me there") or the next
+ * playable one, focus it, and mark a new world opened (going there opens it, like "Take me there").
+ */
+function enterWorld() {
+  const w = shownWorld.value
+  if (!w) return
+  if (w.is_new) {
+    w.is_new = false
+    api.markContentOpened({ world_keys: [w.key] }).catch(() => undefined)
+  }
+  const asked = Number(route.query.skill)
+  const id = Number.isInteger(asked) && w.skills.some((s) => s.id === asked) ? asked : worldScrollTarget(w, nextSkillId.value)
+  const node = id != null ? document.querySelector<HTMLElement>(`.node[data-skill-id="${id}"]`) : null
+  if (!node) {
+    document.getElementById('world-nav-title')?.focus({ preventScroll: true })
+    return
+  }
+  // The world's header and skip-exam card come first: stay at the top when the skill already shows
+  // on the first screen, or scroll just enough to show the card's button when the skill is within a
+  // screen after the card; else ("Take me there" too) bring the skill just below the sticky header
+  // (the floating exam chip keeps the exam reachable then).
+  const r = node.getBoundingClientRect()
+  const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0
+  const card = document.querySelector('.world .exam-card')?.getBoundingClientRect()
+  const btn = document.querySelector('.world .exam-card .btn')?.getBoundingClientRect()
+  // the visible bottom: above the phone tab bar when it is there (a fixed bar at the bottom)
+  const bar = document.querySelector('.header .nav')?.getBoundingClientRect()
+  const vh = bar && bar.top > window.innerHeight / 2 && bar.height > 0 ? bar.top : window.innerHeight
+  const y0 = window.scrollY
+  let top: number | null = null // page offset to scroll to; null = stay
+  const askedFor = route.query.skill != null
+  if (!askedFor && r.bottom <= vh - 80) top = null // the skill already shows: stay at the top
+  else if (!askedFor && card && r.top - card.bottom < vh) {
+    // the skill is within a screen after the card: keep the header and card, show the card's button
+    if (btn && btn.bottom > vh - 16) top = y0 + Math.min(btn.bottom - vh + 24, card.top - header - 8)
+  } else if (askedFor || r.bottom > vh - 80) top = y0 + r.top - header - 72 // far down: bring the skill up (the exam chip floats)
+  if (top != null && top > 0 && typeof window.scrollTo === 'function') {
+    window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }
+  // every way in (a planet, a deep link, the post-exam redirect, "Take me there"): on the skill
+  node.focus({ preventScroll: true })
+}
+
+/**
+ * "Skip this world with an exam" stays reachable on a world's map: a floating chip while the exam
+ * card is out of view (always, where IntersectionObserver is missing).
+ */
+const examCardShown = ref(false)
+const examChip = computed(() => view.value === 'world' && !!shownWorld.value?.exam?.available && !examCardShown.value)
+let examObs: IntersectionObserver | null = null
+watch(
+  () => [view.value, shownWorld.value?.key, store.data] as const,
+  () =>
+    nextTick(() => {
+      examObs?.disconnect()
+      const card = view.value === 'world' ? document.querySelector('.world .exam-card') : null
+      if (!card || typeof IntersectionObserver !== 'function') return
+      examObs = new IntersectionObserver((es) => (examCardShown.value = es.some((e) => e.isIntersecting)))
+      examObs.observe(card)
+    }),
+  { immediate: true },
+)
+onBeforeUnmount(() => examObs?.disconnect())
+
+/** Swipe left / right on a world's map: next / previous world. */
+let touch: { x: number; y: number } | null = null
+function onTouchStart(e: TouchEvent) {
+  const p = e.touches[0]
+  touch = e.touches.length === 1 && p ? { x: p.clientX, y: p.clientY } : null
+}
+function onTouchEnd(e: TouchEvent) {
+  const p = e.changedTouches[0]
+  if (!touch || !p) return
+  const dir = swipeDirection(p.clientX - touch.x, p.clientY - touch.y)
+  touch = null
+  const to = dir < 0 ? around.value.prev : dir > 0 ? around.value.next : null
+  if (to) router.push({ name: 'learn-world', params: { worldKey: to.key } })
+}
 
 const themes = computed(() => worlds.value.map((w, i) => worldTheme(w.key, i)))
 /** Illustrated map per world (generic for worlds this build doesn't know). */
@@ -211,29 +481,86 @@ function nodeAria(s: Skill, si: number): string {
 </script>
 
 <template>
-  <div class="learn">
-    <header class="learn-head">
-      <h1>{{ auth.user ? t('learn.greeting', { name: auth.user.username }) : t('learn.title') }}</h1>
-      <p class="intro">{{ t('learn.intro') }}</p>
-    </header>
+  <div class="learn" :class="{ 'learn-one': view === 'world' }" :data-view="view ?? undefined">
+    <template v-if="view !== 'world'">
+      <header class="learn-head">
+        <h1>{{ auth.user ? t('learn.greeting', { name: auth.user.username }) : t('learn.title') }}</h1>
+        <p class="intro">{{ t('learn.intro') }}</p>
+      </header>
 
-    <!-- cycle 33: open assignments from the pupil's classes -->
-    <AssignedStrip v-if="auth.user" />
-    <template v-if="auth.user">
-      <SuggestionNotice
-        :hold="currentNotice !== 'suggestion'"
-        @settled="onNoticeSettled('suggestion', $event)"
-        @closed="onNoticeClosed('suggestion')"
-      />
-      <ContentUpdateNotice
-        :hold="currentNotice !== 'content'"
-        @settled="onNoticeSettled('content', $event)"
-        @closed="onNoticeClosed('content')"
-        @go="goToUpdate"
-      />
+      <!-- cycle 34: "Planets | Map", remembered on the account -->
+      <div v-if="view && worlds.length" class="view-switch" role="group" :aria-label="t('planets.switchLabel')" data-testid="view-switch">
+        <button type="button" class="vs-btn" :aria-pressed="view === 'planets'" data-testid="view-planets" @click="setView('planets')">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="6.5" fill="currentColor" />
+            <ellipse cx="12" cy="12" rx="11" ry="3.6" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-18 12 12)" />
+          </svg>
+          {{ t('planets.viewPlanets') }}
+        </button>
+        <button type="button" class="vs-btn" :aria-pressed="view === 'map'" data-testid="view-map" @click="setView('map')">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z M9 3.5v14.5 M15 6v14.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          </svg>
+          {{ t('planets.viewMap') }}
+        </button>
+      </div>
+
+      <!-- cycle 33: open assignments from the pupil's classes -->
+      <AssignedStrip v-if="auth.user" />
+      <template v-if="auth.user">
+        <SuggestionNotice
+          :hold="currentNotice !== 'suggestion'"
+          @settled="onNoticeSettled('suggestion', $event)"
+          @closed="onNoticeClosed('suggestion')"
+        />
+        <ContentUpdateNotice
+          :hold="currentNotice !== 'content'"
+          @settled="onNoticeSettled('content', $event)"
+          @closed="onNoticeClosed('content')"
+          @go="goToUpdate"
+        />
+      </template>
+      <DailyCard />
+      <MistakesCard />
     </template>
-    <DailyCard />
-    <MistakesCard />
+
+    <!-- cycle 34: one world's map, `/learn/world/<key>` -->
+    <template v-else>
+      <div class="world-nav">
+        <RouterLink :to="{ name: 'learn' }" class="btn btn-ghost wn-back" data-testid="world-back">
+          <span aria-hidden="true">←</span> {{ t('planets.back') }}
+        </RouterLink>
+        <h1 id="world-nav-title" class="wn-title" tabindex="-1">
+          {{ shownWorld ? t('planets.worldOf', { n: around.index + 1, total: worlds.length }) : t('learn.title') }}
+        </h1>
+      </div>
+      <nav v-if="shownWorld" class="world-steps" :aria-label="t('planets.navLabel')">
+        <RouterLink
+          v-if="around.prev"
+          :to="{ name: 'learn-world', params: { worldKey: around.prev.key } }"
+          class="btn btn-ghost ws-btn ws-prev"
+          :aria-label="neighbourLabel('prev', around.prev)"
+          data-testid="world-prev"
+        >
+          <span aria-hidden="true">‹</span> {{ t('learn.world', { n: around.index }) }}
+        </RouterLink>
+        <RouterLink
+          v-if="around.next"
+          :to="{ name: 'learn-world', params: { worldKey: around.next.key } }"
+          class="btn btn-ghost ws-btn ws-next"
+          :aria-label="neighbourLabel('next', around.next)"
+          data-testid="world-next"
+        >
+          {{ t('learn.world', { n: around.index + 2 }) }} <span aria-hidden="true">›</span>
+        </RouterLink>
+      </nav>
+      <p v-if="store.data && !shownWorld" class="card" data-testid="world-not-found">{{ t('planets.notFound') }}</p>
+      <div v-if="examChip && shownWorld" class="exam-chip-wrap">
+        <RouterLink :to="{ name: 'exam', params: { worldKey: shownWorld.key } }" class="exam-chip" data-testid="world-exam-chip">
+          <span aria-hidden="true">🎓</span> {{ t('exam.cardTitle') }}
+        </RouterLink>
+      </div>
+    </template>
 
     <div class="toast-wrap" aria-live="polite">
       <Transition name="toast">
@@ -247,10 +574,94 @@ function nodeAria(s: Skill, si: number): string {
     <ErrorAlert v-else-if="store.error && !store.data" :error="store.error" retry @retry="store.load(true)" />
     <p v-else-if="worlds.length === 0" class="card">{{ t('learn.empty') }}</p>
 
-    <div class="worlds">
+    <!-- cycle 34: the overview, a space map with one planet per world along a flight path -->
+    <section v-if="view === 'planets' && worlds.length" class="space" aria-labelledby="planets-title" data-testid="planets">
+      <h2 id="planets-title" class="sr-only">{{ t('planets.gridTitle') }}</h2>
+      <div class="space-inner">
+        <svg v-if="trail.segs.length" class="space-trail" :width="trail.w" :height="trail.h" :viewBox="`0 0 ${trail.w} ${trail.h}`" aria-hidden="true" focusable="false">
+          <path v-for="(sg, i) in trail.segs" :key="`g${i}`" :d="sg.d" class="trail-glow" :class="{ done: sg.done }" />
+          <path v-for="(sg, i) in trail.segs" :key="`t${i}`" :d="sg.d" class="trail" :class="{ done: sg.done }" data-testid="trail-seg" />
+        </svg>
+        <ol ref="spaceList" class="space-list">
+          <li
+            v-for="(w, wi) in worlds"
+            :key="w.id"
+            class="planet"
+            :class="[`theme-${themes[wi].name}`, `planet-${planets[wi].state}`, `slot-${spaceSlot(wi)}`, `size-${planetSize(wi, planets[wi].state)}`]"
+            :data-state="planets[wi].state"
+            :data-world-key="w.key"
+          >
+            <RouterLink
+              :to="{ name: 'learn-world', params: { worldKey: w.key } }"
+              class="planet-link"
+              :aria-label="planetLabel(w, wi)"
+              data-testid="planet"
+            >
+              <span class="planet-figure">
+                <PlanetArt :scene="scenes[wi]" :state="planets[wi].state" :percent="planets[wi].percent" :rocket="planets[wi].state === 'current'" />
+                <span v-if="planets[wi].state === 'locked'" class="planet-badge planet-lock" data-testid="planet-lock">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                    <rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor" />
+                    <path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="currentColor" stroke-width="2.4" />
+                  </svg>
+                </span>
+                <span v-else-if="planets[wi].state === 'completed'" class="planet-badge planet-medal" :title="t('planets.completed')" data-testid="planet-medal">
+                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+                    <path d="M7 2h4l2 6H9zM13 2h4l-2 6h-4z" fill="#e0344f" />
+                    <circle cx="12" cy="15" r="7" fill="#ffc61a" stroke="#c48f00" stroke-width="1.6" />
+                    <path d="M12 11l1.2 2.5 2.7.3-2 1.8.6 2.7-2.5-1.4-2.5 1.4.6-2.7-2-1.8 2.7-.3z" fill="#fff6cc" />
+                  </svg>
+                </span>
+              </span>
+              <span class="planet-label">
+                <span v-if="planets[wi].isNew || planets[wi].skipped" class="planet-pills">
+                  <span v-if="planets[wi].isNew" class="pill new-pill" data-testid="planet-new">{{ t('learn.newPill') }}</span>
+                  <span v-if="planets[wi].skipped" class="pill exam-pill" data-testid="planet-skipped">🎓 {{ t('exam.unlockedPill') }}</span>
+                </span>
+                <span class="planet-num">{{ t('learn.world', { n: wi + 1 }) }}</span>
+                <span class="planet-name">{{ l(w.title) }}</span>
+                <span class="planet-stars">
+                  <span aria-hidden="true">★</span> {{ t('planets.starsShort', { n: planets[wi].stars, total: planets[wi].maxStars }) }}
+                </span>
+                <span v-if="planets[wi].state === 'current'" class="planet-tag" data-testid="planet-continue">{{ t('planets.continue') }}</span>
+                <span v-if="planets[wi].state === 'locked'" class="planet-hint">{{ lockedHint(wi) }}</span>
+                <span v-else-if="examOpen(wi)" class="planet-hint" data-testid="planet-exam-hint">{{ t('planets.examHint') }}</span>
+              </span>
+            </RouterLink>
+            <span v-if="decoFor(wi)" class="space-deco" :class="[`deco-${decoFor(wi)}`, onLeft(wi) ? 'deco-right' : 'deco-left']" aria-hidden="true" data-testid="space-deco">
+              <svg viewBox="0 0 80 60" width="80" height="60" focusable="false">
+                <g v-if="decoFor(wi) === 'galaxy'">
+                  <ellipse cx="40" cy="30" rx="34" ry="12" class="gx-halo" transform="rotate(-20 40 30)" />
+                  <path d="M40 30c10-8 22-4 24 2M40 30c-10 8-22 4-24-2M40 30c4-9 0-15-8-16M40 30c-4 9 0 15 8 16" class="gx-arm" transform="rotate(-20 40 30)" />
+                  <circle cx="40" cy="30" r="4" class="gx-core" />
+                </g>
+                <g v-else-if="decoFor(wi) === 'comet'">
+                  <path d="M6 52 L58 18 L62 24 Z" class="cm-tail" />
+                  <circle cx="62" cy="20" r="6" class="cm-head" />
+                </g>
+                <g v-else-if="decoFor(wi) === 'nebula'">
+                  <circle cx="30" cy="32" r="18" class="nb-a" />
+                  <circle cx="48" cy="26" r="15" class="nb-b" />
+                  <circle cx="44" cy="40" r="12" class="nb-c" />
+                </g>
+                <g v-else-if="decoFor(wi) === 'ringed'">
+                  <circle cx="40" cy="30" r="11" class="rg-body" />
+                  <ellipse cx="40" cy="30" rx="24" ry="6" class="rg-ring" transform="rotate(-15 40 30)" />
+                </g>
+                <g v-else>
+                  <circle v-for="p in [[16, 20], [30, 12], [44, 22], [58, 14], [26, 36], [50, 40], [66, 32], [38, 48]]" :key="`${p[0]}-${p[1]}`" :cx="p[0]" :cy="p[1]" r="1.8" class="cl-star" />
+                </g>
+              </svg>
+            </span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <div v-if="view === 'map' || view === 'world'" class="worlds" @touchstart.passive="view === 'world' && onTouchStart($event)" @touchend="view === 'world' && onTouchEnd($event)">
+      <template v-for="(w, wi) in worlds" :key="w.id">
       <section
-        v-for="(w, wi) in worlds"
-        :key="w.id"
+        v-if="showWorld(wi)"
         class="world"
         :class="[`theme-${themes[wi].name}`, `scene-${scenes[wi]}`, { locked: !w.unlocked }]"
         :aria-labelledby="`world-${w.id}`"
@@ -362,6 +773,7 @@ function nodeAria(s: Skill, si: number): string {
           </div>
         </div>
       </section>
+      </template>
     </div>
   </div>
 </template>
@@ -1328,6 +1740,445 @@ function nodeAria(s: Skill, si: number): string {
   .worlds {
     grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
     align-items: start;
+  }
+}
+
+/* ---------------------------------------------------------------- cycle 34: views */
+/* "Planets | Map": a segmented control; the pressed half says so in words and shape, not colour only */
+.view-switch {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto 1rem;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 16px;
+  background: var(--c-card);
+  border: 2px solid var(--c-line);
+  box-shadow: var(--shadow);
+}
+.vs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0.4rem 1rem;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--c-ink-soft);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.vs-btn[aria-pressed='true'] {
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  border-color: var(--c-primary-shadow);
+}
+.vs-btn svg {
+  flex: none;
+}
+
+/*
+ * The overview: a space map. One dark starry scene (deep violet in the light theme, near-black in
+ * the dark one); planets along a dotted flight path, alternating sides (slots: even = left half);
+ * labels float under them on a soft dark plate. Stars are a background texture; the bigger far-away
+ * things (galaxy, comet, nebula…) sit on the edge opposite their planet, clear of planets, labels
+ * and the path, and wholly inside the scene.
+ */
+.space {
+  --c-focus: #ffffff;
+  --stop-w: 140px;
+  --deco-w: 44px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 1.25rem 0.5rem 1.5rem;
+  color: #fff;
+  background-color: #1e1658;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12px 18px, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(1px 1px at 61px 77px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.4px 1.4px at 97px 35px, rgba(255, 240, 200, 0.85), transparent),
+    radial-gradient(1px 1px at 140px 120px, rgba(200, 220, 255, 0.7), transparent),
+    radial-gradient(1.6px 1.6px at 33px 150px, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(ellipse 60% 30% at 80% 20%, rgba(140, 90, 255, 0.28), transparent 70%),
+    radial-gradient(ellipse 50% 25% at 15% 65%, rgba(60, 140, 255, 0.22), transparent 70%),
+    linear-gradient(180deg, #261c6e 0%, #1a1452 45%, #120f3d 100%);
+  background-size: 170px 170px, 170px 170px, 170px 170px, 170px 170px, 170px 170px, 100% 100%, 100% 100%, 100% 100%;
+  box-shadow: var(--shadow);
+}
+:root[data-theme='dark'] .space {
+  background-color: #08071c;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12px 18px, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(1px 1px at 61px 77px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.4px 1.4px at 97px 35px, rgba(255, 240, 200, 0.85), transparent),
+    radial-gradient(1px 1px at 140px 120px, rgba(200, 220, 255, 0.7), transparent),
+    radial-gradient(1.6px 1.6px at 33px 150px, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(ellipse 60% 30% at 80% 20%, rgba(120, 70, 230, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 25% at 15% 65%, rgba(40, 110, 220, 0.16), transparent 70%),
+    linear-gradient(180deg, #0d0b2a 0%, #08071c 60%, #050414 100%);
+  border: 1px solid #2a2660;
+}
+.space-inner {
+  position: relative;
+}
+.space-trail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.trail-glow {
+  fill: none;
+  stroke: rgba(160, 150, 255, 0.12);
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.trail {
+  fill: none;
+  stroke: rgba(220, 215, 255, 0.55);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 10;
+}
+.trail.done {
+  stroke: #ffd866;
+  stroke-dasharray: 6 8;
+}
+.trail-glow.done {
+  stroke: rgba(255, 216, 102, 0.14);
+}
+.space-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.planet {
+  position: relative;
+  min-width: 0;
+  padding: 0.6rem 0;
+  --x: 50%;
+}
+.planet-link {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: var(--stop-w);
+  max-width: 100%;
+  margin-left: clamp(0px, calc(var(--x) - var(--stop-w) / 2), calc(100% - var(--stop-w)));
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+/* horizontal stops: a zig-zag on phones, a wider winding path from 560px */
+.slot-0 { --x: 27%; }
+.slot-1 { --x: 73%; }
+.slot-2 { --x: 31%; }
+.slot-3 { --x: 70%; }
+.slot-4 { --x: 25%; }
+.slot-5 { --x: 75%; }
+.slot-6 { --x: 30%; }
+.slot-7 { --x: 71%; }
+@media (min-width: 560px) {
+  .space {
+    --stop-w: 180px;
+    --deco-w: 64px;
+    padding: 1.5rem 1rem 2rem;
+  }
+  .slot-0 { --x: 22%; }
+  .slot-1 { --x: 68%; }
+  .slot-2 { --x: 36%; }
+  .slot-3 { --x: 80%; }
+  .slot-4 { --x: 20%; }
+  .slot-5 { --x: 62%; }
+  .slot-6 { --x: 32%; }
+  .slot-7 { --x: 78%; }
+}
+@media (min-width: 1024px) {
+  .space {
+    --stop-w: 200px;
+    --deco-w: 80px;
+  }
+  /* wide: the stops are ≥ 26% apart, so a row may tuck under the one above (a tighter journey) */
+  .planet + .planet {
+    margin-top: -64px;
+  }
+  .slot-0 { --x: 16%; }
+  .slot-1 { --x: 60%; }
+  .slot-2 { --x: 34%; }
+  .slot-3 { --x: 84%; }
+  .slot-4 { --x: 22%; }
+  .slot-5 { --x: 70%; }
+  .slot-6 { --x: 42%; }
+  .slot-7 { --x: 82%; }
+}
+.planet-figure {
+  position: relative;
+  display: block;
+  width: var(--p);
+  height: var(--p);
+}
+.size-s { --p: 76px; }
+.size-m { --p: 90px; }
+.size-l { --p: 104px; }
+.size-xl { --p: 128px; }
+@media (min-width: 560px) {
+  .size-s { --p: 84px; }
+  .size-m { --p: 100px; }
+  .size-l { --p: 116px; }
+  .size-xl { --p: 144px; }
+}
+.planet-figure :deep(.planet-art) {
+  position: relative;
+  width: 100%;
+  max-width: none;
+}
+/* an opaque disc behind the sphere: the trail ends at the centre, never seen through a dim planet */
+.planet-figure::before {
+  content: '';
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: #15123f;
+}
+.planet-badge {
+  position: absolute;
+  right: 2%;
+  bottom: 2%;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #1b1640;
+  border: 2px solid #8f87c9;
+}
+.planet-lock {
+  color: #e4e0ff;
+}
+.planet-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  max-width: 100%;
+  padding: 0.3rem 0.6rem 0.35rem;
+  border-radius: 12px;
+  background: rgba(10, 8, 36, 0.72);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.planet-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  margin-bottom: 0.1rem;
+}
+.planet-pills .pill {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.45rem;
+  max-width: 100%;
+}
+.planet-num {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+  color: #cfc8ff;
+}
+.planet-name {
+  font-weight: 800;
+  line-height: 1.2;
+  font-size: 0.95rem;
+  color: #fff;
+}
+.planet-stars {
+  font-family: var(--font-num);
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: #ffd866;
+}
+.planet-tag {
+  margin-top: 0.2rem;
+  padding: 0.1rem 0.75rem;
+  border-radius: 999px;
+  background: var(--c-yellow);
+  color: #1d1640;
+  font-weight: 900;
+  font-size: 0.85rem;
+  box-shadow: 0 2px 0 #c48f00;
+}
+.planet-hint {
+  font-size: 0.78rem;
+  line-height: 1.25;
+  color: #dcd8f5;
+}
+.planet-current .planet-figure {
+  filter: drop-shadow(0 0 14px rgba(255, 216, 102, 0.55));
+}
+.planet-locked .planet-num {
+  color: #b9b4dc;
+}
+.planet-link:hover .planet-figure {
+  transform: scale(1.04);
+}
+.planet-figure {
+  transition: transform 0.15s ease;
+}
+/* far-away scenery: on the edge opposite the planet, vertically centred on its stop */
+.space-deco {
+  position: absolute;
+  top: calc(50% - var(--deco-w) * 0.375);
+  width: var(--deco-w);
+  height: calc(var(--deco-w) * 0.75);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.space-deco svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.deco-right {
+  right: 2px;
+}
+.deco-left {
+  left: 2px;
+}
+.gx-halo {
+  fill: rgba(190, 170, 255, 0.18);
+}
+.gx-arm {
+  fill: none;
+  stroke: rgba(225, 215, 255, 0.55);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.gx-core {
+  fill: #fff6d8;
+}
+.cm-tail {
+  fill: rgba(170, 220, 255, 0.35);
+}
+.cm-head {
+  fill: #e8f6ff;
+}
+.nb-a {
+  fill: rgba(255, 110, 190, 0.22);
+}
+.nb-b {
+  fill: rgba(120, 140, 255, 0.24);
+}
+.nb-c {
+  fill: rgba(90, 220, 220, 0.18);
+}
+.rg-body {
+  fill: #d9a35f;
+  opacity: 0.8;
+}
+.rg-ring {
+  fill: none;
+  stroke: rgba(255, 230, 190, 0.6);
+  stroke-width: 2;
+}
+.cl-star {
+  fill: #fff;
+  opacity: 0.8;
+}
+
+/* "Skip this world with an exam" while the exam card is out of view (above the tab bar on phones) */
+.exam-chip-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 25;
+  padding: 0 1rem;
+}
+@media (max-width: 759px) {
+  .exam-chip-wrap {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+}
+.exam-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--c-green-soft);
+  color: var(--c-green-ink);
+  border: 2px solid var(--c-green-ink);
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), 0.25);
+}
+
+/* One world's map: back to the overview, then previous / next world. */
+.world-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.25rem 0 0.75rem;
+}
+.wn-back {
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  font-size: 0.95rem;
+}
+.wn-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.wn-title:focus {
+  outline: none;
+}
+.world-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+.ws-btn {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.95rem;
+  min-width: 0;
+}
+.ws-next {
+  margin-left: auto;
+}
+.learn-one .worlds {
+  max-width: 640px;
+  margin: 0 auto;
+}
+/* From 900px the long map's columns are 340–512px wide and its wide-only sprites are hidden; one
+   world's map keeps the same width so the same sprites show and none is cut by an edge. */
+@media (min-width: 900px) {
+  .learn-one .worlds {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 512px;
   }
 }
 </style>

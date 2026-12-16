@@ -47,6 +47,14 @@ export const router = createRouter({
       meta: { auth: true },
     },
     { path: '/learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { auth: true } },
+    // cycle 34: one world's map, opened from its planet on the overview
+    {
+      path: '/learn/world/:worldKey([a-z0-9_]+)',
+      name: 'learn-world',
+      component: () => import('@/views/LearnView.vue'),
+      meta: { auth: true },
+      props: (r) => ({ worldKey: String(r.params.worldKey) }),
+    },
     {
       path: '/practice/:skillId(\\d+)',
       name: 'practice',

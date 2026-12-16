@@ -28,6 +28,7 @@ fn user(id: i64, is_teacher: bool, is_admin: bool) -> User {
         last_active_date: None,
         show_on_leaderboard: true,
         theme: "system".into(),
+        learn_view: None,
         created_at: Utc::now(),
         is_teacher,
     }

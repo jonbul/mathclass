@@ -1,5 +1,6 @@
 import type { ThemePref } from '@/utils/theme'
 import type {
+  LearnViewPref,
   AdminSuggestion,
   AdminTeacher,
   ClassLimits,
@@ -317,7 +318,7 @@ export const api = {
   /** Cycle 15: delete the account for ever (204; the server clears the cookie). */
   deleteMe: (b: { password: string; confirm: string }) => request<void>('DELETE', '/me', b),
   exportMe,
-  updateMe: (b: { locale?: Locale; show_on_leaderboard?: boolean; theme?: ThemePref }) => patch<{ user: User }>('/me', b).then((r) => r.user),
+  updateMe: (b: { locale?: Locale; show_on_leaderboard?: boolean; theme?: ThemePref; learn_view?: LearnViewPref | null }) => patch<{ user: User }>('/me', b).then((r) => r.user),
 
   // learning
   curriculum: () => get<Curriculum>('/curriculum'),
