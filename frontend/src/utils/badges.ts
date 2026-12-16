@@ -2,12 +2,12 @@ import type { Badge } from '@/api/types'
 
 /**
  * Artwork the SPA draws for a badge. The API's icon keys are a closed set (docs/API.md):
- * play, target, sessions, flame, star, globe, crown, level, shortcut (cycle 11), duel, trophy (cycle 12), calendar (cycle 14), bug (cycle 16). Unknown icons fall back via the
+ * play, target, sessions, flame, star, globe, crown, level, shortcut (cycle 11), duel, trophy (cycle 12), calendar (cycle 14), bug (cycle 16), homework (cycle 33). Unknown icons fall back via the
  * category, then to a plain medal (clients must tolerate new keys).
  */
-export type BadgeArt = 'play' | 'target' | 'sessions' | 'flame' | 'star' | 'globe' | 'crown' | 'level' | 'shortcut' | 'duel' | 'trophy' | 'calendar' | 'bug' | 'medal'
+export type BadgeArt = 'play' | 'target' | 'sessions' | 'flame' | 'star' | 'globe' | 'crown' | 'level' | 'shortcut' | 'duel' | 'trophy' | 'calendar' | 'bug' | 'homework' | 'medal'
 
-const ICONS: BadgeArt[] = ['play', 'target', 'sessions', 'flame', 'star', 'globe', 'crown', 'level', 'shortcut', 'duel', 'trophy', 'calendar', 'bug']
+const ICONS: BadgeArt[] = ['play', 'target', 'sessions', 'flame', 'star', 'globe', 'crown', 'level', 'shortcut', 'duel', 'trophy', 'calendar', 'bug', 'homework']
 const CATEGORY_ART: Record<string, BadgeArt> = {
   sessions: 'sessions',
   streak: 'flame',
@@ -19,6 +19,7 @@ const CATEGORY_ART: Record<string, BadgeArt> = {
   duels: 'duel',
   daily: 'calendar',
   mistakes: 'bug',
+  classroom: 'homework',
 }
 
 export function badgeArt(icon: string | undefined, category = ''): BadgeArt {

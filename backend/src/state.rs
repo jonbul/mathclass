@@ -19,6 +19,12 @@ pub struct AppState {
     pub delete_account_limiter: Arc<RateLimiter>,
     /// `GET /api/me/export` downloads per user (`RATE_LIMIT_EXPORT_*`).
     pub export_limiter: Arc<RateLimiter>,
+    /// Class code attempts per user (`RATE_LIMIT_CLASS_JOIN_*`, cycle 33).
+    pub class_join_limiter: Arc<RateLimiter>,
+    /// Class writes per teacher (`RATE_LIMIT_CLASS_WRITES_*`, cycle 33).
+    pub class_write_limiter: Arc<RateLimiter>,
+    /// Assignment writes per teacher (`RATE_LIMIT_ASSIGNMENTS_*`, cycle 33).
+    pub assignment_limiter: Arc<RateLimiter>,
 }
 
 fn limiter(l: Limit) -> Arc<RateLimiter> {
@@ -34,6 +40,9 @@ impl AppState {
             friend_requests,
             delete_account,
             export,
+            class_join,
+            class_writes,
+            assignments,
         } = config.rate_limits;
         Self {
             pool,
@@ -43,6 +52,9 @@ impl AppState {
             friend_request_limiter: limiter(friend_requests),
             delete_account_limiter: limiter(delete_account),
             export_limiter: limiter(export),
+            class_join_limiter: limiter(class_join),
+            class_write_limiter: limiter(class_writes),
+            assignment_limiter: limiter(assignments),
         }
     }
 }

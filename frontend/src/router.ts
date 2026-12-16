@@ -10,6 +10,8 @@ declare module 'vue-router' {
     guest?: boolean
     /** Admin only. */
     admin?: boolean
+    /** Teachers only (cycle 33, `is_teacher`). */
+    teacher?: boolean
     /** The hash selects a tab on this page (`/claude#roadmap`): never scroll for it. */
     hashTabs?: boolean
   }
@@ -104,6 +106,19 @@ export const router = createRouter({
       component: () => import('@/views/ClaudeView.vue'),
       meta: { auth: true, admin: true, hashTabs: true },
     },
+    {
+      path: '/classes',
+      name: 'classes',
+      component: () => import('@/views/ClassesView.vue'),
+      meta: { auth: true, teacher: true },
+    },
+    {
+      path: '/classes/:classId(\\d+)',
+      name: 'class',
+      component: () => import('@/views/ClassView.vue'),
+      meta: { auth: true, teacher: true },
+      props: (r) => ({ classId: Number(r.params.classId) }),
+    },
     { path: '/privacy', name: 'privacy', component: () => import('@/views/PrivacyView.vue') },
     { path: '/goodbye', name: 'goodbye', component: () => import('@/views/GoodbyeView.vue') },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
@@ -113,7 +128,7 @@ export const router = createRouter({
 /** Pure guard decision, exported for unit tests. Returns a redirect target or `true`. */
 export function guardDecision(
   to: Pick<RouteLocationNormalized, 'name' | 'meta' | 'fullPath'>,
-  state: { loggedIn: boolean; admin: boolean; mustChange: boolean },
+  state: { loggedIn: boolean; admin: boolean; mustChange: boolean; teacher?: boolean },
 ): true | { name: string; query?: Record<string, string> } {
   if (to.meta.auth && !state.loggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
@@ -123,11 +138,12 @@ export function guardDecision(
   }
   if (to.meta.guest && state.loggedIn) return { name: 'learn' }
   if (to.meta.admin && !state.admin) return { name: 'learn' }
+  if (to.meta.teacher && !state.teacher) return { name: 'learn' }
   return true
 }
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   await auth.init()
-  return guardDecision(to, { loggedIn: auth.isLoggedIn, admin: auth.isAdmin, mustChange: auth.mustChangePassword })
+  return guardDecision(to, { loggedIn: auth.isLoggedIn, admin: auth.isAdmin, mustChange: auth.mustChangePassword, teacher: auth.isTeacher })
 })

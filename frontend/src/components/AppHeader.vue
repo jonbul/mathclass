@@ -20,15 +20,18 @@ const inPractice = computed(() => route.name === 'practice')
 
 const showNav = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
 
-type NavItem = { to: string; key: string; icon: 'map' | 'podium' | 'friends' | 'person' | 'spark' }
+type NavItem = { to: string; key: string; icon: 'map' | 'podium' | 'friends' | 'person' | 'spark' | 'board' }
 /**
- * At most 5 entries so the phone tab bar fits at 390px. Badges live inside Profile (its card links
+ * At most 5 entries so the phone tab bar fits at 390px (6 only for an admin who is also a teacher;
+ * the labels then ellipsize at 320px). Badges live inside Profile (its card links
  * to /badges, and the Profile tab stays highlighted there).
  */
 const items = computed<NavItem[]>(() => [
   { to: '/learn', key: 'learn', icon: 'map' },
   { to: '/leaderboard', key: 'leaderboard', icon: 'podium' },
   { to: '/friends', key: 'friends', icon: 'friends' },
+  // cycle 33: "My classes", only for teachers
+  ...(auth.isTeacher ? [{ to: '/classes', key: 'classes', icon: 'board' } as NavItem] : []),
   { to: '/profile', key: 'profile', icon: 'person' },
   ...(auth.isAdmin ? [{ to: '/claude', key: 'claude', icon: 'spark' } as NavItem] : []),
 ])
@@ -43,7 +46,8 @@ const dailyDot = computed(() => dailyPending(auth.user))
 const activeExtra = (key: string) =>
   (key === 'profile' && route.name === 'badges') ||
   (key === 'friends' && (route.name === 'duels' || route.name === 'duel')) ||
-  (key === 'learn' && route.name === 'daily')
+  (key === 'learn' && route.name === 'daily') ||
+  (key === 'classes' && route.name === 'class')
 
 // Keep the incoming-requests badge fresh: re-read the session when the tab becomes visible again
 // (at most once a minute).
@@ -106,11 +110,12 @@ async function logout() {
               <path v-if="it.icon === 'map'" d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20" />
               <path v-else-if="it.icon === 'podium'" d="M9 20V9h6v11M3 20v-7h6M15 20v-5h6v5M2 20h20M12 3.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" />
               <path v-else-if="it.icon === 'friends'" d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
+              <path v-else-if="it.icon === 'board'" d="M3 4h18v12H3zM8 20l4-4 4 4M7 9h6M7 12h4M16 8.5l1.5 1.5L20 7.5" />
               <path v-else-if="it.icon === 'person'" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
               <path v-else d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />
             </g>
           </svg>
-          <span class="nav-text">{{ t(`nav.${it.key}`) }}</span>
+          <span class="nav-text">{{ it.key === 'classes' ? t('classes.navLabel') : t(`nav.${it.key}`) }}</span>
           <span v-if="it.key === 'learn' && dailyDot" class="nav-dot" data-testid="daily-dot">
             <span class="sr-only">{{ t('nav.dailyPending') }}</span>
           </span>

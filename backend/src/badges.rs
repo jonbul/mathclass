@@ -40,6 +40,8 @@ pub enum Metric {
     DailyStreak,
     /// Distinct "Fix my mistakes" topics fixed (cycle 16).
     MistakesFixed,
+    /// Class assignments done (cycle 33).
+    AssignmentsDone,
 }
 
 #[derive(Debug)]
@@ -79,6 +81,8 @@ pub struct Facts {
     pub daily_current_streak: i64,
     /// Distinct mistake topics fixed (`mistakes_fixed_10`).
     pub mistakes_fixed: i64,
+    /// Class assignments done in the user's current classes (`homework_hero`).
+    pub assignments_done: i64,
 }
 
 impl Facts {
@@ -103,6 +107,7 @@ impl Facts {
             Metric::DuelWins => self.duel_wins,
             Metric::DailyStreak => self.daily_best_streak.max(self.daily_current_streak),
             Metric::MistakesFixed => self.mistakes_fixed,
+            Metric::AssignmentsDone => self.assignments_done,
         }
     }
 
@@ -553,6 +558,27 @@ fn build_catalogue() -> Vec<BadgeDef> {
             "Corrixe 10 tipos de erros distintos practicando os teus erros.",
         ),
     ));
+    v.push(def(
+        "homework_hero",
+        "homework",
+        "classroom",
+        Metric::AssignmentsDone,
+        10,
+        L10n::new(
+            "Homework hero",
+            "Héroe de los deberes",
+            "Etxeko lanen heroia",
+            "Heroi dels deures",
+            "Heroe dos deberes",
+        ),
+        L10n::new(
+            "Complete 10 assignments from your classes.",
+            "Completa 10 tareas de tus clases.",
+            "Osatu zure klaseetako 10 zeregin.",
+            "Completa 10 tasques de les teves classes.",
+            "Completa 10 tarefas das túas clases.",
+        ),
+    ));
     v
 }
 
@@ -703,6 +729,7 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         daily_best_streak: daily.best,
         daily_current_streak: daily.current,
         mistakes_fixed,
+        assignments_done: crate::classroom::assignments_done(&mut *conn, user_id).await?,
     })
 }
 
@@ -813,14 +840,44 @@ mod tests {
         f.mistakes_fixed = 10;
         assert!(def.is_earned(&f));
         assert!(earned_keys(&f).contains(&"mistakes_fixed_10".to_string()));
-        // Last in the catalogue (appended).
-        assert_eq!(catalogue().last().unwrap().key, "mistakes_fixed_10");
+        // Appended after the daily badges (cycle 33 appended `homework_hero` after it).
+        let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
+        assert_eq!(keys[keys.len() - 2], "mistakes_fixed_10");
         // Counted from distinct fixed topics.
         let sql = crate::mistakes::FIXED_TOTAL_SQL
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
         assert!(sql.contains("DISTINCT skill_id, code"), "{sql}");
+    }
+
+    /// Cycle 33: "Homework hero" — 10 class assignments done; last in the catalogue.
+    #[test]
+    fn homework_hero_badge() {
+        let def = find("homework_hero").unwrap();
+        assert_eq!(
+            (def.icon, def.category, def.target),
+            ("homework", "classroom", 10)
+        );
+        assert_eq!(def.title.en, "Homework hero");
+        assert_eq!(def.title.ca, "Heroi dels deures");
+        assert_eq!(catalogue().last().unwrap().key, "homework_hero");
+        let mut f = facts();
+        f.assignments_done = 9;
+        assert!(!def.is_earned(&f));
+        assert_eq!(
+            def.progress(&f),
+            Progress {
+                current: 9,
+                target: 10
+            }
+        );
+        // Other facts never earn it.
+        f.mistakes_fixed = 50;
+        f.sessions_played = 500;
+        assert!(!earned_keys(&f).contains(&"homework_hero".to_string()));
+        f.assignments_done = 10;
+        assert!(earned_keys(&f).contains(&"homework_hero".to_string()));
     }
 
     /// Cycle 16: mistakes sessions count for the streak (active days) but not for the session
@@ -861,16 +918,25 @@ mod tests {
         ] {
             assert!(keys.contains(&k), "{k}");
         }
-        assert_eq!(c.len(), 22 + 2 * WORLDS.len());
+        assert_eq!(c.len(), 23 + 2 * WORLDS.len());
         let unique: HashSet<&str> = keys.iter().copied().collect();
         assert_eq!(unique.len(), keys.len());
         let icons = [
             "play", "target", "sessions", "flame", "star", "globe", "crown", "level", "shortcut",
-            "duel", "trophy", "calendar", "bug",
+            "duel", "trophy", "calendar", "bug", "homework",
         ];
         let cats = [
-            "sessions", "streak", "stars", "worlds", "mastery", "level", "exams", "duels", "daily",
+            "sessions",
+            "streak",
+            "stars",
+            "worlds",
+            "mastery",
+            "level",
+            "exams",
+            "duels",
+            "daily",
             "mistakes",
+            "classroom",
         ];
         for d in c {
             assert!(icons.contains(&d.icon), "{}", d.key);
@@ -893,7 +959,7 @@ mod tests {
         let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
         // The daily badges, then (cycle 16) the mistakes badge.
         assert_eq!(
-            &keys[keys.len() - 4..keys.len() - 1],
+            &keys[keys.len() - 5..keys.len() - 2],
             ["daily_3", "daily_7", "daily_30"]
         );
         for (k, n, en) in [
@@ -994,7 +1060,7 @@ mod tests {
         // Catalogue order: duel badges come right before the daily badges, in this order.
         let keys: Vec<&str> = catalogue().iter().map(|d| d.key.as_str()).collect();
         assert_eq!(
-            &keys[keys.len() - 7..keys.len() - 4],
+            &keys[keys.len() - 8..keys.len() - 5],
             ["first_duel", "duel_wins_5", "duel_wins_25"]
         );
         // Practice and exams never give duel badges ...

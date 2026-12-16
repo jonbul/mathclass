@@ -30,6 +30,7 @@ import DailyCard from '@/components/DailyCard.vue'
 import MistakesCard from '@/components/MistakesCard.vue'
 import SuggestionNotice from '@/components/SuggestionNotice.vue'
 import ContentUpdateNotice from '@/components/ContentUpdateNotice.vue'
+import AssignedStrip from '@/components/AssignedStrip.vue'
 import { pickNotice, updateTarget, type NoticeKind, type NoticeState } from '@/utils/contentUpdates'
 import { durationParts, formatDuration } from '@/utils/format'
 
@@ -216,6 +217,8 @@ function nodeAria(s: Skill, si: number): string {
       <p class="intro">{{ t('learn.intro') }}</p>
     </header>
 
+    <!-- cycle 33: open assignments from the pupil's classes -->
+    <AssignedStrip v-if="auth.user" />
     <template v-if="auth.user">
       <SuggestionNotice
         :hold="currentNotice !== 'suggestion'"

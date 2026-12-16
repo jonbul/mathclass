@@ -44,6 +44,12 @@ export type ErrorCode =
   | 'question_mismatch' // cycle 31: the answer was for another question than the server's current one (409, current_index)
   | 'invalid_answer' // cycle 21: malformed match / order / number_line answer (400; question not consumed)
   | 'suggestion_wrong_state' // cycle 19: review/mark applied in the wrong state (409)
+  | 'limit_reached' // cycle 33: a classroom limit (409, + limit, max)
+  | 'own_class' // cycle 33: a teacher joining their own class (409)
+  | 'already_member' // cycle 33: already in that class (409)
+  | 'class_archived' // cycle 33: write on an archived class (409)
+  | 'assignment_exists' // cycle 33: the same skill / exam is already open in the class (409)
+  | 'assignment_closed' // cycle 33: closing a closed assignment (409)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -67,6 +73,8 @@ export interface User {
   duels_waiting?: number
   /** Today's (Madrid day) daily challenge is not done yet (cycle 14, for the nav dot). Older APIs omit it. */
   daily_challenge_pending?: boolean
+  /** The admin made this user a teacher (cycle 33): shows "My classes". Older APIs omit it. */
+  is_teacher?: boolean
 }
 
 export interface Health {
@@ -815,3 +823,100 @@ export interface DailyReview {
   expires_at: string
   questions: (ReviewQuestion & { skill_id?: number })[]
 }
+
+// ---- Classroom (cycle 33): teacher classes, pupils, assignments. No free text between users. ----
+export type ClassLimitName = 'teacher_classes' | 'joined_classes' | 'class_pupils' | 'open_assignments'
+export interface TeacherClass {
+  id: number
+  name: string
+  /** null once archived */
+  join_code: string | null
+  created_at: string
+  archived_at: string | null
+  /** archived_at + 30 days (deleted for good then); null while active */
+  purge_at: string | null
+  pupils: number
+  open_assignments: number
+}
+export interface ClassLimits {
+  teacher_classes: number
+  class_pupils: number
+  open_assignments: number
+}
+export interface WeakSkill {
+  skill_id: number
+  skill_key: string
+  accuracy: number
+  answers: number
+}
+/** Exactly what a teacher sees of a pupil (docs/API.md → Classroom). */
+export interface Pupil {
+  username: string
+  joined_at: string
+  level: number
+  stars_total: number
+  last_active_date: string | null
+  current_world: string | null
+  sessions_this_week: number
+  weak_skills: WeakSkill[]
+}
+export interface JoinedClass {
+  id: number
+  name: string
+  teacher: string
+  joined_at: string
+}
+export interface ClassPreview {
+  class: { name: string; teacher: string }
+  privacy?: Partial<L10n>
+  shared?: string[]
+}
+export type AssignmentStatus = 'not_started' | 'in_progress' | 'done'
+export type AssignmentKind = 'skill' | 'exam'
+export interface TeacherAssignment {
+  id: number
+  kind: AssignmentKind
+  skill_id: number | null
+  skill_key: string | null
+  world_key: string
+  title: L10n
+  due_date: string | null
+  created_at: string
+  closed_at: string | null
+  counts: Record<AssignmentStatus, number>
+  pupils: { username: string; status: AssignmentStatus }[]
+}
+export interface PupilAssignment {
+  id: number
+  class_id: number
+  class_name: string
+  kind: AssignmentKind
+  skill_id: number | null
+  skill_key: string | null
+  world_key: string
+  title: L10n
+  due_date: string | null
+  created_at: string
+  status: AssignmentStatus
+}
+export interface WorldOverviewSkill {
+  skill_id: number
+  skill_key: string
+  title: L10n
+  /** pupils with exactly 0, 1, 2, 3 best stars */
+  stars: [number, number, number, number]
+  accuracy: number | null
+  answers: number
+}
+export interface WorldOverview {
+  world_key: string
+  title: L10n
+  pupils: number
+  skills: WorldOverviewSkill[]
+}
+export interface AdminTeacher {
+  username: string
+  teacher_since: string
+  classes: number
+}
+export type NewAssignment = ({ skill_key: string } | { exam_world_key: string }) & { due_date?: string | null }

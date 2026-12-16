@@ -30,6 +30,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ClaudeTabs, { type TabDef } from '@/components/claude/ClaudeTabs.vue'
 import ClaudeRoadmap from '@/components/claude/ClaudeRoadmap.vue'
 import ClaudeHistory from '@/components/claude/ClaudeHistory.vue'
+import ClaudeTeachers from '@/components/claude/ClaudeTeachers.vue'
 import { buildRoadmap, tabFromHash, type ClaudeTab } from '@/utils/roadmap'
 
 const REFRESH_MS = 15_000
@@ -249,6 +250,8 @@ const tabs = computed<TabDef[]>(() => [
     badgeLabel: t('claude.tabs.pendingCount', { n: suggCounts.value.pending }),
   },
   { id: 'history', label: t('claude.tabs.history') },
+  // cycle 33: grant / revoke the teacher role
+  { id: 'teachers', label: t('classes.adminTab') },
 ])
 
 const agents = computed(() =>
@@ -563,6 +566,18 @@ async function doControl() {
         tabindex="0"
       >
         <ClaudeHistory :history="data.history" />
+      </div>
+
+      <!-- Teachers (cycle 33) -->
+      <div
+        v-show="tab === 'teachers'"
+        id="cpanel-teachers"
+        class="cpanel"
+        role="tabpanel"
+        aria-labelledby="ctab-teachers"
+        tabindex="0"
+      >
+        <ClaudeTeachers :active="tab === 'teachers'" />
       </div>
     </template>
 

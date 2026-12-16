@@ -3,7 +3,15 @@ import { ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
 
-const props = defineProps<{ open: boolean; title: string; message: string; confirmLabel?: string; danger?: boolean }>()
+const props = defineProps<{
+  open: boolean
+  title: string
+  message: string
+  confirmLabel?: string
+  danger?: boolean
+  /** The confirm button shows a busy state and is disabled (cycle 33). */
+  busy?: boolean
+}>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const { t } = useI18n()
 const dlg = ref<HTMLDialogElement | null>(null)
@@ -35,12 +43,14 @@ function onBackdrop(e: MouseEvent) {
   <dialog ref="dlg" class="dialog" aria-labelledby="dlg-title" @cancel="onCancel" @click="onBackdrop">
     <div class="body">
       <h2 id="dlg-title">{{ title }}</h2>
-      <p>{{ message }}</p>
+      <p v-if="message">{{ message }}</p>
+      <!-- extra fixed content (cycle 33: what the teacher will see) -->
+      <slot />
       <div class="actions">
         <button ref="cancelBtn" type="button" class="btn btn-ghost" @click="emit('cancel')">
           {{ t('common.cancel') }}
         </button>
-        <button type="button" class="btn" :class="danger ? 'btn-red' : ''" @click="emit('confirm')">
+        <button type="button" class="btn" :class="danger ? 'btn-red' : ''" :disabled="busy" data-testid="dialog-confirm" @click="emit('confirm')">
           {{ confirmLabel || t('common.confirm') }}
         </button>
       </div>
@@ -68,6 +78,7 @@ function onBackdrop(e: MouseEvent) {
 }
 .body {
   padding: 1.5rem;
+  overflow-wrap: anywhere;
 }
 .actions {
   display: flex;

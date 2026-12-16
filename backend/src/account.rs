@@ -33,6 +33,13 @@ macro_rules! my_duels {
 /// Children before parents, so nothing relies on `ON DELETE CASCADE`. Duels of the user are
 /// removed whole (both players' plays, answers and reactions): the opponent keeps no entry.
 pub const DELETE_ACCOUNT_SQL: &[&str] = &[
+    // Cycle 33: the user's memberships, and every class they teach (with its assignments and
+    // the other pupils' memberships).
+    "DELETE FROM class_members WHERE user_id = $1 OR class_id IN \
+     (SELECT id FROM classes WHERE teacher_id = $1)",
+    "DELETE FROM class_assignments WHERE class_id IN \
+     (SELECT id FROM classes WHERE teacher_id = $1)",
+    "DELETE FROM classes WHERE teacher_id = $1",
     concat!(
         "DELETE FROM duel_reactions WHERE duel_id IN ",
         my_duels!(),
@@ -151,6 +158,43 @@ pub struct Export {
     mistakes_fixed: Vec<MistakeFix>,
     /// Since cycle 24: notices seen and new worlds/skills opened, oldest first.
     content_updates: ContentUpdates,
+    /// Since cycle 33: classes joined, their assignments (own status), classes taught (counts).
+    classes: Classes,
+}
+
+#[derive(Serialize)]
+struct Classes {
+    joined: Vec<JoinedClass>,
+    assignments: Vec<ClassAssignment>,
+    teaching: Vec<TaughtClass>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct JoinedClass {
+    name: String,
+    teacher: String,
+    joined_at: DateTime<Utc>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct ClassAssignment {
+    class_name: String,
+    kind: &'static str,
+    skill_key: Option<String>,
+    world_key: String,
+    due_date: Option<NaiveDate>,
+    created_at: DateTime<Utc>,
+    closed_at: Option<DateTime<Utc>>,
+    status: crate::classroom::Status,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct TaughtClass {
+    name: String,
+    created_at: DateTime<Utc>,
+    archived_at: Option<DateTime<Utc>>,
+    pupils: i64,
+    assignments: i64,
 }
 
 #[derive(Serialize)]
@@ -195,6 +239,7 @@ pub struct Profile {
     streak_days: i32,
     last_active_date: Option<NaiveDate>,
     created_at: DateTime<Utc>,
+    is_teacher: bool,
 }
 
 impl Profile {
@@ -212,6 +257,7 @@ impl Profile {
             streak_days: u.current_streak(),
             last_active_date: u.last_active_date,
             created_at: u.created_at,
+            is_teacher: u.is_teacher,
         }
     }
 }
@@ -502,6 +548,15 @@ const EXPORT_UPDATES_SEEN_SQL: &str = "SELECT update_id AS id, seen_at
      FROM content_update_seen WHERE user_id = $1 ORDER BY seen_at, update_id";
 const EXPORT_OPENED_SQL: &str = "SELECT kind, key, opened_at
      FROM content_opened WHERE user_id = $1 ORDER BY opened_at, kind, key";
+/// Classes the caller is a pupil of: name and the teacher's username only.
+const EXPORT_JOINED_SQL: &str = "SELECT c.name, o.username AS teacher, m.joined_at
+     FROM class_members m JOIN classes c ON c.id = m.class_id JOIN users o ON o.id = c.teacher_id
+     WHERE m.user_id = $1 AND c.archived_at IS NULL ORDER BY m.joined_at, c.id";
+/// Classes the caller teaches: counts only, never pupils' names or data.
+const EXPORT_TEACHING_SQL: &str = "SELECT c.name, c.created_at, c.archived_at,
+            (SELECT COUNT(*) FROM class_members m WHERE m.class_id = c.id) AS pupils,
+            (SELECT COUNT(*) FROM class_assignments a WHERE a.class_id = c.id) AS assignments
+     FROM classes c WHERE c.teacher_id = $1 ORDER BY c.created_at, c.id";
 
 #[cfg(test)]
 const EXPORT_SQL: &[&str] = &[
@@ -524,7 +579,26 @@ const EXPORT_SQL: &[&str] = &[
     EXPORT_MISTAKE_FIXES_SQL,
     EXPORT_UPDATES_SEEN_SQL,
     EXPORT_OPENED_SQL,
+    EXPORT_JOINED_SQL,
+    EXPORT_TEACHING_SQL,
 ];
+
+/// One exported assignment (the caller's own status; no other pupil appears).
+pub fn class_assignment(
+    a: crate::classroom::AssignmentRow,
+    status: crate::classroom::Status,
+) -> ClassAssignment {
+    ClassAssignment {
+        kind: a.kind(),
+        class_name: a.class_name,
+        skill_key: a.skill_key,
+        world_key: a.world_key,
+        due_date: a.due_date,
+        created_at: a.created_at,
+        closed_at: a.closed_at,
+        status,
+    }
+}
 
 async fn rows<T>(tx: &mut Transaction<'_, Postgres>, sql: &str, id: i64) -> AppResult<Vec<T>>
 where
@@ -549,6 +623,13 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
         .fetch_one(&mut *tx)
         .await?;
     let duels: Vec<DuelRow> = rows(&mut tx, EXPORT_DUELS_SQL, id).await?;
+    let mut assignments: Vec<ClassAssignment> =
+        crate::classroom::my_assignments(&mut tx, id, false)
+            .await?
+            .into_iter()
+            .map(|(a, status)| class_assignment(a, status))
+            .collect();
+    assignments.sort_by_key(|a| a.created_at);
     let out = Export {
         format: "mathclass-export",
         version: 1,
@@ -580,6 +661,11 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
         content_updates: ContentUpdates {
             seen: rows(&mut tx, EXPORT_UPDATES_SEEN_SQL, id).await?,
             opened: rows(&mut tx, EXPORT_OPENED_SQL, id).await?,
+        },
+        classes: Classes {
+            joined: rows(&mut tx, EXPORT_JOINED_SQL, id).await?,
+            assignments,
+            teaching: rows(&mut tx, EXPORT_TEACHING_SQL, id).await?,
         },
     };
     tx.commit().await?;

@@ -17,6 +17,7 @@
 //   suggestions:  [{ text, status, reason }] already-written suggestions (status as admin set it)
 //   admin:        true                      is_admin (ONLY created when E2E_ADMIN=1, i.e. in CI)
 //   onlyWithAdmin: true                     role only exists with E2E_ADMIN=1
+//   teacher:      true                      is_teacher (cycle 33, classroom mode)
 //   noSession:    true                      no pre-made login session (UI login tests)
 //   registeredAt: 'YYYY-MM-DD'              backdated users.created_at (cycle 24: an account older
 //                                           than a content update gets its notice and New badges)
@@ -137,6 +138,16 @@ export function buildRoles({ loadUsers = 0 } = {}) {
   roles.deep_conc = { worldsDone: 12, lessonsSeen: true }
   // @deep: content updates (cycle 24): an account older than the world 12 release
   roles.deep_news = { registeredAt: '2026-01-01', worldsDone: 12, lessonsSeen: true }
+  // @deep: classroom (cycle 33): two teachers, pupils (one with world 1 done for exam/skill
+  // assignments), an outsider, and a pupil for the join rate limit
+  roles.deep_teach_a = { teacher: true }
+  roles.deep_teach_b = { teacher: true }
+  roles.deep_pupil_1 = { skills: { count_to_20: 0 }, lessonsSeen: true }
+  roles.deep_pupil_2 = { skills: { count_to_20: 0 }, lessonsSeen: true }
+  roles.deep_pupil_3 = {}
+  roles.deep_pupil_4 = {}
+  roles.deep_outsider = {}
+  roles.deep_brute = {}
   // @load (k6): load_1..load_N with count_to_20 unlocked, only when E2E_LOAD_USERS=N
   for (let i = 1; i <= loadUsers; i++) roles[`load_${i}`] = { skills: { count_to_20: 0 }, lessonsSeen: true }
   return roles

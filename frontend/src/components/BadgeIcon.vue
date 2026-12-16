@@ -113,6 +113,13 @@ const num = computed(() => badgeNumber(props.badgeKey))
       <circle cx="37.5" cy="38" r="2" class="accent" />
       <path d="M27 33.5l3.6 3.4 6.4-7" class="tick" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
     </g>
+    <g v-else-if="art === 'homework'" class="emblem">
+      <!-- a notebook with a tick and a pencil: homework done (cycle 33) -->
+      <rect x="19" y="15" width="24" height="30" rx="3.5" />
+      <rect x="19" y="15" width="5" height="30" rx="2" class="accent" />
+      <path d="M28 30l4 4 7-8" class="lines" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M41 42l6-14 3 1.3-6 14-3.6 1.6z" class="pencil" />
+    </g>
     <g v-else class="emblem">
       <circle cx="32" cy="31" r="12" />
       <polygon
@@ -195,6 +202,10 @@ const num = computed(() => badgeNumber(props.badgeKey))
   stroke: var(--emblem);
 }
 .art-calendar { --ring: #ff8a1f; --emblem: #5b3df5; --accent: #ff4f8b; }
+.art-homework { --ring: #2f7de1; --emblem: #5b3df5; --accent: #ffc61a; }
+.art-homework .pencil {
+  fill: #ff8a1f;
+}
 .art-bug { --ring: #12a150; --emblem: #e5383b; --accent: #1d1640; }
 .art-bug .head {
   fill: #1d1640;

@@ -4,6 +4,7 @@ mod account;
 mod answer;
 mod auth;
 mod badges;
+mod classroom;
 mod claude_state;
 mod config;
 mod content_updates;
@@ -78,6 +79,12 @@ async fn main() -> anyhow::Result<()> {
                     Ok(n) if n > 0 => tracing::info!(removed = n, "expired sessions removed"),
                     Ok(_) => {}
                     Err(e) => tracing::warn!(error = %e, "session cleanup failed"),
+                }
+                // Classes archived more than 30 days ago (cycle 33).
+                match classroom::purge_archived(&pool).await {
+                    Ok(n) if n > 0 => tracing::info!(removed = n, "archived classes purged"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!(error = %e, "class purge failed"),
                 }
             }
         });

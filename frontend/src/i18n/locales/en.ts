@@ -1,3 +1,4 @@
+import classes from './classes/en'
 const en = {
   app: {
     name: 'MathClass',
@@ -1115,7 +1116,14 @@ const en = {
     invalid_answer: "That answer couldn't be read. Check your arrangement and try again.",
     question_mismatch: "That question was already moved on. Showing the current one.",
     suggestion_wrong_state: "This suggestion has already changed. Reload the list.",
+    limit_reached: "You have reached the limit for this.",
+    own_class: "That is your own class: you can’t join it.",
+    already_member: "You are already in this class.",
+    class_archived: "This class is archived: it can no longer be changed.",
+    assignment_exists: "That is already an open assignment of this class.",
+    assignment_closed: "This assignment is already closed.",
   },
+  classes,
   common: {
     loading: 'Loading…',
     retry: 'Try again',

@@ -4,7 +4,7 @@
  */
 import type { Plan } from '@/api/types'
 
-export const CLAUDE_TABS = ['status', 'roadmap', 'suggestions', 'history'] as const
+export const CLAUDE_TABS = ['status', 'roadmap', 'suggestions', 'history', 'teachers'] as const
 export type ClaudeTab = (typeof CLAUDE_TABS)[number]
 
 /** `#roadmap` → 'roadmap'; empty or unknown hash → 'status' (the default tab). */
