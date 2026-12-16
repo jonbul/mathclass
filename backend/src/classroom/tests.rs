@@ -31,6 +31,10 @@ fn user(id: i64, is_teacher: bool, is_admin: bool) -> User {
         learn_view: None,
         created_at: Utc::now(),
         is_teacher,
+        weekly_goal_kind: None,
+        weekly_goal_target: None,
+        streak_shields: 0,
+        shield_used_notice: None,
     }
 }
 

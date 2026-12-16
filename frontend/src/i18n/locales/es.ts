@@ -1,6 +1,7 @@
 import type { MessageSchema } from './en'
 import classes from './classes/es'
 import planets from './planets/es'
+import goals from './goals/es'
 
 const es: MessageSchema = {
   app: {
@@ -961,7 +962,7 @@ const es: MessageSchema = {
     seeTeam: "Las sugerencias que envías las lee el equipo de MathClass.",
     deviceTitle: "Cookies y tu dispositivo",
     cookie: "Una sola cookie, mc_session, que mantiene tu sesión abierta. Al cerrar sesión se borra.",
-    local: "Tu navegador recuerda además tu idioma (mc_locale, mc_locale_explicit), tu tema de color (mc_theme) y un examen en curso (mathclass.exam.…), para no perderlo al recargar.",
+    local: "Tu navegador recuerda además tu idioma (mc_locale, mc_locale_explicit), tu tema de color (mc_theme) y un examen en curso (mathclass.exam.…), para no perderlo al recargar. También recuerda que cerraste la sugerencia «Ponte un objetivo semanal» (mc_goal_prompt.…), para no mostrarla otra vez.",
     swCache: "Para abrir más rápido, tu navegador guarda una copia de los archivos de la propia app (páginas, estilos e imágenes). Ahí no se guardan datos personales ni nada de tu cuenta.",
     server: "Nuestro servidor ve tu dirección IP mientras usas la app, para frenar abusos como demasiados intentos de entrar. No se guarda en tu cuenta.",
     controlTitle: "Tus datos, tu decisión",
@@ -1129,6 +1130,7 @@ const es: MessageSchema = {
   },
   classes,
   planets,
+  goals,
   common: {
     loading: 'Cargando…',
     retry: 'Reintentar',

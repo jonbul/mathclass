@@ -1,6 +1,6 @@
 //! Database rows and their API representations.
 
-use crate::game;
+use crate::{game, weekly};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
 
@@ -24,12 +24,20 @@ pub struct User {
     pub created_at: DateTime<Utc>,
     /// Granted by the admin (cycle 33, classroom mode).
     pub is_teacher: bool,
+    /// Weekly goal (cycle 36): both NULL = no goal.
+    pub weekly_goal_kind: Option<String>,
+    pub weekly_goal_target: Option<i32>,
+    /// Streak shields held, 0..=2 (cycle 36).
+    pub streak_shields: i32,
+    /// Streak days a shield saved, until acknowledged (cycle 36).
+    pub shield_used_notice: Option<i32>,
 }
 
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
      locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at, \
-     is_teacher, learn_view";
+     is_teacher, learn_view, weekly_goal_kind, weekly_goal_target, streak_shields, \
+     shield_used_notice";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -55,15 +63,27 @@ pub struct UserOut {
     pub daily_challenge_pending: bool,
     /// The admin made this user a teacher (since cycle 33).
     pub is_teacher: bool,
+    /// Since cycle 36 (see "Weekly goals & streak shields").
+    pub weekly_goal: Option<weekly::Goal>,
+    pub weekly_progress: weekly::ProgressOut,
+    pub streak_shields: i32,
+    pub shield_used_notice: Option<i32>,
 }
 
 impl User {
+    /// The current streak (shields held keep it alive across bridgeable missed days).
     pub fn current_streak(&self) -> i32 {
-        game::effective_streak(
+        game::shielded_effective_streak(
             self.last_active_date,
             self.streak_days,
+            self.streak_shields,
             Utc::now().date_naive(),
         )
+    }
+
+    /// The weekly goal (cycle 36), `None` = no goal.
+    pub fn weekly_goal(&self) -> Option<weekly::Goal> {
+        weekly::Goal::from_columns(self.weekly_goal_kind.as_deref(), self.weekly_goal_target)
     }
 
     pub fn to_out(
@@ -71,6 +91,7 @@ impl User {
         incoming_friend_requests: i64,
         duels_waiting: i64,
         daily_challenge_pending: bool,
+        weekly_progress: weekly::ProgressOut,
     ) -> UserOut {
         UserOut {
             id: self.id,
@@ -92,6 +113,10 @@ impl User {
             duels_waiting,
             daily_challenge_pending,
             is_teacher: self.is_teacher,
+            weekly_goal: self.weekly_goal(),
+            weekly_progress,
+            streak_shields: self.streak_shields,
+            shield_used_notice: self.shield_used_notice,
         }
     }
 }
@@ -107,12 +132,14 @@ impl UserEnvelope {
         incoming_friend_requests: i64,
         duels_waiting: i64,
         daily_challenge_pending: bool,
+        weekly_progress: weekly::ProgressOut,
     ) -> Self {
         Self {
             user: u.to_out(
                 incoming_friend_requests,
                 duels_waiting,
                 daily_challenge_pending,
+                weekly_progress,
             ),
         }
     }
@@ -135,7 +162,8 @@ impl UserEnvelope {
             .bind(now)
             .fetch_one(pool)
             .await?;
-        Ok(Self::new(u, n, d, p))
+        let w = weekly::progress(pool, u.id, u.weekly_goal()).await?;
+        Ok(Self::new(u, n, d, p, w))
     }
 }
 
@@ -161,8 +189,13 @@ mod tests {
             learn_view: None,
             created_at: Utc::now(),
             is_teacher: true,
+            weekly_goal_kind: None,
+            weekly_goal_target: None,
+            streak_shields: 0,
+            shield_used_notice: None,
         };
-        let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2, true)).unwrap();
+        let wp = weekly::ProgressOut::empty(chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap());
+        let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2, true, wp)).unwrap();
         assert_eq!(v["user"]["daily_challenge_pending"], true);
         assert_eq!(v["user"]["incoming_friend_requests"], 3);
         assert_eq!(v["user"]["duels_waiting"], 2);
@@ -172,7 +205,7 @@ mod tests {
         assert!(v["user"].as_object().unwrap().contains_key("learn_view"));
         assert_eq!(v["user"]["is_teacher"], true);
         assert!(v["user"].get("password_hash").is_none());
-        let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0, false)).unwrap();
+        let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0, false, wp)).unwrap();
         assert_eq!(v["user"]["daily_challenge_pending"], false);
         assert_eq!(v["user"]["incoming_friend_requests"], 0);
         assert_eq!(v["user"]["duels_waiting"], 0);

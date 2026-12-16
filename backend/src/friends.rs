@@ -225,6 +225,8 @@ pub struct FriendRow {
     pub weekly_xp: i64,
     pub streak_days: i32,
     pub last_active_date: Option<NaiveDate>,
+    /// Shields held (cycle 36): keep the shown streak alive; the count itself is not shown.
+    pub streak_shields: i32,
     pub stars_total: i64,
     pub badges_count: i64,
     pub since: DateTime<Utc>,
@@ -251,7 +253,12 @@ impl FriendRow {
             level: game::level_for_xp(self.xp),
             xp: self.xp,
             weekly_xp: self.weekly_xp,
-            streak_days: game::effective_streak(self.last_active_date, self.streak_days, today),
+            streak_days: game::shielded_effective_streak(
+                self.last_active_date,
+                self.streak_days,
+                self.streak_shields,
+                today,
+            ),
             stars_total: self.stars_total,
             badges_count: self.badges_count,
             last_active_date: self
@@ -338,7 +345,7 @@ pub const OUTGOING_SQL: &str = "SELECT r.id, u.username, r.created_at
 /// Friends of $1 with their stats; `weekly_xp` = XP events in [$2, $3). Optional $4 restricts
 /// to one friend (NULL = all).
 pub const FRIENDS_SQL: &str = "SELECT u.username, u.xp, u.streak_days, u.last_active_date,
-            f.created_at AS since,
+            u.streak_shields, f.created_at AS since,
             COALESCE((SELECT SUM(e.amount) FROM xp_events e
                       WHERE e.user_id = u.id AND e.created_at >= $2 AND e.created_at < $3),
                      0)::BIGINT AS weekly_xp,
@@ -579,6 +586,7 @@ mod tests {
             weekly_xp: weekly,
             streak_days: 4,
             last_active_date: Some(day("2026-12-05")),
+            streak_shields: 0,
             stars_total: 17,
             badges_count: 5,
             since: DateTime::parse_from_rfc3339("2026-12-01T10:00:00Z")
@@ -604,6 +612,13 @@ mod tests {
     fn friend_streak_is_the_current_one() {
         // Last active two days ago: the streak is broken.
         assert_eq!(row("a", 0).to_out(day("2026-12-07")).streak_days, 0);
+        // Cycle 36: one shield bridges that one missed day; two missed days need two.
+        let mut r = row("a", 0);
+        r.streak_shields = 1;
+        assert_eq!(r.to_out(day("2026-12-07")).streak_days, 4);
+        assert_eq!(r.to_out(day("2026-12-08")).streak_days, 0);
+        r.streak_shields = 2;
+        assert_eq!(r.to_out(day("2026-12-08")).streak_days, 4);
         // Never active: null date, zero streak.
         let mut r = row("a", 0);
         r.last_active_date = None;

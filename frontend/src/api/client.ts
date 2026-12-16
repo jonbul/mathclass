@@ -55,6 +55,9 @@ import type {
   SuggestionFilter,
   SuggestionReview,
   User,
+  WeeklyGoal,
+  WeeklyGoalUpdate,
+  WeeklyHistoryWeek,
 } from './types'
 
 const KNOWN_CODES: ErrorCode[] = [
@@ -318,7 +321,18 @@ export const api = {
   /** Cycle 15: delete the account for ever (204; the server clears the cookie). */
   deleteMe: (b: { password: string; confirm: string }) => request<void>('DELETE', '/me', b),
   exportMe,
-  updateMe: (b: { locale?: Locale; show_on_leaderboard?: boolean; theme?: ThemePref; learn_view?: LearnViewPref | null }) => patch<{ user: User }>('/me', b).then((r) => r.user),
+  updateMe: (b: {
+    locale?: Locale
+    show_on_leaderboard?: boolean
+    theme?: ThemePref
+    learn_view?: LearnViewPref | null
+  }) => patch<{ user: User }>('/me', b).then((r) => r.user),
+  // cycle 36: weekly goals & streak shields
+  /** PATCH /me `weekly_goal` (null = no goal); the answer says whether the goal is reached at once. */
+  setWeeklyGoal: (goal: WeeklyGoal | null) => patch<WeeklyGoalUpdate>('/me', { weekly_goal: goal }),
+  weeklyHistory: () => get<unknown>('/me/weekly-history').then((r) => list<WeeklyHistoryWeek>(r, 'weeks')),
+  /** The "your shield saved your streak" notice was shown: the server clears `shield_used_notice`. */
+  ackShieldNotice: () => post<unknown>('/me/shield-notice/seen'),
 
   // learning
   curriculum: () => get<Curriculum>('/curriculum'),

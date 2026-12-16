@@ -6,6 +6,7 @@ use crate::{
     l10n::{is_valid_locale, LOCALE_ERROR},
     models::{User, UserEnvelope, USER_COLUMNS},
     state::AppState,
+    weekly,
 };
 use axum::{
     extract::State,
@@ -125,12 +126,25 @@ pub struct UpdateMeReq {
     /// `planets` | `map`; explicit `null` clears it (automatic); omitted = unchanged (cycle 34).
     #[serde(default, deserialize_with = "double_option")]
     learn_view: Option<Option<String>>,
+    /// `{kind, target}` or `null` (clears it); omitted = unchanged (cycle 36).
+    #[serde(default, deserialize_with = "double_option")]
+    weekly_goal: Option<Option<weekly::Goal>>,
 }
 
-fn double_option<'de, D: serde::Deserializer<'de>>(
+fn double_option<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     d: D,
-) -> Result<Option<Option<String>>, D::Error> {
-    Option::<String>::deserialize(d).map(Some)
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
+}
+
+/// `PATCH /api/me` response: `{user}` plus what setting the weekly goal did (cycle 36).
+#[derive(Serialize)]
+pub struct UpdateMeOut {
+    #[serde(flatten)]
+    envelope: UserEnvelope,
+    weekly_goal_reached_now: bool,
+    shield_earned: bool,
+    weekly_bonus_xp: i64,
 }
 
 pub const LEARN_VIEWS: [&str; 2] = ["planets", "map"];
@@ -151,12 +165,14 @@ pub async fn update_me(
     State(st): State<AppState>,
     CurrentUser(user): CurrentUser,
     ApiJson(req): ApiJson<UpdateMeReq>,
-) -> AppResult<Json<UserEnvelope>> {
+) -> AppResult<Json<UpdateMeOut>> {
     let mut user = user;
     let locale = req.locale.as_deref().map(patch_locale).transpose()?;
     let theme = req.theme.as_deref().map(patch_theme).transpose()?;
     let learn_set = req.learn_view.is_some();
     let learn_view = patch_learn_view(req.learn_view.as_ref().and_then(|v| v.as_deref()))?;
+    let goal = patch_weekly_goal(req.weekly_goal)?;
+    let mut week = None;
     if locale.is_some() || req.show_on_leaderboard.is_some() || theme.is_some() || learn_set {
         // The row gone (account deleted while this request ran) → 401, not 500.
         user = a::caller_row(
@@ -171,7 +187,64 @@ pub async fn update_me(
                 .await,
         )?;
     }
+    if let Some(goal) = goal {
+        // Cycle 36: the goal, its week snapshot and a possible reach, with the user row locked.
+        let mut tx = st.pool.begin().await?;
+        a::lock_caller(&mut tx, user.id).await?;
+        week = Some(
+            weekly::set_goal(&mut tx, user.id, goal, weekly::today(), user.streak_shields).await?,
+        );
+        user = a::caller_row(
+            sqlx::query_as::<_, User>(&format!("SELECT {USER_COLUMNS} FROM users WHERE id = $1"))
+                .bind(user.id)
+                .fetch_one(&mut *tx)
+                .await,
+        )?;
+        tx.commit().await?;
+    }
+    Ok(Json(UpdateMeOut {
+        envelope: UserEnvelope::load(&st.pool, &user).await?,
+        weekly_goal_reached_now: week.is_some_and(|w| w.reached_now),
+        shield_earned: week.is_some_and(|w| w.shield_earned),
+        weekly_bonus_xp: week.map_or(0, |w| w.bonus_xp),
+    }))
+}
+
+/// Weekly goal from `PATCH /api/me`: omitted → `None` (unchanged); `null` → `Some(None)`
+/// (clear); an object → only the allowed pairs (400 `validation_error` otherwise).
+fn patch_weekly_goal(v: Option<Option<weekly::Goal>>) -> AppResult<Option<Option<weekly::Goal>>> {
+    match v {
+        Some(Some(g)) => Ok(Some(Some(g.validate()?))),
+        other => Ok(other),
+    }
+}
+
+/// `POST /api/me/shield-notice/seen` (cycle 36): acknowledges the "your shield saved your
+/// streak" notice → `{user}`. Idempotent.
+pub async fn shield_notice_seen(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> AppResult<Json<UserEnvelope>> {
+    let user: User = a::caller_row(
+        sqlx::query_as::<_, User>(&format!(
+            "{} RETURNING {USER_COLUMNS}",
+            weekly::SHIELD_NOTICE_SEEN_SQL
+        ))
+        .bind(user.id)
+        .fetch_one(&st.pool)
+        .await,
+    )?;
     Ok(Json(UserEnvelope::load(&st.pool, &user).await?))
+}
+
+/// `GET /api/me/weekly-history` (cycle 36): the last 8 weeks, oldest first.
+pub async fn weekly_history(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> AppResult<Json<weekly::HistoryOut>> {
+    Ok(Json(
+        weekly::load_history(&st.pool, user.id, user.weekly_goal()).await?,
+    ))
 }
 
 /// Locale from `PATCH /api/me`: exactly one of `LOCALES` (no trimming).

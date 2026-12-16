@@ -77,6 +77,57 @@ export interface User {
   is_teacher?: boolean
   /** Preferred Learn view (cycle 34): `planets`, `map`, or null = automatic. Older APIs omit it. */
   learn_view?: LearnViewPref | null
+  /** Weekly goal (cycle 36): null = no goal. Older APIs omit it. */
+  weekly_goal?: WeeklyGoal | null
+  /** This week's progress toward the goal (cycle 36). Older APIs omit it. */
+  weekly_progress?: WeeklyProgress | null
+  /** Streak shields held, 0–2 (cycle 36). Older APIs omit it. */
+  streak_shields?: number
+  /** A shield saved the streak: the number of streak days it saved, until acknowledged (cycle 36). */
+  shield_used_notice?: number | null
+}
+
+// ---- Weekly goals & streak shields (cycle 36) ----
+export type WeeklyGoalKind = 'sessions' | 'stars'
+export interface WeeklyGoal {
+  kind: WeeklyGoalKind
+  target: number
+}
+export interface WeeklyProgress {
+  /** Monday of the week, `YYYY-MM-DD` (UTC days, like the streak). */
+  week_start: string
+  value: number
+  reached: boolean
+}
+/** One week of `GET /me/weekly-history` (newest first or oldest first: the client sorts). */
+export interface WeeklyHistoryWeek {
+  week_start: string
+  goal: WeeklyGoal | null
+  value: number
+  reached: boolean
+}
+/**
+ * Fields a finished practice / mistakes session adds (cycle 36; the daily challenge does not count).
+ * All optional: older APIs omit them.
+ */
+export interface WeeklyFinishFields {
+  weekly_progress?: WeeklyProgress | null
+  weekly_goal?: WeeklyGoal | null
+  weekly_goal_reached_now?: boolean
+  /** XP of the weekly-goal bonus, 0 or 30 (in `total_xp` / `level`, not in `xp_gained`). */
+  weekly_bonus_xp?: number
+  shield_earned?: boolean
+  /** Shields held after this finish. */
+  streak_shields?: number
+  /** Shields spent by this finish to bridge missed days (then `shield_used_notice` is set). */
+  shields_spent?: number
+}
+/** `PATCH /me` with `weekly_goal`: the goal can be reached at once (cycle 36). */
+export interface WeeklyGoalUpdate {
+  user: User
+  weekly_goal_reached_now?: boolean
+  shield_earned?: boolean
+  weekly_bonus_xp?: number
 }
 
 /** Learn page views (cycle 34): the planet overview or the full long map. */
@@ -437,7 +488,7 @@ export interface SessionReview {
   questions: ReviewQuestion[]
 }
 
-export interface FinishResult {
+export interface FinishResult extends WeeklyFinishFields {
   correct_count: number
   total: number
   stars: number

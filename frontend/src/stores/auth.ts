@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
-import type { LearnViewPref, Locale, User } from '@/api/types'
+import type { LearnViewPref, Locale, User, WeeklyFinishFields, WeeklyGoal } from '@/api/types'
+import { celebrationFor, weeklyPatch, type GoalCelebration } from '@/utils/weeklyGoal'
 import { forgetAllExams } from '@/utils/exam'
 import { applyTheme, isThemePref, themePref, type ThemePref } from '@/utils/theme'
 import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
@@ -161,6 +162,45 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Weekly goal (cycle 36): PATCH /me `weekly_goal` (null = no goal). Throws on failure so the
+   * sheet can show the error; the account keeps its old goal then. Returns the celebration when
+   * the new goal is already met by this week's progress (once per week), else null.
+   */
+  async function setWeeklyGoal(goal: WeeklyGoal | null): Promise<GoalCelebration | null> {
+    if (!user.value) return null
+    const r = await api.setWeeklyGoal(goal)
+    const fresh = r?.user
+    if (!fresh) return null
+    // an API without the field answers without it: keep the choice for this visit
+    setUser(fresh.weekly_goal === undefined ? { ...fresh, weekly_goal: goal } : fresh)
+    return celebrationFor(fresh.id, { ...r, weekly_progress: fresh.weekly_progress })
+  }
+
+  /**
+   * After a finish: this week's progress, the goal and the shields from the response. When shields
+   * were spent the server set `shield_used_notice`: re-read the session so the notice shows.
+   */
+  function patchWeekly(r: WeeklyFinishFields | null | undefined) {
+    const p = weeklyPatch(r)
+    if (user.value && Object.keys(p).length) user.value = { ...user.value, ...p }
+    if (user.value && (r?.shields_spent ?? 0) > 0) refresh()
+  }
+
+  /**
+   * The "your shield saved your streak" notice was shown (cycle 36): hide it at once and tell the
+   * server (best effort: a failed call shows it again on the next visit, never twice now).
+   */
+  async function ackShieldNotice() {
+    if (!user.value || !user.value.shield_used_notice) return
+    user.value = { ...user.value, shield_used_notice: null }
+    try {
+      await api.ackShieldNotice()
+    } catch {
+      /* shown again next time */
+    }
+  }
+
   /** Apply fresh XP/level numbers after a session without a round-trip. */
   function patchProgress(p: Partial<Pick<User, 'xp' | 'level' | 'streak_days'>>) {
     if (user.value) user.value = { ...user.value, ...p }
@@ -201,6 +241,9 @@ export const useAuthStore = defineStore('auth', () => {
     setLocale,
     setTheme,
     setLearnView,
+    setWeeklyGoal,
+    patchWeekly,
+    ackShieldNotice,
     setUser,
     patchProgress,
     setIncomingFriendRequests,

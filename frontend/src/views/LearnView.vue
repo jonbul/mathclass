@@ -31,6 +31,8 @@ import MistakesCard from '@/components/MistakesCard.vue'
 import SuggestionNotice from '@/components/SuggestionNotice.vue'
 import ContentUpdateNotice from '@/components/ContentUpdateNotice.vue'
 import AssignedStrip from '@/components/AssignedStrip.vue'
+import WeeklyGoalCard from '@/components/WeeklyGoalCard.vue'
+import ShieldNotice from '@/components/ShieldNotice.vue'
 import { pickNotice, updateTarget, type NoticeKind, type NoticeState } from '@/utils/contentUpdates'
 import { durationParts, formatDuration } from '@/utils/format'
 import PlanetArt from '@/components/PlanetArt.vue'
@@ -488,6 +490,9 @@ function nodeAria(s: Skill, si: number): string {
         <p class="intro">{{ t('learn.intro') }}</p>
       </header>
 
+      <!-- cycle 36: the weekly goal (from the session user: renders with the page, no late push) -->
+      <WeeklyGoalCard v-if="auth.user" />
+
       <!-- cycle 34: "Planets | Map", remembered on the account -->
       <div v-if="view && worlds.length" class="view-switch" role="group" :aria-label="t('planets.switchLabel')" data-testid="view-switch">
         <button type="button" class="vs-btn" :aria-pressed="view === 'planets'" data-testid="view-planets" @click="setView('planets')">
@@ -561,6 +566,9 @@ function nodeAria(s: Skill, si: number): string {
         </RouterLink>
       </div>
     </template>
+
+    <!-- cycle 36: "your shield saved your streak", once (floats: never moves the planets) -->
+    <ShieldNotice v-if="auth.user" />
 
     <div class="toast-wrap" aria-live="polite">
       <Transition name="toast">

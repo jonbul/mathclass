@@ -32,6 +32,7 @@ mod state;
 mod suggestions;
 #[cfg(test)]
 mod testmath;
+mod weekly;
 
 use std::{net::SocketAddr, time::Duration};
 use tower_http::trace::TraceLayer;

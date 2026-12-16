@@ -128,6 +128,93 @@ pub fn effective_streak(last_active: Option<NaiveDate>, stored: i32, today: Naiv
     }
 }
 
+/// Most streak shields a player can hold (cycle 36).
+pub const MAX_SHIELDS: i32 = 2;
+
+/// Days missed between the last active day and `today` (0 when active today or yesterday, or
+/// when the last day is in the future / unknown).
+fn missed_days(last_active: NaiveDate, today: NaiveDate) -> i64 {
+    ((today - last_active).num_days() - 1).max(0)
+}
+
+/// Streak after a counting finish with `shields` held (cycle 36).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShieldedStreak {
+    /// The streak shown after the finish.
+    pub streak: i32,
+    /// Stored streak and last active day to write.
+    pub stored: i32,
+    pub last_active: Option<NaiveDate>,
+    /// Shields held after the finish and spent by it.
+    pub shields: i32,
+    pub spent: i32,
+    /// The streak (days) the shields saved, when some were spent.
+    pub saved: Option<i32>,
+}
+
+/// Like [`streak_after_finish`], but missed days are bridged by shields: `k` missed days and at
+/// least `k` shields (and a live stored streak) spend `k` shields and the streak goes on; with
+/// fewer shields the streak breaks as before and nothing is spent. Players with 0 shields get
+/// exactly [`streak_after_finish`].
+pub fn shielded_streak_after_finish(
+    counts: bool,
+    last_active: Option<NaiveDate>,
+    stored: i32,
+    shields: i32,
+    today: NaiveDate,
+) -> ShieldedStreak {
+    let shields = shields.clamp(0, MAX_SHIELDS);
+    let (streak, stored_out, last_out) = streak_after_finish(counts, last_active, stored, today);
+    let plain = ShieldedStreak {
+        streak,
+        stored: stored_out,
+        last_active: last_out,
+        shields,
+        spent: 0,
+        saved: None,
+    };
+    let Some(d) = last_active else { return plain };
+    if d >= today {
+        return plain;
+    }
+    let missed = missed_days(d, today);
+    if missed == 0 || stored < 1 || missed > shields as i64 {
+        return plain;
+    }
+    if !counts {
+        // Not played (empty session): nothing is spent, the streak is still alive.
+        return ShieldedStreak {
+            streak: stored,
+            ..plain
+        };
+    }
+    let spent = missed as i32;
+    ShieldedStreak {
+        streak: stored + 1,
+        stored: stored + 1,
+        last_active: Some(today),
+        shields: shields - spent,
+        spent,
+        saved: Some(stored),
+    }
+}
+
+/// The streak as seen *now* with `shields` held: alive while the missed days since the last
+/// active day can still be bridged by the shields (cycle 36). 0 shields = [`effective_streak`].
+pub fn shielded_effective_streak(
+    last_active: Option<NaiveDate>,
+    stored: i32,
+    shields: i32,
+    today: NaiveDate,
+) -> i32 {
+    match last_active {
+        Some(d) if d < today && stored >= 1 && missed_days(d, today) <= shields.max(0) as i64 => {
+            stored
+        }
+        _ => effective_streak(last_active, stored, today),
+    }
+}
+
 /// Minimal view of curriculum structure needed for unlock rules.
 #[derive(Debug, Clone, Default)]
 pub struct WorldSkills {

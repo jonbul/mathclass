@@ -663,11 +663,13 @@ pub const XP_BACKFILL_SQL: &str = "INSERT INTO xp_events (user_id, amount, creat
      ON CONFLICT (session_id) DO NOTHING";
 
 pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, sqlx::Error> {
-    let (xp, streak_stored, last_active): (i64, i32, Option<NaiveDate>) =
-        sqlx::query_as("SELECT xp, streak_days, last_active_date FROM users WHERE id = $1")
-            .bind(user_id)
-            .fetch_one(&mut *conn)
-            .await?;
+    let (xp, streak_stored, last_active, shields): (i64, i32, Option<NaiveDate>, i32) =
+        sqlx::query_as(
+            "SELECT xp, streak_days, last_active_date, streak_shields FROM users WHERE id = $1",
+        )
+        .bind(user_id)
+        .fetch_one(&mut *conn)
+        .await?;
     let (sessions_played, best_correct, perfect_sessions): (i64, i64, i64) =
         sqlx::query_as(SESSION_FACTS_SQL)
             .bind(user_id)
@@ -712,7 +714,8 @@ pub async fn load_facts(conn: &mut PgConnection, user_id: i64) -> Result<Facts, 
         best_correct,
         perfect_sessions,
         best_streak: longest_run(&days).max(streak_stored as i64),
-        current_streak: game::effective_streak(last_active, streak_stored, today) as i64,
+        current_streak: game::shielded_effective_streak(last_active, streak_stored, shields, today)
+            as i64,
         stars_total,
         level: game::level_for_xp(xp),
         world_complete: WORLDS

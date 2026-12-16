@@ -1,5 +1,6 @@
 import classes from './classes/en'
 import planets from './planets/en'
+import goals from './goals/en'
 const en = {
   app: {
     name: 'MathClass',
@@ -959,7 +960,7 @@ const en = {
     seeTeam: "The suggestions you send are read by the MathClass team.",
     deviceTitle: "Cookies and your device",
     cookie: "Just one cookie, mc_session, which keeps you logged in. Logging out removes it.",
-    local: "Your browser also remembers your language (mc_locale, mc_locale_explicit), your colour theme (mc_theme) and an exam in progress (mathclass.exam.…), so a reload doesn't lose it.",
+    local: "Your browser also remembers your language (mc_locale, mc_locale_explicit), your colour theme (mc_theme) and an exam in progress (mathclass.exam.…), so a reload doesn't lose it. It also remembers that you closed the “Set a weekly goal” suggestion (mc_goal_prompt.…), so it is not shown again.",
     swCache: "To open faster, your browser keeps a copy of the app's own files (pages, styles and pictures). No personal data is kept there, and nothing from your account.",
     server: "Our server sees your IP address while you use the app, to stop abuse such as too many login attempts. It is not saved in your account.",
     controlTitle: "Your data, your choice",
@@ -1127,6 +1128,7 @@ const en = {
   },
   classes,
   planets,
+  goals,
   common: {
     loading: 'Loading…',
     retry: 'Try again',

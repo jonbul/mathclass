@@ -48,6 +48,9 @@ import MatrixInput from '@/components/MatrixInput.vue'
 import { matrixShape } from '@/utils/matrix'
 import AnswerView from '@/components/AnswerView.vue'
 import WorldCelebration from '@/components/WorldCelebration.vue'
+import GoalCelebrationCard from '@/components/GoalCelebration.vue'
+import ShieldCount from '@/components/ShieldCount.vue'
+import { celebrationFor, celebrationText, shieldCount, type GoalCelebration } from '@/utils/weeklyGoal'
 import { enrichReview, instructionKey, interactiveKind, speakInteractiveAnswer } from '@/utils/interactive'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
@@ -103,6 +106,13 @@ function doShake() {
   })
 }
 const result = ref<FinishResult | null>(null)
+/** Cycle 36: "Weekly goal reached!" on these results (once per week). */
+const goalCele = ref<GoalCelebration | null>(null)
+const shields = computed(() => shieldCount(auth.user))
+function closeGoalCele() {
+  goalCele.value = null
+  resTitleEl.value?.focus({ preventScroll: true })
+}
 const unlockedSkills = ref<Skill[]>([])
 const xpShown = ref(0)
 const quitOpen = ref(false)
@@ -434,15 +444,16 @@ async function finish() {
     const r = await api.finish(session.value.session_id)
     result.value = r
     auth.patchProgress({ xp: r.total_xp, level: r.level, streak_days: r.streak_days })
+    auth.patchWeekly(r)
+    goalCele.value = celebrationFor(auth.user?.id, r)
     phase.value = 'results'
     loadReview(session.value.session_id)
     animateXp(r.xp_gained)
     // The results title gets focus (read by itself); the live region adds score, stars and XP.
-    announce(
-      isMistakes.value
-        ? resultsAnnouncement(tt, { xp: r.xp_gained })
-        : resultsAnnouncement(tt, { correct: r.correct_count, total: r.total, stars: r.stars, xp: r.xp_gained }),
-    )
+    const said = isMistakes.value
+      ? resultsAnnouncement(tt, { xp: r.xp_gained })
+      : resultsAnnouncement(tt, { correct: r.correct_count, total: r.total, stars: r.stars, xp: r.xp_gained })
+    announce(goalCele.value ? `${said} ${celebrationText(tt, goalCele.value)}` : said)
     if (!r.new_badges?.length) nextTick(() => resTitleEl.value?.focus({ preventScroll: true }))
     if (r.new_badges?.length) {
       badgesStore.award(r.new_badges)
@@ -964,8 +975,11 @@ onBeforeUnmount(() => {
         <div class="res-tile streak">
           <span class="res-big" aria-hidden="true">🔥 {{ result.streak_days }}</span>
           <span class="res-small">{{ t('results.streak', { days: t('common.days', result.streak_days) }) }}</span>
+          <ShieldCount :n="shields" class="res-shields" />
         </div>
       </div>
+      <!-- cycle 36: the weekly goal was reached by this session -->
+      <GoalCelebrationCard v-if="goalCele" :celebration="goalCele" class="res-goal" @close="closeGoalCele" />
 
       <div v-if="newBadges.length" class="new-badges">
         <p class="unlocked-title">{{ t('newBadges.title', newBadges.length) }}</p>
@@ -1057,8 +1071,11 @@ onBeforeUnmount(() => {
         <div class="res-tile streak">
           <span class="res-big" aria-hidden="true">🔥 {{ result.streak_days }}</span>
           <span class="res-small">{{ t('results.streak', { days: t('common.days', result.streak_days) }) }}</span>
+          <ShieldCount :n="shields" class="res-shields" />
         </div>
       </div>
+      <!-- cycle 36: the weekly goal was reached by this session -->
+      <GoalCelebrationCard v-if="goalCele" :celebration="goalCele" class="res-goal" @close="closeGoalCele" />
 
       <div v-if="result.unlocked_skill_ids?.length" class="unlocked">
         <p class="unlocked-title">🔓 {{ t('results.unlocked') }}</p>
@@ -1767,6 +1784,13 @@ onBeforeUnmount(() => {
 .res-tile.streak {
   background: var(--c-orange-soft);
   color: var(--c-orange-ink);
+}
+.res-shields {
+  align-self: center;
+  margin-top: 0.2rem;
+}
+.res-goal {
+  margin: 1rem 0 0;
 }
 .res-big {
   font-size: 1.6rem;

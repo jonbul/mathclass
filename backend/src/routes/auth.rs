@@ -152,7 +152,13 @@ pub async fn register(
         a::session_cookie(&token, st.config.cookie_secure),
         // A brand-new account has no friend requests or duels yet and today's daily challenge
         // is still to do.
-        UserEnvelope::new(&user, 0, 0, true),
+        UserEnvelope::new(
+            &user,
+            0,
+            0,
+            true,
+            crate::weekly::ProgressOut::empty(crate::weekly::today()),
+        ),
     ))
 }
 

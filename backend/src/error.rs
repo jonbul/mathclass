@@ -261,6 +261,7 @@ pub const USER_FK_CONSTRAINTS: &[&str] = &[
     "suggestions_reviewed_by_fkey",
     "suggestions_user_id_fkey",
     "user_badges_user_id_fkey",
+    "weekly_goals_user_id_fkey",
     "world_exams_user_id_fkey",
     "world_unlocks_user_id_fkey",
     "xp_events_user_id_fkey",
