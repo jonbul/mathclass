@@ -30,3 +30,12 @@ export async function settled(page: Page) {
   await expect(page.locator('#main')).not.toBeEmpty()
   await expect(page.locator('#main .spinner')).toHaveCount(0, { timeout: 15_000 })
 }
+
+/**
+ * Cycle 34: the Learn page shows the planet overview by default once 3 worlds are reached. Tests
+ * about the long map pick it on the account first (PATCH /me `learn_view`, like the "Map" switch).
+ */
+export async function useLearnView(api: Api, view: 'planets' | 'map' | null) {
+  const u = await api.json<{ user: { learn_view?: string | null } }>('PATCH', '/me', { learn_view: view })
+  expect(u.user.learn_view ?? null, 'the account remembers the Learn view').toBe(view)
+}

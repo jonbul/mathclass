@@ -122,7 +122,19 @@ pub struct UpdateMeReq {
     show_on_leaderboard: Option<bool>,
     /// `system` | `light` | `dark` (since cycle 9).
     theme: Option<String>,
+    /// `planets` | `map`; explicit `null` clears it (automatic); omitted = unchanged (cycle 34).
+    #[serde(default, deserialize_with = "double_option")]
+    learn_view: Option<Option<String>>,
 }
+
+fn double_option<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(Some)
+}
+
+pub const LEARN_VIEWS: [&str; 2] = ["planets", "map"];
+pub const LEARN_VIEW_ERROR: &str = "learn_view must be one of: planets, map, or null";
 
 pub const THEMES: [&str; 3] = ["system", "light", "dark"];
 pub const THEME_ERROR: &str = "theme must be one of: system, light, dark";
@@ -131,8 +143,9 @@ pub const THEME_ERROR: &str = "theme must be one of: system, light, dark";
 const UPDATE_ME_SQL: &str = "UPDATE users
      SET locale = COALESCE($1, locale),
          show_on_leaderboard = COALESCE($2, show_on_leaderboard),
-         theme = COALESCE($3, theme)
-     WHERE id = $4";
+         theme = COALESCE($3, theme),
+         learn_view = CASE WHEN $4 THEN $5 ELSE learn_view END
+     WHERE id = $6";
 
 pub async fn update_me(
     State(st): State<AppState>,
@@ -142,13 +155,17 @@ pub async fn update_me(
     let mut user = user;
     let locale = req.locale.as_deref().map(patch_locale).transpose()?;
     let theme = req.theme.as_deref().map(patch_theme).transpose()?;
-    if locale.is_some() || req.show_on_leaderboard.is_some() || theme.is_some() {
+    let learn_set = req.learn_view.is_some();
+    let learn_view = patch_learn_view(req.learn_view.as_ref().and_then(|v| v.as_deref()))?;
+    if locale.is_some() || req.show_on_leaderboard.is_some() || theme.is_some() || learn_set {
         // The row gone (account deleted while this request ran) → 401, not 500.
         user = a::caller_row(
             sqlx::query_as::<_, User>(&format!("{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"))
                 .bind(locale)
                 .bind(req.show_on_leaderboard)
                 .bind(theme)
+                .bind(learn_set)
+                .bind(learn_view)
                 .bind(user.id)
                 .fetch_one(&st.pool)
                 .await,
@@ -172,6 +189,15 @@ fn patch_theme(theme: &str) -> AppResult<&str> {
         Ok(theme)
     } else {
         Err(AppError::validation(THEME_ERROR))
+    }
+}
+
+/// Learn view from `PATCH /api/me`: `planets` | `map` (no trimming, case-sensitive).
+fn patch_learn_view(v: Option<&str>) -> AppResult<Option<&str>> {
+    match v {
+        Some(v) if LEARN_VIEWS.contains(&v) => Ok(Some(v)),
+        Some(_) => Err(AppError::validation(LEARN_VIEW_ERROR)),
+        None => Ok(None),
     }
 }
 
@@ -235,8 +261,8 @@ pub async fn stats(
 #[cfg(test)]
 mod tests {
     use super::{
-        export_response, patch_locale, patch_theme, DeleteMeReq, ExportStep, UpdateMeReq,
-        EXPORT_STEPS, SESSIONS_PLAYED_SQL, THEME_ERROR, UPDATE_ME_SQL,
+        export_response, patch_learn_view, patch_locale, patch_theme, DeleteMeReq, ExportStep,
+        UpdateMeReq, EXPORT_STEPS, SESSIONS_PLAYED_SQL, THEME_ERROR, UPDATE_ME_SQL,
     };
 
     /// Cycle 16: the export closes due duels, expired exams and expired daily challenges
@@ -345,7 +371,8 @@ mod tests {
         assert!(sql.contains("locale = COALESCE($1, locale)"));
         assert!(sql.contains("show_on_leaderboard = COALESCE($2, show_on_leaderboard)"));
         assert!(sql.contains("theme = COALESCE($3, theme)"));
-        assert!(sql.contains("WHERE id = $4"));
+        assert!(sql.contains("learn_view = CASE WHEN $4 THEN $5 ELSE learn_view END"));
+        assert!(sql.contains("WHERE id = $6"));
     }
 
     #[test]
@@ -366,6 +393,32 @@ mod tests {
     }
 
     #[test]
+    fn patch_learn_view_values() {
+        assert_eq!(patch_learn_view(Some("map")).unwrap(), Some("map"));
+        assert_eq!(patch_learn_view(Some("planets")).unwrap(), Some("planets"));
+        assert_eq!(patch_learn_view(None).unwrap(), None);
+        for bad in ["", "Map", " map", "grid", "auto"] {
+            match patch_learn_view(Some(bad)) {
+                Err(e) => assert_eq!(e.code(), "validation_error", "{bad}"),
+                Ok(_) => panic!("{bad} accepted"),
+            }
+        }
+    }
+
+    #[test]
+    fn learn_view_body_shape() {
+        assert!(parse("{}").unwrap().learn_view.is_none());
+        assert_eq!(
+            parse(r#"{"learn_view": null}"#).unwrap().learn_view,
+            Some(None)
+        );
+        assert_eq!(
+            parse(r#"{"learn_view": "map"}"#).unwrap().learn_view,
+            Some(Some("map".to_string()))
+        );
+    }
+
+    #[test]
     fn patch_theme_body_shape() {
         let r = parse(r#"{"theme": "dark"}"#).unwrap();
         assert_eq!(r.theme.as_deref(), Some("dark"));
@@ -383,6 +436,7 @@ mod tests {
             (Some("light"), Some("es"), Some(false))
         );
         for bad in [
+            r#"{"learn_view": 1}"#,
             r#"{"theme": 1}"#,
             r#"{"theme": true}"#,
             r#"{"theme": ["dark"]}"#,

@@ -11,7 +11,10 @@ export const PUBLIC_PAGES: PageDef[] = [
 ]
 
 export const APP_PAGES: PageDef[] = [
-  { name: 'learn', path: () => '/learn', ready: 'a.node' },
+  // cycle 34: the run's @i18n / @a11y roles have ≥3 worlds reached, so /learn opens the planet
+  // overview; one world's own map (`/learn/world/<key>`) has the nodes
+  { name: 'learn', path: () => '/learn', ready: '[data-testid="planet"], a.node' },
+  { name: 'learn-world', path: () => '/learn/world/numbers', ready: 'a.node' },
   { name: 'lesson', path: (ids) => `/lesson/${ids.count_to_20}`, ready: '.practise-now' },
   { name: 'practice', path: (ids) => `/practice/${ids.before_after}`, ready: '.qcard' },
   // cycle 24: world 12 chart questions (every read_charts question has a bar chart / pictogram /

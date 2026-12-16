@@ -1,9 +1,13 @@
 import { test, expect } from '../../lib/fixtures'
+import { useLearnView } from '../../lib/nav'
 
 // Cycle 24: "New in MathClass". An account older than the world 12 release (role `newcontent`,
 // backdated by the seed) gets a one-time notice on /learn, announced politely, with "Take me there"
 // (scrolls to and focuses the new world), and "New" badges on the world header and its new skill
 // nodes until they are opened.
+// Cycle 34: these old accounts have ≥3 worlds reached, so /learn would open the planet overview;
+// the tests here are about the long map and pick it first ("Take me there" from the planets is in
+// planets.spec.ts).
 const UPDATE_ID = '2026-12-world-12'
 /** Cycle 26: five skills appended to worlds 2, 3, 5, 7 and 8 (one `kind: "skills"` entry). */
 const SKILLS_ID = '2026-12-extra-skills'
@@ -19,6 +23,7 @@ const WORLD16_ID = '2026-12-world-16'
 test('content update: one-time notice, "Take me there", New badges until opened @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newcontent')
   const api = await apiAs('newcontent')
+  await useLearnView(api, 'map')
   // the newer cycle 26–30 notices would be shown first (newest first): this test is about world 12
   await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
@@ -79,6 +84,7 @@ test('content update: one-time notice, "Take me there", New badges until opened 
 test('content update (skills): notice, "Take me there" focuses the first new skill node @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newskills')
   const api = await apiAs('newskills')
+  await useLearnView(api, 'map')
   // the newer world 13–16 notices (cycles 27–30) would be shown first: this test is about the
   // skills one
   await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID] })
@@ -114,6 +120,7 @@ test('content update (skills): notice, "Take me there" focuses the first new ski
 test('content update (world 13): newest first, notice, "Take me there" opens the harbour @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld13')
   const api = await apiAs('newworld13')
+  await useLearnView(api, 'map')
   // the newer world 14, 15 and 16 notices would be shown first: this test is about world 13
   await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID, WORLD14_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
@@ -155,6 +162,7 @@ test('content update (world 13): newest first, notice, "Take me there" opens the
 test('content update (world 14): newest first, one notice for the rest, "Take me there" opens the summit @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld14')
   const api = await apiAs('newworld14')
+  await useLearnView(api, 'map')
   // the newer world 15 and 16 notices would be shown first: this test is about world 14
   await api.post('/content-updates/seen', { ids: [WORLD16_ID, WORLD15_ID] })
   const ALL = [WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
@@ -199,6 +207,7 @@ test('content update (world 14): newest first, one notice for the rest, "Take me
 test('content update (world 15): newest first, one notice for the rest, "Take me there" opens the delta @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld15')
   const api = await apiAs('newworld15')
+  await useLearnView(api, 'map')
   // the newer world 16 notice would be shown first: this test is about world 15
   await api.post('/content-updates/seen', { ids: [WORLD16_ID] })
   const ALL = [WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
@@ -242,6 +251,7 @@ test('content update (world 15): newest first, one notice for the rest, "Take me
 test('content update (world 16): newest first, one notice for all, "Take me there" opens the castle @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newworld16')
   const api = await apiAs('newworld16')
+  await useLearnView(api, 'map')
   const ALL = [WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => ALL.includes(id))

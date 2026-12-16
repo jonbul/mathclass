@@ -1,4 +1,5 @@
 import classes from './classes/en'
+import planets from './planets/en'
 const en = {
   app: {
     name: 'MathClass',
@@ -1124,6 +1125,7 @@ const en = {
     assignment_closed: "This assignment is already closed.",
   },
   classes,
+  planets,
   common: {
     loading: 'Loading…',
     retry: 'Try again',

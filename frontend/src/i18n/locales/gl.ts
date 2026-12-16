@@ -1,5 +1,6 @@
 import type { MessageSchema } from './en'
 import classes from './classes/gl'
+import planets from './planets/gl'
 
 const gl: MessageSchema = {
   app: {
@@ -1126,6 +1127,7 @@ const gl: MessageSchema = {
     assignment_closed: "Esta tarefa xa está pechada.",
   },
   classes,
+  planets,
   common: {
     loading: 'Cargando…',
     retry: 'Tentar de novo',

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
-import type { Locale, User } from '@/api/types'
+import type { LearnViewPref, Locale, User } from '@/api/types'
 import { forgetAllExams } from '@/utils/exam'
 import { applyTheme, isThemePref, themePref, type ThemePref } from '@/utils/theme'
 import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
@@ -142,6 +142,25 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Learn page view (cycle 34): "Planets" or "Map", remembered on the account (PATCH /me
+   * `learn_view`) so it follows the player to other devices. Applied at once; a failed save keeps
+   * the choice for this visit. Only the latest answer is taken (fast double switch).
+   */
+  async function setLearnView(v: LearnViewPref | null) {
+    const u = user.value
+    if (!u || (u.learn_view ?? null) === v) return
+    user.value = { ...u, learn_view: v }
+    if (u.must_change_password) return
+    try {
+      const fresh = await api.updateMe({ learn_view: v })
+      // an older API without the field answers without it: keep the choice for this visit
+      if ((user.value?.learn_view ?? null) === v) setUser(fresh.learn_view === undefined ? { ...fresh, learn_view: v } : fresh)
+    } catch {
+      /* keep the view for this visit even if the server call fails */
+    }
+  }
+
   /** Apply fresh XP/level numbers after a session without a round-trip. */
   function patchProgress(p: Partial<Pick<User, 'xp' | 'level' | 'streak_days'>>) {
     if (user.value) user.value = { ...user.value, ...p }
@@ -181,6 +200,7 @@ export const useAuthStore = defineStore('auth', () => {
     forgetDeletedAccount,
     setLocale,
     setTheme,
+    setLearnView,
     setUser,
     patchProgress,
     setIncomingFriendRequests,

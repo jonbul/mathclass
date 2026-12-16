@@ -423,6 +423,7 @@ fn user(is_admin: bool) -> User {
         last_active_date: None,
         show_on_leaderboard: false,
         theme: "dark".into(),
+        learn_view: None,
         created_at: Utc::now(),
         is_teacher: true,
     }
@@ -491,7 +492,8 @@ fn profile_never_has_the_password_hash() {
     assert_eq!(v["theme"], "dark");
     assert_eq!(v["show_on_leaderboard"], false);
     let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
-    assert_eq!(keys.len(), 13, "{keys:?}");
+    assert_eq!(v["learn_view"], serde_json::Value::Null);
+    assert_eq!(keys.len(), 14, "{keys:?}");
     assert_eq!(v["is_teacher"], true);
 }
 

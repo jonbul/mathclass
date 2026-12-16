@@ -430,6 +430,7 @@ mod tests {
             last_active_date: None,
             show_on_leaderboard: true,
             theme: "system".into(),
+            learn_view: None,
             created_at: chrono::Utc::now(),
             is_teacher: false,
         };

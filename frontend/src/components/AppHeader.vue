@@ -46,7 +46,7 @@ const dailyDot = computed(() => dailyPending(auth.user))
 const activeExtra = (key: string) =>
   (key === 'profile' && route.name === 'badges') ||
   (key === 'friends' && (route.name === 'duels' || route.name === 'duel')) ||
-  (key === 'learn' && route.name === 'daily') ||
+  (key === 'learn' && (route.name === 'daily' || route.name === 'learn-world')) ||
   (key === 'classes' && route.name === 'class')
 
 // Keep the incoming-requests badge fresh: re-read the session when the tab becomes visible again

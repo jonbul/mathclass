@@ -108,6 +108,15 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     newworld16: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },
     // cycle 30: a matrix_operations practice answered through the grid input
     matrix: { skills: { matrix_operations: 0 }, lessonsSeen: true },
+    // cycle 34: the planet overview (3 worlds done → planets by default, world 4 is current); one
+    // role per viewport (the test plays a skill) and one for the "Planets | Map" switch
+    planets_320: { worldsDone: 3, lessonsSeen: true },
+    planets_390: { worldsDone: 3, lessonsSeen: true },
+    planets_1280: { worldsDone: 3, lessonsSeen: true },
+    planets_switch: { worldsDone: 3, lessonsSeen: true },
+    // cycle 34: an old account (before the world 16 release) on the overview: "Take me there" opens
+    // world 16's own map
+    newplanets: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
