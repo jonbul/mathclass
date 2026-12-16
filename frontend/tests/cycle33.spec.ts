@@ -626,6 +626,8 @@ describe('/claude → Teachers (admin)', () => {
   it('an unknown username says so; nothing loads while the tab is hidden', async () => {
     let { w, calls } = await mountIt(ClaudeTeachers, [{ path: '/admin/teachers', body: { teachers: [] } }], { props: { active: false } })
     expect(calls.some((c) => c.path === '/admin/teachers')).toBe(false)
+    // a hidden panel must not leave a spinner on the page (it kept e2e `settled` waiting forever)
+    expect(w.find('.spinner').exists()).toBe(false)
     w.unmount()
     ;({ w, calls } = await mountIt(ClaudeTeachers, [
       { path: '/admin/teachers', body: { teachers: [] } },

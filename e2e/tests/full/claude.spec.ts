@@ -49,7 +49,7 @@ test('claude: tab menu, deep links and roadmap groups @full', async ({ page, log
   await expect(page.locator('#ctab-roadmap')).toBeFocused()
   await expect(page.locator('#ctab-roadmap')).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('End')
-  await expect(page.locator('#ctab-history')).toBeFocused()
+  await expect(page.locator('#ctab-teachers')).toBeFocused()
   await page.keyboard.press('Home')
   await expect(page.locator('#ctab-status')).toHaveAttribute('aria-selected', 'true')
 

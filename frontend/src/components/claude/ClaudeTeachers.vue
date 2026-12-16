@@ -122,7 +122,7 @@ async function confirmRemove() {
 
     <h3 class="list-h">{{ t('classes.adminListTitle') }}</h3>
     <ErrorAlert v-if="loadError" :error="loadError" retry @retry="load" />
-    <div v-else-if="teachers === null" class="loading"><span class="spinner" />{{ t('common.loading') }}</div>
+    <template v-else-if="teachers === null"><div v-if="active" class="loading"><span class="spinner" />{{ t('common.loading') }}</div></template>
     <p v-else-if="!teachers.length" class="card muted">{{ t('classes.adminNone') }}</p>
     <ul v-else class="tlist" data-testid="teachers-list">
       <li v-for="x in teachers" :key="x.username" class="card trow" :data-username="x.username">
