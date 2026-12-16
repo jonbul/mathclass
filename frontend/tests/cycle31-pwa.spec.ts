@@ -110,6 +110,7 @@ describe('chunk-load errors', () => {
     installRecovery(router, e.env, { watchVersion: false })
     await router.push('/learn')
     await router.push('/broken').catch(() => undefined)
+    e.advance(3000) // the reloaded page fails again a few seconds later
     await router.push('/broken').catch(() => undefined)
     await flush()
     expect(e.go).toHaveBeenCalledTimes(1)
@@ -145,6 +146,32 @@ describe('chunk-load errors', () => {
     expect(reloadPending.value).toBe(true)
     await router.push('/learn')
     expect(e.go).toHaveBeenCalledWith('/learn')
+  })
+})
+
+describe('recovery target', () => {
+  it('a preload error while heading for /profile reloads onto /profile, once (not the current page, no toast)', async () => {
+    const e = makeEnv()
+    let fail: (e: unknown) => void = () => undefined
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/learn', name: 'learn', component: Dummy },
+        { path: '/profile', name: 'profile', component: () => new Promise((_res, rej) => (fail = rej)) },
+      ],
+    })
+    installRecovery(router, e.env, { watchVersion: false })
+    await router.push('/learn')
+    // heading for /profile: its file is being fetched when Vite reports the failure, then the router does
+    const heading = router.push('/profile').catch(() => undefined)
+    await flush()
+    e.fireWin('vite:preloadError', { payload: new TypeError('Failed to fetch dynamically imported module: x'), preventDefault: vi.fn() })
+    fail(new TypeError('Failed to fetch dynamically imported module: x'))
+    await heading
+    await flush()
+    expect(e.go).toHaveBeenCalledTimes(1)
+    expect(e.go).toHaveBeenCalledWith('/profile')
+    expect(updateReady.value).toBe(false)
   })
 })
 

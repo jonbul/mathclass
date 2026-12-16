@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { applyLocale, i18n } from '@/i18n'
@@ -123,5 +124,31 @@ describe('Infra agent (item 7)', () => {
   it('five agents in team order, named in every language', () => {
     expect(AGENT_NAMES).toEqual(['manager', 'backend', 'frontend', 'tester', 'infra'])
     for (const l of Object.values(LOCALES)) for (const n of AGENT_NAMES) expect(l.claude.agent[n]).toBeTruthy()
+  })
+})
+
+describe('long expressions at 320 px (QA findings)', () => {
+  it('a 12-square bar is measured wide enough to be shrunk to fit (never hidden under the scroll fade)', async () => {
+    const { textWidth, widthClass } = await import('@/utils/math')
+    // 258 px box at 320: the font may not exceed 258 / (width * 0.64) per cell
+    expect(textWidth('■■■■■■□□□□□□')).toBeGreaterThanOrEqual(16)
+    expect(widthClass(textWidth('■■■■■■□□□□□□'))).toBe('m-w-18')
+  })
+  it('a sequence of six terms wraps after its commas, "?" stays visible as its own unit', async () => {
+    const { layoutExpression } = await import('@/utils/math')
+    const l = layoutExpression('19, 25, 31, 37, 43, ?')
+    expect(l.lines.map((x) => x.text)).toEqual(['19,', '25,', '31,', '37,', '43,', '?'])
+    // short lists and pairs stay whole
+    expect(layoutExpression('1, 2, 3').lines).toHaveLength(1)
+    expect(layoutExpression('(1, 3), (3, 7)').lines).toHaveLength(1)
+  })
+})
+
+describe('lesson dialog (QA a11y finding)', () => {
+  it('has no alert while nothing failed (closed dialog, nothing loaded)', async () => {
+    const LessonDialog = (await import('@/components/LessonDialog.vue')).default
+    const w = mount(LessonDialog, { props: { skillId: 1, open: false }, global: { plugins: [createPinia(), i18n] } })
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+    expect(w.find('.ld-error').exists()).toBe(false)
   })
 })

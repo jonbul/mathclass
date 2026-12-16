@@ -384,7 +384,8 @@ export function tokensWidth(tokens: MathToken[]): number {
         w += textWidth(tk.base) + 0.6 * tk.sub.length + 0.1
         break
       case 'bar':
-        w += tk.text.length
+        // a filled / empty square is wider than a digit cell (cycle 31: 12 squares must fit at 320 px)
+        w += tk.text.length * 1.4
         break
       case 'lim':
         w += 3
@@ -628,7 +629,9 @@ export function layoutExpression(text: string): ExprLayout {
   // domain / condition clause wraps to its own line instead of being clipped; the comma stays put.
   // Short lists stay whole (`(1, 3), (3, 7)`): they fit, and read better together.
   const condition = parts.slice(1).some((t) => /[<>≤≥∈]/.test(t))
-  const split = parts.length > 1 && (condition || textWidth(given) > 16)
+  // A list of four or more terms (`19, 25, 31, 37, 43, ?`) wraps from a lower width: its last terms
+  // (and the `?` the answer depends on) must never sit hidden under the scroll fade (cycle 31, 320 px).
+  const split = parts.length > 1 && (condition || textWidth(given) > 16 || (parts.length >= 4 && textWidth(given) > 10))
   const givenUnits = (split ? parts : [given]).map((t, i) => ({ text: split && i < parts.length - 1 ? `${t},` : t }))
   const lines: ExprLine[] = [...givenUnits, ...(asked !== null ? [{ text: `→ ${asked}` }] : [])]
   return { stacked: false, lines, width: Math.max(...lines.map((l) => textWidth(l.text))) }

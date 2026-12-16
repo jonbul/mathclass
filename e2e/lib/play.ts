@@ -69,7 +69,7 @@ function wrongFor(q: Q, right: string | null): string {
   return '987'
 }
 
-export type AnswerOptions = { mode?: Mode; correct?: boolean }
+export type AnswerOptions = { mode?: Mode; correct?: boolean; /** Typed / choice answer to use instead of the built-in finder's (e.g. from lib/solver.ts). */ answer?: string }
 
 /**
  * Answer the question on screen. Returns whether the server said it was right.
@@ -166,7 +166,7 @@ export async function answerQuestion(page: Page, q: Q, opts: AnswerOptions = {})
     const right = solve(q)
     solved = right !== null
     const choices = q.choices ?? null
-    let ans = wantRight ? right : wrongFor(q, right)
+    let ans = opts.answer ?? (wantRight ? right : wrongFor(q, right))
     if (choices) {
       ans = ans ?? choices[0]
       const ci = choices.indexOf(ans)
@@ -178,7 +178,8 @@ export async function answerQuestion(page: Page, q: Q, opts: AnswerOptions = {})
         await page.keyboard.press('Enter')
       }
     } else {
-      ans = ans ?? '1'
+      // a malformed answer would be refused (400); a clock time needs h:mm
+      ans = ans ?? (q.input === 'time' ? '3:05' : '1')
       const input = page.locator('.answer-input')
       const keypad = page.locator('.keypad')
       if (mode === 'tap' && (await keypad.isVisible())) {

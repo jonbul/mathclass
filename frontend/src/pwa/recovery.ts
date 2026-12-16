@@ -87,13 +87,21 @@ export function installRecovery(router: Router, env: RecoveryEnv = defaultEnv(),
   let baseline: string | null = null
   const busy = () => BUSY_ROUTES.includes(String(router.currentRoute.value.name ?? ''))
 
+  /** The page the player is heading for while a screen is still loading (a failed lazy file). */
+  let heading: string | null = null
+  let lastReload: { url: string; at: number } | null = null
   /** Reload now onto `url`; if that is refused (loop), tell the player instead. */
   function reloadTo(url: string): boolean {
+    // the same reload asked twice at once (preload error + router error): one is enough
+    if (lastReload && lastReload.url === url && env.now() - lastReload.at < 1000) return true
     if (hasWaitingWorker()) {
       applyUpdate()
       return true
     }
-    if (guardedReload(env, url)) return true
+    if (guardedReload(env, url)) {
+      lastReload = { url, at: env.now() }
+      return true
+    }
     updateReady.value = true
     return false
   }
@@ -110,7 +118,7 @@ export function installRecovery(router: Router, env: RecoveryEnv = defaultEnv(),
     if (!isChunkError(e)) return false
     // an in-progress answer is not thrown away: reload when the player leaves the session
     if (busy()) pending()
-    else reloadTo(String(router.currentRoute.value.fullPath))
+    else reloadTo(heading ?? String(router.currentRoute.value.fullPath))
     return true
   }
   env.win.addEventListener('vite:preloadError', ((ev: Event) => {
@@ -122,7 +130,11 @@ export function installRecovery(router: Router, env: RecoveryEnv = defaultEnv(),
   }) as EventListener)
 
   // 2. the safe moments for a pending reload
+  router.afterEach((_to, _from, failure) => {
+    if (!failure) heading = null
+  })
   router.beforeEach((to, from) => {
+    heading = to.fullPath
     if (!reloadPending.value && !hasWaitingWorker()) return true
     // a session in progress is only left through its own leave confirmation (route guards run
     // before this one), or by moving inside it (same screen): never reload under the player
