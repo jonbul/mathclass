@@ -9,8 +9,8 @@ use super::{choice_q, ranked_choices, tier, tr, typed, wants_choice, Input, Ques
 use crate::answer::{matrix_str, Ratio};
 use crate::diagnosis::logicmat::{
     column_text, det, inverse, localize_tf, mat_mul, mat_scale, mat_text, mi, minors, parse_se,
-    per_locale, rows, set_text, subscript, tf, transpose, Lf, Mex, Mx, Op, SOp, Se, Sem, Set,
-    SHADED_2, SHADED_3,
+    per_locale, rows, set_text, subscript, tf, transpose, use_letters, Lf, Mex, Mx, Op, SOp, Se,
+    Sem, Set, SHADED_2, SHADED_3,
 };
 use crate::diagnosis::{eval, l5, n, par, rs};
 use crate::figure::{venn_regions, Figure, Labels};
@@ -888,13 +888,23 @@ fn logic_equiv<R: Rng + ?Sized>(rng: &mut R) -> Question {
     let choices = ranked_choices(rng, &ans, texts);
     let ft = f.text();
     let law = match &f {
-        Lf::Not(inner) if matches!(**inner, Lf::Bin(Op::Imp, ..)) => tr(
+        Lf::Not(inner) if matches!(**inner, Lf::Bin(Op::Imp, ..)) => {
+            let Lf::Bin(_, u, v) = &**inner else { unreachable!() };
+            let wrap = |x: &Lf| match x {
+                Lf::Bin(..) => format!("({})", x.text()),
+                _ => x.text(),
+            };
+            let (x, y) = (wrap(u), wrap(v));
+            let g = tr(
             "p → q is false only when p is true and q is false, so its negation says exactly that",
             "p → q solo es falso cuando p es verdadero y q es falso, así que su negación dice justo eso",
             "p → q faltsua da p egia eta q faltsua direnean bakarrik; beraz, ukapenak hori bera dio",
             "p → q només és fals quan p és vertader i q és fals, així que la seva negació diu just això",
             "p → q só é falso cando p é verdadeiro e q é falso, así que a súa negación di xusto iso",
-        ),
+            );
+            let w = |t: &str| use_letters(t, &x, &y);
+            L10n::new(w(&g.en), w(&g.es), w(&g.eu), w(&g.ca), w(&g.gl))
+        }
         Lf::Not(_) => tr(
             "De Morgan’s laws: the ¬ goes inside and ∧ and ∨ swap",
             "Leyes de De Morgan: el ¬ entra en el paréntesis y ∧ y ∨ se intercambian",

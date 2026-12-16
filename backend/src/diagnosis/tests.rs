@@ -5687,3 +5687,134 @@ fn cycle_30_constructed_cases() {
     };
     assert_eq!(diagnose(&v, "5 3; 11 −6").unwrap().code, "factors_commuted");
 }
+
+/// QA cycle 30 (world 16): the messages use the operands and letters of the question itself.
+#[test]
+fn world16_messages_use_the_questions_own_operands() {
+    let mk = |key: &'static str,
+              expr: &'static str,
+              answer: &'static str,
+              input: Input,
+              choices: Option<&'static [String]>,
+              figure: Option<&'static Figure>| QuestionView {
+        skill_key: key,
+        expression: expr,
+        prompt_en: "",
+        answer,
+        input,
+        lowest_terms: false,
+        choices,
+        figure,
+        tolerance: None,
+    };
+    // 1. B ∖ A asked, A ∖ B given: every language names B ∖ A as the asked one.
+    let sets = "U = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, A = {1, 2, 5, 8}, B = {2, 3, 5}";
+    let expr: &'static str = Box::leak(format!("{sets} → B ∖ A = ?").into_boxed_str());
+    let ch: &'static [String] = Box::leak(
+        vec![
+            "{3}".to_string(),
+            "{1, 8}".into(),
+            "{2, 5}".into(),
+            "∅".into(),
+        ]
+        .into_boxed_slice(),
+    );
+    let dg = diagnose(
+        &mk("sets_venn", expr, "{3}", Input::Choice, Some(ch), None),
+        "{1, 8}",
+    )
+    .unwrap();
+    assert_eq!(dg.code, "difference_reversed");
+    for m in dg.message.all() {
+        assert!(m.contains("B ∖ A"), "{m}");
+        assert!(
+            !m.contains("A ∖ B keeps") && !m.contains("A ∖ B son") && !m.contains("A ∖ B són"),
+            "{m}"
+        );
+    }
+    assert!(
+        dg.message
+            .en
+            .starts_with("B ∖ A keeps the elements of B that are not in A; you worked out A ∖ B."),
+        "{}",
+        dg.message.en
+    );
+    // 1b. Shaded-region pick: B ∖ A is right, A ∖ B picked.
+    let sh: &'static Figure = Box::leak(Box::new(Figure::Venn {
+        sets: vec!["A".into(), "B".into()],
+        regions: Default::default(),
+        shaded: vec!["B".into()],
+    }));
+    let ch: &'static [String] = Box::leak(
+        vec![
+            "B ∖ A".to_string(),
+            "A ∖ B".into(),
+            "A ∩ B".into(),
+            "A ∪ B".into(),
+        ]
+        .into_boxed_slice(),
+    );
+    let dg = diagnose(
+        &mk(
+            "sets_venn",
+            "A, B",
+            "B ∖ A",
+            Input::Choice,
+            Some(ch),
+            Some(sh),
+        ),
+        "A ∖ B",
+    )
+    .unwrap();
+    assert_eq!(dg.code, "difference_reversed");
+    assert!(
+        dg.message
+            .en
+            .starts_with("B ∖ A keeps the elements of B that are not in A;"),
+        "{}",
+        dg.message.en
+    );
+    assert!(
+        dg.message.gl.starts_with("B ∖ A son os elementos de B"),
+        "{}",
+        dg.message.gl
+    );
+    // 2. An entry question names the entry.
+    let dg = diagnose(
+        &mk(
+            "matrix_multiplication",
+            "A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → (AB)₁₂ = ?",
+            "9",
+            Input::Integer,
+            None,
+            None,
+        ),
+        "3",
+    )
+    .unwrap();
+    assert_eq!(dg.code, "factors_commuted");
+    for m in dg.message.all() {
+        assert!(m.contains("(AB)₁₂ = 9"), "{m}");
+    }
+    // 3. Implication explanation in the question's letters.
+    let tf: &'static [String] = Box::leak(vec!["T".to_string(), "F".into()].into_boxed_slice());
+    let dg = diagnose(
+        &mk(
+            "logic_truth_tables",
+            "q = F, r = F: q → r",
+            "T",
+            Input::Choice,
+            Some(tf),
+            None,
+        ),
+        "F",
+    )
+    .unwrap();
+    assert_eq!(dg.code, "implication_false_antecedent");
+    for m in dg.message.all() {
+        assert!(
+            m.contains("q → r") && !m.contains("p → q") && !m.contains(" p "),
+            "{m}"
+        );
+    }
+}

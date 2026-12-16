@@ -1076,6 +1076,7 @@ const ca: MessageSchema = {
     hint: "Omple totes les caselles; fes servir − per als negatius i / per a les fraccions, p. ex. −3/4",
     incomplete: "Omple primer la fila {r}, columna {c}",
     notNumber: "La fila {r}, columna {c} no és un nombre",
+    zeroDenominator: "La fila {r}, columna {c} divideix entre zero: el denominador no pot ser 0",
   },
   errors: {
     confirm_mismatch: "El nom d’usuari que has escrit no coincideix amb el teu compte.",

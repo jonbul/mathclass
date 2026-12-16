@@ -188,7 +188,7 @@ const waveLine = computed(() => {
     </g>
 
     <!-- Motifs -->
-    <g v-for="(d, i) in L.decor" :key="`d${i}`" :transform="tf(d)" :class="`m-${d.kind}`">
+    <g v-for="(d, i) in L.decor" :key="`d${i}`" :transform="tf(d)" :class="[`m-${d.kind}`, { 'decor-wide': d.wide }]">
       <!-- meadow -->
       <template v-if="d.kind === 'stones'">
         <ellipse cx="0" cy="13" rx="22" ry="4.5" class="c-shadow" />
@@ -947,6 +947,12 @@ const waveLine = computed(() => {
 </template>
 
 <style scoped>
+/* sprites an edge would cut in half (the map is 410–600px wide below 640px and from 900px): only where the whole scene shows */
+@media (max-width: 639px), (min-width: 900px) {
+  .decor-wide {
+    display: none;
+  }
+}
 .scenery {
   position: absolute;
   top: 0;

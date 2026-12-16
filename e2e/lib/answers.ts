@@ -141,6 +141,20 @@ function sequenceNext(expr: string): number | null {
   return v0 + step * (qi - i0)
 }
 
+/**
+ * The digit a place-value question asks for: ones, tens ("tens" / "tens digit") or hundreds of the whole
+ * number shown. `undefined` when the prompt is not about place value, `null` when it is but the
+ * number is not a plain whole number (the finder then does not know the answer).
+ */
+export function placeValue(expression: string, promptEn: string): number | null | undefined {
+  const p = promptEn.toLowerCase()
+  const place = /\bhundreds\b/.test(p) ? 2 : /\btens\b/.test(p) ? 1 : /\bones\b/.test(p) ? 0 : -1
+  if (place < 0 || !/\b(?:how many|digit)\b/.test(p)) return undefined
+  const m = /^\d+$/.exec(expression.trim())
+  if (!m) return null
+  return Math.floor(Number(m[0]) / 10 ** place) % 10
+}
+
 /** Answer for a typed or choice question, as the string to type/pick; null when unknown. */
 export function solveScalar(q: Q): string | null {
   const e = q.expression.trim()
@@ -162,6 +176,13 @@ export function solveScalar(q: Q): string | null {
       const want = /(biggest|largest|greatest)/.test(en) ? Math.max(...(vals as number[])) : Math.min(...(vals as number[]))
       return choices[(vals as number[]).findIndex((v) => near(v, want))]
     }
+  }
+  // place value (world 1): "How many tens / ones / hundreds does this number have?" and "What is the
+  // tens digit of 542?" show the bare number; the answer is one digit of it, never the number itself
+  const place = placeValue(e, en)
+  if (place !== undefined) {
+    if (place === null) return null
+    return choices ? (choices.find((c) => c.trim() === String(place)) ?? null) : String(place)
   }
   let v: number | null = null
   if (/★/.test(e)) v = (e.match(/★/g) ?? []).length

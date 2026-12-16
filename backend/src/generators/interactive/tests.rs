@@ -946,3 +946,45 @@ fn w16_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>, 
         }
     }
 }
+
+/// World 16 match questions of one skill share a prompt and an (often empty) expression; the
+/// session no-repeat rule must still tell them apart through their items, never by prompt alone.
+#[test]
+fn world16_match_questions_in_a_session_are_never_identical() {
+    let mut same_prompt_seen = false;
+    for key in ["sets_venn", "logic_truth_tables", "determinants_systems"] {
+        for seed in 0..60u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let qs = generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap();
+            let matches: Vec<&Question> = qs.iter().filter(|q| q.kind == Kind::Match).collect();
+            for (i, a) in matches.iter().enumerate() {
+                for b in &matches[i + 1..] {
+                    if a.prompt.en == b.prompt.en && a.expression == b.expression {
+                        same_prompt_seen = true;
+                    }
+                    assert_ne!(
+                        question_fingerprint(a),
+                        question_fingerprint(b),
+                        "{key} seed {seed}: two identical match questions in a session"
+                    );
+                }
+            }
+        }
+    }
+    assert!(
+        same_prompt_seen,
+        "expected match questions sharing prompt and expression"
+    );
+    // Same prompt and expression, other items: not a repeat. Same items shuffled: a repeat.
+    let a = generate_at("determinants_systems", &mut StdRng::seed_from_u64(3), 2, 10).unwrap();
+    let mut b = a.clone();
+    let Some(Interactive::Match(mut md)) = decode("match", a.choices.as_deref().unwrap()) else {
+        panic!("position 2 of determinants_systems is a match question")
+    };
+    md.left[0].push('7');
+    b.choices = Some(Interactive::Match(md).encode());
+    let mut rules = SessionRules::new();
+    rules.accept(&a);
+    assert!(rules.is_repeat(&a));
+    assert!(!rules.is_repeat(&b));
+}

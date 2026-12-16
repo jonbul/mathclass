@@ -418,7 +418,11 @@ export interface MathGroup {
 }
 
 /** Operators between two operands of an equation. */
-const OPS = new Set(['=', '+', '−', '-', '×', '÷', '·', '<', '>', '≤', '≥', '≈', '≠', '→', '⇒', '±'])
+const OPS = new Set([
+  '=', '+', '−', '-', '×', '÷', '·', '<', '>', '≤', '≥', '≈', '≠', '→', '⇒', '±',
+  // sets and logic (cycle 32): `A ∩ B = …` and `p ∧ q` stay one run in a sentence
+  '∪', '∩', '∖', '∈', '∉', '⊂', '⊆', '⊄', '∧', '∨', '↔', '≡', '⇔',
+])
 /** Words that may follow an operand without an operator: units, `dx`. */
 const SUFFIX = /^(?:mm|cm|km|m|kg|g|cm²|m²|cm³|m³|°|€|%|dx|dt)[.,;:!?)\]]*$/u
 /** Function names and units that are allowed letter runs inside an operand. */
@@ -437,7 +441,7 @@ function classify(w: Word): 'op' | 'operand' | 'prefix' | 'suffix' | 'prose' {
   if (SUFFIX.test(w.text)) return 'suffix'
   const bare = w.text.replace(NAMES, '')
   if (/\p{L}{2,}/u.test(bare)) return 'prose'
-  return /[\p{L}\p{N}?√π∞]/u.test(w.text) ? 'operand' : 'prose'
+  return /[\p{L}\p{N}?√π∞∅]/u.test(w.text) ? 'operand' : 'prose'
 }
 
 const depthOf = (s: string) => (s.match(/[([{]/g)?.length ?? 0) - (s.match(/[)\]}]/g)?.length ?? 0)
@@ -543,6 +547,18 @@ export function choicesLayout(choices: string[]): ChoicesLayout {
   if (w > 16) return 'long'
   if (w > 8) return 'wide'
   return 'short'
+}
+
+/**
+ * Layout of a match question's items on a phone (cycle 32): `pairs` (two columns, left and right
+ * side by side) or `stacked` (one item per row: the left items, then the right ones) when an item
+ * is too wide for half a screen: a set such as `{1, 2, 4, 5, 6, 8, 9, 10}` or a 3-column matrix.
+ */
+export const MATCH_STACK_WIDTH = 11
+export function matchLayout(items: string[]): 'pairs' | 'stacked' {
+  // a matrix with 3+ columns, or a 2 × 2 with wide entries (−12, 1/2…), does not fit half a 320px screen
+  if (items.some((c) => parseMath(c).some((tk) => tk.type === 'matrix' && (tk.rows[0].length >= 3 || matrixWidth(tk.rows) > 9)))) return 'stacked'
+  return Math.max(0, ...items.map((c) => textWidth(c))) > MATCH_STACK_WIDTH ? 'stacked' : 'pairs'
 }
 
 /**
@@ -759,6 +775,57 @@ export function splitAtOperators(text: string): string[] {
   }
   out.push(text.slice(start))
   return out.filter((x) => x.length > 0)
+}
+
+/**
+ * Split one long brace list into `parts` pieces after ", " (cycle 32): `U = {1, 2, 3, 4, 5, 6}` →
+ * `U = {1, 2, 3,` / `4, 5, 6}`. Every piece keeps whole elements (a number is never cut, a pair
+ * `(1, 2)` or a nested set stays whole), the `{` stays with the first element and the `}` with the
+ * last, and the pieces hold about the same number of elements. Text outside the braces stays with
+ * the first / last piece. A text without a list of at least two elements comes back whole.
+ */
+export function splitBraceList(text: string, parts: number): string[] {
+  const open = text.indexOf('{')
+  if (open < 0 || parts < 2) return [text]
+  let depth = 0
+  let close = -1
+  const elements: string[] = []
+  let start = open + 1
+  for (let i = open; i < text.length; i++) {
+    const c = text[i]
+    if ('([{'.includes(c)) depth++
+    else if (')]}'.includes(c)) {
+      depth--
+      if (depth === 0) {
+        close = i
+        break
+      }
+    } else if (depth === 1 && c === ',' && text[i + 1] === ' ') {
+      elements.push(text.slice(start, i))
+      start = i + 2
+      i++
+    }
+  }
+  if (close < 0) return [text]
+  elements.push(text.slice(start, close))
+  const n = Math.min(parts, elements.length)
+  if (n < 2) return [text]
+  const head = text.slice(0, open + 1)
+  const tail = text.slice(close)
+  const out: string[] = []
+  let at = 0
+  for (let k = 0; k < n; k++) {
+    const take = Math.ceil((elements.length - at) / (n - k))
+    const chunk = elements.slice(at, at + take).join(', ')
+    at += take
+    out.push(`${k === 0 ? head : ''}${chunk}${k === n - 1 ? tail : ','}`)
+  }
+  return out
+}
+
+/** How many elements the longest brace list of a text has (0 when there is none). */
+export function braceElements(text: string): number {
+  return text.includes('{') ? splitBraceList(text, 1000).length : 0
 }
 
 /**

@@ -5,6 +5,7 @@ import type { MatchData } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import { announce } from '@/composables/useAnnouncer'
 import { decodeIndices, encodeMatch } from '@/utils/interactive'
+import { matchLayout } from '@/utils/math'
 import { speakMath } from '@/utils/speech'
 import MathText from '@/components/MathText.vue'
 
@@ -30,6 +31,8 @@ const { locale } = useL10n()
 type Side = 'left' | 'right'
 const base = computed(() => props.idBase ?? 'match')
 const n = computed(() => props.data.left.length)
+/** One item per row on a phone when an item (a long set, a 3-column matrix) is too wide for half a screen. */
+const layout = computed(() => matchLayout([...props.data.left, ...props.data.right]))
 /** pairs[left] = right index (null = not paired yet). */
 const pairs = ref<(number | null)[]>(props.data.left.map(() => null))
 /** Order the pairs were made in (left indices), for Undo. */
@@ -145,7 +148,7 @@ defineExpose({ focus })
 <template>
   <div ref="rootEl" class="mt-input" data-testid="match-input">
     <p :id="`${base}-help`" class="ia-help">{{ t('interactive.matchHelp') }}</p>
-    <div class="mt-cols">
+    <div class="mt-cols" :class="`mt-${layout}`" :data-layout="layout">
       <div class="mt-col" role="group" :aria-label="t('interactive.matchLeft')">
         <button
           v-for="(item, i) in data.left"
@@ -165,7 +168,7 @@ defineExpose({ focus })
           @click="choose('left', i)"
         >
           <span class="mt-badge" aria-hidden="true">{{ letter(i) }}</span>
-          <span class="mt-val"><MathText :text="item" :locale="locale" /></span>
+          <span class="mt-val"><MathText :text="item" :locale="locale" wrap /></span>
           <span v-if="pairs[i] != null" class="sr-only"
             >, {{ t('interactive.matchedWith', { item: say(data.right[pairs[i]!]) }) }}</span
           >
@@ -190,7 +193,7 @@ defineExpose({ focus })
           @click="choose('right', j)"
         >
           <span class="mt-badge" :class="{ empty: leftOf(j) < 0 }" aria-hidden="true">{{ leftOf(j) >= 0 ? letter(leftOf(j)) : '' }}</span>
-          <span class="mt-val"><MathText :text="item" :locale="locale" /></span>
+          <span class="mt-val"><MathText :text="item" :locale="locale" wrap /></span>
           <span v-if="leftOf(j) >= 0" class="sr-only">, {{ t('interactive.matchedWith', { item: say(data.left[leftOf(j)]) }) }}</span>
         </button>
       </div>
@@ -329,6 +332,13 @@ defineExpose({ focus })
 .check {
   justify-self: center;
   width: min(100%, 280px);
+}
+
+/* a wide item (cycle 32): a single column on a phone, left items first, then the right ones */
+@media (max-width: 560px) {
+  .mt-stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* low-resolution screens (cycle 31): smaller items, units never split from their number */

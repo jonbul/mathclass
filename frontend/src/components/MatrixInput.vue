@@ -5,7 +5,7 @@ import type { Locale } from '@/api/types'
 import { editAnswer, keyLabel, keypadLayout } from '@/utils/answer'
 import { decimalSeparator } from '@/utils/format'
 import { isCoarsePointer } from '@/utils/device'
-import { firstInvalidCell, initialCells, matrixAnswer, moveInGrid, sanitizeCell, type MatrixShape } from '@/utils/matrix'
+import { firstInvalidCell, firstZeroDenominator, initialCells, matrixAnswer, moveInGrid, sanitizeCell, type MatrixShape } from '@/utils/matrix'
 
 /**
  * The answer of an `input: "matrix"` question (cycle 30, world 16): a grid of small boxes between
@@ -38,6 +38,13 @@ const root = ref<HTMLFormElement | null>(null)
 const active = ref<[number, number]>([0, 0])
 const coarse = isCoarsePointer()
 const keypad = computed(() => keypadLayout({ input: 'fraction', decimal: decimalSeparator(props.locale), negatives: true }))
+/** Width of an entry in character cells (at least 3): the boxes grow with what is typed and the font shrinks to keep the grid on screen. */
+const cellChars = (v: string) => Math.max(3, v.length)
+const colChars = computed(() => {
+  let sum = 0
+  for (let c = 0; c < props.shape.cols; c++) sum += Math.max(...cells.value.map((row) => cellChars(row[c] ?? '')))
+  return sum
+})
 const locked = computed(() => !!props.feedback || props.submitting)
 const boxId = (r: number, c: number) => `${props.idBase}-r${r + 1}c${c + 1}`
 const box = (r: number, c: number) => root.value?.querySelector<HTMLInputElement>(`[data-cell="${r}-${c}"]`) ?? null
@@ -105,6 +112,12 @@ function submit() {
     focusBox(bad[0], bad[1])
     return
   }
+  const zero = firstZeroDenominator(cells.value)
+  if (zero) {
+    hint.value = t('matrixInput.zeroDenominator', { r: zero[0] + 1, c: zero[1] + 1 })
+    focusBox(zero[0], zero[1])
+    return
+  }
   emit('submit', matrixAnswer(cells.value))
 }
 </script>
@@ -113,18 +126,20 @@ function submit() {
   <form ref="root" class="mx-form" novalidate data-testid="matrix-input" @submit.prevent="submit">
     <div
       class="mx"
+      data-testid="matrix-box"
       role="group"
       :aria-label="t('matrixInput.group', { r: shape.rows, c: shape.cols })"
       :aria-describedby="`${idBase}-prompt ${idBase}-mx-hint`"
     >
       <span class="mx-br mx-br-l" aria-hidden="true"></span>
-      <div class="mx-grid" :class="`mx-c${shape.cols}`">
+      <div class="mx-grid" :class="`mx-c${shape.cols}`" :style="{ '--cols': shape.cols, '--rc': colChars }">
         <template v-for="(row, r) in cells" :key="r">
           <input
             v-for="(v, c) in row"
             :id="boxId(r, c)"
             :key="`${r}-${c}`"
             :value="v"
+            :style="{ '--n': cellChars(v) }"
             class="mx-cell"
             :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }"
             type="text"
@@ -170,11 +185,16 @@ function submit() {
   gap: 0.75rem;
 }
 .mx {
-  display: inline-flex;
+  /* the box is as wide as its column: the grid measures it (cqi) to size the entries */
+  display: flex;
+  justify-content: center;
   align-items: stretch;
+  width: 100%;
   max-width: 100%;
+  container-type: inline-size;
 }
 .mx-br {
+  flex: none;
   width: 0.7rem;
   border: 3px solid var(--c-ink);
 }
@@ -187,29 +207,27 @@ function submit() {
   border-radius: 0 4px 4px 0;
 }
 .mx-grid {
+  --mx-gap: 0.5rem;
+  /* room for the characters of one row: the box minus brackets, padding, gaps and each entry's padding and border */
+  --mx-room: calc(100cqi - 1.4rem - 6px - 0.8rem - (var(--cols, 2) - 1) * var(--mx-gap) - var(--cols, 2) * (1.2rem + 6px));
   display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 0.5rem;
+  grid-template-columns: repeat(var(--cols, 2), auto);
+  gap: var(--mx-gap);
   padding: 0.5rem 0.4rem;
+  min-width: 0;
 }
-.mx-c1 { grid-template-columns: auto; }
-.mx-c3 { grid-template-columns: repeat(3, auto); }
-.mx-c4 { grid-template-columns: repeat(4, auto); }
 .mx-cell {
-  width: 4.2rem;
+  /* grows with what is typed (a negative fraction like -31/52 stays whole); the font shrinks when the row would not fit */
+  width: calc(var(--n, 3) * 0.68em + 1.2rem);
   min-height: 48px;
-  padding: 0.35rem 0.25rem;
-  font: 900 1.35rem var(--font-num);
+  padding: 0.35rem 0.1rem;
+  font: 900 min(1.35rem, calc(var(--mx-room) / (var(--rc, 6) * 0.68))) var(--font-num);
   text-align: center;
   color: var(--c-ink);
   background: var(--c-card);
   border: 3px solid var(--c-line-strong);
   border-radius: 12px;
-}
-/* four columns on a 360px phone: narrower boxes so the grid never overflows */
-.mx-c3 .mx-cell,
-.mx-c4 .mx-cell {
-  width: min(4.2rem, calc((100vw - 9rem) / 4));
+  box-sizing: border-box;
 }
 .mx-cell::placeholder {
   color: var(--c-ink-soft);

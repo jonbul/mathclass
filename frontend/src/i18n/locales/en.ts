@@ -1074,6 +1074,7 @@ const en = {
     hint: "Fill in every entry; use − for negatives and / for fractions, e.g. −3/4",
     incomplete: "Fill in row {r}, column {c} first",
     notNumber: "Row {r}, column {c} is not a number",
+    zeroDenominator: "Row {r}, column {c} divides by zero: the bottom of a fraction can't be 0",
   },
   errors: {
     confirm_mismatch: "The username you typed doesn't match your account.",

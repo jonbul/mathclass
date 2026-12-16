@@ -14,6 +14,12 @@ export interface Decor {
   v: number
   /** Mirror horizontally. */
   flip: boolean
+  /**
+   * Not wholly inside the narrowest phone map (cycle 32): a sprite the edge of a 410–600px map would
+   * cut in half (the desktop grid's 410–506px cards, tablets), so it is drawn only where the whole
+   * 600px scene is visible (WorldScenery hides it below 640px and from 900px).
+   */
+  wide: boolean
 }
 
 /** A horizontal river (river scene) and the bridge where the path crosses it. */
@@ -121,7 +127,13 @@ export function protectedBoxes(count: number): [number, number, number, number][
  * 3px of margin on top.
  */
 export const DECOR_CLEAR = 36
-const hits = (x: number, y: number, b: number[], m = DECOR_CLEAR) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - m < b[3]
+/**
+ * Sprites that rise higher above their centre than DECOR_CLEAR (cycle 32: the castle's bracket arch
+ * reaches 37 and its ivy sat right under a label): clearance above the centre, measured in Chromium
+ * (bounding box + 5px margin). Everything else keeps the symmetric DECOR_CLEAR.
+ */
+export const CLEAR_UP: Record<string, number> = { bracketarch: 44 }
+const hits = (x: number, y: number, b: number[], m = DECOR_CLEAR, up = m) => x + m > b[0] && x - m < b[2] && y + m > b[1] && y - up < b[3]
 
 /**
  * Visible scene x-range on narrow phones: the 600-unit scene is centred in the map, which is
@@ -151,19 +163,24 @@ export function croppedOnPhone(x: number, reach = SPRITE_REACH): boolean {
   return !(l >= LEFT_EDGE[1] || r <= LEFT_EDGE[0]) || !(r <= RIGHT_EDGE[0] || l >= RIGHT_EDGE[1])
 }
 
+/** Wholly inside the narrowest phone map (340px), so inside every wider one too. */
+export function insidePhoneView(x: number, reach = SPRITE_REACH): boolean {
+  return x - reach >= LEFT_EDGE[1] && x + reach <= RIGHT_EDGE[0]
+}
+
 /**
  * Nearest free spot for a sprite wanted at (x, y): same place if clear, else nudged up/down, then
  * outwards; never on a node, button or label, never half cut by a phone's edge (cycle 29), never
  * outside the map. Null when there is no such spot (the sprite is left out).
  */
-function clearSpot(x: number, y: number, boxes: number[][], placed: { x: number; y: number }[], width: number, height: number) {
+function clearSpot(kind: string, x: number, y: number, boxes: number[][], placed: { x: number; y: number }[], width: number, height: number) {
   const free = (px: number, py: number) =>
     px - DECOR_HALF >= 0 &&
     px + DECOR_HALF <= width &&
     py - DECOR_HALF >= 0 &&
     py + DECOR_HALF <= height &&
     !croppedOnPhone(px) &&
-    !boxes.some((b) => hits(px, py, b)) &&
+    !boxes.some((b) => hits(px, py, b, DECOR_CLEAR, CLEAR_UP[kind])) &&
     !placed.some((d) => Math.abs(d.x - px) < 2 * DECOR_HALF && Math.abs(d.y - py) < 2 * DECOR_HALF)
   if (free(x, y)) return { x, y }
   const dir = x < width / 2 ? -1 : 1
@@ -210,12 +227,12 @@ export function sceneLayout(scene: MapScene, count: number): SceneLayout {
         continue
       }
       const kind = list[(k + i) % list.length]
-      const at = clearSpot(Math.round(s.x), Math.round(s.y), boxes, decor, width, height)
+      const at = clearSpot(kind, Math.round(s.x), Math.round(s.y), boxes, decor, width, height)
       if (!at) {
         k++
         continue
       }
-      decor.push({ kind, x: Math.round(at.x), y: Math.round(at.y), v: k % 5, flip: rand(k + 11) > 0.5 })
+      decor.push({ kind, x: Math.round(at.x), y: Math.round(at.y), v: k % 5, flip: rand(k + 11) > 0.5, wide: !insidePhoneView(Math.round(at.x)) })
       k++
     }
     night.push({ x: Math.round(130 + rand(i * 5 + 9) * 90), y: Math.round(y - 30 + rand(i * 3 + 2) * 60), v: i % 3 })

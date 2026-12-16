@@ -1076,6 +1076,7 @@ const eu: MessageSchema = {
     hint: "Bete gelaxka guztiak; erabili − negatiboetarako eta / zatikietarako, adib. −3/4",
     incomplete: "Bete lehenik {r}. errenkada, {c}. zutabea",
     notNumber: "{r}. errenkada, {c}. zutabea ez da zenbaki bat",
+    zeroDenominator: "{r}. errenkada, {c}. zutabea zeroz zatitzen du: zatikiaren izendatzailea ezin da 0 izan",
   },
   errors: {
     confirm_mismatch: "Idatzi duzun erabiltzaile-izena ez dator bat zure kontuarekin.",

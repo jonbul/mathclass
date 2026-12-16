@@ -255,6 +255,27 @@ pub const MAX_MATRIX_SIDE: usize = 3;
 /// A matrix of exact values, row by row.
 pub type Matrix = Vec<Vec<Ratio>>;
 
+/// The 400 `validation_error` message for a matrix cell written as a fraction with denominator 0
+/// (`1/0`); documented in docs/API.md, "Matrix answers".
+pub const MATRIX_ZERO_DENOMINATOR: &str =
+    "a matrix cell has a zero denominator: a fraction cannot have 0 at the bottom";
+
+/// Whether a matrix answer contains a fraction `a/0` (a zero denominator).
+pub fn matrix_zero_denominator(input: &str) -> bool {
+    input
+        .replace('\u{2212}', "-")
+        .split(|c: char| "[],;".contains(c))
+        .any(|tok| {
+            let tok: String = tok.split_whitespace().collect();
+            tok.split_once('/').is_some_and(|(_, d)| {
+                !d.is_empty()
+                    && d.chars().all(|c| c.is_ascii_digit() || c == '.')
+                    && d.chars().any(|c| c.is_ascii_digit())
+                    && d.chars().all(|c| c == '0' || c == '.')
+            })
+        })
+}
+
 /// One matrix cell: a whole number, a fraction `a/b` or a decimal with `.` (never `,`).
 fn matrix_cell(s: &str) -> Option<Ratio> {
     let s = s.trim();
@@ -452,14 +473,18 @@ pub fn check_answer_tol(
             let (rows, cols) = (e.len(), e[0].len());
             let g = parse_matrix(given)
                 .and_then(|m| reshape(m, rows, cols))
-                .ok_or(match (rows, cols) {
-                    (2, 2) => "answer must be a 2 × 2 matrix like [[1, 2], [3, 4]]",
-                    (2, 3) => "answer must be a 2 × 3 matrix like [[1, 2, 3], [4, 5, 6]]",
-                    (3, 2) => "answer must be a 3 × 2 matrix like [[1, 2], [3, 4], [5, 6]]",
-                    (3, 3) => {
-                        "answer must be a 3 × 3 matrix like [[1, 2, 3], [4, 5, 6], [7, 8, 9]]"
+                .ok_or(if matrix_zero_denominator(given) {
+                    MATRIX_ZERO_DENOMINATOR
+                } else {
+                    match (rows, cols) {
+                        (2, 2) => "answer must be a 2 × 2 matrix like [[1, 2], [3, 4]]",
+                        (2, 3) => "answer must be a 2 × 3 matrix like [[1, 2, 3], [4, 5, 6]]",
+                        (3, 2) => "answer must be a 3 × 2 matrix like [[1, 2], [3, 4], [5, 6]]",
+                        (3, 3) => {
+                            "answer must be a 3 × 3 matrix like [[1, 2, 3], [4, 5, 6], [7, 8, 9]]"
+                        }
+                        _ => "answer must be a matrix like [[1, 2], [3, 4]]",
                     }
-                    _ => "answer must be a matrix like [[1, 2], [3, 4]]",
                 })?;
             Ok(g == e)
         }
@@ -697,6 +722,28 @@ mod tests {
             Err("answer must be a 2 × 3 matrix like [[1, 2, 3], [4, 5, 6]]")
         );
         assert!(!Input::Matrix.is_interactive());
+        for bad in [
+            "[[1/0, 2], [3, 4]]",
+            "1, 2; 3, 4/0",
+            "[[1, 2], [3, 4/ 0.0]]",
+            "1/0",
+        ] {
+            assert_eq!(
+                check_answer(Input::Matrix, false, "[[1, 2], [3, 4]]", bad, None),
+                Err(MATRIX_ZERO_DENOMINATOR),
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            check_answer(
+                Input::Matrix,
+                false,
+                "[[1, 2], [3, 4]]",
+                "[[1/10, 2], [3, 4]]",
+                None
+            ),
+            Ok(false)
+        );
     }
 
     #[test]

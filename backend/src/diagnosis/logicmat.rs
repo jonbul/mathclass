@@ -1225,13 +1225,23 @@ fn swapped_msg(right: &str) -> L10n {
     )
 }
 
-fn diff_msg(right: &str) -> L10n {
+/// `x` as an operand of ∖ (bracketed when it is itself an operation).
+fn se_operand(x: &Se) -> String {
+    match x {
+        Se::Bin(..) => format!("({})", x.text()),
+        _ => x.text(),
+    }
+}
+
+/// The reversed-difference message with the asked operands (`x ∖ y` asked, `y ∖ x` worked out).
+fn diff_msg(x: &Se, y: &Se, right: &str) -> L10n {
+    let (x, y) = (se_operand(x), se_operand(y));
     l5!(
-        "A ∖ B keeps the elements of A that are not in B; you worked out B ∖ A. The answer is {right}.",
-        "A ∖ B son los elementos de A que no están en B; has calculado B ∖ A. La respuesta es {right}.",
-        "A ∖ B B-n ez dauden A-ren elementuak dira; B ∖ A kalkulatu duzu. Erantzuna {right} da.",
-        "A ∖ B són els elements d’A que no són a B; has calculat B ∖ A. La resposta és {right}.",
-        "A ∖ B son os elementos de A que non están en B; calculaches B ∖ A. A resposta é {right}.",
+        "{x} ∖ {y} keeps the elements of {x} that are not in {y}; you worked out {y} ∖ {x}. The answer is {right}.",
+        "{x} ∖ {y} son los elementos de {x} que no están en {y}; has calculado {y} ∖ {x}. La respuesta es {right}.",
+        "{x} ∖ {y} {y}-n ez dauden {x}-ren elementuak dira; {y} ∖ {x} kalkulatu duzu. Erantzuna {right} da.",
+        "{x} ∖ {y} són els elements de {x} que no són a {y}; has calculat {y} ∖ {x}. La resposta és {right}.",
+        "{x} ∖ {y} son os elementos de {x} que non están en {y}; calculaches {y} ∖ {x}. A resposta é {right}.",
     )
 }
 
@@ -1296,7 +1306,7 @@ fn region_msg(right: &str) -> L10n {
 }
 
 /// A message with the right truth value in each language's letters.
-fn tv_msg(code: &str, right: bool) -> L10n {
+fn tv_msg(code: &str, right: bool, f: &Lf) -> L10n {
     let [e, s, b, c, g] = letters(right);
     let (en, es, eu, ca, gl) = match code {
         "implication_false_antecedent" => (
@@ -1328,18 +1338,63 @@ fn tv_msg(code: &str, right: bool) -> L10n {
             "p ↔ q é verdadeiro cando os dous teñen o mesmo valor (os dous verdadeiros ou os dous falsos), non como p → q.",
         ),
     };
+    let op = match code {
+        "implication_false_antecedent" => Op::Imp,
+        "or_as_exclusive" => Op::Or,
+        "negation_ignored" => Op::And,
+        _ => Op::Iff,
+    };
+    // The question's own operands instead of the generic p and q.
+    let (x, y) = first_operands(f, op).unwrap_or(("p".into(), "q".into()));
+    let w = |t: &str| use_letters(t, &x, &y);
     L10n::new(
-        format!("{en} The answer is {e}."),
-        format!("{es} La respuesta es {s}."),
-        format!("{eu} Erantzuna {b} da."),
-        format!("{ca} La resposta és {c}."),
-        format!("{gl} A resposta é {g}."),
+        format!("{} The answer is {e}.", w(en)),
+        format!("{} La respuesta es {s}.", w(es)),
+        format!("{} Erantzuna {b} da.", w(eu)),
+        format!("{} La resposta és {c}.", w(ca)),
+        format!("{} A resposta é {g}.", w(gl)),
     )
 }
 
+/// The operands of the first `op` in `f` (bracketed when not a single letter or negated letter).
+fn first_operands(f: &Lf, op: Op) -> Option<(String, String)> {
+    let wrap = |x: &Lf| match x {
+        Lf::Bin(..) => format!("({})", x.text()),
+        _ => x.text(),
+    };
+    match f {
+        Lf::V(_) => None,
+        Lf::Not(x) => first_operands(x, op),
+        Lf::Bin(o, a, b) => {
+            if *o == op {
+                Some((wrap(a), wrap(b)))
+            } else {
+                first_operands(a, op).or_else(|| first_operands(b, op))
+            }
+        }
+    }
+}
+
+/// Replace the stand-alone letters `p` and `q` of a generic explanation by `x` and `y`
+/// (a letter inside a word is left alone).
+pub fn use_letters(text: &str, x: &str, y: &str) -> String {
+    let cs: Vec<char> = text.chars().collect();
+    let mut out = String::new();
+    for (i, &c) in cs.iter().enumerate() {
+        let alone = (i == 0 || !cs[i - 1].is_alphabetic())
+            && cs.get(i + 1).is_none_or(|n| !n.is_alphabetic());
+        match c {
+            'p' if alone => out.push_str(x),
+            'q' if alone => out.push_str(y),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 /// The same rule as [`tv_msg`] for a count of true rows.
-fn count_msg(code: &str, right: i64) -> L10n {
-    let base = tv_msg(code, true);
+fn count_msg(code: &str, right: i64, f: &Lf) -> L10n {
+    let base = tv_msg(code, true, f);
     let cut = |s: &str| {
         s.rsplit_once(". ")
             .map(|x| x.0.to_string())
@@ -1421,7 +1476,7 @@ fn sets_cands(p: &W16, out: &mut Vec<Cand>) -> Option<()> {
                     out,
                     "difference_reversed",
                     val(&Se::bin(SOp::Diff, (**b).clone(), (**a).clone()))?,
-                    diff_msg(&right),
+                    diff_msg(a, b, &right),
                 );
             }
             if let Se::Comp(x) = e {
@@ -1534,7 +1589,7 @@ fn sets_cands(p: &W16, out: &mut Vec<Cand>) -> Option<()> {
                 out.push(Cand::text(
                     "difference_reversed",
                     Se::bin(SOp::Diff, (**b).clone(), (**a).clone()).text(),
-                    diff_msg(&right),
+                    diff_msg(a, b, &right),
                 ));
             }
             if let Se::Comp(x) = &e {
@@ -1556,13 +1611,17 @@ fn logic_cands(p: &W16, out: &mut Vec<Cand>) -> Option<()> {
             let right = f.eval(&W16::eval_vals(vals), Sem::default());
             for (code, sem) in slips(f) {
                 let v = f.eval(&W16::eval_vals(vals), sem);
-                out.push(Cand::text(code, tf(v), tv_msg(code, right)));
+                out.push(Cand::text(code, tf(v), tv_msg(code, right, f)));
             }
         }
         W16::Count { f } => {
             let right = W16::count(f, Sem::default());
             for (code, sem) in slips(f) {
-                out.push(Cand::int(code, W16::count(f, sem), count_msg(code, right)));
+                out.push(Cand::int(
+                    code,
+                    W16::count(f, sem),
+                    count_msg(code, right, f),
+                ));
             }
         }
         W16::Equiv { f } => {
@@ -1786,7 +1845,12 @@ fn matrix_cands(p: &W16, out: &mut Vec<Cand>) -> Option<()> {
                 ),
             );
             let other = if ab { "BA" } else { "AB" };
-            let asked = if ab { "AB" } else { "BA" };
+            let asked = match (at, ab) {
+                (Some((i, j)), true) => format!("(AB){}", subscript(i, j)),
+                (Some((i, j)), false) => format!("(BA){}", subscript(i, j)),
+                (None, true) => "AB".to_string(),
+                (None, false) => "BA".to_string(),
+            };
             mat_cand(
                 out,
                 "factors_commuted",

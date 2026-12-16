@@ -79,7 +79,8 @@ describe('MatrixInput', () => {
     expect(cells[4].attributes('id')).toBe('answer-r2c2')
     expect(w.get('[role="group"]').attributes('aria-label')).toBe('Answer: a 2 by 3 matrix')
     expect(w.get('.mx-grid').classes()).toContain('mx-c3')
-    expect(w.html()).not.toContain('style=')
+    // sizes come from CSS custom properties only (cycle 32: the boxes grow with what is typed)
+    expect(w.html()).not.toMatch(/style="[^"]*(?:[^-]width|font-size):/)
     w.unmount()
   })
 
@@ -191,7 +192,7 @@ describe('practice session with a matrix question', () => {
     for (const [i, v] of ['3', '4', '−1', '7'].entries()) await cells[i].setValue(v)
     await w.get('[data-testid="matrix-input"]').trigger('submit')
     await flushPromises()
-    expect(calls.filter((c) => c.path === '/sessions/s1/answer').at(-1)!.body).toEqual({ question_id: 'q0', answer: '[[3, 4], [-1, 7]]' })
+    expect(calls.filter((c) => c.path === '/sessions/s1/answer').at(-1)!.body).toEqual({ question_id: 'q0', question_index: 0, answer: '[[3, 4], [-1, 7]]' })
     expect(w.find('.feedback [data-testid="m-matrix"]').exists()).toBe(true)
     expect(w.findAll('input.mx-cell').every((c) => c.attributes('readonly') !== undefined)).toBe(true)
     w.unmount()

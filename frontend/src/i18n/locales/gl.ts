@@ -1076,6 +1076,7 @@ const gl: MessageSchema = {
     hint: "Enche todas as caselas; usa − para os negativos e / para as fraccións, p. ex. −3/4",
     incomplete: "Enche primeiro a fila {r}, columna {c}",
     notNumber: "A fila {r}, columna {c} non é un número",
+    zeroDenominator: "A fila {r}, columna {c} divide entre cero: o denominador non pode ser 0",
   },
   errors: {
     confirm_mismatch: "O nome de usuario que escribiches non coincide coa túa conta.",

@@ -84,6 +84,18 @@ export function firstInvalidCell(cells: string[][]): [number, number] | null {
   return null
 }
 
+/** Does a typed entry divide by zero (`1/0`, `3/00`)? The server refuses it, so the box says so first (cycle 32). */
+export function zeroDenominator(raw: string): boolean {
+  const m = /\/\s*(-?\d+(?:[.,]\d+)?)\s*$/.exec(raw)
+  return !!m && Number(m[1].replace(',', '.')) === 0
+}
+
+/** Position of the first entry with a zero denominator, or null. */
+export function firstZeroDenominator(cells: string[][]): [number, number] | null {
+  for (let r = 0; r < cells.length; r++) for (let c = 0; c < cells[r].length; c++) if (zeroDenominator(cells[r][c])) return [r, c]
+  return null
+}
+
 /**
  * Where an arrow key moves focus inside a rows × cols grid (clamped at the edges; Home/End go to
  * the row's first/last box). Null for other keys.

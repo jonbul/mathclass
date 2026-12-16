@@ -699,6 +699,11 @@ Every skill has a hand-written lesson (all five languages).
   400 `validation_error` ("answer must be a 2 × 2 matrix like [[1, 2], [3, 4]]"; the question
   is not consumed). `correct_answer` is the canonical string (ASCII minus, fractions in lowest
   terms), e.g. `"[[3/5, -7/10], [-1/5, 2/5]]"`.
+  **Zero denominator**: a cell written as a fraction with denominator 0 (`1/0`, `3/0.0`, anywhere
+  in the answer) is a 400 `validation_error` with the specific message `"a matrix cell has a zero
+  denominator: a fraction cannot have 0 at the bottom"` (instead of the generic size message; the
+  question is not consumed). The message is English only, like the other validation errors; the
+  client should reject `/0` itself before sending and show its own localized text.
   **Choice labels (since cycle 24)**: a `choice` question may carry `"choice_labels": [L10n, …]`
   (same length and order as `choices`): show the label in the user's language instead of the raw
   choice string, but still **send the raw choice string** as the answer (it is also what

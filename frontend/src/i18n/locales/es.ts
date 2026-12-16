@@ -1076,6 +1076,7 @@ const es: MessageSchema = {
     hint: "Rellena todas las casillas; usa − para los negativos y / para las fracciones, p. ej. −3/4",
     incomplete: "Rellena primero la fila {r}, columna {c}",
     notNumber: "La fila {r}, columna {c} no es un número",
+    zeroDenominator: "La fila {r}, columna {c} divide entre cero: el denominador no puede ser 0",
   },
   errors: {
     confirm_mismatch: "El nombre de usuario que has escrito no coincide con tu cuenta.",

@@ -134,3 +134,105 @@ test('number line: the value shows above the thumb while it is placed @full', as
   await expect(thumb).toHaveAttribute('aria-valuetext', /.+/)
   await expect(bubble).toHaveAttribute('aria-hidden', 'true')
 })
+
+// Cycle 32 (QA of world 16): set-valued match items wrap inside their column, long set definitions
+// never scroll their box, matrix entries stay whole, the header fits and the castle's scenery is
+// never cut in half or sitting on a label — down to the 320px phone.
+for (const [w, h] of [[320, 568], [360, 640], [390, 844]] as const) {
+  test(`sets_venn session fits at ${w}x${h}: match items wrap, set lines never scroll @full`, async ({ page, loginAs, apiAs }) => {
+    await page.setViewportSize({ width: w, height: h })
+    await loginAs('layout')
+    const api = await apiAs('layout')
+    const feed = new QuestionFeed(page)
+    await openPractice(page, await skillId(api, 'sets_venn'))
+    const first = await feed.next()
+    for (let i = 0; i < feed.total; i++) {
+      const q = i === 0 ? first : await feed.next()
+      await expectFits(page, `sets_venn ${q.kind} ${i + 1}`)
+      // nothing inside a match item or a set line is cut at the right edge of its box
+      const cut = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('.qcard .mt-item, .qcard .choice, .qcard .m-expr-box')).flatMap((el) => {
+          const box = el.getBoundingClientRect()
+          return Array.from(el.querySelectorAll('.mt-val *, .m-line, .m-piece, .m-unit')).filter((c) => c.getBoundingClientRect().right > box.right + 1).map((c) => `${el.className}: ${c.className} ${Math.round(c.getBoundingClientRect().right)} > ${Math.round(box.right)}`)
+        }),
+      )
+      expect(cut, `question ${i + 1} (${q.kind}) at ${w}px`).toEqual([])
+      await actionButtonReachable(page, `sets_venn ${i + 1}`)
+      await answerQuestion(page, q, { answer: q.kind === 'match' || q.kind === 'order' || q.kind === 'number_line' ? undefined : solved('sets_venn', q) })
+      await expectFits(page, `sets_venn feedback ${i + 1}`)
+      await nextQuestion(page)
+    }
+  })
+}
+
+test('matrix entries stay whole at 320px (-7/32, -31/52) and 1/0 is refused with its own message @full', async ({ page, loginAs, apiAs }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await loginAs('layout')
+  const api = await apiAs('layout')
+  const feed = new QuestionFeed(page)
+  await openPractice(page, await skillId(api, 'matrix_operations'))
+  const first = await feed.next()
+  let found = false
+  for (let i = 0; i < feed.total && !found; i++) {
+    const q: any = i === 0 ? first : await feed.next()
+    if (q.input !== 'matrix') {
+      await answerQuestion(page, q, { correct: false })
+      await nextQuestion(page)
+      continue
+    }
+    found = true
+    const cells = page.locator('input.mx-cell')
+    const n = await cells.count()
+    for (let k = 0; k < n; k++) await cells.nth(k).fill(['-31/52', '-7/32', '12/5', '-9'][k % 4])
+    const clipped = await page.evaluate(() => Array.from(document.querySelectorAll('input.mx-cell')).filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => `${(c as HTMLInputElement).value} ${c.scrollWidth}>${c.clientWidth}`))
+    expect(clipped, 'every typed entry is fully visible').toEqual([])
+    await expectFits(page, 'matrix grid')
+    // a zero denominator is refused in the box, before anything is sent
+    await cells.nth(0).fill('1/0')
+    await cells.nth(0).press('Enter')
+    await expect(page.locator('.hint.warn')).toContainText('divides by zero')
+    await expect(page.locator('.feedback')).toHaveCount(0)
+  }
+  expect(found, 'a matrix_operations session has a matrix-input question').toBe(true)
+})
+
+test('the app header fits at 320px, log out stays reachable by name @full', async ({ page, loginAs }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await loginAs('layout')
+  await page.goto('/learn')
+  const info = await page.evaluate(() => {
+    const b = document.querySelector('[data-testid="logout"]')!.getBoundingClientRect()
+    return { doc: document.documentElement.scrollWidth, inner: document.querySelector('.header-inner')!.scrollWidth, right: b.right, width: b.width }
+  })
+  expect(info.doc).toBeLessThanOrEqual(320)
+  expect(info.inner).toBeLessThanOrEqual(320)
+  expect(info.right).toBeLessThanOrEqual(320)
+  expect(info.width).toBeGreaterThanOrEqual(44)
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
+})
+
+for (const w of [360, 1280]) {
+  test(`castle map at ${w}px: no sprite cut by the map's edge or lying on a label or button @full`, async ({ page, loginAs }) => {
+    await page.setViewportSize({ width: w, height: 800 })
+    await loginAs('layout')
+    await page.goto('/learn')
+    const world = page.locator('.world').filter({ has: page.locator('.sc-castle') }).first()
+    await world.scrollIntoViewIfNeeded()
+    const bad = await world.evaluate((el) => {
+      const map = el.querySelector('.map')!.getBoundingClientRect()
+      const blockers = Array.from(el.querySelectorAll('.node-label, .lesson-link, .node')).map((n) => n.getBoundingClientRect()).filter((r) => r.width)
+      const out: string[] = []
+      for (const g of Array.from(el.querySelectorAll('svg.scenery g[class^="m-"]'))) {
+        if (!g.getAttribute('transform')?.startsWith('translate')) continue
+        const r = g.getBoundingClientRect()
+        if (!r.width || r.width > 150) continue
+        const inside = r.left >= map.left - 0.5 && r.right <= map.right + 0.5
+        const outside = r.right <= map.left + 0.5 || r.left >= map.right - 0.5
+        if (!inside && !outside) out.push(`${g.getAttribute('class')} cut by the map edge (${Math.round(r.left - map.left)}..${Math.round(r.right - map.left)} of ${Math.round(map.width)})`)
+        if (inside) for (const b of blockers) if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) out.push(`${g.getAttribute('class')} lies on a node, label or button`)
+      }
+      return out
+    })
+    expect(bad).toEqual([])
+  })
+}
