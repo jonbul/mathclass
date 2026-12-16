@@ -23,6 +23,7 @@ export type RewardKind =
   | 'compass'
   | 'snowflake'
   | 'boat'
+  | 'shield'
 
 export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   numbers: 'flower', // meadow
@@ -40,6 +41,7 @@ export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   coordinates: 'compass', // harbour of navigation (cycle 27)
   exp_log: 'snowflake', // mountain observatory of growth (cycle 28)
   adv_calculus: 'boat', // river delta of change (cycle 29)
+  logic_matrices: 'shield', // castle of logic (cycle 30)
 }
 
 /** The reward icon of a world key (stars for unknown worlds or none). */
@@ -99,6 +101,16 @@ const boatHull = 'M3 13.5h18l-3.4 4.6H6.4z'
 const boatSail = 'M12.6 3v9.4H5.4z'
 const boatJib = 'M13.6 5.4l5 7H13.6z'
 const boatWave = 'M2 20.6q2.5-1.6 5 0t5 0 5 0 5 0'
+
+/**
+ * Castle shield (cycle 30, castle of logic): a heater shield whose emblem is a two-set Venn diagram —
+ * two overlapping rings with the shared lens filled (A ∩ B).
+ */
+const shieldBody = 'M12 2.6l7.6 2.6v6.2c0 5-3.4 8.4-7.6 10-4.2-1.6-7.6-5-7.6-10V5.2z'
+const shieldRings = `${circle(10, 11.4, 3.6)}${circle(14, 11.4, 3.6)}`
+/** The lens of the two rings (centres 10 and 14, r 3.6): crossing points at x = 12, y = 11.4 ± √(3.6² − 2²). */
+const lensH = f2(Math.sqrt(3.6 * 3.6 - 4))
+const shieldLens = `M12 ${f2(11.4 - lensH)}A3.6 3.6 0 0 1 12 ${f2(11.4 + lensH)}A3.6 3.6 0 0 1 12 ${f2(11.4 - lensH)}z`
 
 const pips = [circle(8, 8, 1.8), circle(12, 12, 1.8), circle(16, 16, 1.8)].join('')
 
@@ -181,6 +193,11 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
     { d: boatJib, fill: '#ffd36b', stroke: '#6a7a1c', width: 1.1, detail: true },
     { d: boatHull, fill: '#7d9a2a', stroke: '#4a5c12', width: 1.2 },
   ],
+  shield: [
+    { d: shieldBody, fill: '#5b7fa6', stroke: '#2c3f5c', width: 1.3 },
+    { d: shieldRings, fill: null, stroke: '#ffffff', width: 1.3 },
+    { d: shieldLens, fill: '#ffd36b', stroke: '#ffd36b', width: 0.6, detail: true },
+  ],
 }
 
 /**
@@ -188,9 +205,10 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
  * 24, dice) rolling across and bouncing to a stop, or (cycle 27, compasses) swinging back and forth
  * until the needle settles, or (cycle 28, snowflakes) growing exponentially: doubling in size at
  * equal time steps, or (cycle 29, paper boats) sailing along a curve, always pointing along its
- * tangent (the slope of the route at that moment).
+ * tangent (the slope of the route at that moment), or (cycle 30, castle shields) flipping over like
+ * a switch: true, false, true, false — half a turn at every equal time step.
  */
-export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll' | 'swing' | 'grow' | 'sail'
+export type CelebrationStyle = 'rise' | 'fall' | 'spin' | 'twinkle' | 'roll' | 'swing' | 'grow' | 'sail' | 'flip'
 export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   star: 'twinkle',
   flower: 'fall',
@@ -208,6 +226,7 @@ export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   compass: 'swing',
   snowflake: 'grow',
   boat: 'sail',
+  shield: 'flip',
 }
 
 /**
@@ -223,4 +242,13 @@ export function sailKeyframes(width = 60, height = 28, steps = 4): { pct: number
     const slope = (-4 * height * (1 - 2 * t)) / width
     return { pct: Math.round(t * 100), x: Math.round(x) || 0, y: Math.round(y) || 0, deg: Math.round((Math.atan(slope) * 180) / Math.PI) || 0 }
   })
+}
+
+/**
+ * The flipping shields (cycle 30): a toggle switch read as truth values — every step turns the
+ * shield half a turn about its vertical axis, so the face shown alternates true (front), false
+ * (back), true… Used to check WorldCelebration's `cele-flip` keyframes.
+ */
+export function flipKeyframes(steps = 4): { pct: number; deg: number; front: boolean }[] {
+  return Array.from({ length: steps + 1 }, (_, i) => ({ pct: Math.round((i / steps) * 100), deg: 180 * i, front: i % 2 === 0 }))
 }

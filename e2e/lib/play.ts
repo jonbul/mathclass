@@ -162,6 +162,15 @@ export async function answerQuestion(page: Page, q: Q, opts: AnswerOptions = {})
       for (let s = 0; s < k; s++) await page.keyboard.press('ArrowRight')
       await page.keyboard.press('Enter') // Enter on the slider checks
     }
+  } else if (q.input === 'matrix' && (q as Q & { matrix?: { rows: number; cols: number } }).matrix) {
+    // cycle 30: a grid of boxes (MatrixInput); the canonical answer `[[1, -2], [3/5, 4]]`
+    const { rows, cols } = (q as Q & { matrix: { rows: number; cols: number } }).matrix
+    const right = solve(q)
+    const grid = right ? parseGrid(right) : null
+    solved = !!grid && grid.length === rows && grid.every((r) => r.length === cols)
+    const cells = solved ? grid!.map((r) => [...r]) : Array.from({ length: rows }, () => Array.from({ length: cols }, () => '0'))
+    if (!wantRight) cells[0][0] = String(Number(cells[0][0].replace('−', '-')) + 1 || 1)
+    await fillMatrix(page, cells, mode)
   } else {
     const right = solve(q)
     solved = right !== null
@@ -199,6 +208,46 @@ export async function answerQuestion(page: Page, q: Q, opts: AnswerOptions = {})
   await expect(fb).toBeVisible()
   const correct = await fb.evaluate((e) => e.classList.contains('fb-ok'))
   return { correct, solved }
+}
+
+/** `[[1, -2], [3/5, 4]]` → its rows of entries (null when it is not a matrix). */
+export function parseGrid(text: string): string[][] | null {
+  const m = text.trim().match(/^\[\s*(\[.*\])\s*\]$/)
+  if (!m) return null
+  const rows = [...m[1].matchAll(/\[([^[\]]*)\]/g)].map((r) => r[1].split(/\s*,\s*/).map((c) => c.trim()))
+  return rows.length && rows.every((r) => r.length === rows[0].length && r.every(Boolean)) ? rows : null
+}
+
+/**
+ * Type a matrix into the grid (cycle 30) and check it: by keyboard (first box, then Tab through
+ * the boxes, Enter) or by tapping each box and typing (the on-screen keypad on touch screens).
+ */
+export async function fillMatrix(page: Page, cells: string[][], mode: Mode = 'tap') {
+  const grid = page.getByTestId('matrix-input')
+  await expect(grid).toBeVisible()
+  const box = (r: number, c: number) => grid.locator(`[data-cell="${r}-${c}"]`)
+  if (mode === 'keyboard') {
+    await box(0, 0).focus()
+    for (let r = 0; r < cells.length; r++) {
+      for (let c = 0; c < cells[r].length; c++) {
+        await page.keyboard.type(cells[r][c].replace(/−/g, '-'))
+        if (r < cells.length - 1 || c < cells[r].length - 1) await page.keyboard.press('Tab')
+      }
+    }
+    await page.keyboard.press('Enter')
+    return
+  }
+  const keypad = grid.locator('.keypad')
+  for (let r = 0; r < cells.length; r++) {
+    for (let c = 0; c < cells[r].length; c++) {
+      const v = cells[r][c].replace(/−/g, '-')
+      if (await keypad.isVisible()) {
+        await box(r, c).tap()
+        for (const ch of v) await keypad.locator(`[data-key="${ch}"]`).tap()
+      } else await box(r, c).fill(v)
+    }
+  }
+  await grid.locator('button.check').click()
 }
 
 /** Click "Next" / "See results" on the feedback panel. */

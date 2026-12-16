@@ -14,6 +14,7 @@ mod world12;
 mod world13;
 mod world14;
 mod world15;
+mod world16;
 mod world2;
 mod world3;
 mod world4;
@@ -89,6 +90,7 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world13::LESSONS,
         world14::LESSONS,
         world15::LESSONS,
+        world16::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -177,7 +179,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 84);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 89);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -311,6 +313,15 @@ mod tests {
     }
 
     /// World 15 adds letters, primes, `∫`, `_`, `≤` and `<` (cycle 29).
+    /// Cycle 30: world 16 (sets, statements, matrices, subscripts, ᵀ and ⁻¹).
+    fn notation_ok_logicmat(s: &str) -> bool {
+        s.chars().all(|c| {
+            notation_ok(&c.to_string())
+                || c.is_ascii_alphabetic()
+                || "∪∩∖′∅{}[]¬∧∨↔≡ᵀ⁻¹₁₂₃".contains(c)
+        })
+    }
+
     fn notation_ok_advcalc(s: &str) -> bool {
         s.chars()
             .all(|c| notation_ok(&c.to_string()) || c.is_ascii_alphabetic() || "′″∫_≤".contains(c))
@@ -326,6 +337,7 @@ mod tests {
             let coords = crate::diagnosis::coords::KEYS.contains(&ls.key);
             let explog = crate::diagnosis::explog::KEYS.contains(&ls.key);
             let advcalc = crate::diagnosis::advcalc::KEYS.contains(&ls.key);
+            let logicmat = crate::diagnosis::logicmat::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
                     || (adv && notation_ok_adv(ex.expression))
@@ -333,7 +345,8 @@ mod tests {
                     || (extra && notation_ok_extra(ex.expression))
                     || (coords && notation_ok_coords(ex.expression))
                     || (explog && notation_ok_explog(ex.expression))
-                    || (advcalc && notation_ok_advcalc(ex.expression)),
+                    || (advcalc && notation_ok_advcalc(ex.expression))
+                    || (logicmat && notation_ok_logicmat(ex.expression)),
                 "{}: {}",
                 ls.key,
                 ex.expression
@@ -577,7 +590,8 @@ mod tests {
                 .contains(&ls.key)
                 || in_world(12)
                 || ls.key == "growth_decay"
-                || ls.key == "area_under_curve";
+                || ls.key == "area_under_curve"
+                || ls.key == "sets_venn";
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
             if let Some(f) = ls.example.figure {
                 match f() {
@@ -597,6 +611,7 @@ mod tests {
                     Figure::Clock { .. } => assert_eq!(ls.key, "time_clock"),
                     Figure::Coins { .. } => assert_eq!(ls.key, "money_change"),
                     Figure::BarChart { .. } => assert_eq!(ls.key, "read_charts"),
+                    Figure::Venn { .. } => assert_eq!(ls.key, "sets_venn"),
                     Figure::PieChart { spinner, .. } => {
                         assert!(!spinner);
                         assert_eq!(ls.key, "pie_charts")

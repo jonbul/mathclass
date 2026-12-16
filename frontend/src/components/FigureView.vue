@@ -69,6 +69,35 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
       preserveAspectRatio="xMidYMid meet"
     >
       <path v-for="(p, i) in model.paths" :key="`p${i}`" :d="p.d" :class="p.cls" />
+      <!-- Venn diagram (cycle 30): shaded regions (inside some circles, outside the others: clip
+           paths and a mask), filled and hatched so they never rely on colour alone; outlines on top -->
+      <template v-if="model.venn">
+        <defs>
+          <clipPath v-for="(c, i) in model.venn.circles" :id="`${uid}-vc${i}`" :key="`vc${i}`">
+            <circle :cx="c.cx" :cy="c.cy" :r="c.r" />
+          </clipPath>
+          <mask v-for="(sh, k) in model.venn.shaded" :id="`${uid}-vm${k}`" :key="`vm${k}`" maskUnits="userSpaceOnUse" :x="model.venn.box[0]" :y="model.venn.box[1]" :width="model.venn.box[2]" :height="model.venn.box[3]">
+            <rect :x="model.venn.box[0]" :y="model.venn.box[1]" :width="model.venn.box[2]" :height="model.venn.box[3]" fill="white" />
+            <circle v-for="i in sh.outside" :key="i" :cx="model.venn.circles[i].cx" :cy="model.venn.circles[i].cy" :r="model.venn.circles[i].r" fill="black" />
+          </mask>
+          <pattern :id="`${uid}-hatch`" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+            <path d="M0 0 V7" class="venn-hatch" />
+          </pattern>
+        </defs>
+        <g v-for="(sh, k) in model.venn.shaded" :key="`vs${k}`" class="venn-shaded" :data-region="sh.key">
+          <component :is="'g'" v-bind="sh.inside[0] !== undefined ? { 'clip-path': `url(#${uid}-vc${sh.inside[0]})` } : {}">
+            <component :is="'g'" v-bind="sh.inside[1] !== undefined ? { 'clip-path': `url(#${uid}-vc${sh.inside[1]})` } : {}">
+              <component :is="'g'" v-bind="sh.inside[2] !== undefined ? { 'clip-path': `url(#${uid}-vc${sh.inside[2]})` } : {}">
+                <g :mask="`url(#${uid}-vm${k})`">
+                  <rect :x="model.venn.box[0]" :y="model.venn.box[1]" :width="model.venn.box[2]" :height="model.venn.box[3]" class="venn-shade" />
+                  <rect :x="model.venn.box[0]" :y="model.venn.box[1]" :width="model.venn.box[2]" :height="model.venn.box[3]" :fill="`url(#${uid}-hatch)`" />
+                </g>
+              </component>
+            </component>
+          </component>
+        </g>
+        <path v-for="(d, i) in model.venn.outlines" :key="`vo${i}`" :d="d" :class="i === 0 ? 'line thin' : 'line'" />
+      </template>
       <!-- pictogram glyphs (cycle 24): a part-glyph keeps only its left part (clip) -->
       <template v-if="model.glyph">
         <defs>
@@ -169,6 +198,12 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-note-20: #9db6e6;
   --fig-note-50: #f0b872;
   --fig-coin-ink: #1a1a1a;
+  /* Venn diagrams (cycle 30): translucent circles, so every overlap is a shade of its own; each
+     region is also told apart by its position and every set is named, never by colour alone */
+  --fig-venn-u: color-mix(in srgb, var(--c-ink) 4%, var(--c-card));
+  --fig-venn-0: color-mix(in srgb, #6c8cff 30%, transparent);
+  --fig-venn-1: color-mix(in srgb, #ffb547 34%, transparent);
+  --fig-venn-2: color-mix(in srgb, #3cc48a 30%, transparent);
 }
 :root[data-theme='dark'] .fig {
   --fig-fill: color-mix(in srgb, var(--c-card) 85%, #fff);
@@ -193,6 +228,10 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-s5: #2f97ab;
   --fig-s6: #a8992a;
   --fig-s7: #96765a;
+  --fig-venn-u: color-mix(in srgb, var(--c-card) 92%, #fff);
+  --fig-venn-0: color-mix(in srgb, #6c8cff 34%, transparent);
+  --fig-venn-1: color-mix(in srgb, #ffb547 30%, transparent);
+  --fig-venn-2: color-mix(in srgb, #3cc48a 30%, transparent);
 }
 .fig-svg {
   display: block;
@@ -215,6 +254,41 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 }
 .fill {
   fill: var(--fig-fill);
+}
+/* Venn diagram (cycle 30) */
+.venn-u {
+  fill: var(--fig-venn-u);
+}
+.venn-c0 { fill: var(--fig-venn-0); }
+.venn-c1 { fill: var(--fig-venn-1); }
+.venn-c2 { fill: var(--fig-venn-2); }
+/* a wall instead of a fence on one side of a rect (cycle 30): thick line, hatching outside */
+.wall {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 6;
+  stroke-linecap: square;
+}
+.wall-hatch {
+  fill: none;
+  stroke: var(--fig-arc);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.venn-shade {
+  fill: var(--fig-shade);
+  opacity: 0.55;
+}
+.venn-hatch {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 1.6;
+  opacity: 0.7;
+}
+.lbl-set {
+  font-style: italic;
+  font-weight: 900;
+  font-size: 15px;
 }
 .fill.area {
   fill: var(--fig-area);

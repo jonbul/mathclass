@@ -7,7 +7,7 @@ import RewardIcon from '@/components/RewardIcon.vue'
 /**
  * A small celebration on the results screen, themed by world (cycle 21): the world's reward icons
  * rise (drops, shells, cupcakes), fall (flowers, apples, bricks), spin (coins, gears, planets),
- * twinkle (stars, gems, bolts), roll (dice, cycle 24) swing to a stop (compasses, cycle 27) grow by doubling (snowflakes, cycle 28) or sail along a curve, bow on the tangent (paper boats, cycle 29) once inside the results card. Decorative only; not rendered at all
+ * twinkle (stars, gems, bolts), roll (dice, cycle 24) swing to a stop (compasses, cycle 27) grow by doubling (snowflakes, cycle 28) sail along a curve, bow on the tangent (paper boats, cycle 29) or flip over like a switch, true / false (castle shields, cycle 30) once inside the results card. Decorative only; not rendered at all
  * under prefers-reduced-motion.
  */
 const props = withDefaults(defineProps<{ world?: string | null; count?: number }>(), { world: null, count: 12 })
@@ -78,6 +78,10 @@ const pieces = computed(() =>
   animation-name: cele-sail;
   animation-timing-function: linear;
 }
+.cele-flip .piece {
+  animation-name: cele-flip;
+  animation-timing-function: ease-in-out;
+}
 @keyframes cele-rise {
   0% { opacity: 0; transform: translateY(40px) scale(0.6); }
   25% { opacity: 0.9; }
@@ -133,6 +137,15 @@ const pieces = computed(() =>
   50% { transform: translate(30px, -28px) rotate(0deg); }
   75% { opacity: 0.9; transform: translate(45px, -21px) rotate(43deg); }
   100% { opacity: 0; transform: translate(60px, 0px) rotate(62deg); }
+}
+/* castle shields (cycle 30): half a turn per step, front (true) and back (false) in turn
+   (utils/rewards.ts flipKeyframes; a test keeps the two in step) */
+@keyframes cele-flip {
+  0% { opacity: 0; transform: rotateY(0deg); }
+  25% { opacity: 0.95; transform: rotateY(180deg); }
+  50% { transform: rotateY(360deg); }
+  75% { opacity: 0.9; transform: rotateY(540deg); }
+  100% { opacity: 0; transform: rotateY(720deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .world-cele {

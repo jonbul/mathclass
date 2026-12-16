@@ -8,7 +8,7 @@ use super::{choice_q, decimal_str, int, par, tier, tr, wants_choice, Input, Ques
 use crate::answer::Ratio;
 use crate::diagnosis::poly::Poly;
 use crate::diagnosis::{eval, rs};
-use crate::figure::{labels, Figure, GraphArea, GraphCurve};
+use crate::figure::{labels, Figure, GraphArea, GraphCurve, Side};
 use crate::l10n::L10n;
 use rand::seq::SliceRandom;
 use rand::Rng;
@@ -905,6 +905,7 @@ impl Model {
                 equal_sides: false,
                 highlight: None,
                 labels: labels([("w", format!("{h} − x")), ("h", "x".into())]),
+                wall: None,
             },
             Model::Wall { l } => Figure::Rect {
                 w: 8,
@@ -912,6 +913,7 @@ impl Model {
                 equal_sides: false,
                 highlight: None,
                 labels: labels([("w", format!("{l} − 2x")), ("h", "x".into())]),
+                wall: Some(Side::Top),
             },
             Model::BoxSquare { s } => Figure::Cuboid {
                 l: 5,

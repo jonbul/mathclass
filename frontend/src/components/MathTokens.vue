@@ -58,6 +58,31 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
       ><span class="m-num" aria-hidden="true"><span class="m-d">d</span><sup v-if="tk.order === 2" class="m-exp">2</sup>{{ tk.f }}</span
       ><span class="m-den" aria-hidden="true"><span class="m-d">d</span>{{ tk.v }}<sup v-if="tk.order === 2" class="m-exp">2</sup></span></span
     >
+    <span v-else-if="tk.type === 'matrix'" class="m-mat" role="img" :aria-label="label(tk)" data-testid="m-matrix"
+      ><span class="m-mat-br m-mat-l" aria-hidden="true"></span
+      ><span class="m-mat-grid" :class="`m-mat-c${tk.rows[0].length}`" aria-hidden="true"
+        ><template v-for="(row, ri) in tk.rows" :key="ri"
+          ><span v-for="(cell, ci) in row" :key="ci" class="m-mat-cell"><MathText :text="cell" /></span></template></span
+      ><span class="m-mat-br m-mat-r" aria-hidden="true"></span></span
+    >
+    <span v-else-if="tk.type === 'mop'" class="m-mop" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true">{{ tk.m }}<span :class="tk.mark === '′' ? 'm-prime-glyph m-prime-mark' : 'm-mop-mark'">{{ tk.mark }}</span></span></span
+    >
+    <span v-else-if="tk.type === 'det'" class="m-mop" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true">det<span v-if="!tk.arg.startsWith('(')">&#8201;</span><MathText :text="tk.arg" /></span></span
+    >
+    <span v-else-if="tk.type === 'entry'" class="m-mop" role="img" :aria-label="label(tk)" data-testid="m-entry"
+      ><span aria-hidden="true"><MathText :text="tk.m" /><sub class="m-sub">{{ tk.r }}{{ tk.c }}</sub></span></span
+    >
+    <span v-else-if="tk.type === 'count'" class="m-mop" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true">n(<MathText :text="tk.s" />)</span></span
+    >
+    <span v-else-if="tk.type === 'truth'" class="m-truth" role="img" :aria-label="label(tk)" data-testid="m-truth"
+      ><span aria-hidden="true">{{ t(tk.v ? 'math.trueLetter' : 'math.falseLetter') }}</span></span
+    >
+    <span v-else-if="tk.type === 'impl'" class="m-impl" role="img" :aria-label="label(tk)"
+      ><span aria-hidden="true"><MathText :text="tk.a" /> → <MathText :text="tk.b" /></span></span
+    >
     <span v-else-if="tk.type === 'fn'" class="m-fn" role="img" :aria-label="label(tk)"
       ><span aria-hidden="true">{{ tk.name }}</span></span
     >

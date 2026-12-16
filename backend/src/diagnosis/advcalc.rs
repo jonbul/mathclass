@@ -596,6 +596,28 @@ fn product_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
             let ans = c.value()?;
             let top = sub(mul(dua, va)?, mul(ua, dva)?)?;
             let s = rs(ans);
+            let not_squared = l5!(
+                "The denominator of the quotient rule is v^2, not v: divide by the square, which gives {s}.",
+                "El denominador de la regla del cociente es v^2, no v: divide entre el cuadrado, que da {s}.",
+                "Zatiduraren erregelaren izendatzailea v^2 da, ez v: zatitu karratuaz; {s} ematen du.",
+                "El denominador de la regla del quocient és v^2, no v: divideix entre el quadrat, que dona {s}.",
+                "O denominador da regra do cociente é v^2, non v: divide entre o cadrado, que dá {s}.",
+            );
+            // Cycle 30 (carry-over): with v(a) = −1 dividing by v instead of v^2 gives −f′(a),
+            // the same number as a reversed numerator; the squaring is named first then.
+            if va == eval::int(-1) {
+                out.push(Cand::num(
+                    "denominator_not_squared",
+                    div(top, va)?,
+                    l5!(
+                        "The denominator of the quotient rule is v^2 = (−1)^2 = 1, not v = −1 (and the top is u′·v − u·v′, in that order): the answer is {s}.",
+                        "El denominador de la regla del cociente es v^2 = (−1)^2 = 1, no v = −1 (y el numerador es u′·v − u·v′, en ese orden): la respuesta es {s}.",
+                        "Zatiduraren erregelaren izendatzailea v^2 = (−1)^2 = 1 da, ez v = −1 (eta zenbakitzailea u′·v − u·v′ da, ordena horretan): erantzuna {s} da.",
+                        "El denominador de la regla del quocient és v^2 = (−1)^2 = 1, no v = −1 (i el numerador és u′·v − u·v′, en aquest ordre): la resposta és {s}.",
+                        "O denominador da regra do cociente é v^2 = (−1)^2 = 1, non v = −1 (e o numerador é u′·v − u·v′, nesa orde): a resposta é {s}.",
+                    ),
+                ));
+            }
             out.push(Cand::num(
                 "quotient_numerator_reversed",
                 eval::neg(ans),
@@ -615,12 +637,18 @@ fn product_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
             out.push(Cand::num(
                 "denominator_not_squared",
                 div(top, va)?,
+                not_squared,
+            ));
+            // Cycle 30 (carry-over): not squared and the top reversed as well.
+            out.push(Cand::num(
+                "denominator_not_squared",
+                div(eval::neg(top), va)?,
                 l5!(
-                    "The denominator of the quotient rule is v^2, not v: divide by the square, which gives {s}.",
-                    "El denominador de la regla del cociente es v^2, no v: divide entre el cuadrado, que da {s}.",
-                    "Zatiduraren erregelaren izendatzailea v^2 da, ez v: zatitu karratuaz; {s} ematen du.",
-                    "El denominador de la regla del quocient és v^2, no v: divideix entre el quadrat, que dona {s}.",
-                    "O denominador da regra do cociente é v^2, non v: divide entre o cadrado, que dá {s}.",
+                    "Two slips in the quotient rule: the top is u′·v − u·v′ (in that order) and the bottom is v^2, not v. The answer is {s}.",
+                    "Dos fallos en la regla del cociente: el numerador es u′·v − u·v′ (en ese orden) y el denominador es v^2, no v. La respuesta es {s}.",
+                    "Bi akats zatiduraren erregelan: zenbakitzailea u′·v − u·v′ da (ordena horretan) eta izendatzailea v^2, ez v. Erantzuna {s} da.",
+                    "Dues errades a la regla del quocient: el numerador és u′·v − u·v′ (en aquest ordre) i el denominador és v^2, no v. La resposta és {s}.",
+                    "Dous erros na regra do cociente: o numerador é u′·v − u·v′ (nesa orde) e o denominador é v^2, non v. A resposta é {s}.",
                 ),
             ));
             if dva.num != 0 {
@@ -1153,19 +1181,25 @@ fn area_cands(c: &AdvCalc, out: &mut Vec<Cand>) -> Option<()> {
             for p in [f, g] {
                 // The signed integral, its size, and the area between that graph and the axis.
                 let signed = integral(p, rr[0], rr[1])?;
-                let mut cuts = vec![rr[0]];
-                if p.degree() >= 1 {
-                    for r in roots(p)? {
-                        if lt(rr[0], r) && lt(r, rr[1]) {
-                            cuts.push(r);
+                // Cycle 30 (carry-over): a graph whose own roots are not rational (no exact
+                // area to the axis) still gives its signed integral and its size.
+                let to_axis = (|| -> Option<Q> {
+                    let mut cuts = vec![rr[0]];
+                    if p.degree() >= 1 {
+                        for r in roots(p)? {
+                            if lt(rr[0], r) && lt(r, rr[1]) {
+                                cuts.push(r);
+                            }
                         }
                     }
-                }
-                cuts.push(rr[1]);
-                let to_axis = cuts
-                    .windows(2)
-                    .try_fold(qi(0), |acc, w| add(acc, abs(integral(p, w[0], w[1])?)))?;
-                for v in [signed, abs(signed), to_axis] {
+                    cuts.push(rr[1]);
+                    cuts.windows(2)
+                        .try_fold(qi(0), |acc, w| add(acc, abs(integral(p, w[0], w[1])?)))
+                })();
+                for v in [Some(signed), Some(abs(signed)), to_axis]
+                    .into_iter()
+                    .flatten()
+                {
                     out.push(Cand::num(
                         "only_one_curve",
                         v,

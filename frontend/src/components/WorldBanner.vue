@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapScene } from '@/utils/worlds'
-import { barFlags, compassRose, doublingTree, gearPath, growthTrail, riemannStrips, roadGraph, slicePath, starPath, tangentBridge, vectorArrow } from '@/utils/scenery'
+import { barFlags, compassRose, doublingTree, gearPath, growthTrail, matrixTiles, riemannStrips, vennLens, roadGraph, slicePath, starPath, tangentBridge, vectorArrow } from '@/utils/scenery'
 
 /**
  * Header banner of a world (cycle 9): a small landscape strip that says where you are before the
@@ -28,6 +28,9 @@ const BANNER_TREE = doublingTree(3, 11)
 const BANNER_STARS = [1.8, 2.7, 4, 6].map((r, k) => starPath(r, 30 + k * 18, 30 - k * 5))
 /** River delta of change (cycle 29): a bridge tangent to the curved bank, a field cut into strips under a curve. */
 const BANNER_BRIDGE = tangentBridge(0.02, 14, 34, 24, 200, 52)
+/** Castle of logic (cycle 30): Venn fountains in the courtyard, a matrix-tiled yard. */
+const BANNER_VENN = vennLens(13, 8, 300, 58)
+const BANNER_YARD = matrixTiles(2, 3, 9, 2)
 const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0.1 + 0.8 * t)), 20, 66)
 </script>
 
@@ -400,6 +403,31 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
       </g>
     </template>
 
+    <template v-else-if="scene === 'castle'">
+      <!-- castle of logic (cycle 30): a castle on a hill with battlements and a lit gate lamp, a
+           courtyard tiled as a matrix between brackets, two fountains overlapping like a Venn
+           diagram, pennants on the towers -->
+      <path d="M0 58 Q100 44 200 54 T400 52 V76 H0z" class="b" />
+      <path d="M0 68 Q120 58 240 66 T400 64 V76 H0z" class="a" />
+      <path d="M150 54 V30 h-6 V18 h6 v4 h6 v-4 h6 v4 h6 v-4 h6 V30 h-6 V54z" class="e" />
+      <path d="M180 54 V34 h40 V54z M180 34 v-6 h6 v6 h4 v-6 h6 v6 h4 v-6 h6 v6 h4 v-6 h6 v6 h4 v-6 h6 v6" class="e" />
+      <path d="M222 54 V30 h-6 V18 h6 v4 h6 v-4 h6 v4 h6 v-4 h6 V30 h-6 V54z" class="e" />
+      <path d="M192 54 V44 A8 8 0 0 1 208 44 V54z" class="f" />
+      <circle cx="200" cy="32" r="3.5" class="d" />
+      <path d="M162 18 V6 M234 18 V6" class="ln k" stroke-width="1.5" />
+      <path d="M162 6 l10 3 -10 3z M234 6 l10 3 -10 3z" class="c" />
+      <g transform="translate(80 58)">
+        <rect v-for="tl in BANNER_YARD.tiles" :key="`${tl.r}${tl.c}`" :x="tl.x" :y="tl.y" :width="tl.w" :height="tl.h" :class="tl.r === tl.c ? 'a' : 'w'" />
+        <path :d="BANNER_YARD.brackets" class="ln k" stroke-width="2" />
+      </g>
+      <circle :cx="BANNER_VENN.a[0]" :cy="BANNER_VENN.a[1]" r="13" class="water o6" />
+      <circle :cx="BANNER_VENN.b[0]" :cy="BANNER_VENN.b[1]" r="13" class="water o6" />
+      <path :d="BANNER_VENN.lens" class="water" />
+      <circle :cx="BANNER_VENN.a[0]" :cy="BANNER_VENN.a[1]" r="13" class="ln e" stroke-width="2" />
+      <circle :cx="BANNER_VENN.b[0]" :cy="BANNER_VENN.b[1]" r="13" class="ln e" stroke-width="2" />
+      <path d="M300 58 V42 M300 42 Q295 42 293 48 M300 42 Q305 42 307 48" class="ln foam" stroke-width="1.6" />
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -488,6 +516,7 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
 .bn-harbour { --bsky: #e2f2fc; --sa: #2f7fc1; --sb: #a9d8f2; --sc: #e8434f; --sd: #ffc226; --se: #b8c2cf; --sf: #2c4f8f; --water: #8fd0f2; --grid: rgba(255, 255, 255, 0.55); }
 .bn-summit { --bsky: #fdeee4; --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e; }
 .bn-delta { --bsky: #eef7e6; --sa: #3f8f4a; --sb: #e6dcae; --sc: #d0602c; --sd: #ffc94a; --se: #b6ab8a; --sf: #3e4a1a; --water: #8fd2ea; }
+.bn-castle { --bsky: #e8eef6; --sa: #4f9a5a; --sb: #cfd8c4; --sc: #c4473f; --sd: #ffc94a; --se: #b7b0a4; --sf: #3c4658; --water: #8fcdef; --foam: #4aa3d6; }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -509,6 +538,7 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
 :root[data-theme='dark'] .bn-observatory { --bsky: #0b0c28; --sa: #6a6fe0; --sb: #2b2d5c; --sc: #e06a4a; --sd: #ffd95a; --se: #3a3d80; --sf: #a3a8e0; }
 :root[data-theme='dark'] .bn-fairground { --bsky: #1e0f24; --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0; }
 :root[data-theme='dark'] .bn-delta { --bsky: #101a12; --sa: #4f8f3a; --sb: #3d4a26; --sc: #e08a4c; --sd: #e6c14a; --se: #5a6650; --sf: #cfe39a; --water: #1d4f6e; }
+:root[data-theme='dark'] .bn-castle { --bsky: #101626; --sa: #3f8a50; --sb: #2c3a30; --sc: #d0605a; --sd: #ffd95a; --se: #5a5a66; --sf: #b9c6dc; --water: #1f5a86; --foam: rgba(150, 210, 255, 0.6); }
 :root[data-theme='dark'] .bn-harbour { --bsky: #0c1630; --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #3c4a62; --sf: #a9c2ee; --water: #1b4f80; --grid: rgba(150, 200, 255, 0.18); }
 :root[data-theme='dark'] .bn-summit { --bsky: #1a1226; --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #4a4460; --sf: #c9b8e6; }
 :root[data-theme='dark'] .banner .beam { opacity: 0.7; }

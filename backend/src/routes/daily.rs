@@ -257,7 +257,7 @@ pub async fn start(
             .into_iter()
             .map(|q| {
                 let (choices, interactive) =
-                    crate::interactive::payload(&q.kind, q.choices.map(|c| c.0));
+                    crate::interactive::payload(&q.kind, &q.input, q.choices.map(|c| c.0));
                 DailyQuestionOut {
                     id: q.id,
                     index: q.idx,
@@ -329,7 +329,8 @@ pub async fn start(
             .bind(q.tolerance.as_deref())
             .execute(&mut *tx)
             .await?;
-        let (choices, interactive) = crate::interactive::payload(q.kind.as_str(), q.choices);
+        let (choices, interactive) =
+            crate::interactive::payload(q.kind.as_str(), q.input.as_str(), q.choices);
         out.push(DailyQuestionOut {
             id: qid,
             index: i as i32,

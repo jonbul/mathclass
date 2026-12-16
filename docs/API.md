@@ -266,7 +266,10 @@ series": `powers_exponent_rules`, `log_basics`, `exponential_equations`, `growth
 by its own skip exam). Since cycle 29: `adv_calculus` (world 15, "Advanced calculus":
 `product_quotient_rule`, `chain_rule`, `optimisation`, `area_under_curve`,
 `differential_equations_intro`), appended after world 14; it opens when every skill of world 14
-has ≥2 stars (or by its own skip exam).
+has ≥2 stars (or by its own skip exam). Since cycle 30: `logic_matrices` (world 16, "Logic, sets
+& matrices": `sets_venn`, `logic_truth_tables`, `matrix_operations`, `matrix_multiplication`,
+`determinants_systems`), appended after world 15; it opens when every skill of world 15 has ≥2
+stars (or by its own skip exam).
 
 ## Content updates (since cycle 24)
 Whenever a world or skills are added, players are told once ("New in MathClass: …") and the new
@@ -306,9 +309,14 @@ cycle 28: `2026-12-world-14` (`kind: "world"`, `date` `2026-12-10`, `world_key` 
 Exponentials, logarithms & series"). Since cycle 29: `2026-12-world-15` (`kind: "world"`, `date`
 `2026-12-10`, `world_key` `adv_calculus`, `skill_keys` `["product_quotient_rule", "chain_rule",
 "optimisation", "area_under_curve", "differential_equations_intro"]`, `skill_worlds` five times
-`"adv_calculus"`; title "New in MathClass: World 15 — Advanced calculus"). It is the newest entry:
-a player who has not seen any notice gets `[world-15, world-14, world-13, extra-skills,
-world-12]` in that order (newest first; one notice is shown at a time, the newest).
+`"adv_calculus"`; title "New in MathClass: World 15 — Advanced calculus"). Since cycle 30:
+`2026-12-world-16` (`kind: "world"`, `date` `2026-12-11`, `world_key` `logic_matrices`,
+`skill_keys` `["sets_venn", "logic_truth_tables", "matrix_operations",
+"matrix_multiplication", "determinants_systems"]`, `skill_worlds` five times
+`"logic_matrices"`; title "New in MathClass: World 16 — Logic, sets & matrices"). It is the
+newest entry: a player who has not seen any notice gets `[world-16, world-15, world-14,
+world-13, extra-skills, world-12]` in that order (newest first; one notice is shown at a time,
+the newest).
 
 - `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
   updates released after the caller registered that the caller has not marked seen. Usually `[]`
@@ -513,6 +521,13 @@ Every skill has a hand-written lesson (all five languages).
   (`f′(x) = 2 × (x − 3) + (2x + 1) × 1`, `f′(2) = 2 × (−1) + 5 × 1 = 3`,
   `f′(x) = 4(3x + 1)^3 × 3`, `A′(x) = 60 − 4x = 0 → x = 15`,
   `∫_0^2 (x^2 − 4) dx = 8/3 − 8 = −16/3`, `y = 2x^3 + C`).
+  Since cycle 30 (world 16) only the `sets_venn` example has a figure: a `venn` with counts and
+  the asked region `"?"`; the other world 16 examples have `null`. Examples and step expressions
+  use the "World 16 notation" (`n(A ∪ B) = n(A) + n(B) − n(A ∩ B) = 18 + 12 − 5 = 25`,
+  `p = T, q = F: p ∧ ¬q = T ∧ T = T` (truth letters localized in prose only),
+  `(A + B)₂₁ = 3 + (−2) = 1`, `(AB)₂₁ = 3 × 2 + (−1) × (−1) = 7`,
+  `det(A) = 3 × 4 − 1 × 2 = 10`). Lesson step expressions with truth values use the canonical
+  `T`/`F` (shown with the language's letters by the client, as in questions).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
   follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
@@ -537,11 +552,15 @@ Every skill has a hand-written lesson (all five languages).
 {"session_id": "uuid", "skill_id": 1, "total": 10,
  "questions": [{"id": "uuid", "index": 0,
    "kind": "numeric" | "choice" | "match" | "order" | "number_line",
-   "input": "integer" | "decimal" | "fraction" | "ratio" | "time" | "point" | "choice" | "match" | "order" | "number_line",
+   "input": "integer" | "decimal" | "fraction" | "ratio" | "time" | "point" | "matrix" | "choice" | "match" | "order" | "number_line",
    "prompt": L10n, "expression": "7 + 5 = ?", "choices": ["10","12","13"] | null,
    "figure": Figure | null,
-   "match": Match, "order": Order, "number_line": NumberLine}]}
+   "match": Match, "order": Order, "number_line": NumberLine,
+   "matrix": {"rows": 2, "cols": 2}}]}
 ```
+  `matrix` (since cycle 30) is present only on questions with `input: "matrix"` (absent
+  otherwise): the size of the matrix to type (`rows`, `cols` each 1–3; see "Matrix answers"
+  below). Those questions have `kind: "numeric"` and `choices: null`.
   `match` / `order` / `number_line` (since cycle 21) are present only on questions of that
   `kind` (absent otherwise; see "Interactive questions" below). This is the **practice question
   shape**, used everywhere a question is sent (practice, mistakes, exams, duels, daily challenge,
@@ -614,6 +633,29 @@ Every skill has a hand-written lesson (all five languages).
   a fraction). Fractions compared by value (lowest terms not required). Offer `-` and `/` for
   every world 15 skill. Every world 15 skill also sends `choice` questions (numbers, or
   expressions compared as text: derivatives, functions `y = …`).
+  World 16 (since cycle 30, see "World 16 notation"): `sets_venn` → `integer` (a count, never
+  negative) or `choice` (sets, set expressions); `logic_truth_tables` → `choice` (`T`/`F` with
+  `choice_labels`, or statements) or `integer` (a number of rows); `matrix_operations` and
+  `matrix_multiplication` → `matrix` (a whole matrix; entries may be negative) or `integer` (one
+  entry, may be negative); `matrix_multiplication` sizes are `choice`; `determinants_systems` →
+  `integer` (a determinant or k, may be negative), `fraction` (an entry of an inverse or a
+  solution x, y: whole, negative or a fraction such as `-7/10`) or `matrix` (a whole inverse with
+  fraction entries). Offer `-` for every typed world 16 answer and `/` for `fraction` and
+  `matrix`. Every world 16 skill also sends `choice` questions.
+  **Matrix answers (since cycle 30)**, `input: "matrix"`: show a grid of `rows` × `cols` small
+  inputs (keyboard and screen-reader friendly: each cell labelled "row 1, column 2"; digits, `-`
+  and `/` in every cell) and send the **canonical string** `[[a, b], [c, d]]`: rows in order,
+  each row in brackets, cells separated by `, ` and rows by `, ` inside an outer pair of
+  brackets, ASCII `-` for negatives, fractions `a/b`; e.g. `"[[1, -2], [3/5, 4]]"` (2 × 2) or
+  `"[[1, 2, 3], [4, 5, 6]]"` (2 × 3). The server is lenient: spaces anywhere, `−` (U+2212) for
+  minus, the outer brackets optional, rows also separated by `;` (`1, -2; 3/5, 4`) and cells
+  also by spaces when a row has no comma (`1 -2; 3 4`), a single row of `rows × cols` cells is
+  read row by row; each cell is a whole number, a fraction `a/b` or a decimal with `.` (`,` is
+  always a separator, never a decimal comma). Cells are compared **by value** (`2/4` = `1/2` =
+  `0.5`, lowest terms not required). Wrong size, an empty cell or a cell that is not a number →
+  400 `validation_error` ("answer must be a 2 × 2 matrix like [[1, 2], [3, 4]]"; the question
+  is not consumed). `correct_answer` is the canonical string (ASCII minus, fractions in lowest
+  terms), e.g. `"[[3/5, -7/10], [-1/5, 2/5]]"`.
   **Choice labels (since cycle 24)**: a `choice` question may carry `"choice_labels": [L10n, …]`
   (same length and order as `choices`): show the label in the user's language instead of the raw
   choice string, but still **send the raw choice string** as the answer (it is also what
@@ -628,6 +670,13 @@ Every skill has a hand-written lesson (all five languages).
   order), labelled e.g. "Inside the circle" / "Dentro de la circunferencia" / "Zirkunferentziaren
   barruan" / "Dins de la circumferència" / "Dentro da circunferencia", "On the circle" …,
   "Outside the circle" ….
+  Since cycle 30: `logic_truth_tables` true/false choices are the keys `T`, `F` (always both,
+  in this order) labelled "True (T)" / "Verdadero (V)" / "Egia (E)" / "Vertader (V)" /
+  "Verdadeiro (V)" and "False (F)" / "Falso (F)" / "Faltsua (F)" / "Fals (F)" / "Falso (F)"; and
+  the `matrix_multiplication` size choices may mix plain sizes (`2 × 4`) with the key
+  `not_defined`: then `choice_labels` has an entry for **every** choice — the plain ones carry
+  their own text in all five languages, `not_defined` is labelled "Not defined" / "No está
+  definido" / "Ez dago definituta" / "No està definit" / "Non está definido".
   `figure` (since cycle 10; always present): a drawing to show with the question (see "Figures"
   below), `null` for questions without one (all of worlds 1–7; every world 8 question has one;
   since cycle 13: every world 10 question except `special_angles` has a `triangle`; some
@@ -650,7 +699,11 @@ Every skill has a hand-written lesson (all five languages).
   every other world 14 question has `null`; since cycle 29, world 15: every typed or choice
   `area_under_curve` question has a `graph` with the curve(s) and the shaded region(s) in
   `areas` (see "Figures"); `optimisation` fence questions have a `rect` and box questions a
-  `cuboid` with symbolic labels (`"x"`, `"60 − 2x"`); every other world 15 question has `null`).
+  `cuboid` with symbolic labels (`"x"`, `"60 − 2x"`; since cycle 30 the "against a wall" fence
+  `rect` has `wall: "top"`); every other world 15 question has `null`; since cycle 30, world 16:
+  `sets_venn` Venn-region questions have a `venn` with counts and the asked region `"?"`, and
+  shaded-region questions a `venn` with `shaded` and no counts; every other world 16 question
+  (set lists, counting problems, logic, matrices) has `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -1060,6 +1113,102 @@ Every skill has a hand-written lesson (all five languages).
     derivative is the right-hand side; any constant would do, the right choice is written with
     C = 0), compared as text.
 
+  **World 16 notation** (since cycle 30, "Logic, sets & matrices"). Used in `expression`,
+  `choices`, match items, explanations, diagnosis messages and lesson expressions. U+2212 minus
+  for negative numbers everywhere except where an ASCII answer format is stated.
+  - **Sets**: set names are capital letters `A`, `B`, `C` (never `T` or `F`); `U` is the
+    universal set. A set is listed in braces, elements ascending, separated by `, `:
+    `{1, 3, 5}`; the empty set is `∅` (U+2205). Operations (always with spaces around the
+    symbol): union `A ∪ B` (U+222A), intersection `A ∩ B` (U+2229), difference `A ∖ B`
+    (U+2216, "A minus B": the elements of A that are not in B), complement `A′` (prime U+2032
+    right after the set name or a bracket: `A′`, `(A ∪ B)′`: everything in U that is not in the
+    set). `n(A)` = the number of elements of A (`n(A ∩ B)`, `n((A ∪ B)′)`). Brackets group:
+    `A ∩ (B ∪ C)`, `(A ∩ B) ∖ C`. Membership `∈`, `∉` and subset `⊂` appear only in lessons and
+    explanations. Read aloud e.g. "A union B", "A intersection B", "A minus B", "the complement
+    of A", "n of A" (each language its usual wording: es "A unión B", "A intersección B",
+    "A menos B", "el complementario de A", "cardinal de A"). The universal set appears in the
+    expression only when a complement is asked or `n(U)` is given.
+  - **Logic**: statements are the lower-case letters `p`, `q`, `r`; connectives `¬p` (U+00AC,
+    "not p", written straight before the letter or bracket), `p ∧ q` (U+2227, "p and q"),
+    `p ∨ q` (U+2228, inclusive "p or q"), `p → q` (U+2192, "if p then q"), `p ↔ q` (U+2194,
+    "p if and only if q"), `≡` (U+2261, "is equivalent to": same truth table). Binary
+    connectives are always bracketed except at the top level, so no precedence rule is needed:
+    `(p ∧ ¬q) → r`, `¬(p ∨ q)`. **Truth values** in `expression`, choices, match items and
+    `correct_answer` are the canonical letters `T` (true) and `F` (false); they only ever occur in
+    `logic_truth_tables` questions (no set or matrix is ever called `T` or `F`). The client shows
+    them with **one notation per language**: en `T`/`F`, es `V`/`F` (verdadero/falso), eu `E`/`F`
+    (egia/faltsua), ca `V`/`F` (vertader/fals), gl `V`/`F` (verdadeiro/falso), and reads them as
+    the words ("true"/"false", "verdadero"/"falso", "egia"/"faltsua", "vertader"/"fals",
+    "verdadeiro"/"falso"). The server writes these localized letters itself in every L10n text
+    (prompts, explanations, diagnosis messages, lessons). A row of truth values is written
+    `T, F, F, T`.
+  - **Matrices**: a matrix is written row by row in square brackets, rows separated by `, `:
+    `[[1, 2], [3, 4]]` (2 × 2), `[[2, −1, 0], [3, 4, 1]]` (2 rows, 3 columns); entries are
+    whole numbers or fractions `3/5`, `−7/10` (U+2212 in expressions and choices). Render as a
+    bracketed grid; read "2 by 2 matrix, row 1: 1, 2; row 2: 3, 4". Names `A`, `B` (`A = [[…]]`).
+    Operations: `A + B`, `A − B`, `3A`, `−2A`, `2A − 3B` (a number before a matrix multiplies
+    every entry), product `AB` (side by side, row × column), `BA`, transpose `Aᵀ` (U+1D40
+    modifier capital T: rows become columns), inverse `A⁻¹` (U+207B U+00B9), determinant
+    `det(A)` (read "the determinant of A"). An **entry** is written with subscript digits row
+    first, then column: `(A + B)₂₁` = the entry in row 2, column 1 of A + B; also `(AB)₁₂`,
+    `(3A)₂₂`, `(Aᵀ)₁₂`, `(A⁻¹)₂₁` (the prompt also says "row 2, column 1" in words). A size is
+    `2 × 3` (rows × columns, U+00D7): `A: 2 × 3, B: 3 × 2 → AB = ?` asks the size of AB.
+    Unknowns `x`, `y` and a parameter `k` may appear (`A = [[k, 2], [3, 6]]`,
+    `2x + y = 5, x − 3y = −1`).
+  Shapes (the expression ends with ` → … = ?` except where stated; the prompt says what to do):
+  - `sets_venn`: **set operations** `U = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, A = {1, 2, 5, 8},
+    B = {2, 3, 5} → A ∪ B = ?` (also `A ∩ B`, `A ∖ B`, `B ∖ A`, `A′`, `B′`, `(A ∪ B)′`; `U = …`
+    only with complements), prompt "Which set is it?", choices are sets (`{1, 2, 3, 5, 8}`,
+    `{2, 5}`, `∅`, …, compared as text, exactly one right); or the **count** `… → n(A ∪ B) = ?`
+    (`input: "integer"`). **Venn regions** (a `venn` figure, see "Figures"): the region asked is
+    named in the expression and shows `"?"` in the figure, a total is given: `n(A) = 13 →
+    n(A ∖ B) = ?` (only A), `n(A) = 13 → n(A ∩ B) = ?`, `n(B) = 9 → n(B ∖ A) = ?`,
+    `n(U) = 30 → n((A ∪ B)′) = ?`; three sets `n(A) = 20 → n(A ∩ B′ ∩ C′) = ?` (only A: the
+    other regions of A are printed). **Counting problems** (inclusion–exclusion; the prompt tells
+    what A, B, C are, e.g. "A = pupils who play football"): `n(U) = 30, n(A) = 18, n(B) = 12,
+    n(A ∩ B) = 5 → n((A ∪ B)′) = ?` (neither), `… → n(A ∪ B) = ?`, `n(A) = 18, n(B) = 12,
+    n(A ∪ B) = 25 → n(A ∩ B) = ?`; three sets `n(A) = 20, n(B) = 18, n(C) = 15, n(A ∩ B) = 7,
+    n(A ∩ C) = 5, n(B ∩ C) = 4, n(A ∩ B ∩ C) = 2 → n(A ∪ B ∪ C) = ?` (optionally starting with
+    `n(U) = 50, ` and asking `n((A ∪ B ∪ C)′)`). Whole-number answers, never negative,
+    `input: "integer"`. **Shaded region** (a `venn` figure with `shaded` and no counts): the
+    expression names the sets drawn, `A, B` or `A, B, C` (no `= ?`), prompt "Which set is
+    shaded?", choices set expressions `A ∩ B`, `A ∪ B`, `A ∖ B`, `B ∖ A`, `A′`, `B′`,
+    `(A ∪ B)′`, `(A ∩ B)′` (two sets) or `A ∩ (B ∪ C)`, `(A ∩ B) ∪ C`, `A ∪ (B ∩ C)`,
+    `(A ∪ B) ∩ C`, `(A ∩ B) ∖ C`, `A ∩ B ∩ C` (three sets), compared as text, exactly one
+    describes the shaded regions.
+  - `logic_truth_tables`: **evaluate** `p = T, q = F: (p ∧ ¬q) → q` (the values, a colon, the
+    statement; no `= ?`), prompt "Is the statement true or false for these values?", a choice
+    with `choices` `["T", "F"]` (always these two, in this order) and `choice_labels` (see
+    "Choice labels"); three letters `p = T, q = F, r = T: …` on harder tiers. **Equivalence**
+    `¬(p ∧ q) ≡ ?`, `p → q ≡ ?`, prompt "Which statement is equivalent (same truth table)?",
+    choices statements (`¬p ∨ ¬q`, `¬p ∧ ¬q`, `q → p`, `¬q → ¬p`, …), compared as text, exactly
+    one equivalent. **Count** the expression is a statement alone, e.g. `(p ∧ q) → r`, prompt
+    "Make its truth table with every combination of p, q, r (8 rows): in how many rows is it
+    true?" (or "… p and q (4 rows) …" for two letters), `input: "integer"`.
+  - `matrix_operations`: `A = [[2, −1], [3, 4]], B = [[1, 5], [−2, 3]] → A + B = ?`, `A − B`,
+    `2A − 3B`, `A + 2B`; one matrix `A = [[…]] → 3A = ?`, `→ Aᵀ = ?` (2 × 2 and 2 × 3, a 2 × 3
+    transposes to 3 × 2): prompt "Work out the matrix.", `input: "matrix"` (see below) or, on
+    choice positions, choices that are matrices (compared as text). **Entries**:
+    `… → (A + B)₂₁ = ?`, `(A − B)₁₂`, `(3A)₂₂`, `(Aᵀ)₁₂`, `(2A − 3B)₁₁`, prompt "Work out the
+    entry in row 2, column 1.", `input: "integer"`.
+  - `matrix_multiplication`: `A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → AB = ?` (2 × 2 by
+    2 × 2, also `BA`) and `A = [[1, 2, −1], [3, 1, 2]], B = [[2, 1], [1, −3], [4, 2]] → AB = ?`
+    (2 × 3 by 3 × 2 gives 2 × 2), `input: "matrix"`, or entries `→ (AB)₂₁ = ?`
+    (`input: "integer"`). **Size** `A: 2 × 3, B: 3 × 4 → AB = ?`, prompt "What size is the
+    product AB? Choose “not defined” if it cannot be worked out.", choices sizes `2 × 4`,
+    `3 × 3`, `4 × 2`, … and the key `not_defined` (with `choice_labels`), exactly one right.
+    **AB ≠ BA** (hardest): `A = …, B = … → AB = ?` with matrix choices that include BA and the
+    entry-by-entry product (exactly one is AB).
+  - `determinants_systems`: `A = [[3, 1], [2, 4]] → det(A) = ?` (2 × 2; hardest also 3 × 3
+    `A = [[1, 2, −1], [3, −1, 2], [2, 1, 1]] → det(A) = ?`, by cofactors along the first row),
+    `input: "integer"`; **invertibility** `A = [[k, 2], [3, 6]] → k = ?`, prompt "For which value
+    of k is A not invertible (det(A) = 0)?", `input: "integer"`; **inverse entries**
+    `A = [[4, 7], [2, 6]] → (A⁻¹)₁₂ = ?` (`input: "fraction"`: `-7/10`) and the whole inverse
+    `→ A⁻¹ = ?` (hardest, `input: "matrix"` with fraction entries); **systems**
+    `2x + y = 5, x − 3y = −1 → x = ?` (or `y = ?`), prompt "Solve the system with Cramer’s rule
+    (or the inverse matrix).", `input: "fraction"` (whole numbers or fractions such as `-3/7`).
+    Every skill also sends `choice` questions (numbers, sets, statements, matrices or sizes).
+
   **Interactive questions (since cycle 21).** Besides typing and choosing, a question can ask to
   **match** (relate items), **order** (sort items) or **place a value on a number line**. They
   appear in some existing skills (same maths, different answer format), in every session kind
@@ -1149,6 +1298,20 @@ Every skill has a hand-written lesson (all five languages).
     right their values `8`, `10`, "Match each integral with its value."). All right items
     different; items use the "World 15 notation". `optimisation` and
     `differential_equations_intro` have no interactive questions.
+    Since cycle 30: `sets_venn` → match (`expression` the sets, e.g. `A = {1, 2, 5}, B = {2, 3}`
+    (with `U = …` when a complement is a left item); left operations `A ∪ B`, `A ∩ B`, `A ∖ B`,
+    `B ∖ A`, `A′`, right the resulting sets `{1, 2, 3, 5}`, `∅`, "Match each operation with its
+    result."); `logic_truth_tables` → match (`expression` the row order
+    `(p, q) = (T, T), (T, F), (F, T), (F, F)`; left statements `p ∧ q`, `p → q`, `¬(p ∨ q)`, …,
+    right their truth-table columns in that row order `T, F, F, F`, "Match each statement with
+    its truth-table column (rows in the order shown)."); `matrix_operations` → match
+    (`expression` `A = [[…]], B = [[…]]`; left entries `(A + B)₁₁`, `(A − B)₂₁`, `(2A)₁₂`, right
+    whole numbers, "Match each entry with its value."); `matrix_multiplication` → match (left
+    entries `(AB)₁₁`, `(AB)₁₂`, `(AB)₂₁`, `(AB)₂₂`, `(BA)₁₁`, right whole numbers, same prompt);
+    `determinants_systems` → match (left 2 × 2 matrices `[[3, 1], [2, 4]]`, right their
+    determinants `10`, "Match each matrix with its determinant."). All right items different;
+    items use the "World 16 notation" (truth values `T`/`F` shown per language, matrices as
+    grids).
     Mix in these skills: positions 2 and 6 of a 10-question session are always interactive and
     positions 0, 4 and 8 are interactive 1 time in 4 (about 1 question in 4; never two
     interactive questions in a row; every 10-question session of such a skill has at least
@@ -1175,6 +1338,8 @@ Every skill has a hand-written lesson (all five languages).
     brackets, spaces allowed, `-` or `−` for negatives (`(3, -2)`, `(3,-2)`, `3, -2`, `(3; −2)`)
     — else 400 `validation_error` ("answer must be coordinates like (3, -2)"). Right when both
     coordinates are equal; `correct_answer` is `(x, y)` in ASCII (`(3, -2)`);
+  - `matrix` (since cycle 30): see "Matrix answers" above (malformed → 400
+    `validation_error`, not consumed); right when every cell has the right value;
   - `match` / `order` / `number_line` (since cycle 21): see "Interactive questions" above
     (malformed → 400 `invalid_answer`).
   Some questions carry a `tolerance` (server-side only, not sent; since cycle 10): then a number
@@ -1370,6 +1535,38 @@ Every skill has a hand-written lesson (all five languages).
   | `constant_of_integration_missing` | (since cycle 29) differential equation: the + C was left out (C = 0) instead of found from the starting value |
   | `initial_value_as_constant` | (since cycle 29) differential equation: C taken as the starting value y₀ although x₀ ≠ 0 |
   | `exponent_coefficient_swapped` | (since cycle 29) dy/dx = ky, y(0) = a: y = k·e^(ax) instead of a·e^(kx) |
+  | `union_intersection_swapped` | (since cycle 30) sets: the union worked out as the intersection, or the other way round |
+  | `difference_reversed` | (since cycle 30) sets: B ∖ A instead of A ∖ B |
+  | `complement_not_taken` | (since cycle 30) sets: the set itself instead of its complement (A for A′, A ∪ B for (A ∪ B)′) |
+  | `overlap_double_counted` | (since cycle 30) inclusion–exclusion: the overlaps not subtracted (n(A) + n(B) for n(A ∪ B); the sum of the single sets for three) |
+  | `triple_overlap_missed` | (since cycle 30) three sets: n(A ∩ B ∩ C) not added back |
+  | `neither_confused` | (since cycle 30) gave the number in A ∪ B (inside the circles) when the number outside was asked, or the other way round |
+  | `region_not_subtracted` | (since cycle 30) Venn region: a total given for the asked region without subtracting the other regions inside it (n(A) for only A; one region of A forgotten) |
+  | `implication_false_antecedent` | (since cycle 30) logic: p → q taken as false when p is false (worked out like p ∧ q) |
+  | `or_as_exclusive` | (since cycle 30) logic: p ∨ q taken as false when both are true (exclusive or) |
+  | `negation_ignored` | (since cycle 30) logic: the ¬ signs were left out |
+  | `biconditional_as_implication` | (since cycle 30) logic: p ↔ q worked out like p → q |
+  | `de_morgan_not_flipped` | (since cycle 30) De Morgan: the negation moved inside without changing ∧ into ∨ (or ∨ into ∧) |
+  | `converse_confused` | (since cycle 30) q → p (the converse) taken as equivalent to p → q |
+  | `inverse_confused` | (since cycle 30) ¬p → ¬q (the inverse) taken as equivalent to p → q |
+  | `subtraction_reversed` | (since cycle 30) matrices: B − A instead of A − B |
+  | `scalar_added` | (since cycle 30) matrices: kA worked out by adding k to every entry |
+  | `entry_indices_swapped` | (since cycle 30) matrices: the entry in row j, column i given for row i, column j (row and column swapped) |
+  | `transpose_index_kept` | (since cycle 30) transpose: the entry (or matrix) of A itself instead of Aᵀ |
+  | `scalar_missed` | (since cycle 30) matrices: one of the numbers in front (2A − 3B) not multiplied in |
+  | `entrywise_product` | (since cycle 30) product: entries multiplied position by position instead of row × column |
+  | `factors_commuted` | (since cycle 30) product: BA worked out instead of AB (matrix products do not commute) |
+  | `row_times_row` | (since cycle 30) product: a row of A times a row of B instead of a column of B |
+  | `product_size_inner` | (since cycle 30) size of a product: the inner sizes taken (3 × 3 for 2 × 3 by 3 × 2) instead of the outer ones |
+  | `product_defined_confused` | (since cycle 30) size of a product: "not defined" although the columns of A match the rows of B, or a size although they do not |
+  | `det_diagonals_added` | (since cycle 30) determinant: ad + bc instead of ad − bc |
+  | `det_sign_reversed` | (since cycle 30) determinant: bc − ad (the sign flipped; also a 3 × 3 expanded with the opposite sign) |
+  | `cofactor_signs_ignored` | (since cycle 30) 3 × 3 determinant: every cofactor added (the +, −, + signs left out) |
+  | `inverse_not_divided` | (since cycle 30) inverse: the swapped/negated matrix not divided by the determinant |
+  | `inverse_swap_missing` | (since cycle 30) inverse: a and d not swapped |
+  | `inverse_signs_missing` | (since cycle 30) inverse: b and c not negated |
+  | `cramer_unknowns_swapped` | (since cycle 30) system: the value of the other unknown (y for x) |
+  | `cramer_inverted` | (since cycle 30) Cramer's rule: D ÷ Dx instead of Dx ÷ D |
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
@@ -1407,6 +1604,12 @@ Every skill has a hand-written lesson (all five languages).
   `antiderivative_not_divided` (x^n integrated as x^(n + 1)), `forgot_lower_limit` (F(b)
   without − F(a)), `differentiated_instead` (the integrand / right-hand side differentiated
   instead of integrated), `linear_instead_of_exponential` (dy/dx = ky solved as y = a + kx).
+  Since cycle 30 (carry-over): `denominator_not_squared` also fires when v(a) = −1 (dividing by
+  v instead of v^2 then gives −f′(a), the same number as a reversed numerator; the squaring is
+  reported, and the message also names the order of the top) and when both slips are made
+  (top reversed and not squared: (u·v′ − u′·v) ÷ v); `only_one_curve` also fires when a
+  parabola's own roots are not whole numbers or fractions (its area to the axis is then skipped,
+  its signed integral and the size of it still count).
 - **Figures** (since cycle 10). `Figure` is a small JSON description of a drawing, discriminated by
   `type`. Numbers are drawing sizes in one unit per figure (draw to scale, fit the available
   width); the text to write on the drawing is in `labels`, already formatted and
@@ -1419,6 +1622,11 @@ Every skill has a hand-written lesson (all five languages).
     "labels":{"w":"8 cm","h":"5 cm"}}`: a w × h rectangle, `w` horizontal. Label keys: `w` (bottom
     edge), `h` (left edge). `equal_sides: true` (a square) → draw equal-side tick marks on all four
     sides (then usually only `w` is labelled). Right angles are implied (no markers needed).
+    `wall` (since cycle 30, optional, absent = none): `"top"` | `"bottom"` | `"left"` |
+    `"right"` — that side is a wall, not a fence: draw it as a thick hatched line (light and dark
+    themes) instead of a plain edge; screen-reader text "one side is a wall". Used by the
+    `optimisation` "against a wall" field (`"wall": "top"`; the fenced side parallel to the wall
+    is the labelled bottom edge `w`).
   - `triangle` — `{"type":"triangle","points":[[0,0],[8,0],[3,4]],"right_angle":null,
     "height":true,"highlight":"area","labels":{"AB":"8 cm","CA":"5 cm","h":"4 cm"}}`:
     vertices A, B, C in that order, coordinates with the y axis **up**; A = (0,0), AB lies on
@@ -1581,6 +1789,23 @@ Every skill has a hand-written lesson (all five languages).
     "values":[6,11,4]}`: two columns, the category and its value (frequency), one row per category
     in order; the column headers are the client's own ("Category"/"Frequency" in the user's
     language). The values are printed (reading the table is the task).
+  - `venn` (since cycle 30) — a Venn diagram:
+    `{"type":"venn","sets":["A","B"],"regions":{"A":"7","AB":"3","B":"?","":"5"},"shaded":[]}`.
+    A rectangle (the universal set, labelled `U` in a corner) with 2 or 3 overlapping circles,
+    one per entry of `sets` (2–3 one-letter names, labelled next to their circle; for 3 the
+    usual arrangement: A top-left, B top-right, C bottom). `regions`: text written inside each
+    region, keyed by the names of the circles the region is inside, concatenated in `sets` order:
+    for two sets `"A"` (only A), `"B"` (only B), `"AB"` (both), `""` (outside both circles, inside
+    the rectangle); for three sets `"A"`, `"B"`, `"C"`, `"AB"`, `"AC"`, `"BC"`, `"ABC"`, `""`. The
+    values are already formatted (a count `"7"`, or `"?"` for the region the question asks
+    about); an absent key = nothing written there. `shaded` (optional, absent = none): region
+    keys to fill (translucent fill, light and dark themes, with a pattern so it does not rely on
+    colour alone). The answer is never written in the figure: a region-count question shows
+    `"?"` in the asked region, a shaded-region question has no counts. Screen-reader text:
+    "Venn diagram of A and B", then each written region by name ("only A: 7", "A and B: 3",
+    "only B: question mark", "outside both: 5"; three sets also "A and B only", "all three"),
+    then "shaded: only A, A and B" when `shaded` is not empty — what is drawn, never a computed
+    value.
   - `pie_chart` (since cycle 24) — a pie chart (or a spinner):
     `{"type":"pie_chart","sectors":[{"label":"🚶","angle":90},{"label":"🚌","angle":180,
     "text":"50%"},{"label":"🚗","angle":90,"text":"90°"}],"spinner":false}`. `sectors` (2–8) in
@@ -1632,6 +1857,10 @@ Every skill has a hand-written lesson (all five languages).
   - World 15 (since cycle 29): exact. Fractions are compared by value (`-7/4` = `-1.75`,
     lowest terms not required; `correct_answer` in lowest terms); expression choices (`3e^(3x)`,
     `y = 5e^(3x)`, `7/(x + 2)^2`) are compared as text (U+2212 and `-` are the same).
+  - World 16 (since cycle 30): exact. Counts, entries and determinants are whole numbers;
+    fractions (inverse entries, solutions of systems) are compared by value (lowest terms not
+    required; `correct_answer` in lowest terms); matrices cell by cell by value; sets,
+    statements, sizes and matrix choices are compared as text (U+2212 and `-` are the same).
   - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =
     `3.50`), times on the 12-hour face (see `time` above), points coordinate by coordinate.
   - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says

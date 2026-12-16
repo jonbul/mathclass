@@ -42,6 +42,9 @@ pub enum Figure {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         highlight: Option<Highlight>,
         labels: Labels,
+        /// The side that is a wall, not a fence (cycle 30, additive).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wall: Option<Side>,
     },
     Triangle {
         /// A, B, C; A = (0,0), B on y = 0, C above.
@@ -149,6 +152,40 @@ pub enum Figure {
     Clock { hour: i64, minute: i64 },
     /// Euro coins and notes in cents, largest first (cycle 26); the total is never printed.
     Coins { items: Vec<i64> },
+    /// A Venn diagram (cycle 30): 2–3 circles in the universal set; `regions` = the text of
+    /// each region keyed by the circles it is inside (`"AB"`, `""` = outside them all), the
+    /// asked region `"?"`; `shaded` = region keys to fill.
+    Venn {
+        sets: Vec<String>,
+        #[serde(default)]
+        regions: Labels,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        shaded: Vec<String>,
+    },
+}
+
+/// A side of a rectangle (cycle 30).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+/// The region keys of a Venn diagram of `sets` (every subset of the names, in order, `""`
+/// first).
+pub fn venn_regions(sets: &[String]) -> Vec<String> {
+    let n = sets.len();
+    (0..1usize << n)
+        .map(|mask| {
+            (0..n)
+                .filter(|i| mask & (1 << i) != 0)
+                .map(|i| sets[i].as_str())
+                .collect::<String>()
+        })
+        .collect()
 }
 
 /// Values (in cents) of the euro coins and notes a `coins` figure may show.
@@ -251,7 +288,8 @@ impl Figure {
             | Figure::Table { .. }
             | Figure::PieChart { .. }
             | Figure::Clock { .. }
-            | Figure::Coins { .. } => return None,
+            | Figure::Coins { .. }
+            | Figure::Venn { .. } => return None,
         };
         l.get(key).map(String::as_str)
     }
@@ -270,6 +308,7 @@ mod tests {
             equal_sides: false,
             highlight: Some(Highlight::Perimeter),
             labels: labels([("w", "8 cm".into()), ("h", "5 cm".into())]),
+            wall: None,
         };
         assert_eq!(
             serde_json::to_value(&r).unwrap(),
@@ -396,6 +435,57 @@ mod tests {
         .unwrap();
         assert_eq!(c.label("l"), Some("6 cm"));
         assert_eq!(c.label("w"), None);
+    }
+
+    /// Cycle 30: the Venn figure and the rectangle's optional wall.
+    #[test]
+    fn cycle_30_figures_serialize_as_documented() {
+        let v = Figure::Venn {
+            sets: vec!["A".into(), "B".into()],
+            regions: labels([
+                ("A", "7".into()),
+                ("AB", "3".into()),
+                ("B", "?".into()),
+                ("", "5".into()),
+            ]),
+            shaded: vec![],
+        };
+        assert_eq!(
+            serde_json::to_value(&v).unwrap(),
+            json!({"type":"venn","sets":["A","B"],"regions":{"":"5","A":"7","AB":"3","B":"?"}})
+        );
+        let s = Figure::Venn {
+            sets: vec!["A".into(), "B".into(), "C".into()],
+            regions: Labels::new(),
+            shaded: vec!["AB".into(), "ABC".into()],
+        };
+        assert_eq!(
+            serde_json::to_value(&s).unwrap()["shaded"],
+            json!(["AB", "ABC"])
+        );
+        let w = Figure::Rect {
+            w: 8,
+            h: 3,
+            equal_sides: false,
+            highlight: None,
+            labels: labels([("w", "60 − 2x".into())]),
+            wall: Some(Side::Top),
+        };
+        assert_eq!(serde_json::to_value(&w).unwrap()["wall"], "top");
+        // Old rectangles read back without a wall and do not gain the field.
+        let old: Figure = serde_json::from_value(json!({"type":"rect","w":8,"h":5,
+            "equal_sides":false,"labels":{}}))
+        .unwrap();
+        assert!(serde_json::to_value(&old).unwrap().get("wall").is_none());
+        for f in [v, s, w, old] {
+            let back: Figure = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
+            assert_eq!(back, f);
+        }
+        let names: Vec<String> = ["A", "B", "C"].iter().map(|x| x.to_string()).collect();
+        assert_eq!(
+            venn_regions(&names),
+            ["", "A", "B", "AB", "C", "AC", "BC", "ABC"]
+        );
     }
 
     #[test]

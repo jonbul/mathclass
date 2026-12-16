@@ -1748,6 +1748,110 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "logic_matrices",
+        title: [
+            "Logic, sets & matrices",
+            "Lógica, conjuntos y matrices",
+            "Logika, multzoak eta matrizeak",
+            "Lògica, conjunts i matrius",
+            "Lóxica, conxuntos e matrices",
+        ],
+        description: [
+            "Sets and Venn diagrams, true or false statements, and tables of numbers that add, multiply and solve systems.",
+            "Conjuntos y diagramas de Venn, enunciados verdaderos o falsos, y tablas de números que se suman, se multiplican y resuelven sistemas.",
+            "Multzoak eta Venn diagramak, enuntziatu egiazkoak edo faltsuak, eta batu, biderkatu eta sistemak ebazten dituzten zenbaki-taulak.",
+            "Conjunts i diagrames de Venn, enunciats vertaders o falsos, i taules de nombres que se sumen, es multipliquen i resolen sistemes.",
+            "Conxuntos e diagramas de Venn, enunciados verdadeiros ou falsos, e táboas de números que se suman, se multiplican e resolven sistemas.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "sets_venn",
+                title: [
+                    "Sets and Venn diagrams",
+                    "Conjuntos y diagramas de Venn",
+                    "Multzoak eta Venn diagramak",
+                    "Conjunts i diagrames de Venn",
+                    "Conxuntos e diagramas de Venn",
+                ],
+                description: [
+                    "Union, intersection, difference and complement, and counting with Venn diagrams.",
+                    "Unión, intersección, diferencia y complementario, y recuentos con diagramas de Venn.",
+                    "Bildura, ebakidura, kendura eta osagarria, eta Venn diagramekin zenbatu.",
+                    "Unió, intersecció, diferència i complementari, i recomptes amb diagrames de Venn.",
+                    "Unión, intersección, diferenza e complementario, e recontos con diagramas de Venn.",
+                ],
+            },
+            SkillDef {
+                key: "logic_truth_tables",
+                title: [
+                    "Logic and truth tables",
+                    "Lógica y tablas de verdad",
+                    "Logika eta egia-taulak",
+                    "Lògica i taules de veritat",
+                    "Lóxica e táboas de verdade",
+                ],
+                description: [
+                    "Not, and, or, if… then: decide when a statement is true.",
+                    "No, y, o, si… entonces: decide cuándo un enunciado es verdadero.",
+                    "Ez, eta, edo, baldin… orduan: erabaki noiz den egiazkoa enuntziatu bat.",
+                    "No, i, o, si… aleshores: decideix quan un enunciat és vertader.",
+                    "Non, e, ou, se… entón: decide cando un enunciado é verdadeiro.",
+                ],
+            },
+            SkillDef {
+                key: "matrix_operations",
+                title: [
+                    "Matrix operations",
+                    "Operaciones con matrices",
+                    "Matrizeekin eragiketak",
+                    "Operacions amb matrius",
+                    "Operacións con matrices",
+                ],
+                description: [
+                    "Add and subtract matrices, multiply them by a number and transpose them.",
+                    "Suma y resta matrices, multiplícalas por un número y trasponlas.",
+                    "Batu eta kendu matrizeak, biderkatu zenbaki batez eta irauli.",
+                    "Suma i resta matrius, multiplica-les per un nombre i transposa-les.",
+                    "Suma e resta matrices, multiplícaas por un número e trasponas.",
+                ],
+            },
+            SkillDef {
+                key: "matrix_multiplication",
+                title: [
+                    "Matrix multiplication",
+                    "Producto de matrices",
+                    "Matrizeen biderkadura",
+                    "Producte de matrius",
+                    "Produto de matrices",
+                ],
+                description: [
+                    "Multiply rows by columns, and see when a product exists and why AB is not BA.",
+                    "Multiplica filas por columnas y descubre cuándo existe un producto y por qué AB no es BA.",
+                    "Biderkatu errenkadak zutabeez, eta ikusi noiz dagoen biderkadura bat eta zergatik AB ez den BA.",
+                    "Multiplica files per columnes i descobreix quan existeix un producte i per què AB no és BA.",
+                    "Multiplica filas por columnas e descobre cando existe un produto e por que AB non é BA.",
+                ],
+            },
+            SkillDef {
+                key: "determinants_systems",
+                title: [
+                    "Determinants and systems",
+                    "Determinantes y sistemas",
+                    "Determinanteak eta sistemak",
+                    "Determinants i sistemes",
+                    "Determinantes e sistemas",
+                ],
+                description: [
+                    "Determinants, inverse matrices and systems of equations with Cramer’s rule.",
+                    "Determinantes, matrices inversas y sistemas de ecuaciones con la regla de Cramer.",
+                    "Determinanteak, alderantzizko matrizeak eta ekuazio-sistemak Cramerren erregelarekin.",
+                    "Determinants, matrius inverses i sistemes d’equacions amb la regla de Cramer.",
+                    "Determinantes, matrices inversas e sistemas de ecuacións coa regra de Cramer.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -1834,7 +1938,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 15 + 2 * 84);
+        assert_eq!(n, 2 * 16 + 2 * 89);
     }
 
     #[test]
@@ -1892,7 +1996,8 @@ mod tests {
                 "statistics",
                 "coordinates",
                 "exp_log",
-                "adv_calculus"
+                "adv_calculus",
+                "logic_matrices"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -2280,7 +2385,7 @@ mod tests {
         );
         assert_eq!(w.title[3], "Estadística i probabilitat");
         assert_eq!(w.title[4], "Estatística e probabilidade");
-        assert_eq!(WORLDS.len(), 15);
+        assert_eq!(WORLDS.len(), 16);
     }
 
     /// World 11 → 12 opens with the 2-star rule (every skill of world 11 at ≥2 stars).
@@ -2480,6 +2585,73 @@ mod tests {
             .collect();
         let unique: HashSet<&str> = all.iter().copied().collect();
         assert_eq!(all.len(), unique.len());
+    }
+
+    #[test]
+    fn world_16_has_the_planned_skills() {
+        let w = &WORLDS[15];
+        assert_eq!(w.key, "logic_matrices");
+        let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "sets_venn",
+                "logic_truth_tables",
+                "matrix_operations",
+                "matrix_multiplication",
+                "determinants_systems"
+            ]
+        );
+        assert_eq!(w.title[0], "Logic, sets & matrices");
+        for t in [w.title, w.description]
+            .into_iter()
+            .chain(w.skills.iter().flat_map(|s| [s.title, s.description]))
+        {
+            assert!(!t[3].contains('\''), "{t:?}");
+            assert!(t[1] != t[3] && t[1] != t[4], "{t:?}");
+        }
+        assert!(w.skills.iter().all(|s| !EXTRA_SKILLS.contains(&s.key)));
+    }
+
+    /// World 15 → 16 opens with the 2-star rule (every skill of world 15 at ≥2 stars).
+    #[test]
+    fn unlock_chain_reaches_world_16() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = HashMap::new();
+        for w in worlds.iter().take(15) {
+            for id in &w.skill_ids {
+                stars.insert(*id, 2);
+            }
+        }
+        let first16 = worlds[15].skill_ids[0];
+        let last15 = *worlds[14].skill_ids.last().unwrap();
+        stars.insert(last15, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&first16));
+        stars.insert(last15, 2);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(u.contains(&first16) && !u.contains(&worlds[15].skill_ids[1]));
+        for (k, id) in worlds[15].skill_ids.iter().enumerate() {
+            let u = unlocked_skills(&worlds, &stars, &none);
+            assert!(u.contains(id), "skill {k} of world 16");
+            stars.insert(*id, 2);
+        }
     }
 
     /// World 14 → 15 opens with the 2-star rule (every skill of world 14 at ≥2 stars).

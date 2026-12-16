@@ -243,6 +243,7 @@ pub enum Problem {
     /// World 14 (cycle 28).
     ExpLog(super::explog::ExpLog),
     AdvCalc(super::advcalc::AdvCalc),
+    LogicMat(super::logicmat::W16),
 }
 
 /// A correct answer.
@@ -627,6 +628,9 @@ pub fn parse_full(
     }
     if super::advcalc::KEYS.contains(&key) {
         return super::advcalc::parse(key, expression, prompt_en).map(Problem::AdvCalc);
+    }
+    if super::logicmat::KEYS.contains(&key) {
+        return super::logicmat::parse(key, expression, prompt_en, figure).map(Problem::LogicMat);
     }
     if super::explog::KEYS.contains(&key) {
         return super::explog::parse(key, expression, prompt_en).map(Problem::ExpLog);
@@ -1222,6 +1226,7 @@ impl Problem {
             P::Coords(c) => c.answer(),
             P::ExpLog(x) => x.answer(),
             P::AdvCalc(x) => x.answer(),
+            P::LogicMat(x) => x.answer(),
         }
     }
 
@@ -1247,6 +1252,7 @@ impl Problem {
             Problem::Coords(c) => c.tolerance(),
             Problem::ExpLog(x) => x.tolerance(),
             Problem::AdvCalc(x) => x.tolerance(),
+            Problem::LogicMat(x) => x.tolerance(),
             _ => None,
         }
     }

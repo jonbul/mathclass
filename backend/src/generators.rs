@@ -20,12 +20,15 @@ mod tests_w13;
 mod tests_w14;
 #[cfg(test)]
 mod tests_w15;
+#[cfg(test)]
+mod tests_w16;
 mod world10;
 mod world11;
 pub(crate) mod world12;
 pub(crate) mod world13;
 pub(crate) mod world14;
 pub(crate) mod world15;
+pub(crate) mod world16;
 mod world4;
 mod world5;
 mod world6;
@@ -1308,6 +1311,13 @@ gen_table! {
     "optimisation" => world15::optimisation,
     "area_under_curve" => world15::area_under_curve | interactive::calc_integrals,
     "differential_equations_intro" => world15::differential_equations_intro,
+    // Cycle 30: world 16, logic, sets & matrices.
+    "sets_venn" => world16::sets_venn | interactive::lm_sets,
+    "logic_truth_tables" => world16::logic_truth_tables | interactive::lm_logic,
+    "matrix_operations" => world16::matrix_operations | interactive::lm_matrix_operations,
+    "matrix_multiplication" => world16::matrix_multiplication
+        | interactive::lm_matrix_multiplication,
+    "determinants_systems" => world16::determinants_systems | interactive::lm_determinants,
 }
 
 /// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
@@ -1396,7 +1406,9 @@ mod tests {
                         Kind::Choice => {
                             assert_eq!(q.input, Input::Choice);
                             let ch = q.choices.as_ref().unwrap();
-                            assert!(ch.len() >= 3, "{key}: {:?}", q);
+                            // Cycle 30: true/false questions have exactly the two choices.
+                            let tf = ch.len() == 2 && ch[0] == "T" && ch[1] == "F";
+                            assert!(ch.len() >= 3 || tf, "{key}: {:?}", q);
                             assert_eq!(
                                 ch.iter().filter(|c| answers_match(&q.answer, c)).count(),
                                 1,
@@ -1411,9 +1423,19 @@ mod tests {
                             }
                         }
                         Kind::Numeric => {
-                            assert!(q.choices.is_none());
+                            // Cycle 30: matrix questions store their size as `choices`.
+                            assert!(q.choices.is_none() || q.input == Input::Matrix);
                             assert_ne!(q.input, Input::Choice);
-                            if q.input == Input::Ratio {
+                            if q.input == Input::Matrix {
+                                let m = crate::answer::parse_matrix(&q.answer);
+                                assert!(m.is_some(), "{key}: {q:?}");
+                                let m = m.unwrap();
+                                assert_eq!(crate::answer::matrix_str(&m), q.answer);
+                                assert_eq!(
+                                    q.choices,
+                                    Some(crate::interactive::matrix_choices(m.len(), m[0].len()))
+                                );
+                            } else if q.input == Input::Ratio {
                                 assert!(parse_ratio(&q.answer).is_some(), "{key}: {q:?}");
                             } else if q.input == Input::Time {
                                 // Cycle 26: `h:mm`, hour 1–12, in its canonical form.
@@ -1441,7 +1463,8 @@ mod tests {
                                     || *key == "sequences"
                                     || crate::diagnosis::coords::KEYS.contains(key)
                                     || crate::diagnosis::explog::KEYS.contains(key)
-                                    || crate::diagnosis::advcalc::KEYS.contains(key);
+                                    || crate::diagnosis::advcalc::KEYS.contains(key)
+                                    || crate::diagnosis::logicmat::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -3049,7 +3072,8 @@ mod tests {
                     | Figure::Table { .. }
                     | Figure::PieChart { .. }
                     | Figure::Clock { .. }
-                    | Figure::Coins { .. } => unreachable!("{key}: {fig:?}"),
+                    | Figure::Coins { .. }
+                    | Figure::Venn { .. } => unreachable!("{key}: {fig:?}"),
                     Figure::Cuboid { l, w, h, .. } => {
                         let ks = ["l", "w", "h"];
                         for (k, v) in ks.iter().zip([l, w, h]) {

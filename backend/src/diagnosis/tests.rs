@@ -1103,6 +1103,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_advcalc(&p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_logicmat(&p, given, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -1253,7 +1256,15 @@ fn sweep_random_wrong_answers() {
                     );
                     for t in d.message.all() {
                         assert!(!t.trim().is_empty());
-                        assert!(!t.contains("{"), "unfilled placeholder: {t}");
+                        // World 16 sets are written in braces (`{1, 3}`); a placeholder is a
+                        // brace around a name or nothing.
+                        let unfilled = t.char_indices().any(|(i, c)| {
+                            c == '{'
+                                && t[i + 1..].chars().next().is_some_and(|n| {
+                                    n.is_ascii_alphabetic() || n == '}' || n == '_'
+                                })
+                        });
+                        assert!(!unfilled, "unfilled placeholder: {t}");
                     }
                     assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
                     comparisons_hold(&d.message);
@@ -2246,6 +2257,7 @@ fn world_8_constructed_cases() {
         equal_sides: false,
         highlight: None,
         labels: labels([("w", lw.into()), ("h", lh.into())]),
+        wall: None,
     };
     let circle = |r: i64, key: &str, label: &str| Figure::Circle {
         r,
@@ -4590,7 +4602,7 @@ fn plausible_advcalc(p: &Problem, given: &str, code: &str) -> Option<bool> {
             match code {
                 "quotient_numerator_reversed" => is(-top / (va * va)),
                 "quotient_numerator_added" => is((dua * va + ua * dva) / (va * va)),
-                "denominator_not_squared" => is(top / va),
+                "denominator_not_squared" => is(top / va) || is(-top / va),
                 "derivatives_divided" => is(dua / dva),
                 "function_not_derivative" => is(ua / va),
                 _ => false,
@@ -5023,4 +5035,655 @@ fn cycle_29_constructed_cases() {
             .unwrap_or_else(|| panic!("{expr} {given}: no diagnosis"));
         assert_eq!(d.code, code, "{expr} {given}");
     }
+}
+
+// ------------------------------------------------------------------ cycle 30: world 16
+
+/// Truth checks for world 16 diagnoses: the given answer is what the named slip produces,
+/// recomputed here from the parsed problem with plain arithmetic.
+fn plausible_logicmat(p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::diagnosis::logicmat::{self as lm, Lf, Mex, Op, SOp, Se, Sem, W16};
+    let Problem::LogicMat(w) = p else { return None };
+    let gv = problem::given_value(given);
+    let gi = |v: i64| gv == Some(eval::int(v));
+    let gt = |t: &str| norm_text(&given.trim().to_lowercase()) == norm_text(&t.to_lowercase());
+    let i = |r: Ratio| r.num as i64;
+    Some(match (w, code) {
+        (W16::SetOp { sets, u, e } | W16::SetCount { sets, u, e }, _) => {
+            let uni = u
+                .clone()
+                .unwrap_or_else(|| sets.values().flatten().copied().collect());
+            let env = |c: char| sets.get(&c).cloned();
+            let v = |x: &Se| x.eval(&env, &uni).unwrap();
+            let count = matches!(w, W16::SetCount { .. });
+            let is = |s: lm::Set| {
+                if count {
+                    gi(s.len() as i64)
+                } else {
+                    gt(&lm::set_text(&s))
+                }
+            };
+            match (code, e) {
+                ("union_intersection_swapped", _) => is(v(&e.swapped())),
+                ("difference_reversed", Se::Bin(SOp::Diff, a, b)) => {
+                    !is(v(a).difference(&v(b)).copied().collect::<lm::Set>())
+                        && is(v(b).difference(&v(a)).copied().collect())
+                }
+                ("complement_not_taken", Se::Comp(x)) => is(v(x)),
+                ("de_morgan_not_flipped", Se::Comp(x)) => match &**x {
+                    Se::Bin(op, a, b) => is(v(&Se::bin(
+                        *op,
+                        Se::comp((**a).clone()),
+                        Se::comp((**b).clone()),
+                    ))),
+                    _ => false,
+                },
+                ("overlap_double_counted", Se::Bin(SOp::Union, a, b)) => {
+                    count && gi((v(a).len() + v(b).len()) as i64)
+                }
+                _ => false,
+            }
+        }
+        (
+            W16::Region {
+                names,
+                counts,
+                asked,
+                given: g,
+                total,
+            },
+            _,
+        ) => {
+            let inside = g.regions(names)?;
+            let others: Vec<i64> = inside
+                .iter()
+                .filter(|k| *k != asked)
+                .map(|k| counts[k])
+                .collect();
+            let right = total - others.iter().sum::<i64>();
+            match code {
+                "region_not_subtracted" => gi(*total) || others.iter().any(|o| gi(right + o)),
+                "neither_confused" => *g == Se::s('U') && gi(total - right),
+                _ => false,
+            }
+        }
+        (W16::Incl { facts, .. }, "overlap_double_counted") => {
+            let f = |k: &str| facts.get(k).copied().unwrap_or(0);
+            let singles = f("A") + f("B") + f("C");
+            gi(singles) || gi(f("U") - singles)
+        }
+        (W16::Incl { facts, .. }, "triple_overlap_missed") => {
+            let f = |k: &str| facts.get(k).copied().unwrap_or(0);
+            let pairs = f("A ∩ B") + f("A ∩ C") + f("B ∩ C");
+            let no_triple = f("A") + f("B") + f("C") - pairs;
+            let minus_triple = no_triple - f("A ∩ B ∩ C");
+            gi(no_triple) || gi(minus_triple) || gi(f("U") - no_triple)
+        }
+        (W16::Incl { facts, .. }, "neither_confused") => {
+            let f = |k: &str| facts.get(k).copied().unwrap_or(0);
+            let union = if facts.contains_key("C") {
+                f("A") + f("B") + f("C") - f("A ∩ B") - f("A ∩ C") - f("B ∩ C") + f("A ∩ B ∩ C")
+            } else {
+                f("A") + f("B") - f("A ∩ B")
+            };
+            gi(union)
+        }
+        (W16::Shaded { names, shaded }, _) => {
+            // The chosen expression describes other regions, related to the right one by the
+            // named slip.
+            let g = lm::parse_se(given.trim())?;
+            let gr = g.regions(names)?;
+            let right = lm::SHADED_2
+                .iter()
+                .chain(lm::SHADED_3.iter())
+                .filter_map(|t| lm::parse_se(t))
+                .find(|e| e.regions(names).as_ref() == Some(shaded))?;
+            gr != *shaded
+                && match code {
+                    "union_intersection_swapped" => g == right.swapped(),
+                    "difference_reversed" => {
+                        matches!((&g, &right), (Se::Bin(SOp::Diff, a, b), Se::Bin(SOp::Diff, c, d)) if a == d && b == c)
+                    }
+                    "complement_not_taken" => matches!(&right, Se::Comp(x) if **x == g),
+                    _ => false,
+                }
+        }
+        (W16::Eval { vals, f }, _) => {
+            let val = |c: char| vals.iter().any(|(v, b)| *v == c && *b);
+            let right = f.eval(&val, Sem::default());
+            let g = match given.trim() {
+                "T" | "t" => true,
+                "F" | "f" => false,
+                _ => return Some(false),
+            };
+            let op_used = match code {
+                "implication_false_antecedent" => f.has(Op::Imp),
+                "or_as_exclusive" => f.has(Op::Or),
+                "biconditional_as_implication" => f.has(Op::Iff),
+                "negation_ignored" => f.has_not(),
+                _ => false,
+            };
+            op_used && g != right
+        }
+        (W16::Count { f }, _) => {
+            let vars = f.vars();
+            let right = f
+                .column(&vars, Sem::default())
+                .iter()
+                .filter(|b| **b)
+                .count() as i64;
+            let sem = match code {
+                "implication_false_antecedent" => Sem {
+                    imp_and: true,
+                    ..Sem::default()
+                },
+                "or_as_exclusive" => Sem {
+                    or_xor: true,
+                    ..Sem::default()
+                },
+                "biconditional_as_implication" => Sem {
+                    iff_imp: true,
+                    ..Sem::default()
+                },
+                "negation_ignored" => Sem {
+                    no_not: true,
+                    ..Sem::default()
+                },
+                _ => return Some(false),
+            };
+            let slip = f.column(&vars, sem).iter().filter(|b| **b).count() as i64;
+            slip != right && gi(slip)
+        }
+        (W16::Equiv { f }, _) => {
+            let g = lm::parse_lf(given.trim())?;
+            let vars = f.vars();
+            // Not equivalent, and the named relation holds.
+            g.column(&vars, Sem::default()) != f.column(&vars, Sem::default())
+                && match (code, f) {
+                    ("converse_confused", Lf::Bin(Op::Imp, a, b)) => {
+                        g == Lf::bin(Op::Imp, (**b).clone(), (**a).clone())
+                    }
+                    ("inverse_confused", Lf::Bin(Op::Imp, a, b)) => {
+                        g == Lf::bin(Op::Imp, Lf::not((**a).clone()), Lf::not((**b).clone()))
+                    }
+                    ("biconditional_as_implication", Lf::Bin(Op::Iff, a, b)) => {
+                        g == Lf::bin(Op::Imp, (**a).clone(), (**b).clone())
+                    }
+                    ("de_morgan_not_flipped" | "negation_ignored", Lf::Not(x)) => match &**x {
+                        Lf::Bin(op, a, b) => {
+                            g == Lf::bin(*op, Lf::not((**a).clone()), Lf::not((**b).clone()))
+                                || g == Lf::bin(*op, (**a).clone(), (**b).clone())
+                        }
+                        _ => false,
+                    },
+                    _ => false,
+                }
+        }
+        (W16::Entry { .. } | W16::Whole { .. }, _) => {
+            let (a, b, e, at) = match w {
+                W16::Entry { a, b, e, i, j } => (a, b.as_ref(), *e, Some((*i - 1, *j - 1))),
+                W16::Whole { a, b, e } => (a, b.as_ref(), *e, None),
+                _ => unreachable!(),
+            };
+            // Recompute entry by entry with plain loops.
+            let rows = a.len();
+            let cols = a[0].len();
+            let get = |m: &Vec<Vec<Ratio>>, r: usize, c: usize| i(m[r][c]);
+            let lin = |ka: i64, kb: i64, r: usize, c: usize| {
+                ka * get(a, r, c) + b.map(|b| kb * get(b, r, c)).unwrap_or(0)
+            };
+            let build = |f: &dyn Fn(usize, usize) -> i64, rr: usize, cc: usize| -> Vec<Vec<i64>> {
+                (0..rr)
+                    .map(|r| (0..cc).map(|c| f(r, c)).collect())
+                    .collect()
+            };
+            let right: Vec<Vec<i64>> = match e {
+                Mex::Lin(ka, kb) => build(&|r, c| lin(ka, kb, r, c), rows, cols),
+                Mex::Trans => build(&|r, c| get(a, c, r), cols, rows),
+                Mex::Prod { ab } => {
+                    let (x, y) = if ab { (a, b?) } else { (b?, a) };
+                    build(
+                        &|r, c| (0..y.len()).map(|k| get(x, r, k) * get(y, k, c)).sum(),
+                        x.len(),
+                        y[0].len(),
+                    )
+                }
+            };
+            let check = |m: Vec<Vec<i64>>| -> bool {
+                match at {
+                    Some((r, c)) => m.get(r).and_then(|row| row.get(c)).is_some_and(|v| gi(*v)),
+                    None => {
+                        let txt = format!(
+                            "[{}]",
+                            m.iter()
+                                .map(|r| format!(
+                                    "[{}]",
+                                    r.iter()
+                                        .map(|v| v.to_string())
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                ))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        );
+                        gt(&txt)
+                    }
+                }
+            };
+            match (code, e) {
+                ("subtraction_reversed", Mex::Lin(ka, kb)) => {
+                    kb < 0 && check(build(&|r, c| lin(-ka, -kb, r, c), rows, cols))
+                }
+                ("scalar_added", Mex::Lin(ka, 0)) => {
+                    check(build(&|r, c| get(a, r, c) + ka, rows, cols))
+                }
+                ("scalar_missed", Mex::Lin(ka, kb)) => {
+                    check(build(&|r, c| lin(ka.signum(), kb, r, c), rows, cols))
+                        || check(build(&|r, c| lin(ka, kb.signum(), r, c), rows, cols))
+                }
+                ("transpose_index_kept", Mex::Trans) => {
+                    check(build(&|r, c| get(a, r, c), rows, cols))
+                }
+                ("entrywise_product", Mex::Prod { ab }) => {
+                    let (x, y) = if ab { (a, b?) } else { (b?, a) };
+                    x.len() == y.len()
+                        && x[0].len() == y[0].len()
+                        && check(build(
+                            &|r, c| get(x, r, c) * get(y, r, c),
+                            x.len(),
+                            x[0].len(),
+                        ))
+                }
+                ("factors_commuted", Mex::Prod { ab }) => {
+                    let (x, y) = if ab { (b?, a) } else { (a, b?) };
+                    x[0].len() == y.len()
+                        && check(build(
+                            &|r, c| (0..y.len()).map(|k| get(x, r, k) * get(y, k, c)).sum(),
+                            x.len(),
+                            y[0].len(),
+                        ))
+                }
+                ("row_times_row", Mex::Prod { ab }) => {
+                    let (x, y) = if ab { (a, b?) } else { (b?, a) };
+                    x[0].len() == y[0].len()
+                        && check(build(
+                            &|r, c| (0..x[0].len()).map(|k| get(x, r, k) * get(y, c, k)).sum(),
+                            x.len(),
+                            y.len(),
+                        ))
+                }
+                ("entry_indices_swapped", _) => match at {
+                    Some((r, c)) => right
+                        .get(c)
+                        .and_then(|row| row.get(r))
+                        .is_some_and(|v| gi(*v)),
+                    None => {
+                        right.len() == right[0].len()
+                            && check(build(&|r, c| right[c][r], right.len(), right.len()))
+                    }
+                },
+                _ => false,
+            }
+        }
+        (W16::Det(a), _) => {
+            let g = gv?;
+            let v = |r: usize, c: usize| i(a[r][c]);
+            if a.len() == 2 {
+                let right = v(0, 0) * v(1, 1) - v(0, 1) * v(1, 0);
+                match code {
+                    "det_diagonals_added" => gi(v(0, 0) * v(1, 1) + v(0, 1) * v(1, 0)),
+                    "det_sign_reversed" => gi(-right) && right != 0,
+                    _ => false,
+                }
+            } else {
+                // Sarrus for the right value, cofactors without signs for the slip.
+                let right = v(0, 0) * v(1, 1) * v(2, 2)
+                    + v(0, 1) * v(1, 2) * v(2, 0)
+                    + v(0, 2) * v(1, 0) * v(2, 1)
+                    - v(0, 2) * v(1, 1) * v(2, 0)
+                    - v(0, 0) * v(1, 2) * v(2, 1)
+                    - v(0, 1) * v(1, 0) * v(2, 2);
+                let m = |c1: usize, c2: usize| v(1, c1) * v(2, c2) - v(1, c2) * v(2, c1);
+                let unsigned = v(0, 0) * m(1, 2) + v(0, 1) * m(0, 2) + v(0, 2) * m(0, 1);
+                let _ = g;
+                match code {
+                    "cofactor_signs_ignored" => gi(unsigned),
+                    "det_sign_reversed" => gi(-right),
+                    _ => false,
+                }
+            }
+        }
+        (W16::Singular { b, c, d }, "det_diagonals_added") => gv == Some(problem::q(-b * c, *d)),
+        (W16::InvEntry { a, .. } | W16::InvWhole(a), _) => {
+            let v = |r: usize, c: usize| i(a[r][c]);
+            let d = v(0, 0) * v(1, 1) - v(0, 1) * v(1, 0);
+            let at = match w {
+                W16::InvEntry { i, j, .. } => Some((*i - 1, *j - 1)),
+                _ => None,
+            };
+            // Numerators (over d, or over 1 when not divided) of the slipped inverse.
+            let slipped: [[i64; 2]; 2] = match code {
+                "inverse_not_divided" | "inverse_swap_missing" | "inverse_signs_missing" => {
+                    match code {
+                        "inverse_not_divided" => [[v(1, 1), -v(0, 1)], [-v(1, 0), v(0, 0)]],
+                        "inverse_swap_missing" => [[v(0, 0), -v(0, 1)], [-v(1, 0), v(1, 1)]],
+                        _ => [[v(1, 1), v(0, 1)], [v(1, 0), v(0, 0)]],
+                    }
+                }
+                _ => return Some(false),
+            };
+            let den = if code == "inverse_not_divided" { 1 } else { d };
+            match at {
+                Some((r, c)) => gv == Some(problem::q(slipped[r][c], den)),
+                None => {
+                    let m: Vec<Vec<Ratio>> = slipped
+                        .iter()
+                        .map(|row| row.iter().map(|x| problem::q(*x, den)).collect())
+                        .collect();
+                    gt(&crate::answer::matrix_str(&m))
+                }
+            }
+        }
+        (W16::System { eq, ask_x }, _) => {
+            let [[a1, b1, c1], [a2, b2, c2]] = *eq;
+            let d = a1 * b2 - b1 * a2;
+            let (dx, dy) = (c1 * b2 - b1 * c2, a1 * c2 - c1 * a2);
+            let (mine, other) = if *ask_x { (dx, dy) } else { (dy, dx) };
+            match code {
+                "cramer_unknowns_swapped" => gv == Some(problem::q(other, d)),
+                "cramer_inverted" => mine != 0 && gv == Some(problem::q(d, mine)),
+                "det_sign_reversed" => gv == Some(problem::q(-mine, d)),
+                _ => false,
+            }
+        }
+        (W16::Size { m, n, p: pp, q }, _) => match code {
+            "product_size_inner" => n == pp && gt(&format!("{n} × {pp}")),
+            "product_defined_confused" => {
+                (n == pp && gt("not_defined")) || (n != pp && gt(&format!("{m} × {q}")))
+            }
+            _ => false,
+        },
+        _ => false,
+    })
+}
+
+/// Wrong answers worth trying on a world 16 question: its choices, a range of numbers and
+/// fractions, or the matrices the heuristics predict (whole-matrix questions).
+fn tries_w16(key: &str, q: &Question) -> Vec<String> {
+    if let Some(ch) = q.choices.as_ref().filter(|_| q.input == Input::Choice) {
+        return ch.clone();
+    }
+    if q.input == Input::Matrix {
+        let p = problem::parse_full(key, &q.expression, &q.prompt.en, q.figure.as_ref()).unwrap();
+        return candidates(key, &p, &Given::new(""))
+            .into_iter()
+            .filter_map(|c| match c.val {
+                Val::Text(t) => Some(t),
+                _ => None,
+            })
+            .chain(["[[1, 2], [3, 4]]".to_string()])
+            .collect();
+    }
+    let mut v: Vec<String> = (-200..=200).map(|i| i.to_string()).collect();
+    for d in 2..=40 {
+        for n in -60..=60 {
+            v.push(format!("{n}/{d}"));
+        }
+    }
+    v
+}
+
+#[test]
+fn cycle_30_codes_fire_on_generated_questions() {
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "sets_venn",
+            &[
+                "union_intersection_swapped",
+                "difference_reversed",
+                "complement_not_taken",
+                "de_morgan_not_flipped",
+                "overlap_double_counted",
+                "triple_overlap_missed",
+                "neither_confused",
+                "region_not_subtracted",
+            ],
+        ),
+        (
+            "logic_truth_tables",
+            &[
+                "implication_false_antecedent",
+                "or_as_exclusive",
+                "negation_ignored",
+                "biconditional_as_implication",
+                "de_morgan_not_flipped",
+                "converse_confused",
+                "inverse_confused",
+            ],
+        ),
+        (
+            "matrix_operations",
+            &[
+                "subtraction_reversed",
+                "scalar_added",
+                "scalar_missed",
+                "transpose_index_kept",
+                "entry_indices_swapped",
+            ],
+        ),
+        (
+            "matrix_multiplication",
+            &[
+                "entrywise_product",
+                "factors_commuted",
+                "row_times_row",
+                "product_size_inner",
+                "product_defined_confused",
+                "entry_indices_swapped",
+            ],
+        ),
+        (
+            "determinants_systems",
+            &[
+                "det_diagonals_added",
+                "det_sign_reversed",
+                "cofactor_signs_ignored",
+                "inverse_not_divided",
+                "inverse_swap_missing",
+                "inverse_signs_missing",
+                "cramer_unknowns_swapped",
+                "cramer_inverted",
+            ],
+        ),
+    ];
+    assert_eq!(expected.len(), crate::diagnosis::logicmat::KEYS.len());
+    let mut all_seen = std::collections::HashSet::new();
+    for (key, codes) in expected {
+        let mut seen = std::collections::HashSet::new();
+        for q in sessions(key, 24) {
+            let v = view(key, &q);
+            assert!(diagnose(&v, &q.answer).is_none(), "{key}: {q:?}");
+            for g in tries_w16(key, &q) {
+                if let Some(d) = diagnose(&v, &g) {
+                    assert!(
+                        plausible(key, &q, &g, &d),
+                        "{key}: {:?} answered {g:?} → {d:?}",
+                        q.expression
+                    );
+                    for t in d.message.all() {
+                        assert!(!t.contains('\''), "{t}");
+                        for op in [
+                            "+ \u{2212}",
+                            "\u{2212} \u{2212}",
+                            "\u{d7} \u{2212}",
+                            "\u{f7} \u{2212}",
+                        ] {
+                            assert!(!t.contains(op), "{key}: {t}");
+                        }
+                        assert!(!t.contains("{}"), "{t}");
+                    }
+                    // Truth letters per language in true/false messages.
+                    if q.expression.contains(": ") && key == &"logic_truth_tables" {
+                        assert!(!d.message.es.ends_with(" T."), "{:?}", d.message);
+                    }
+                    comparisons_hold(&d.message);
+                    no_repeated_equation(&d.message);
+                    seen.insert(d.code);
+                }
+            }
+        }
+        for c in *codes {
+            assert!(seen.contains(c), "{key}: {c} never fired (saw {seen:?})");
+        }
+        all_seen.extend(seen);
+    }
+    // Every new code of the cycle is covered above.
+    let start = CODES
+        .iter()
+        .position(|c| *c == "union_intersection_swapped")
+        .unwrap();
+    for c in &CODES[start..] {
+        assert!(all_seen.contains(c), "{c} never fired");
+    }
+}
+
+#[test]
+fn cycle_30_constructed_cases() {
+    let venn = |regions: &[(&str, &str)]| Figure::Venn {
+        sets: vec!["A".into(), "B".into()],
+        regions: regions
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+        shaded: vec![],
+    };
+    let fig = venn(&[("A", "?"), ("AB", "3"), ("B", "4"), ("", "5")]);
+    let out = venn(&[("A", "7"), ("AB", "3"), ("B", "4"), ("", "?")]);
+    let sh = Figure::Venn {
+        sets: vec!["A".into(), "B".into()],
+        regions: Default::default(),
+        shaded: vec!["AB".into()],
+    };
+    let sets = "U = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, A = {1, 2, 5, 8}, B = {2, 3, 5}";
+    let s = "sets_venn";
+    let l = "logic_truth_tables";
+    let mo = "matrix_operations";
+    let mm = "matrix_multiplication";
+    let d = "determinants_systems";
+    let tf = Some(vec!["T".to_string(), "F".to_string()]);
+    #[allow(clippy::type_complexity)]
+    let cases: Vec<(&str, String, &str, Option<&Figure>, &str, Input, Option<Vec<String>>, &str, &str)> = vec![
+        (s, format!("{sets} → A ∪ B = ?"), "", None, "{1, 2, 3, 5, 8}", Input::Choice,
+            Some(vec!["{1, 2, 3, 5, 8}".into(), "{2, 5}".into(), "{1, 8}".into(), "∅".into()]), "{2, 5}", "union_intersection_swapped"),
+        (s, format!("{sets} → A ∖ B = ?"), "", None, "{1, 8}", Input::Choice,
+            Some(vec!["{1, 8}".into(), "{3}".into(), "{2, 5}".into(), "∅".into()]), "{3}", "difference_reversed"),
+        (s, format!("{sets} → (A ∪ B)′ = ?"), "", None, "{4, 6, 7, 9, 10}", Input::Choice,
+            Some(vec!["{4, 6, 7, 9, 10}".into(), "{1, 2, 3, 5, 8}".into(), "{1, 3, 4, 6, 7, 8, 9, 10}".into(), "∅".into()]),
+            "{1, 2, 3, 5, 8}", "complement_not_taken"),
+        (s, format!("{sets} → (A ∪ B)′ = ?"), "", None, "{4, 6, 7, 9, 10}", Input::Choice,
+            Some(vec!["{4, 6, 7, 9, 10}".into(), "{1, 2, 3, 5, 8}".into(), "{1, 3, 4, 6, 7, 8, 9, 10}".into(), "∅".into()]),
+            "{1, 3, 4, 6, 7, 8, 9, 10}", "de_morgan_not_flipped"),
+        (s, "A = {1, 2, 5, 8}, B = {2, 3, 5} → n(A ∪ B) = ?".into(), "", None, "5", Input::Integer, None, "7", "overlap_double_counted"),
+        (s, "n(A) = 13 → n(A ∖ B) = ?".into(), "", Some(&fig), "10", Input::Integer, None, "13", "region_not_subtracted"),
+        (s, "n(U) = 19 → n((A ∪ B)′) = ?".into(), "", Some(&out), "5", Input::Integer, None, "14", "neither_confused"),
+        (s, "n(U) = 30, n(A) = 18, n(B) = 12, n(A ∩ B) = 5 → n((A ∪ B)′) = ?".into(), "", None, "5", Input::Integer, None, "25", "neither_confused"),
+        (s, "n(U) = 30, n(A) = 18, n(B) = 12, n(A ∩ B) = 5 → n((A ∪ B)′) = ?".into(), "", None, "5", Input::Integer, None, "0", "overlap_double_counted"),
+        (s, "n(A) = 20, n(B) = 18, n(C) = 15, n(A ∩ B) = 7, n(A ∩ C) = 5, n(B ∩ C) = 4, n(A ∩ B ∩ C) = 2 → n(A ∪ B ∪ C) = ?".into(),
+            "", None, "39", Input::Integer, None, "37", "triple_overlap_missed"),
+        (s, "A, B".into(), "", Some(&sh), "A ∩ B", Input::Choice,
+            Some(vec!["A ∩ B".into(), "A ∪ B".into(), "A ∖ B".into(), "B′".into()]), "A ∪ B", "union_intersection_swapped"),
+        (l, "p = F, q = F: p → q".into(), "", None, "T", Input::Choice, tf.clone(), "F", "implication_false_antecedent"),
+        (l, "p = T, q = T: p ∨ q".into(), "", None, "T", Input::Choice, tf.clone(), "F", "or_as_exclusive"),
+        (l, "p = T, q = F: p ∧ ¬q".into(), "", None, "T", Input::Choice, tf.clone(), "F", "negation_ignored"),
+        (l, "p = F, q = T: p ↔ q".into(), "", None, "F", Input::Choice, tf.clone(), "T", "biconditional_as_implication"),
+        (l, "p → q".into(), "Make its truth table with every combination of p and q (4 rows): in how many rows is it true?", None, "3", Input::Integer, None, "1", "implication_false_antecedent"),
+        (l, "¬(p ∧ q) ≡ ?".into(), "", None, "¬p ∨ ¬q", Input::Choice,
+            Some(vec!["¬p ∨ ¬q".into(), "¬p ∧ ¬q".into(), "p ∧ q".into(), "p → q".into()]), "¬p ∧ ¬q", "de_morgan_not_flipped"),
+        (l, "p → q ≡ ?".into(), "", None, "¬q → ¬p", Input::Choice,
+            Some(vec!["¬q → ¬p".into(), "q → p".into(), "¬p → ¬q".into(), "p ∧ q".into()]), "q → p", "converse_confused"),
+        (l, "p → q ≡ ?".into(), "", None, "¬q → ¬p", Input::Choice,
+            Some(vec!["¬q → ¬p".into(), "q → p".into(), "¬p → ¬q".into(), "p ∧ q".into()]), "¬p → ¬q", "inverse_confused"),
+        (mo, "A = [[2, −1], [3, 4]], B = [[1, 5], [−2, 3]] → A − B = ?".into(), "", None, "[[1, -6], [5, 1]]", Input::Matrix,
+            Some(crate::interactive::matrix_choices(2, 2)), "[[-1, 6], [-5, -1]]", "subtraction_reversed"),
+        (mo, "A = [[2, −1], [3, 4]] → 3A = ?".into(), "", None, "[[6, -3], [9, 12]]", Input::Matrix,
+            Some(crate::interactive::matrix_choices(2, 2)), "[[5, 2], [6, 7]]", "scalar_added"),
+        (mo, "A = [[2, −1], [3, 4]], B = [[1, 5], [−2, 3]] → (2A − 3B)₁₂ = ?".into(), "", None, "-17", Input::Integer, None, "-16", "scalar_missed"),
+        (mo, "A = [[2, −1], [3, 4]] → (Aᵀ)₁₂ = ?".into(), "", None, "3", Input::Integer, None, "-1", "transpose_index_kept"),
+        (mo, "A = [[2, −1], [3, 4]], B = [[1, 5], [−2, 3]] → (A + B)₂₁ = ?".into(), "", None, "1", Input::Integer, None, "4", "entry_indices_swapped"),
+        (mm, "A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → AB = ?".into(), "", None, "[[0, 9], [7, -1]]", Input::Matrix,
+            Some(crate::interactive::matrix_choices(2, 2)), "[[2, 2], [-3, -4]]", "entrywise_product"),
+        (mm, "A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → AB = ?".into(), "", None, "[[0, 9], [7, -1]]", Input::Matrix,
+            Some(crate::interactive::matrix_choices(2, 2)), "[[5, 3], [11, -6]]", "factors_commuted"),
+        (mm, "A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → (AB)₂₁ = ?".into(), "", None, "7", Input::Integer, None, "5", "row_times_row"),
+        (mm, "A: 2 × 3, B: 3 × 4 → AB = ?".into(), "", None, "2 × 4", Input::Choice,
+            Some(vec!["2 × 4".into(), "3 × 3".into(), "not_defined".into(), "4 × 2".into()]), "3 × 3", "product_size_inner"),
+        (mm, "A: 2 × 3, B: 2 × 4 → AB = ?".into(), "", None, "not_defined", Input::Choice,
+            Some(vec!["2 × 4".into(), "3 × 2".into(), "not_defined".into(), "4 × 2".into()]), "2 × 4", "product_defined_confused"),
+        (d, "A = [[3, 1], [2, 4]] → det(A) = ?".into(), "", None, "10", Input::Integer, None, "14", "det_diagonals_added"),
+        (d, "A = [[3, 1], [2, 4]] → det(A) = ?".into(), "", None, "10", Input::Integer, None, "-10", "det_sign_reversed"),
+        (d, "A = [[1, 2, −1], [3, −1, 2], [2, 1, 1]] → det(A) = ?".into(), "", None, "-6", Input::Integer, None, "-10", "cofactor_signs_ignored"),
+        (d, "A = [[1, 2, −1], [3, −1, 2], [2, 1, 1]] → det(A) = ?".into(), "", None, "-6", Input::Integer, None, "6", "det_sign_reversed"),
+        (d, "A = [[4, 7], [2, 6]] → (A⁻¹)₁₂ = ?".into(), "", None, "-7/10", Input::Fraction, None, "-7", "inverse_not_divided"),
+        (d, "A = [[4, 7], [2, 6]] → (A⁻¹)₁₁ = ?".into(), "", None, "3/5", Input::Fraction, None, "2/5", "inverse_swap_missing"),
+        (d, "A = [[4, 7], [2, 6]] → (A⁻¹)₁₂ = ?".into(), "", None, "-7/10", Input::Fraction, None, "7/10", "inverse_signs_missing"),
+        (d, "A = [[4, 7], [2, 6]] → A⁻¹ = ?".into(), "", None, "[[3/5, -7/10], [-1/5, 2/5]]", Input::Matrix,
+            Some(crate::interactive::matrix_choices(2, 2)), "[[6, -7], [-2, 4]]", "inverse_not_divided"),
+        (d, "2x + y = 5, x − 3y = −1 → x = ?".into(), "", None, "2", Input::Fraction, None, "1", "cramer_unknowns_swapped"),
+        (d, "2x + y = 5, x − 3y = −1 → x = ?".into(), "", None, "2", Input::Fraction, None, "1/2", "cramer_inverted"),
+        (d, "A = [[k, 2], [3, 6]] → k = ?".into(), "", None, "1", Input::Integer, None, "-1", "det_diagonals_added"),
+        // Cycle 29 carry-over: the quotient rule without squaring (v(a) = −1, and with the
+        // top reversed too), and a parabola whose own roots are irrational.
+        ("product_quotient_rule", "f(x) = (2x + 1)/(x − 3) → f′(2) = ?".into(), "", None, "-7", Input::Fraction, None, "7", "denominator_not_squared"),
+        ("product_quotient_rule", "f(x) = (2x + 1)/(x − 3) → f′(5) = ?".into(), "", None, "-7/4", Input::Fraction, None, "-7/2", "denominator_not_squared"),
+        ("product_quotient_rule", "f(x) = (2x + 1)/(x − 3) → f′(5) = ?".into(), "", None, "-7/4", Input::Fraction, None, "7/2", "denominator_not_squared"),
+        ("area_under_curve", "y = x^2 − 2, y = x → A = ?".into(), "", None, "9/2", Input::Fraction, None, "3", "only_one_curve"),
+        ("area_under_curve", "y = x^2 − 2, y = x → A = ?".into(), "", None, "9/2", Input::Fraction, None, "-3", "only_one_curve"),
+    ];
+    for (key, expr, prompt, fig, ans, input, choices, given, code) in &cases {
+        let v = QuestionView {
+            skill_key: key,
+            expression: expr,
+            prompt_en: prompt,
+            answer: ans,
+            input: *input,
+            lowest_terms: false,
+            choices: choices.as_deref(),
+            figure: *fig,
+            tolerance: None,
+        };
+        assert!(diagnose(&v, ans).is_none(), "{expr}");
+        let dg = diagnose(&v, given).unwrap_or_else(|| panic!("{expr}: {given} not diagnosed"));
+        assert_eq!(dg.code, *code, "{expr}: {given}");
+    }
+    // The truth-value messages use each language's letters.
+    let v = QuestionView {
+        skill_key: l,
+        expression: "p = F, q = F: p → q",
+        prompt_en: "",
+        answer: "T",
+        input: Input::Choice,
+        lowest_terms: false,
+        choices: tf.as_deref(),
+        figure: None,
+        tolerance: None,
+    };
+    let m = diagnose(&v, "F").unwrap().message;
+    assert!(m.en.ends_with("The answer is T."), "{}", m.en);
+    assert!(m.es.ends_with("La respuesta es V."), "{}", m.es);
+    assert!(m.eu.ends_with("Erantzuna E da."), "{}", m.eu);
+    assert!(m.ca.ends_with("La resposta és V."), "{}", m.ca);
+    assert!(m.gl.ends_with("A resposta é V."), "{}", m.gl);
+    // Lenient matrix answers diagnose the same as canonical ones.
+    let v = QuestionView {
+        skill_key: mm,
+        expression: "A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → AB = ?",
+        prompt_en: "",
+        answer: "[[0, 9], [7, -1]]",
+        input: Input::Matrix,
+        lowest_terms: false,
+        choices: None,
+        figure: None,
+        tolerance: None,
+    };
+    assert_eq!(diagnose(&v, "5 3; 11 −6").unwrap().code, "factors_commuted");
 }

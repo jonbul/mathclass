@@ -11,11 +11,17 @@
  * spoken "f prime of 2"), Leibniz notation `dy/dx`, `d²y/dx²`, `d/dx (…)` (stacked, spoken "d y by
  * d x"), integral limits that are fractions, decimals or letters (`∫_0^(1/2)`, `∫_1^k`, `∫₀²`), the
  * indefinite `∫ (…) dx`, nested roots `√(2(x + 1))` and `e^(kx)`.
+ * Since cycle 30 (world 16): matrices `[[1, 2], [3, 4]]` (a bracketed grid, spoken "2 by 2 matrix,
+ * row 1: 1, 2; row 2: 3, 4"), `det(A)`, `A⁻¹` / `A^(−1)` (inverse), `Aᵀ` / `A^T` (transpose), set
+ * complements `Aᶜ` and `A′` (the prime is a complement in a text with set notation), and the
+ * implication `p → q` between propositions (spoken "if p then q"); the other set and logic symbols
+ * (∪ ∩ ∖ ∈ ∉ ⊂ ¬ ∧ ∨ ↔ ≡) are plain text with spoken words (utils/speech.ts).
  * Everything else (π, °, θ, `{−5, 3}`, `f(x)`) stays plain text. Rendering lives in
  * components/MathText.vue (pure HTML + classes — no inline styles, no eval: CSP-safe).
  */
 import { decimalSeparator } from '@/utils/format'
 import type { Locale } from '@/api/types'
+import { parseMatrix } from '@/utils/matrix'
 
 export type MathToken =
   | { type: 'text'; text: string }
@@ -26,7 +32,22 @@ export type MathToken =
   | { type: 'lim'; v: string; to: string }
   /** A definite integral ∫ with its limits; both '' for the indefinite `∫ (…) dx` (cycle 29). */
   | { type: 'int'; lo: string; hi: string }
+  /** `det` since cycle 30 (spoken "determinant of"). */
   | { type: 'fn'; name: 'sin' | 'cos' | 'tan' }
+  /** World 16 (cycle 30): the determinant `det(A)` / `det A` with its argument (spoken "the determinant of A"). */
+  | { type: 'det'; arg: string }
+  /** World 16 (cycle 30): an entry `(A + B)₂₁` — row 2, column 1 of the bracket. */
+  | { type: 'entry'; m: string; r: string; c: string }
+  /** World 16 (cycle 30): `n(A ∩ B)`, the number of elements of a set (in a text with set notation). */
+  | { type: 'count'; s: string }
+  /** World 16 (cycle 30): a truth value `T` / `F` (in a text with logic), shown with the language's letter. */
+  | { type: 'truth'; v: boolean }
+  /** World 16 (cycle 30): a matrix `[[1, 2], [3, 4]]`, drawn as a bracketed grid; entries are maths texts. */
+  | { type: 'matrix'; rows: string[][] }
+  /** World 16 (cycle 30): `A⁻¹` (inv), `Aᵀ` (transpose), `Aᶜ` / `A′` (complement of a set); `mark` = the glyph as written. */
+  | { type: 'mop'; m: string; op: 'inv' | 'transpose' | 'complement'; mark: string }
+  /** World 16 (cycle 30): the implication `p → q` between two propositions (letters or brackets). */
+  | { type: 'impl'; a: string; b: string }
   /** `f′`, `f″` (cycle 29: `order` 2), with the bracket right after it as `arg` (`f′(2)`). */
   | { type: 'prime'; f: string; order?: 2; arg?: string }
   /** Leibniz notation (cycle 29): `dy/dx` (f = 'y', v = 'x'), `d²y/dx²` (order 2), the operator `d/dx` (f = ''). */
@@ -63,8 +84,27 @@ const fromSubs = (s: string) => [...s].map((c) => SUB_TO_PLAIN[c] ?? c).join('')
 /** A logarithm's base after `_`: a whole number, one letter or a bracket (`log_(1/2)`). */
 const LOG_BASE = String.raw`\d+|\p{L}(?!\p{L})|${GROUP}`
 
-const PATTERN = new RegExp(
-  [
+/** A matrix `[[…], […]]`: rows in brackets, no brackets inside an entry (cycle 30). */
+const MATRIX = String.raw`\[\s*\[[^\[\]]*\](?:\s*,\s*\[[^\[\]]*\])*\s*\]`
+/** A proposition of an implication (cycle 30): p, q, r, s (maybe negated) or a bracket with a logic symbol inside. */
+const PROP = String.raw`¬?(?:[pqrs](?![\p{L}\d(′_])|\((?:[^()]|\([^()]*\))*[¬∧∨→↔](?:[^()]|\([^()]*\))*\))`
+export const IMPLICATION = new RegExp(String.raw`(?<![\p{L}\d=]\s?)(?<ia>${PROP})\s?→\s?(?<ib>${PROP})`, 'u')
+
+const PARTS: string[] = [
+    // a matrix (cycle 30, world 16), first: its entries may hold fractions and minus signs
+    String.raw`(?<mx>${MATRIX})`,
+    // the implication p → q between propositions (cycle 30): spoken "if p then q"
+    IMPLICATION.source,
+    // inverse and transpose of a matrix A⁻¹, A^(−1), Aᵀ, A^T; complement of a set Aᶜ, A′ (cycle 30)
+    String.raw`(?<![\p{L}])(?<mo>\p{Lu})(?<mk>⁻¹|\^\([−-]1\)|\^[−-]1(?!\d)|ᵀ|\^T(?![\p{L}\d])|ᶜ)`,
+    // an entry of a matrix expression (cycle 30): (A + B)₂₁, (AB)₁₂, (A⁻¹)₂₁ — row, then column
+    String.raw`(?<en>\((?:[^()]|\([^()]*\))*\))(?<er>[₁₂₃₄])(?<ec>[₁₂₃₄])`,
+    // SETS: n(A ∪ B), n((A ∪ B)′) — the number of elements (only in a text with set notation)
+    String.raw`(?<![\p{L}])n\((?<nc>(?=[\p{Lu}(])(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)`,
+    // SETS: a set complement A′, (A ∪ B)′ (only with set notation: elsewhere A′ is a prime, cycle 27/29)
+    String.raw`(?<![\p{L}])(?<cm>\p{Lu}|\((?:[^()]|\([^()]*\))*\))(?<cmk>′)(?![(″′])`,
+    // LOGIC: the truth values T and F (only in a text with logic)
+    String.raw`(?<![\p{L}\d])(?<tv>[TF])(?![\p{L}\d′_(₀-₉])`,
     // definite integral ∫_a^b (limits: numbers, maybe negative; since cycle 29 also fractions in
     // brackets, decimals, letters) and ∫₀² (Unicode sub/superscript limits, cycle 29)
     String.raw`∫_(?<lo>${INT_LIM})\^(?<hi>${INT_LIM})`,
@@ -116,12 +156,38 @@ const PATTERN = new RegExp(
     // trigonometric function names, only as functions: a space and the angle follow (`sin θ`,
     // `cos 60°`, `tan x`, `sin(…)`), so words such as Spanish "tan" in prompts stay plain text
     String.raw`(?<!\p{L})(?<trig>sin|cos|tan)(?=\s?(?:[θαβφx]|\d|\())`,
+    // the determinant det(A), det A, det [[…]] (cycle 30)
+    String.raw`(?<!\p{L})det(?<da>\((?:[^()]|\([^()]*\))*\)|\s\p{Lu}(?![\p{L}]))`,
     // derivative prime U+2032 after a function name: f′(x); since cycle 29 the double prime ″ (or
     // ′′) of a second derivative, and the bracket right after it (its argument: f′(2), f″(x))
     String.raw`(?<!\p{L})(?<pf>\p{L})(?<pm>″|′′|′)(?<pa>${GROUP2})?`,
-  ].join('|'),
-  'gu',
-)
+]
+const SETS_ONLY = ['(?<cm>', '(?<nc>']
+const LOGIC_ONLY = ['(?<tv>']
+/** The pattern for a text with / without set notation and logic (cycle 30): 4 variants, built once each. */
+const PATTERNS = new Map<string, RegExp>()
+function patternFor(sets: boolean, logic: boolean): RegExp {
+  const key = `${sets}${logic}`
+  let re = PATTERNS.get(key)
+  if (!re) {
+    const keep = (p: string) => (sets || !SETS_ONLY.some((g) => p.includes(g))) && (logic || !LOGIC_ONLY.some((g) => p.includes(g)))
+    re = new RegExp(PARTS.filter(keep).join('|'), 'gu')
+    PATTERNS.set(key, re)
+  }
+  return re
+}
+/**
+ * Set notation in a text (cycle 30): ∪ ∩ ∖ ∈ ∉ ⊂ ⊆ ∅, braces, or n(A…). There a capital letter or a
+ * bracket with a prime, `A′`, `(A ∪ B)′`, is a complement, and `n(A)` the number of elements. A
+ * choice that is a set name with a prime alone (`B′`, shaded-region choices) is a complement too.
+ */
+export const SET_CONTEXT = /[∪∩∖∈∉⊂⊆⊄∅{}]|(?<!\p{L})n\(\p{Lu}|^\s*\p{Lu}′\s*$/u
+/**
+ * Logic in a text (cycle 30, docs/API.md "World 16 notation"): a connective, `p = T`, the row order
+ * `(p, q) = …`, or a list of truth values alone (`T, F, F, T`, a truth-table column). Only there
+ * are `T` and `F` truth values (no set or matrix is ever called T or F).
+ */
+export const LOGIC_CONTEXT = /[¬∧∨↔≡]|(?<![\p{L}])[pqr]\s=\s[TF](?![\p{L}])|\(p, q(?:, r)?\)\s=|^\s*[TF](?:\s*,\s*[TF])*\s*$|(?<![\p{L}])[pqr]\s→\s[pqr(¬]/u
 
 const unwrapGroup = (s: string) => s.replace(/^\((.*)\)$/, '$1')
 
@@ -134,7 +200,8 @@ export function expFraction(exp: string): [string, string] | null {
   return m ? [m[1].replace('-', '−').replace(/\s/g, ''), m[2]] : null
 }
 
-export function parseMath(text: string): MathToken[] {
+/** `ctx.sets` / `ctx.logic`: parse as set / logic notation even without its marks in the text itself (cycle 30). */
+export function parseMath(text: string, ctx: { sets?: boolean; logic?: boolean } = {}): MathToken[] {
   const out: MathToken[] = []
   let last = 0
   const pushText = (s: string) => {
@@ -143,11 +210,23 @@ export function parseMath(text: string): MathToken[] {
     if (prev?.type === 'text') prev.text += s
     else out.push({ type: 'text', text: s })
   }
-  for (const m of text.matchAll(PATTERN)) {
+  for (const m of text.matchAll(patternFor(!!ctx.sets || SET_CONTEXT.test(text), !!ctx.logic || LOGIC_CONTEXT.test(text)))) {
     const at = m.index ?? 0
     const g = m.groups ?? {}
     pushText(text.slice(last, at))
-    if (g.lo !== undefined) out.push({ type: 'int', lo: unwrapGroup(g.lo).replace('-', '−'), hi: unwrapGroup(g.hi).replace('-', '−') })
+    if (g.mx !== undefined) {
+      const rows = parseMatrix(g.mx)
+      if (rows) out.push({ type: 'matrix', rows })
+      else pushText(g.mx)
+    } else if (g.ia !== undefined) out.push({ type: 'impl', a: g.ia, b: g.ib })
+    else if (g.mo !== undefined) {
+      const op = g.mk === 'ᶜ' ? 'complement' : /T|ᵀ/.test(g.mk) ? 'transpose' : 'inv'
+      out.push({ type: 'mop', m: g.mo, op, mark: op === 'inv' ? '⁻¹' : op === 'transpose' ? 'ᵀ' : 'ᶜ' })
+    } else if (g.en !== undefined) out.push({ type: 'entry', m: g.en, r: fromSubs(g.er), c: fromSubs(g.ec) })
+    else if (g.nc !== undefined) out.push({ type: 'count', s: g.nc })
+    else if (g.cm !== undefined) out.push({ type: 'mop', m: g.cm, op: 'complement', mark: '′' })
+    else if (g.tv !== undefined) out.push({ type: 'truth', v: g.tv === 'T' })
+    else if (g.lo !== undefined) out.push({ type: 'int', lo: unwrapGroup(g.lo).replace('-', '−'), hi: unwrapGroup(g.hi).replace('-', '−') })
     else if (g.lou !== undefined) out.push({ type: 'int', lo: fromSubs(g.lou), hi: fromSupers(g.hiu) })
     else if (g.ii !== undefined) out.push({ type: 'int', lo: '', hi: '' })
     else if (g.dv !== undefined) out.push({ type: 'deriv', f: g.dy ?? '', v: g.dv, order: g.d2 ? 2 : 1 })
@@ -179,6 +258,7 @@ export function parseMath(text: string): MathToken[] {
       const cells = [...g.bar]
       out.push({ type: 'bar', shaded: cells.filter((c) => c === '■').length, total: cells.length, text: g.bar })
     } else if (g.trig !== undefined) out.push({ type: 'fn', name: g.trig as 'sin' | 'cos' | 'tan' })
+    else if (g.da !== undefined) out.push({ type: 'det', arg: g.da.trim() })
     else if (g.pf !== undefined) {
       out.push({ type: 'prime', f: g.pf, ...(g.pm === '′' ? {} : { order: 2 as const }), ...(g.pa !== undefined ? { arg: g.pa } : {}) })
     }
@@ -284,6 +364,23 @@ export function spokenToken(tk: MathToken, t: Translate, plain: (s: string) => s
       return t('math.integral', { a: spokenMath(tk.lo, t, plain).trim(), b: spokenMath(tk.hi, t, plain).trim() })
     case 'fn':
       return t(`math.${tk.name}`, {})
+    case 'matrix': {
+      // "2 by 2 matrix, row 1: 1, 2; row 2: 3 over 4, 0" (cycle 30)
+      const rows = tk.rows.map((r, i) => t('math.matrixRow', { n: String(i + 1), entries: r.map((c) => spokenMath(c, t, plain).trim()).join(', ') }))
+      return t('math.matrix', { r: String(tk.rows.length), c: String(tk.rows[0]?.length ?? 0), rows: rows.join('; ') })
+    }
+    case 'mop':
+      return t(tk.op === 'inv' ? 'math.inverse' : tk.op === 'transpose' ? 'math.transpose' : 'math.complement', { m: spokenMath(unwrapGroup(tk.m), t, plain).trim() })
+    case 'det':
+      return t('math.detOf', { m: spokenMath(unwrapGroup(tk.arg), t, plain).trim() })
+    case 'entry':
+      return t('math.entry', { m: spokenMath(unwrapGroup(tk.m), t, plain).trim(), r: tk.r, c: tk.c })
+    case 'count':
+      return t('math.countOf', { s: joinSpoken(parseMath(tk.s, { sets: true }).map((x) => spokenToken(x, t, plain))).trim() })
+    case 'truth':
+      return t(tk.v ? 'math.true' : 'math.false', {})
+    case 'impl':
+      return t('math.implies', { a: spokenMath(unwrapGroup(tk.a), t, plain).trim(), b: spokenMath(unwrapGroup(tk.b), t, plain).trim() })
     case 'prime': {
       // "f prime", "f double prime" (cycle 29); with its argument "f prime of 2"
       const key = tk.order === 2 ? 'math.prime2' : 'math.prime'
@@ -384,6 +481,27 @@ export function tokensWidth(tokens: MathToken[]): number {
       case 'fn':
         w += 3
         break
+      case 'matrix':
+        w += matrixWidth(tk.rows)
+        break
+      case 'mop':
+        w += textWidth(tk.m) + 0.6
+        break
+      case 'det':
+        w += 2.4 + textWidth(tk.arg)
+        break
+      case 'entry':
+        w += textWidth(tk.m) + 1.2
+        break
+      case 'count':
+        w += 3 + textWidth(tk.s)
+        break
+      case 'truth':
+        w += 1
+        break
+      case 'impl':
+        w += textWidth(tk.a) + textWidth(tk.b) + 2
+        break
       case 'prime':
         // the letter and its prime(s), then its argument `(x)` (cycle 29)
         w += 1.3 + (tk.order === 2 ? 0.35 : 0) + (tk.arg !== undefined ? textWidth(tk.arg) : 0)
@@ -406,10 +524,24 @@ export function tokensWidth(tokens: MathToken[]): number {
  */
 export type ChoicesLayout = 'short' | 'wide' | 'long'
 export function choicesLayout(choices: string[]): ChoicesLayout {
+  // a matrix with 3+ columns (cycle 30) is wide and tall: a row of its own, never squeezed
+  if (choices.some((c) => parseMath(c).some((tk) => tk.type === 'matrix' && tk.rows[0].length >= 3))) return 'long'
   const w = Math.max(0, ...choices.map((c) => layoutExpression(c).width))
   if (w > 16) return 'long'
   if (w > 8) return 'wide'
   return 'short'
+}
+
+/**
+ * Width of a drawn matrix in character cells (cycle 30): every column as wide as its widest entry
+ * (a fraction entry counts its wider half, like a stacked fraction) plus the cell padding (0.7 em
+ * ≈ 1.1 cells), and the two brackets with their gaps (1.2 cells each).
+ */
+export function matrixWidth(rows: string[][]): number {
+  const cols = rows[0]?.length ?? 0
+  let w = 2.4
+  for (let c = 0; c < cols; c++) w += Math.max(...rows.map((r) => textWidth(r[c] ?? ''))) + 1.1
+  return w
 }
 
 /** Width of a math text in character cells. */
@@ -596,7 +728,16 @@ function splitTop(text: string, sep: string): string[] {
 export function layoutExpression(text: string): ExprLayout {
   const counting = countingRows(text)
   if (counting) return { stacked: false, lines: [{ text }], width: 6, counting }
-  const arrow = splitTop(text, ' → ')
+  // an implication p → q (cycle 30) is maths inside a line, never the "→ asked" separator
+  const IMPL_MARK = '\u0001'
+  const masked = text.replace(new RegExp(IMPLICATION.source, 'gu'), (m) => m.replace('→', IMPL_MARK))
+  const arrow = splitTop(masked, ' → ').map((p) => p.split(IMPL_MARK).join('→'))
+  // logic (cycle 30): `p = T, q = F: (p ∧ ¬q) → q` — the values, then the statement on its own line
+  const colon = arrow.length === 1 ? splitTop(text, ': ') : []
+  if (colon.length === 2 && LOGIC_CONTEXT.test(text)) {
+    const lines: ExprLine[] = [{ text: `${colon[0]}:` }, { text: colon[1] }]
+    return { stacked: false, lines, width: Math.max(...lines.map((l) => textWidth(l.text))) }
+  }
   const given = arrow[0]
   const asked = arrow.length > 1 ? arrow.slice(1).join(' → ') : null
   const parts = splitTop(given, ', ')

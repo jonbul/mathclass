@@ -226,8 +226,49 @@ const unitClass = (g: MathGroup) => (g.width > LONG_UNIT ? 'm-unit m-unit-long' 
   margin-left: -0.3em;
 }
 .m-fn,
-.m-prime {
+.m-prime,
+.m-mop,
+.m-impl {
   white-space: nowrap;
+}
+/* inverse ⁻¹ / transpose ᵀ / complement ᶜ (cycle 30): the glyph is already raised */
+.m-mop-mark {
+  margin-left: 0.03em;
+}
+/* a matrix (cycle 30): a grid of entries between two square brackets drawn with borders */
+.m-mat {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  margin: 0.1em 0.15em;
+  white-space: nowrap;
+}
+.m-mat-br {
+  width: 0.28em;
+  border: max(2px, 0.07em) solid currentColor;
+}
+.m-mat-l {
+  border-right: none;
+}
+.m-mat-r {
+  border-left: none;
+}
+.m-mat-grid {
+  display: inline-grid;
+  grid-template-columns: repeat(2, auto);
+  align-items: center;
+  column-gap: 0.15em;
+  padding: 0.08em 0.05em;
+  font-size: 0.86em;
+  line-height: 1.2;
+}
+.m-mat-c1 { grid-template-columns: auto; }
+.m-mat-c3 { grid-template-columns: repeat(3, auto); }
+.m-mat-c4 { grid-template-columns: repeat(4, auto); }
+.m-mat-cell {
+  padding: 0.04em 0.28em;
+  text-align: center;
+  justify-self: center;
 }
 /* a prime ′ in its own font: system-ui fallbacks may draw it as an acute accent ´ */
 .m-prime-glyph {

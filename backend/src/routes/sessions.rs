@@ -48,7 +48,8 @@ pub struct QuestionOut {
 
 impl QuestionOut {
     pub(crate) fn new(id: Uuid, index: i32, q: generators::Question) -> Self {
-        let (choices, interactive) = interactive::payload(q.kind.as_str(), q.choices);
+        let (choices, interactive) =
+            interactive::payload(q.kind.as_str(), q.input.as_str(), q.choices);
         Self {
             id,
             index,
@@ -616,7 +617,8 @@ pub(crate) fn review_question(skill_key: &str, finished: bool, r: ReviewRow) -> 
         _ => None,
     };
     let show = finished || answered;
-    let (choices, interactive) = interactive::payload(&r.kind, r.choices.map(|c| c.0));
+    let (choices, interactive) =
+        interactive::payload(&r.kind, input.as_str(), r.choices.map(|c| c.0));
     ReviewQuestionOut {
         id: r.id,
         index: r.idx,

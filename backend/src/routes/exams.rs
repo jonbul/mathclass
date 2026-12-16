@@ -292,7 +292,8 @@ pub async fn start(
             .bind(q.tolerance.as_deref())
             .execute(&mut *tx)
             .await?;
-        let (choices, interactive) = crate::interactive::payload(q.kind.as_str(), q.choices);
+        let (choices, interactive) =
+            crate::interactive::payload(q.kind.as_str(), q.input.as_str(), q.choices);
         out.push(ExamQuestionOut {
             id: qid,
             index: i as i32,

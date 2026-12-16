@@ -15,8 +15,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 84 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
- *  world 13 since cycle 27, world 14 since cycle 28, world 15 since cycle 29). */
+/** All 89 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+ *  world 13 since cycle 27, world 14 since cycle 28, world 15 since cycle 29, world 16 since
+ *  cycle 30). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -35,6 +36,7 @@ const ALL_SKILLS = [
   'distance_midpoint', 'line_equations', 'circles_plane', 'vectors_basic', 'vector_length_dot',
   'powers_exponent_rules', 'log_basics', 'exponential_equations', 'growth_decay', 'series_sums',
   'product_quotient_rule', 'chain_rule', 'optimisation', 'area_under_curve', 'differential_equations_intro',
+  'sets_venn', 'logic_truth_tables', 'matrix_operations', 'matrix_multiplication', 'determinants_systems',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()
@@ -318,6 +320,82 @@ test.describe('solver formats @deep @unit', () => {
     expect(m(ar, ['∫_0^2 (3x^2) dx', '∫_−1^1 (2x + 1) dx'], ['2', '8'])).toBe('1,0')
   })
 
+  test('world 16 shapes (cycle 30)', () => {
+    const w = (skill: string, input: string, en: string, e: string, choices?: string[], figure?: Record<string, any>) =>
+      solve(
+        skill,
+        q({
+          kind: choices ? 'choice' : 'numeric',
+          input: choices ? 'choice' : input,
+          prompt: { en },
+          expression: e,
+          choices: choices ?? null,
+          figure: (figure as any) ?? null,
+        }),
+      )
+    const s = 'sets_venn'
+    const sets = 'U = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, A = {1, 2, 5, 8}, B = {2, 3, 5}'
+    expect(w(s, '', '', `${sets} → A ∪ B = ?`, ['{2, 5}', '{1, 2, 3, 5, 8}', '{1, 8}', '∅'])).toBe('{1, 2, 3, 5, 8}')
+    expect(w(s, '', '', `${sets} → (A ∪ B)′ = ?`, ['{4, 6, 7, 9, 10}', '{1, 2, 3, 5, 8}', '{3}', '∅'])).toBe('{4, 6, 7, 9, 10}')
+    expect(w(s, 'integer', '', 'A = {1, 2, 5, 8}, B = {2, 3, 5} → n(A ∖ B) = ?')).toBe('2')
+    const venn = { type: 'venn', sets: ['A', 'B'], regions: { A: '?', AB: '3', B: '4', '': '5' } }
+    expect(w(s, 'integer', '', 'n(A) = 13 → n(A ∖ B) = ?', undefined, venn)).toBe('10')
+    const venn3 = {
+      type: 'venn',
+      sets: ['A', 'B', 'C'],
+      regions: { '': '4', A: '?', B: '6', AB: '2', C: '5', AC: '3', BC: '1', ABC: '2' },
+    }
+    expect(w(s, 'integer', '', 'n(A) = 15 → n(A ∩ B′ ∩ C′) = ?', undefined, venn3)).toBe('8')
+    expect(w(s, 'integer', '', 'n(U) = 30, n(A) = 18, n(B) = 12, n(A ∩ B) = 5 → n((A ∪ B)′) = ?')).toBe('5')
+    expect(w(s, 'integer', '', 'n(A) = 18, n(B) = 12, n(A ∪ B) = 25 → n(A ∩ B) = ?')).toBe('5')
+    expect(
+      w(s, 'integer', '', 'n(A) = 20, n(B) = 18, n(C) = 15, n(A ∩ B) = 7, n(A ∩ C) = 5, n(B ∩ C) = 4, n(A ∩ B ∩ C) = 2 → n(A ∪ B ∪ C) = ?'),
+    ).toBe('39')
+    const shaded = { type: 'venn', sets: ['A', 'B'], regions: {}, shaded: ['A'] }
+    expect(w(s, '', '', 'A, B', ['A ∩ B', 'A ∖ B', 'B ∖ A', 'A ∪ B'], shaded)).toBe('A ∖ B')
+    const l = 'logic_truth_tables'
+    expect(w(l, '', '', 'p = T, q = F: (p ∧ ¬q) → q', ['T', 'F'])).toBe('F')
+    expect(w(l, '', '', 'p = F, q = F, r = T: (p → q) ∧ r', ['T', 'F'])).toBe('T')
+    expect(w(l, '', '', '¬(p ∧ q) ≡ ?', ['¬p ∧ ¬q', '¬p ∨ ¬q', 'p ∧ q', 'p → q'])).toBe('¬p ∨ ¬q')
+    expect(w(l, '', '', 'p → q ≡ ?', ['q → p', '¬p → ¬q', '¬q → ¬p', 'p ∧ q'])).toBe('¬q → ¬p')
+    expect(w(l, 'integer', 'Make its truth table with every combination of p, q, r (8 rows): in how many rows is it true?', '(p ∧ q) → r')).toBe('7')
+    const mo = 'matrix_operations'
+    const ab = 'A = [[2, −1], [3, 4]], B = [[1, 5], [−2, 3]]'
+    expect(w(mo, 'matrix', '', `${ab} → A + B = ?`)).toBe('[[3, 4], [1, 7]]')
+    expect(w(mo, 'matrix', '', `${ab} → 2A − 3B = ?`)).toBe('[[1, -17], [12, -1]]')
+    expect(w(mo, 'integer', '', `${ab} → (A − B)₁₂ = ?`)).toBe('-6')
+    expect(w(mo, 'matrix', '', 'A = [[2, −1, 3], [3, 4, 1]] → Aᵀ = ?')).toBe('[[2, 3], [-1, 4], [3, 1]]')
+    expect(w(mo, 'integer', '', 'A = [[2, −1], [3, 4]] → (−3A)₂₁ = ?')).toBe('-9')
+    const mm = 'matrix_multiplication'
+    expect(w(mm, 'matrix', '', 'A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → AB = ?')).toBe('[[0, 9], [7, -1]]')
+    expect(w(mm, 'matrix', '', 'A = [[1, 2, −1], [3, 1, 2]], B = [[2, 1], [1, −3], [4, 2]] → AB = ?')).toBe('[[0, -7], [15, 4]]')
+    expect(w(mm, 'integer', '', 'A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → (BA)₂₁ = ?')).toBe('11')
+    expect(w(mm, '', '', 'A: 2 × 3, B: 3 × 4 → AB = ?', ['3 × 3', '2 × 4', 'not_defined', '4 × 2'])).toBe('2 × 4')
+    expect(w(mm, '', '', 'A: 2 × 3, B: 2 × 4 → AB = ?', ['3 × 2', '2 × 4', 'not_defined', '4 × 2'])).toBe('not_defined')
+    expect(
+      w(mm, '', '', 'A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]] → AB = ?', ['[[5, 3], [11, −6]]', '[[0, 9], [7, −1]]', '[[2, 2], [−3, −4]]', '[[0, 7], [9, −1]]']),
+    ).toBe('[[0, 9], [7, −1]]')
+    const d = 'determinants_systems'
+    expect(w(d, 'integer', '', 'A = [[3, 1], [2, 4]] → det(A) = ?')).toBe('10')
+    expect(w(d, 'integer', '', 'A = [[1, 2, −1], [3, −1, 2], [2, 1, 1]] → det(A) = ?')).toBe('-6')
+    expect(w(d, 'integer', '', 'A = [[k, 2], [3, 6]] → k = ?')).toBe('1')
+    expect(w(d, 'integer', '', 'A = [[k, −4], [3, −6]] → k = ?')).toBe('2')
+    expect(w(d, 'fraction', '', 'A = [[4, 7], [2, 6]] → (A⁻¹)₁₂ = ?')).toBe('-7/10')
+    expect(w(d, 'matrix', '', 'A = [[4, 7], [2, 6]] → A⁻¹ = ?')).toBe('[[3/5, -7/10], [-1/5, 2/5]]')
+    expect(w(d, 'fraction', '', '2x + y = 5, x − 3y = −1 → x = ?')).toBe('2')
+    expect(w(d, 'fraction', '', '−x + 2y = 3, 3x − y = 1 → y = ?')).toBe('2')
+    const m = (skill: string, e: string, left: string[], right: string[]) =>
+      solve(skill, q({ kind: 'match', input: 'match', expression: e, match: { left, right } }))
+    expect(m(s, 'A = {1, 2, 5}, B = {2, 3}', ['A ∪ B', 'A ∩ B', 'A ∖ B'], ['{2}', '{1, 5}', '{1, 2, 3, 5}'])).toBe('2,0,1')
+    expect(m(l, '(p, q) = (T, T), (T, F), (F, T), (F, F)', ['p ∧ q', 'p → q'], ['T, F, T, T', 'T, F, F, F'])).toBe('1,0')
+    expect(m(mo, ab, ['(A + B)₁₁', '(A − B)₂₁'], ['5', '3'])).toBe('1,0')
+    expect(m(mm, 'A = [[1, 2], [3, −1]], B = [[2, 1], [−1, 4]]', ['(AB)₁₂', '(BA)₁₁'], ['5', '9'])).toBe('1,0')
+    expect(m(d, '', ['[[3, 1], [2, 4]]', '[[1, 2], [3, 4]]'], ['−2', '10'])).toBe('1,0')
+    // Wrong typed matrices keep the size.
+    const wq = q({ kind: 'numeric', input: 'matrix', expression: `${ab} → A + B = ?` })
+    expect(wrongAnswer(mo, wq)).toBe('[[10, 4], [1, 7]]')
+  })
+
   test('sine rule picks the drawn triangle when two fit', () => {
     // a = 6, c = 7, b = 3 (three sides): angle B by the cosine rule
     const f = { type: 'triangle', points: [[0, 0], [7, 0], [1.57, 2.56]], right_angle: null, height: false, labels: { AB: '7 cm', BC: '6 cm', CA: '3 cm' }, angles: { B: 'x' } }
@@ -333,8 +411,8 @@ test.describe('solver vs captured questions @deep @unit', () => {
         const got = solve(skill, c)
         const want = c.answer
         const msg = `${skill} ${c.kind} ${JSON.stringify(c.expression)} ${c.prompt.en}: got ${got}, stored ${want}`
-        if (c.input === 'time' || c.input === 'point') {
-          // cycle 26: canonical `h:mm` / `(x, y)` text
+        if (c.input === 'time' || c.input === 'point' || c.input === 'matrix') {
+          // cycle 26: canonical `h:mm` / `(x, y)` text; cycle 30: canonical `[[1, -2], [3/5, 4]]`
           expect(got, msg).toBe(want)
         } else if (c.kind === 'choice' || c.kind === 'match' || c.kind === 'order' || c.input === 'ratio') {
           expect(got.replace(/−/g, '-'), msg).toBe(want.replace(/−/g, '-'))

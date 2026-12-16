@@ -142,11 +142,23 @@ pub struct Plan {
     #[serde(default = "planned", deserialize_with = "lenient_plan_status")]
     pub status: String,
     /// Done items: when the cycle that finished them was deployed (owner request, cycle 29).
-    #[serde(default, deserialize_with = "lenient_string", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_string",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub done_at: Option<String>,
-    #[serde(default, deserialize_with = "lenient_i64", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_i64",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub cycle: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_string", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_string",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub commit: Option<String>,
 }
 
@@ -281,7 +293,10 @@ mod tests {
             {"id": "bad", "status": "done", "done_at": [1], "cycle": "x"},
             {"id": "next", "status": "planned"}
         ])));
-        assert_eq!(plans[0].done_at.as_deref(), Some("2026-12-10T11:24:00+00:00"));
+        assert_eq!(
+            plans[0].done_at.as_deref(),
+            Some("2026-12-10T11:24:00+00:00")
+        );
         assert_eq!(plans[0].cycle, Some(28));
         assert_eq!(plans[0].commit.as_deref(), Some("3a2aea7"));
         assert!(plans[1].cycle.is_none());

@@ -139,6 +139,28 @@ pub struct InteractiveOut {
     /// same order as `choices`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub choice_labels: Option<Vec<crate::l10n::L10n>>,
+    /// `input: "matrix"` questions (cycle 30): the size of the matrix to type.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matrix: Option<MatrixSize>,
+}
+
+/// Rows × columns of a matrix answer (cycle 30).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct MatrixSize {
+    pub rows: usize,
+    pub cols: usize,
+}
+
+/// The stored `choices` of an `input: "matrix"` question: `[rows, cols]` (never sent).
+pub fn matrix_choices(rows: usize, cols: usize) -> Vec<String> {
+    vec![rows.to_string(), cols.to_string()]
+}
+
+fn matrix_size(choices: &[String]) -> Option<MatrixSize> {
+    let [r, c] = choices else { return None };
+    let (rows, cols) = (r.parse().ok()?, c.parse().ok()?);
+    let ok = |v: usize| (1..=crate::answer::MAX_MATRIX_SIDE).contains(&v);
+    (ok(rows) && ok(cols)).then_some(MatrixSize { rows, cols })
 }
 
 /// Localized labels for `choices` when every choice is a likelihood key (docs/API.md "Choice
@@ -152,17 +174,31 @@ pub fn choice_labels(choices: &[String]) -> Option<Vec<crate::l10n::L10n>> {
         .map(|c| crate::generators::world12::likelihood_label(c))
         .collect();
     // Cycle 27: inside / on / outside a circle.
-    likelihood.or_else(|| {
-        choices
-            .iter()
-            .map(|c| crate::generators::world13::position_label(c))
-            .collect()
-    })
+    likelihood
+        .or_else(|| {
+            choices
+                .iter()
+                .map(|c| crate::generators::world13::position_label(c))
+                .collect()
+        })
+        // Cycle 30: true/false keys, and sizes mixed with `not_defined`.
+        .or_else(|| crate::generators::world16::choice_labels(choices))
 }
 
 /// API view of a question's stored `choices`: `(choices, interactive fields)`. Interactive
 /// questions send `choices: null` and their structured field instead.
-pub fn payload(kind: &str, choices: Option<Vec<String>>) -> (Option<Vec<String>>, InteractiveOut) {
+pub fn payload(
+    kind: &str,
+    input: &str,
+    choices: Option<Vec<String>>,
+) -> (Option<Vec<String>>, InteractiveOut) {
+    if input == crate::answer::Input::Matrix.as_str() {
+        let out = InteractiveOut {
+            matrix: choices.as_deref().and_then(matrix_size),
+            ..Default::default()
+        };
+        return (None, out);
+    }
     if !is_interactive(kind) {
         let out = InteractiveOut {
             choice_labels: choices.as_deref().and_then(choice_labels),
@@ -340,20 +376,24 @@ mod tests {
 
     #[test]
     fn payload_hides_the_encoding() {
-        let (c, out) = payload(MATCH, Some(match_choices()));
+        let (c, out) = payload(MATCH, MATCH, Some(match_choices()));
         assert_eq!(c, None);
         let v = serde_json::to_value(&out).unwrap();
         assert_eq!(v["match"]["left"][0], "7 × 8");
         assert_eq!(v["match"]["right"][2], "56");
         assert!(v.get("order").is_none() && v.get("number_line").is_none());
-        let (c, out) = payload("choice", Some(s(&["1", "2"])));
+        let (c, out) = payload("choice", "choice", Some(s(&["1", "2"])));
         assert_eq!(c, Some(s(&["1", "2"])));
         assert_eq!(serde_json::to_value(&out).unwrap(), serde_json::json!({}));
-        let (_, out) = payload(ORDER, Some(s(&["asc", "3", "1", "2"])));
+        let (_, out) = payload(ORDER, ORDER, Some(s(&["asc", "3", "1", "2"])));
         let v = serde_json::to_value(&out).unwrap();
         assert_eq!(v["order"]["direction"], "asc");
         assert_eq!(v["order"]["items"], serde_json::json!(["3", "1", "2"]));
-        let (_, out) = payload(NUMBER_LINE, Some(s(&["-2", "2", "1", "-2", "0", "2"])));
+        let (_, out) = payload(
+            NUMBER_LINE,
+            NUMBER_LINE,
+            Some(s(&["-2", "2", "1", "-2", "0", "2"])),
+        );
         let v = serde_json::to_value(&out).unwrap();
         assert_eq!(
             v["number_line"],
@@ -366,7 +406,7 @@ mod tests {
     fn likelihood_choices_carry_labels() {
         let keys = crate::generators::world12::LIKELIHOOD;
         let ch: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
-        let (c, out) = payload("choice", Some(ch.clone()));
+        let (c, out) = payload("choice", "choice", Some(ch.clone()));
         assert_eq!(c, Some(ch));
         let v = serde_json::to_value(&out).unwrap();
         let labels = v["choice_labels"].as_array().unwrap();
@@ -377,15 +417,50 @@ mod tests {
         // Mixed or ordinary choices: no labels; interactive kinds: none either.
         assert!(choice_labels(&s(&["likely", "3"])).is_none());
         assert!(choice_labels(&[]).is_none());
-        let (_, out) = payload(ORDER, Some(s(&["asc", "3", "1", "2"])));
+        let (_, out) = payload(ORDER, ORDER, Some(s(&["asc", "3", "1", "2"])));
         assert!(out.choice_labels.is_none());
+    }
+
+    /// Cycle 30: matrix questions send their size (never the stored choices); true/false and
+    /// size choices carry labels.
+    #[test]
+    fn matrix_size_and_world_16_labels() {
+        let (c, out) = payload("numeric", "matrix", Some(matrix_choices(2, 3)));
+        assert!(c.is_none());
+        let v = serde_json::to_value(&out).unwrap();
+        assert_eq!(v, serde_json::json!({"matrix": {"rows": 2, "cols": 3}}));
+        // Unreadable stored sizes: no field, still no choices.
+        let (c, out) = payload("numeric", "matrix", Some(s(&["9", "x"])));
+        assert!(c.is_none() && out.matrix.is_none());
+        let (_, out) = payload("numeric", "integer", None);
+        assert!(serde_json::to_value(&out)
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .is_empty());
+        let (_, out) = payload("choice", "choice", Some(s(&["T", "F"])));
+        let v = serde_json::to_value(&out).unwrap();
+        assert_eq!(v["choice_labels"][0]["en"], "True (T)");
+        assert_eq!(v["choice_labels"][0]["es"], "Verdadero (V)");
+        assert_eq!(v["choice_labels"][0]["eu"], "Egia (E)");
+        assert_eq!(v["choice_labels"][1]["ca"], "Fals (F)");
+        let (_, out) = payload(
+            "choice",
+            "choice",
+            Some(s(&["2 × 4", "not_defined", "3 × 3"])),
+        );
+        let v = serde_json::to_value(&out).unwrap();
+        assert_eq!(v["choice_labels"][0]["gl"], "2 × 4");
+        assert_eq!(v["choice_labels"][1]["en"], "Not defined");
+        assert_eq!(v["choice_labels"][1]["ca"], "No està definit");
+        assert!(choice_labels(&s(&["T", "3"])).is_none());
     }
 
     /// Cycle 27: circle position choices carry their labels too; mixed sets do not.
     #[test]
     fn position_choices_carry_labels() {
         let ch = s(&["inside", "on", "outside"]);
-        let (_, out) = payload("choice", Some(ch));
+        let (_, out) = payload("choice", "choice", Some(ch));
         let v = serde_json::to_value(&out).unwrap();
         let labels = v["choice_labels"].as_array().unwrap();
         assert_eq!(labels.len(), 3);

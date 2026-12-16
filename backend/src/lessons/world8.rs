@@ -661,6 +661,7 @@ fn perimeter_figure() -> Figure {
         equal_sides: false,
         highlight: Some(Highlight::Perimeter),
         labels: labels([("w", "8 cm".into()), ("h", "5 cm".into())]),
+        wall: None,
     }
 }
 

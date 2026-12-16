@@ -212,7 +212,13 @@ export interface Curriculum {
 }
 
 /** Which keys the answer pad should offer (optional; absent = generic numeric pad). */
-export type InputType = 'integer' | 'decimal' | 'fraction' | 'ratio' | 'time' | 'point' | 'choice' | 'match' | 'order' | 'number_line'
+export type InputType = 'integer' | 'decimal' | 'fraction' | 'ratio' | 'time' | 'point' | 'choice' | 'match' | 'order' | 'number_line' | 'matrix'
+
+/** `input: "matrix"` (cycle 30, world 16): the size of the grid the answer is typed into (1–4 each). */
+export interface MatrixInputData {
+  rows: number
+  cols: number
+}
 
 /** Question kinds; match / order / number_line since cycle 21 (see utils/interactive.ts). */
 export type QuestionKind = 'numeric' | 'choice' | 'match' | 'order' | 'number_line'
@@ -254,6 +260,8 @@ export interface Question extends InteractiveFields {
   input?: InputType | null
   /** Drawing for the question (cycle 10, world 8); null/absent = none. See utils/figure.ts. */
   figure?: Figure | null
+  /** Grid size of an `input: "matrix"` question (cycle 30); absent otherwise. See utils/matrix.ts. */
+  matrix?: MatrixInputData | null
 }
 
 export interface PracticeSession {

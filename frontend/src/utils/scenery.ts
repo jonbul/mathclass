@@ -73,6 +73,12 @@ export const MOTIFS: Record<MapScene, string[]> = {
   // pads that grow in proportion to their size (dy/dx = ky), the net of an open box (optimisation),
   // a delta fanning out into channels
   delta: ['tangentbridge', 'riemannfield', 'routeboat', 'reservoir', 'lilypads', 'openbox', 'deltafan', 'routeboat'],
+  // cycle 30: castle of logic (logic, sets & matrices): a gate whose lamp lights only when both
+  // switches are up (p ∧ q), a courtyard tiled as a 3 × 3 matrix between big brackets, two round
+  // fountains that overlap like a Venn diagram (the shared basin is the intersection), a tower
+  // with its pennant, a row of levers with the lamp of their truth-table row, an archway shaped
+  // like matrix brackets, a banner with the set symbol ∩
+  castle: ['logicgate', 'matrixyard', 'vennfountain', 'castletower', 'leverrow', 'bracketarch', 'setbanner', 'vennfountain'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */
@@ -526,4 +532,76 @@ export function openBoxNet(size: number, cut: number): { outline: string; folds:
   const outline = `M ${p.map(([x, y]) => `${x} ${y}`).join(' L ')} Z`
   const folds = `M ${-c} ${-c} H ${c} V ${c} H ${-c} Z`
   return { outline, folds, volume: (size - 2 * cut) ** 2 * cut }
+}
+
+// ---- castle of logic (cycle 30, world 16)
+
+/** Logic gates of the castle (cycle 30): the lamp of a gate with switches a and b. */
+export type GateOp = 'and' | 'or' | 'xor' | 'implies' | 'iff'
+export function gateLamp(op: GateOp, a: boolean, b: boolean): boolean {
+  switch (op) {
+    case 'and':
+      return a && b
+    case 'or':
+      return a || b
+    case 'xor':
+      return a !== b
+    case 'implies':
+      return !a || b
+    case 'iff':
+      return a === b
+  }
+}
+
+/**
+ * The lever rows of the castle (cycle 30): variant v → the switches (up = true) of one row of a
+ * truth table for `op`, and its lamp. The four rows TT, TF, FT, FF in truth-table order.
+ */
+export const LEVER_ROWS: [boolean, boolean][] = [
+  [true, true],
+  [true, false],
+  [false, true],
+  [false, false],
+]
+export function leverRow(v: number, op: GateOp = 'and'): { a: boolean; b: boolean; lamp: boolean } {
+  const [a, b] = LEVER_ROWS[((v % 4) + 4) % 4]
+  return { a, b, lamp: gateLamp(op, a, b) }
+}
+
+/**
+ * Two overlapping round basins (the Venn fountain, cycle 30): centres (cx ∓ d, cy), radius r
+ * (d < r). `lens` is the closed path of the shared water — the intersection A ∩ B, bounded by the
+ * two circles between their crossing points (cx, cy ∓ h), h = √(r² − d²).
+ */
+export function vennLens(r: number, d: number, cx = 0, cy = 0): { a: [number, number]; b: [number, number]; h: number; lens: string } {
+  const h = Math.sqrt(Math.max(0, r * r - d * d))
+  const f = (n: number) => Number(n.toFixed(2))
+  const top = `${f(cx)} ${f(cy - h)}`
+  const bottom = `${f(cx)} ${f(cy + h)}`
+  return {
+    a: [f(cx - d), f(cy)],
+    b: [f(cx + d), f(cy)],
+    h: f(h),
+    lens: `M ${top} A ${r} ${r} 0 0 1 ${bottom} A ${r} ${r} 0 0 1 ${top} Z`,
+  }
+}
+
+/**
+ * The matrix courtyard (cycle 30): `rows` × `cols` square tiles of side `cell` with `gap` between
+ * them, centred on 0,0, and the two big brackets [ ] around them (one path each, `lip` px serifs).
+ */
+export function matrixTiles(rows: number, cols: number, cell: number, gap: number, lip = 4) {
+  const W = cols * cell + (cols - 1) * gap
+  const H = rows * cell + (rows - 1) * gap
+  const x0 = -W / 2
+  const y0 = -H / 2
+  const tiles = Array.from({ length: rows * cols }, (_, k) => {
+    const r = Math.floor(k / cols)
+    const c = k % cols
+    return { r, c, x: x0 + c * (cell + gap), y: y0 + r * (cell + gap), w: cell, h: cell }
+  })
+  const m = gap + 2
+  const left = `M ${x0 - m + lip} ${y0 - m} H ${x0 - m} V ${y0 + H + m} H ${x0 - m + lip}`
+  const right = `M ${x0 + W + m - lip} ${y0 - m} H ${x0 + W + m} V ${y0 + H + m} H ${x0 + W + m - lip}`
+  return { tiles, brackets: `${left} ${right}`, width: W + 2 * m, height: H + 2 * m }
 }
