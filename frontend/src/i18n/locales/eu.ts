@@ -2,6 +2,7 @@ import type { MessageSchema } from './en'
 import classes from './classes/eu'
 import planets from './planets/eu'
 import goals from './goals/eu'
+import worksheet from './worksheet/eu'
 
 const eu: MessageSchema = {
   app: {
@@ -1135,6 +1136,7 @@ const eu: MessageSchema = {
   classes,
   planets,
   goals,
+  worksheet,
   common: {
     loading: 'Kargatzen…',
     retry: 'Saiatu berriro',

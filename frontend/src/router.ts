@@ -69,6 +69,14 @@ export const router = createRouter({
       meta: { auth: true },
       props: (r) => ({ skillId: Number(r.params.skillId) }),
     },
+    // cycle 38: a printable worksheet (?count=10|20&seed=&lang=)
+    {
+      path: '/worksheet/:skillId(\\d+)',
+      name: 'worksheet',
+      component: () => import('@/views/WorksheetView.vue'),
+      meta: { auth: true },
+      props: (r) => ({ skillId: Number(r.params.skillId) }),
+    },
     {
       path: '/exam/:worldKey([a-z0-9_]+)',
       name: 'exam',

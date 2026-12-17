@@ -1,6 +1,7 @@
 import classes from './classes/en'
 import planets from './planets/en'
 import goals from './goals/en'
+import worksheet from './worksheet/en'
 const en = {
   app: {
     name: 'MathClass',
@@ -1133,6 +1134,7 @@ const en = {
   classes,
   planets,
   goals,
+  worksheet,
   common: {
     loading: 'Loading…',
     retry: 'Try again',

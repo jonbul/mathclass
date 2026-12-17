@@ -978,3 +978,52 @@ export interface AdminTeacher {
   classes: number
 }
 export type NewAssignment = ({ skill_key: string } | { exam_world_key: string }) & { due_date?: string | null }
+
+// ---- printable worksheets (cycle 38, docs/API.md "Worksheets") ----
+export type WorksheetCount = 10 | 20
+/** The paper form of a practice question. */
+export type WorksheetFormat = 'write' | 'choice' | 'match' | 'order' | 'number_line' | 'matrix'
+export interface WorksheetLettered {
+  letter: string
+  text: string
+}
+export interface WorksheetChoice extends WorksheetLettered {
+  label: L10n | null
+}
+export interface WorksheetAnswer {
+  /** Always present: the printable answer (MathText). */
+  text: string
+  /** choice: the right option's letter (and its label when the options have labels). */
+  letter: string | null
+  label: L10n | null
+  /** match: the partner letter of each left item; order: the letters in the asked order. */
+  letters: string[] | null
+}
+export interface WorksheetQuestion {
+  number: number
+  format: WorksheetFormat | string
+  input: InputType | null
+  prompt: L10n
+  instruction: L10n | null
+  expression: string
+  figure: Figure | null
+  choices: WorksheetChoice[] | null
+  match: { left: string[]; right: WorksheetLettered[] } | null
+  order: { items: WorksheetLettered[]; direction: 'asc' | 'desc' } | null
+  number_line: NumberLineData | null
+  matrix: MatrixInputData | null
+  answer: WorksheetAnswer
+  working: L10n | null
+}
+export interface Worksheet {
+  skill_id: number
+  skill_key: string
+  /** The skill title. */
+  title: L10n
+  world: { id: number; key: string; title: L10n }
+  /** The sheet's code (printed in the footer): same skill + seed + count = same sheet. */
+  seed: string
+  count: number
+  instructions: L10n
+  questions: WorksheetQuestion[]
+}
