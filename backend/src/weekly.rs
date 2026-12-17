@@ -509,6 +509,6 @@ pub struct ExportOut {
 }
 
 #[cfg(test)]
-mod db_tests;
+pub(crate) mod db_tests;
 #[cfg(test)]
 mod tests;

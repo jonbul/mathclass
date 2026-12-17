@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 static SETUP: tokio::sync::Mutex<bool> = tokio::sync::Mutex::const_new(false);
 
-async fn test_pool() -> Option<PgPool> {
+pub(crate) async fn test_pool() -> Option<PgPool> {
     let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
         assert!(
             std::env::var("REQUIRE_DB_TESTS").is_err(),

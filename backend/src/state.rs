@@ -25,6 +25,8 @@ pub struct AppState {
     pub class_write_limiter: Arc<RateLimiter>,
     /// Assignment writes per teacher (`RATE_LIMIT_ASSIGNMENTS_*`, cycle 33).
     pub assignment_limiter: Arc<RateLimiter>,
+    /// Worksheets per user (`RATE_LIMIT_WORKSHEETS_*`, cycle 38).
+    pub worksheet_limiter: Arc<RateLimiter>,
 }
 
 fn limiter(l: Limit) -> Arc<RateLimiter> {
@@ -43,6 +45,7 @@ impl AppState {
             class_join,
             class_writes,
             assignments,
+            worksheets,
         } = config.rate_limits;
         Self {
             pool,
@@ -55,6 +58,7 @@ impl AppState {
             class_join_limiter: limiter(class_join),
             class_write_limiter: limiter(class_writes),
             assignment_limiter: limiter(assignments),
+            worksheet_limiter: limiter(worksheets),
         }
     }
 }

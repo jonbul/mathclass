@@ -15,10 +15,16 @@ import { describeFigure, PRIME_CHARS } from '@/utils/speech'
  * spoken description; the drawing's own texts are hidden from screen readers. Unknown or broken
  * figures render nothing.
  */
-const props = withDefaults(defineProps<{ figure?: unknown; locale?: Locale; size?: 'md' | 'sm' }>(), {
-  locale: undefined,
-  size: 'md',
-})
+const props = withDefaults(
+  defineProps<{
+    figure?: unknown
+    locale?: Locale
+    size?: 'md' | 'sm'
+    /** Printable worksheets (cycle 38): black on white, grey fills, in either theme. */
+    paper?: boolean
+  }>(),
+  { locale: undefined, size: 'md', paper: false },
+)
 const { locale: uiLocale, t } = useI18n()
 const loc = computed(() => props.locale ?? (uiLocale.value as Locale))
 const model = computed(() => figureModel(props.figure, loc.value))
@@ -36,7 +42,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 </script>
 
 <template>
-  <figure v-if="model" class="fig" :class="[`fig-${size}`, `fig-${model.type}`]" data-testid="figure" :data-type="model.type">
+  <figure v-if="model" class="fig" :class="[`fig-${size}`, `fig-${model.type}`, { 'fig-paper': paper }]" data-testid="figure" :data-type="model.type">
     <!-- a frequency table (cycle 24) is a real table: screen readers move through its cells -->
     <table v-if="model.table" class="fig-table">
       <caption class="sr-only">{{ label }}</caption>
@@ -232,6 +238,81 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-venn-0: color-mix(in srgb, #6c8cff 34%, transparent);
   --fig-venn-1: color-mix(in srgb, #ffb547 30%, transparent);
   --fig-venn-2: color-mix(in srgb, #3cc48a 30%, transparent);
+}
+/* paper (cycle 38 worksheets): black lines and text on white, fills in distinct greys (every
+   sector, bar and region is also labelled on the drawing, so nothing depends on the shade) */
+.fig.fig-paper,
+:root[data-theme='dark'] .fig.fig-paper {
+  --c-card: #fff;
+  --c-ink: #000;
+  --c-ink-soft: #333;
+  --c-line-strong: #000;
+  --c-surface-2: #f2f2f2;
+  --fig-ink: #000;
+  --fig-fill: #fff;
+  --fig-area: #d9d9d9;
+  --fig-bold: #000;
+  --fig-face-top: #f0f0f0;
+  --fig-face-side: #bdbdbd;
+  --fig-face-front: #dcdcdc;
+  --fig-arc: #333;
+  --fig-x: #000;
+  --fig-mark: #000;
+  --fig-plot: #fff;
+  --fig-grid: #8a8a8a;
+  --fig-curve: #000;
+  --fig-shade: #9a9a9a;
+  --fig-tangent: #000;
+  --fig-pt: #000;
+  --fig-vec: #000;
+  --fig-shape: rgba(0, 0, 0, 0.16);
+  --fig-bar: #8c8c8c;
+  --fig-s0: #f2f2f2;
+  --fig-s1: #bfbfbf;
+  --fig-s2: #8c8c8c;
+  --fig-s3: #d9d9d9;
+  --fig-s4: #a6a6a6;
+  --fig-s5: #e6e6e6;
+  --fig-s6: #b3b3b3;
+  --fig-s7: #cccccc;
+  --fig-coin-edge: #000;
+  --fig-coin-cu: #c4c4c4;
+  --fig-coin-au: #e0e0e0;
+  --fig-coin-ag: #f5f5f5;
+  --fig-note-5: #f2f2f2;
+  --fig-note-10: #e0e0e0;
+  --fig-note-20: #d0d0d0;
+  --fig-note-50: #c0c0c0;
+  --fig-coin-ink: #000;
+  --fig-venn-u: #fff;
+  --fig-venn-0: rgba(0, 0, 0, 0.1);
+  --fig-venn-1: rgba(0, 0, 0, 0.14);
+  --fig-venn-2: rgba(0, 0, 0, 0.18);
+  color: #000;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.fig-paper .fig-svg {
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+/* paper: larger axis numbers and captions (≥ 9pt at the printed size), firmer grid, bolder points */
+.fig-paper .grid {
+  stroke-width: 1.3;
+}
+.fig-paper .lbl-tick {
+  font-size: 14px;
+  font-weight: 800;
+}
+.fig-paper.fig-graph .lbl-tick {
+  font-size: 15px;
+}
+.fig-paper .lbl-cap {
+  font-size: 14px;
+  font-weight: 800;
+}
+.fig-paper .pt {
+  stroke: var(--fig-ink);
+  stroke-width: 1.5;
 }
 .fig-svg {
   display: block;

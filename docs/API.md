@@ -60,6 +60,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | `RATE_LIMIT_CLASS_JOIN` | 10 / 600 s | user (`POST /api/classes/preview` and `POST /api/classes/join`, every call counts; since cycle 33) |
 | `RATE_LIMIT_CLASS_WRITES` | 30 / 3600 s | teacher (create / rename / new code / archive a class, remove a pupil; every call counts; since cycle 33) |
 | `RATE_LIMIT_ASSIGNMENTS` | 60 / 3600 s | teacher (create / close an assignment; every call counts; since cycle 33) |
+| `RATE_LIMIT_WORKSHEETS` | 60 / 600 s | user (`GET /api/skills/{id}/worksheet`, every call counts; since cycle 38) |
 
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>"}`
@@ -662,6 +663,115 @@ Every skill has a hand-written lesson (all five languages).
   `A″(x)`, `dy/dx`, `u′`, `v′`, `e^x`, `e^(3x)`, `e^(−2x)`, roots `√(2x + 1)`, `u^(1/2)`,
   integrals `∫_0^2 (x^2 − 4) dx`, bracketed powers `(3x + 1)^3` and the product dot `u′·v`
   (as `a·x^n` in world 11 prose) — render them the same way as in expressions.
+
+## Worksheets (since cycle 38)
+A printable worksheet for one skill: a deterministic set of questions (with answers) to solve
+on paper. The client renders it as a print view (`/worksheet/:skillId?count=&seed=`).
+
+- `GET /api/skills/{skill_id}/worksheet?count=10|20&seed=<code>` (auth) → `Worksheet`.
+  - **Access**: any logged-in user for a skill that is **unlocked** for them (the same rule as
+    the lesson and practice); a **teacher** (`is_teacher: true`) for **any** skill, locked or
+    not. A locked skill for a non-teacher → 403 `forbidden`; unknown or non-numeric id → 404
+    `not_found`. 401 `unauthorized` without a session, 403 `password_change_required` as usual.
+  - `count`: `10` or `20` (absent or empty → `10`); anything else → 400 `validation_error`
+    (`"count must be 10 or 20"`).
+  - `seed`: the sheet's code, trimmed and uppercased, then 1–16 characters `A–Z` / `0–9`
+    (e.g. `K7P2QX`); anything else → 400 `validation_error` (`"seed must be 1 to 16 letters or
+    digits"`). Absent or empty → the server picks a new random seed (6 characters from the
+    join-code alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789`) and returns it in `seed`: the "New
+    questions" button simply calls without `seed` (or with a code it makes up) and puts the
+    returned `seed` in the URL.
+  - **Deterministic**: the same skill + `seed` + `count` always gives exactly the same sheet
+    (same questions, order, choices, figures and answers), for every user — so a teacher can
+    reprint it or share the code with a class. A different `count` gives a different sheet (not
+    a prefix). Reproducibility holds within one release (a generator change in a later cycle
+    may change the sheet of an old code).
+  - **Rate limit**: `RATE_LIMIT_WORKSHEETS` (default 60 per 600 s per user, **every** call
+    counts, checked right after authentication, before the query is looked at) → 429
+    `rate_limited`.
+  - **No side effects**: it is a pure read. It never creates a session or stores questions, and
+    never changes progress, stars, best scores/times, XP, level, the streak (or shields), weekly
+    goals, mistakes, badges, `is_new` / content-update state, lesson-seen state, or any
+    anti-farming / session-rule counters. Answers to a worksheet are never sent to the server.
+  - Questions use the existing generators with a spread of difficulty (question `i` of `count`
+    uses the practice difficulty position `i` of a `count`-question session: easiest first),
+    and the session rules (no repeated question, no two consecutive equal answers).
+
+`Worksheet`:
+```json
+{"skill_id": 8, "skill_key": "add_within_100", "title": L10n,
+ "world": {"id": 2, "key": "add_sub", "title": L10n},
+ "seed": "K7P2QX", "count": 10,
+ "instructions": L10n,
+ "questions": [WorksheetQuestion]}
+```
+`title` = the skill title, `world.title` = its world's title (as in the curriculum).
+`instructions` = a short fixed text for the top of page 1 ("Answer every question in the space
+given. Show your working.", all 5 languages). `questions` has exactly `count` items.
+
+`WorksheetQuestion` — every question is answerable with a pen (the **paper form** of a practice
+question). All keys are always present (`null` when not used):
+```json
+{"number": 1,
+ "format": "write" | "choice" | "match" | "order" | "number_line" | "matrix",
+ "input": "integer" | "decimal" | "fraction" | "ratio" | "time" | "point" | "matrix" | "choice" | "match" | "order" | "number_line",
+ "prompt": L10n,
+ "instruction": L10n | null,
+ "expression": "47 + 38 = ?",
+ "figure": Figure | null,
+ "choices": [{"letter": "A", "text": "12", "label": L10n | null}] | null,
+ "match": {"left": ["7 × 8", "6 × 9", "4 × 7"],
+           "right": [{"letter": "A", "text": "54"}, {"letter": "B", "text": "28"}, {"letter": "C", "text": "56"}]} | null,
+ "order": {"items": [{"letter": "A", "text": "3/4"}, {"letter": "B", "text": "1/2"}], "direction": "asc" | "desc"} | null,
+ "number_line": {"min": "0", "max": "1", "step": "1/4", "labels": ["0", "1/2", "1"]} | null,
+ "matrix": {"rows": 2, "cols": 2} | null,
+ "answer": {"text": "85",
+            "letter": "B" | null,
+            "label": L10n | null,
+            "letters": ["C", "A", "B"] | null},
+ "working": L10n | null}
+```
+- `number`: 1-based position on the sheet. `prompt`, `expression`, `figure` and `input` are
+  exactly what the practice question would show (same notation, MathText, decimals localized in
+  `prompt` prose only; `figure` is the same `Figure` object as in practice — see "Figures" —
+  and the client draws it as SVG, black on white for print). `input` tells the client what
+  answer space to draw (e.g. `__ : __` for `time`, `( __ , __ )` for `point`, a line for the
+  others).
+- `instruction`: a fixed paper instruction for the format (5 languages), shown under the
+  prompt; `null` for `write`, except a written answer that must be in lowest terms whose prompt
+  does not already say so → "Give the answer in its simplest form." (cycle 38 QA):
+  - `choice` → "Circle the letter of the right answer.";
+  - `match` → "Write the letter of its partner next to each number.";
+  - `order` → "Write the letters in the right order.";
+  - `number_line` → "Mark the answer on the number line with an arrow.";
+  - `matrix` → "Write a number in every box of the matrix.".
+- **Formats** (the paper form of each practice kind):
+  - `write` (practice `kind: "numeric"`, every `input` except `matrix`): write the answer.
+  - `choice` (practice `kind: "choice"`): `choices` lists the options in order with letters
+    `A`, `B`, `C`, …; `text` is the raw choice (practice notation) and `label` its localized
+    label when the practice question has `choice_labels` (show the label, e.g. "True (T)" /
+    "Inside the circle", instead of the raw text), else `null`.
+  - `match` (interactive match): `left` items are numbered 1, 2, … by the client (in order);
+    `right` items carry letters. The pupil writes a letter next to each number.
+  - `order` (interactive order): the items carry letters; the pupil writes the letters in the
+    asked order (`direction` `asc` = smallest / shortest / cheapest / least likely first, as the
+    prompt says; `desc` the other way).
+  - `number_line` (interactive number line): the client draws the line (ticks at every
+    `min + k·step`, the `labels` printed, as in practice); the pupil marks the value with an
+    arrow.
+  - `matrix` (practice `input: "matrix"`): the client draws an empty `rows` × `cols` grid.
+- `answer` (for the answer key; print it on a separate last page):
+  - `text`: always present, the correct answer as a printable string. `write` / `number_line` /
+    `matrix`: the practice `correct_answer` (ASCII `-5`, `2/3`, `3:2`, `3:05`, `(3, -2)`,
+    `[[1, -2], [3/5, 4]]`; render with MathText). `choice`: the raw correct choice. `match`:
+    `"1 → C, 2 → A, 3 → B"`. `order`: the items in the asked order joined by `" < "` (`asc`) or
+    `" > "` (`desc`), e.g. `"1/3 < 1/2 < 3/4"`.
+  - `letter`: `choice` only — the letter of the correct option. `label`: `choice` only — its
+    localized label when the options have labels.
+  - `letters`: `match` — for each left item in order, the letter of its partner
+    (`["C", "A", "B"]` = 1 → C, 2 → A, 3 → B); `order` — the letters in the asked order.
+- `working`: the generator's short explanation (the same text practice shows after an answer),
+  when it has one; `null` otherwise. Show it in the answer key under the answer.
 
 ## Practice sessions
 - `POST /api/skills/{skill_id}/sessions` (auth, skill must be unlocked else 403 `forbidden`) →

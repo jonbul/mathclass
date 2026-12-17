@@ -17,6 +17,7 @@ mod me;
 mod mistakes;
 mod sessions;
 mod suggestions;
+mod worksheets;
 
 pub use auth::validate_username;
 
@@ -78,6 +79,10 @@ pub fn router(state: AppState) -> Router {
         .route("/skills/{skill_id}/sessions", post(sessions::start))
         .route("/skills/{skill_id}/lesson", get(lessons::get_lesson))
         .route("/skills/{skill_id}/lesson/seen", post(lessons::mark_seen))
+        .route(
+            "/skills/{skill_id}/worksheet",
+            get(worksheets::get_worksheet),
+        )
         .route("/sessions/{session_id}/review", get(sessions::review))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))
@@ -295,6 +300,24 @@ mod tests {
                 "{method} {uri}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn worksheet_requires_auth_and_is_get_only() {
+        for uri in [
+            "/api/skills/1/worksheet",
+            "/api/skills/1/worksheet?count=20&seed=K7P2QX",
+            "/api/skills/abc/worksheet?count=7",
+        ] {
+            let req = Request::get(uri).body(Body::empty()).unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        let req = Request::post("/api/skills/1/worksheet")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(send(req).await.0, StatusCode::METHOD_NOT_ALLOWED);
     }
 
     #[tokio::test]

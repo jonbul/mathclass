@@ -2,6 +2,7 @@ import type { MessageSchema } from './en'
 import classes from './classes/ca'
 import planets from './planets/ca'
 import goals from './goals/ca'
+import worksheet from './worksheet/ca'
 
 const ca: MessageSchema = {
   app: {
@@ -1135,6 +1136,7 @@ const ca: MessageSchema = {
   classes,
   planets,
   goals,
+  worksheet,
   common: {
     loading: 'S’està carregant…',
     retry: 'Torna-ho a provar',

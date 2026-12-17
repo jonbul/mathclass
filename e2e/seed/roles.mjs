@@ -114,6 +114,8 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     matrix: { skills: { matrix_operations: 0 }, lessonsSeen: true },
     // cycle 37: a triangle_angle_sum practice (figure with vertex letters, "?", ticks, exterior angle)
     triangle: { skills: { triangle_angle_sum: 0 }, lessonsSeen: true },
+    // cycle 38: a printable worksheet opened from the triangle lesson (preview, answer key, PDF, axe)
+    worksheet: { skills: { triangle_angle_sum: 0 }, lessonsSeen: true },
     // cycle 34: the planet overview (3 worlds done → planets by default, world 4 is current); one
     // role per viewport (the test plays a skill) and one for the "Planets | Map" switch
     planets_320: { worldsDone: 3, lessonsSeen: true },

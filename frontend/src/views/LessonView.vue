@@ -99,6 +99,11 @@ watch(
             {{ t('lesson.practise') }} <span aria-hidden="true">→</span>
           </RouterLink>
         </div>
+        <p class="lesson-print">
+          <RouterLink :to="`/worksheet/${skillId}`" class="btn btn-ghost" data-testid="lesson-worksheet">
+            <span aria-hidden="true">🖨</span> {{ t('worksheet.open') }}
+          </RouterLink>
+        </p>
         <nav v-if="nav.prev?.unlocked || nav.next" class="lesson-nav" :aria-label="t('lesson.nav')" data-testid="lesson-nav">
           <RouterLink
             v-if="nav.prev?.unlocked"
@@ -193,6 +198,11 @@ watch(
   background: var(--c-primary-soft);
   color: var(--c-primary-dark);
   font-weight: 800;
+}
+.lesson-print {
+  display: flex;
+  justify-content: center;
+  margin: -0.25rem 0 1rem;
 }
 .lesson-actions {
   display: flex;

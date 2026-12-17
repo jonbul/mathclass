@@ -58,6 +58,8 @@ import type {
   WeeklyGoal,
   WeeklyGoalUpdate,
   WeeklyHistoryWeek,
+  Worksheet,
+  WorksheetCount,
 } from './types'
 
 const KNOWN_CODES: ErrorCode[] = [
@@ -347,6 +349,13 @@ export const api = {
     })),
   lesson: (skillId: number) => get<unknown>(`/skills/${skillId}/lesson`).then((r) => one<Lesson>(r, 'lesson')),
   lessonSeen: (skillId: number) => post<unknown>(`/skills/${skillId}/lesson/seen`),
+  // printable worksheet (cycle 38): read-only, never touches progress
+  // (no seed: the server picks a new one and returns it)
+  worksheet: (skillId: number, q: { count: WorksheetCount; seed?: string | null }, o?: { signal?: AbortSignal }) => {
+    const p = new URLSearchParams({ count: String(q.count) })
+    if (q.seed) p.set('seed', q.seed)
+    return get<unknown>(`/skills/${skillId}/worksheet?${p}`, o).then((r) => one<Worksheet>(r, 'worksheet'))
+  },
   // "Fix my mistakes" (cycle 16); answer/finish/review use the normal session endpoints
   mistakes: () =>
     get<Partial<MistakesOverview> | null>('/mistakes').then((r) => ({

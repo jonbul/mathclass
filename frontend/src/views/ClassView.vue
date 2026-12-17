@@ -554,6 +554,15 @@ async function assign() {
             <p class="a-count" data-testid="assignment-done-count">
               {{ t('classes.doneCount', { done: a.counts.done, total: totalPupils(a) }) }}
             </p>
+            <RouterLink
+              v-if="a.skill_id"
+              :to="`/worksheet/${a.skill_id}`"
+              class="a-print"
+              :aria-label="t('worksheet.openFor', { skill: assignmentName(a) })"
+              data-action="print-worksheet"
+            >
+              <span aria-hidden="true">🖨</span> {{ t('worksheet.open') }}
+            </RouterLink>
             <details v-if="a.pupils.length" class="a-pupils">
               <summary>{{ t('classes.perPupil') }}</summary>
               <ul>
@@ -852,6 +861,13 @@ async function assign() {
 .date {
   width: auto;
   max-width: 100%;
+}
+.a-print {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  font-weight: 800;
 }
 .a-head {
   display: flex;
