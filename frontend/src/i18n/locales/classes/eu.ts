@@ -5,7 +5,7 @@ const classes: ClassesSchema = {
   title: 'Nire gelak',
   subtitle: 'Sortu gela bat, partekatu bere kodea eta jarraitu zure ikasleen aurrerapena.',
   privacyNote:
-    'Ikasle bakoitzaren erabiltzaile-izena, maila, izarrak, aktibo egon zen azken eguna, oraingo mundua, aste honetako saioak eta trebetasun ahulak bakarrik ikusten dituzu. Besterik ez.',
+    'Ikasle bakoitzaren erabiltzaile-izena, avatarra, maila, izarrak, aktibo egon zen azken eguna, oraingo mundua, aste honetako saioak eta trebetasun ahulak bakarrik ikusten dituzu. Besterik ez.',
   createTitle: 'Gela berria',
   nameLabel: 'Gelaren izena',
   nameHint: '1etik 40 karakterera. Zure ikasleek izen hau ikusten dute.',
@@ -135,7 +135,7 @@ const classes: ClassesSchema = {
   adminListTitle: 'Oraingo irakasleak',
   adminNone: 'Oraindik ez dago irakaslerik.',
   adminClasses: 'Gela {n} | {n} gela',
-  seeUsername: 'zure erabiltzaile-izena eta avatarra (zure hasierako letra)',
+  seeUsername: 'zure erabiltzaile-izena eta avatarra',
   seeLevel: 'zure maila',
   seeStars: 'zure izarrak guztira',
   seeActive: 'jolastu zenuen azken eguna',

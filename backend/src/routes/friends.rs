@@ -93,11 +93,12 @@ pub async fn create_request(
         return Err(fr::too_many_calls());
     }
     let username = fr::normalize_username(&req.username)?;
-    let (target_id, target_name): (i64, String) = sqlx::query_as(fr::FIND_USER_SQL)
-        .bind(username)
-        .fetch_optional(&st.pool)
-        .await?
-        .ok_or_else(|| AppError::not_found("user not found"))?;
+    let (target_id, target_name, target_avatar): (i64, String, Option<serde_json::Value>) =
+        sqlx::query_as(fr::FIND_TARGET_SQL)
+            .bind(username)
+            .fetch_optional(&st.pool)
+            .await?
+            .ok_or_else(|| AppError::not_found("user not found"))?;
     if target_id == user.id {
         return Err(fr::RequestError::SelfTarget.into());
     }
@@ -132,6 +133,8 @@ pub async fn create_request(
                 id,
                 username: target_name,
                 created_at,
+                user_id: target_id,
+                avatar: target_avatar,
             }
             .to_out();
             Ok((StatusCode::CREATED, Json(CreateOut::Pending { request })).into_response())
@@ -301,12 +304,14 @@ mod tests {
                 id: 3,
                 username: "bob".into(),
                 created_at: "2026-12-06T10:00:00Z".into(),
+                avatar: crate::avatar::Avatar::default_for(9),
             },
         };
         assert_eq!(
             serde_json::to_value(pending).unwrap(),
             serde_json::json!({"status": "pending",
-                "request": {"id": 3, "username": "bob", "created_at": "2026-12-06T10:00:00Z"}})
+                "request": {"id": 3, "username": "bob", "created_at": "2026-12-06T10:00:00Z",
+                            "avatar": crate::avatar::Avatar::default_for(9).to_json()}})
         );
         let accepted = CreateOut::Accepted {
             friend: FriendOut {
@@ -319,6 +324,7 @@ mod tests {
                 badges_count: 0,
                 last_active_date: None,
                 since: "2026-12-06T10:00:00Z".into(),
+                avatar: crate::avatar::Avatar::default_for(9),
             },
         };
         let v = serde_json::to_value(accepted).unwrap();

@@ -1,5 +1,7 @@
 import type { ThemePref } from '@/utils/theme'
 import type {
+  AvatarParts,
+  AvatarSpec,
   LearnViewPref,
   AdminSuggestion,
   AdminTeacher,
@@ -328,7 +330,11 @@ export const api = {
     show_on_leaderboard?: boolean
     theme?: ThemePref
     learn_view?: LearnViewPref | null
+    /** Cycle 40: null = back to the default. */
+    avatar?: AvatarSpec | null
   }) => patch<{ user: User }>('/me', b).then((r) => r.user),
+  /** Cycle 40: the avatar catalogue with locked / unlocked state. */
+  avatarParts: () => get<AvatarParts>('/me/avatar-parts'),
   // cycle 36: weekly goals & streak shields
   /** PATCH /me `weekly_goal` (null = no goal); the answer says whether the goal is reached at once. */
   setWeeklyGoal: (goal: WeeklyGoal | null) => patch<WeeklyGoalUpdate>('/me', { weekly_goal: goal }),

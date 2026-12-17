@@ -79,6 +79,8 @@ pub const DELETE_ACCOUNT_SQL: &[&str] = &[
     "DELETE FROM content_update_seen WHERE user_id = $1",
     "DELETE FROM content_opened WHERE user_id = $1",
     "DELETE FROM user_badges WHERE user_id = $1",
+    // Cycle 40: announced cosmetic unlocks (the avatar itself lives on the user row).
+    "DELETE FROM user_cosmetics WHERE user_id = $1",
     "UPDATE suggestions SET reviewed_by = NULL WHERE reviewed_by = $1",
     "DELETE FROM suggestions WHERE user_id = $1",
     "DELETE FROM auth_sessions WHERE user_id = $1",
@@ -164,6 +166,22 @@ pub struct Export {
     classes: Classes,
     /// Since cycle 36: weekly goal, shields, notice and every stored week, oldest first.
     weekly_goals: crate::weekly::ExportOut,
+    /// Since cycle 40: the effective avatar and the recorded unlocks, oldest first.
+    avatar: AvatarExport,
+}
+
+#[derive(Serialize)]
+struct AvatarExport {
+    avatar: crate::avatar::Avatar,
+    /// Nothing stored: the id-derived default.
+    is_default: bool,
+    unlocked: Vec<CosmeticUnlock>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct CosmeticUnlock {
+    id: String,
+    announced_at: DateTime<Utc>,
 }
 
 #[derive(Serialize)]
@@ -570,8 +588,16 @@ const EXPORT_WEEKLY_USER_SQL: &str = "SELECT weekly_goal_kind, weekly_goal_targe
             shield_used_notice
      FROM users WHERE id = $1";
 
+/// Cycle 40: the stored avatar (NULL = default).
+const EXPORT_AVATAR_SQL: &str = "SELECT avatar FROM users WHERE id = $1";
+/// Cycle 40: the announced cosmetic unlocks, oldest first.
+const EXPORT_COSMETICS_SQL: &str = "SELECT part_id AS id, unlocked_at AS announced_at
+     FROM user_cosmetics WHERE user_id = $1 ORDER BY unlocked_at, part_id";
+
 #[cfg(test)]
 const EXPORT_SQL: &[&str] = &[
+    EXPORT_AVATAR_SQL,
+    EXPORT_COSMETICS_SQL,
     EXPORT_WEEKLY_USER_SQL,
     crate::weekly::EXPORT_WEEKS_SQL,
     EXPORT_LOGIN_SESSIONS_SQL,
@@ -658,6 +684,13 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
             .fetch_one(&mut *tx)
             .await,
     )?;
+    // The avatar from the snapshot too.
+    let stored_avatar: Option<serde_json::Value> = crate::auth::caller_row(
+        sqlx::query_scalar(EXPORT_AVATAR_SQL)
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await,
+    )?;
     let out = Export {
         format: "mathclass-export",
         version: 1,
@@ -700,6 +733,11 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
             streak_shields,
             shield_used_notice,
             weeks: weeks.into_iter().map(Into::into).collect(),
+        },
+        avatar: AvatarExport {
+            avatar: crate::avatar::Avatar::resolve(id, stored_avatar.as_ref()),
+            is_default: stored_avatar.is_none(),
+            unlocked: rows(&mut tx, EXPORT_COSMETICS_SQL, id).await?,
         },
     };
     tx.commit().await?;

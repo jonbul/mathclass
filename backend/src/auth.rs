@@ -437,6 +437,7 @@ mod tests {
             weekly_goal_target: None,
             streak_shields: 0,
             shield_used_notice: None,
+            avatar: None,
         };
         let err = require_admin(user(false)).err().unwrap();
         assert_eq!(err.status(), axum::http::StatusCode::FORBIDDEN);

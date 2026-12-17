@@ -7,6 +7,7 @@ import { useCurriculumStore } from '@/stores/curriculum'
 import { useBadgesStore } from '@/stores/badges'
 import LangSwitcher from './LangSwitcher.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
+import Avatar from './Avatar.vue'
 import { dailyPending } from '@/utils/daily'
 
 const { t } = useI18n()
@@ -128,9 +129,17 @@ async function logout() {
       </nav>
 
       <div class="right">
-        <span v-if="auth.user && !auth.mustChangePassword" class="lvl" :title="`${auth.user.xp} XP`">
-          <span aria-hidden="true">★</span> {{ t('nav.levelShort', { n: auth.user.level }) }}
-        </span>
+        <!-- cycle 40: the player's avatar + level, a link to the Profile -->
+        <RouterLink
+          v-if="auth.user && !auth.mustChangePassword"
+          to="/profile"
+          class="me-link"
+          :aria-label="`${t('avatar.profileLink')}: ${auth.user.username}, ${t('nav.levelShort', { n: auth.user.level })}`"
+          data-testid="header-avatar"
+        >
+          <Avatar :avatar="auth.user.avatar" :seed="auth.user.id" size="sm" class="me-avatar" />
+          <span class="lvl" aria-hidden="true" :title="`${auth.user.xp} XP`"><span>★</span> {{ t('nav.levelShort', { n: auth.user.level }) }}</span>
+        </RouterLink>
         <ThemeSwitcher />
         <LangSwitcher />
         <button v-if="auth.isLoggedIn" type="button" class="hdr-btn hdr-logout" data-testid="logout" @click="logout">
@@ -277,6 +286,29 @@ async function logout() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+.me-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: inherit;
+}
+.me-link:focus-visible {
+  box-shadow: 0 0 0 3px var(--c-yellow);
+}
+.me-avatar {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.me-link .lvl {
+  margin-left: -10px;
+  padding-left: 0.95rem;
+}
+.me-link:hover .lvl {
+  filter: brightness(1.05);
 }
 .lvl {
   font-weight: 900;

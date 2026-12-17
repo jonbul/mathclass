@@ -92,6 +92,10 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
   `weekly_goal` (since cycle 36): `{"kind": "sessions", "target": 3|5|7}`, `{"kind": "stars",
   "target": 5|10|20}` or `null` (clears it; omitted = unchanged) — see "Weekly goals & streak
   shields" (also for the extra response fields).
+  `avatar` (since cycle 40): an `Avatar` object (all eight parts, each existing and unlocked for
+  the caller) or `null` (back to the default); omitted = unchanged. Unknown part → 400
+  `validation_error` `AVATAR_PART_UNKNOWN`, locked part → `AVATAR_PART_LOCKED` — see "Avatar &
+  cosmetics".
 
 `User`:
 ```json
@@ -103,8 +107,12 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
  "daily_challenge_pending": true, "is_teacher": false,
  "weekly_goal": {"kind": "sessions", "target": 3} | null,
  "weekly_progress": {"week_start": "2026-12-14", "value": 2, "reached": false},
- "streak_shields": 1, "shield_used_notice": null}
+ "streak_shields": 1, "shield_used_notice": null,
+ "avatar": {"face": "tone_3", "hair": "curly", "hair_color": "brown", "eyes": "round",
+            "mouth": "smile", "accessory": "none", "background": "sky", "frame": "none"}}
 ```
+`avatar` (since cycle 40): the player's avatar, always an object (the default when none was
+chosen) — see "Avatar & cosmetics". Present in every `{user}` response.
 `weekly_goal`, `weekly_progress`, `streak_shields`, `shield_used_notice` (since cycle 36): see
 "Weekly goals & streak shields". Present in every `{user}` response.
 `is_teacher` (since cycle 33): the admin made this user a teacher (see "Classroom"); the client
@@ -157,7 +165,8 @@ player without shields sees no change.
   (the user leaves every class at once and disappears from the teachers' views) and, for a
   teacher, **every class they own** (active or archived) with its assignments and memberships
   (its pupils simply are no longer in that class). Since cycle 36 also the weekly goal, the
-  streak shields and the weekly goal history. Other users' XP, stars and badges are not
+  streak shields and the weekly goal history. Since cycle 40 also the avatar and the recorded
+  cosmetic unlocks. Other users' XP, stars and badges are not
   changed. Afterwards the username and the email can be registered again; the old session
   cookie returns 401.
 - `GET /api/me/export` (auth, also admin) → 200 JSON download of the caller's own data, with
@@ -218,8 +227,11 @@ player without shields sees no change.
    "shield_used_notice": null,
    "weeks": [{"week_start": "2026-12-07", "sessions": 5, "stars": 3,
      "goal": {"kind": "sessions", "target": 3} | null, "reached_at": "RFC3339" | null,
-     "bonus_xp": 30}]}}
+     "bonus_xp": 30}]},
+ "avatar": {"avatar": Avatar, "is_default": false,
+   "unlocked": [{"id": "crown", "announced_at": "RFC3339"}]}}
 ```
+  Since cycle 40: `avatar` (see "Avatar & cosmetics").
   Since cycle 36: `weekly_goals` (see "Weekly goals & streak shields") and the XP source
   `"weekly_goal"`.
   Since cycle 33: `profile.is_teacher`, and `classes` = the caller's class data (see
@@ -2177,8 +2189,10 @@ question). All keys are always present (`null` when not used):
  "new_badges": [Badge], "duration_ms": 83500, "new_record": true,
  "weekly_progress": {"week_start": "2026-12-14", "value": 3, "reached": true},
  "weekly_goal_reached_now": true, "shield_earned": true, "weekly_bonus_xp": 30,
- "streak_shields": 1, "shields_spent": 0}
+ "streak_shields": 1, "shields_spent": 0, "new_cosmetics": ["crown"]}
 ```
+  Since cycle 40: `new_cosmetics` (also for "Fix my mistakes" sessions) — see "Avatar &
+  cosmetics".
   Since cycle 36: `weekly_progress`, `weekly_goal_reached_now`, `shield_earned`, `weekly_bonus_xp`,
   `streak_shields`, `shields_spent` (also for "Fix my mistakes" sessions) — see "Weekly goals &
   streak shields". `total_xp`/`level`/`level_up` include a weekly bonus.
@@ -2435,6 +2449,125 @@ the default for every player).
 - Account deletion removes the goal, the shields, the notice and every weekly row (and the bonus
   XP events, like all XP events).
 
+## Avatar & cosmetics (since cycle 40)
+Every player has a simple avatar built from parts. The server owns the **catalogue** (part ids),
+the **unlock rules** and the **default**; the frontend draws the art (original, simple SVG) and
+the labels (5 languages). There are no purchases and no currency.
+
+`Avatar` (all eight fields always present, every value a part id of its category):
+```json
+{"face": "tone_3", "hair": "curly", "hair_color": "brown", "eyes": "round", "mouth": "smile",
+ "accessory": "none", "background": "sky", "frame": "none"}
+```
+
+**Catalogue** (catalogue order = display order; 🔒 = earned, see "Unlock rules"):
+
+| category | part ids |
+|----------|----------|
+| `face` (skin tone, 6) | `tone_1` `tone_2` `tone_3` `tone_4` `tone_5` `tone_6` (lightest → deepest) |
+| `hair` (8) | `none` `short` `curly` `long` `ponytail` `bun` `afro` `spiky` |
+| `hair_color` (8) | `black` `brown` `chestnut` `blonde` `ginger` `grey` `blue` `pink` |
+| `eyes` (5) | `round` `happy` `wink` `sleepy` `sparkle` |
+| `mouth` (5) | `smile` `grin` `open` `tongue` `calm` |
+| `accessory` (9) | `none` `glasses` `sunglasses` `bow` `cap` `flower`, 🔒 `headphones` 🔒 `crown` 🔒 `star_clip` |
+| `background` (8 + 16) | `sky` `mint` `sun` `peach` `lilac` `rose` `ocean` `night`, then 🔒 one planet per world in curriculum order: `planet_numbers` `planet_addition_subtraction` `planet_multiplication_division` `planet_fractions_decimals` `planet_percent_ratio` `planet_integers_powers` `planet_algebra_1` `planet_geometry` `planet_algebra_2` `planet_trigonometry` `planet_calculus` `planet_statistics` `planet_coordinates` `planet_exp_log` `planet_adv_calculus` `planet_logic_matrices` (= `planet_<world_key>`; may reuse the Learn page's planet art) |
+| `frame` (2) | `none`, 🔒 `gold` |
+
+Suggested colours (the frontend may tune them): `tone_1..6` `#FFE3CC #F6C9A2 #E0A878 #C08552
+#8E5A34 #5B3A24`; hair `black #2B2B2B`, `brown #6B4226`, `chestnut #8B4A2B`, `blonde #E8C46A`,
+`ginger #D2691E`, `grey #A0A0A0`, `blue #3B7DD8`, `pink #E86FA6`; backgrounds `sky #BFE3FF`,
+`mint #C8F2DC`, `sun #FFE9A8`, `peach #FFD3BA`, `lilac #DCCBFF`, `rose #FFC9D9`, `ocean #9ED6E0`,
+`night #2E3A66`. Part ids are a closed set for this version; a client meeting an unknown id
+(newer server) draws that category's first part. The ids of the lockable parts (`headphones`,
+`crown`, `star_clip`, `planet_*`, `gold`) are unique across all categories (`none` is not).
+
+**Unlock rules** (server-side; all other parts are free for everyone). Every rule follows an
+**earned badge** (see "Badges"), so an unlock is never lost (badges are never revoked):
+
+| part | condition `kind` | unlocked when | `progress` (while locked) |
+|------|------------------|---------------|---------------------------|
+| `crown` (accessory) | `worlds_completed`, target 3 | 3 `world_complete_*` badges earned ("Finish 3 worlds") | world-complete badges earned |
+| `star_clip` (accessory) | `streak`, target 7 | badge `streak_7` earned (a 7-day streak, best ever) | the current streak |
+| `headphones` (accessory) | `badges`, target 10 | 10 badges earned (any kind) | badges earned |
+| `planet_<world_key>` (background) | `world_completed`, `world_key` | badge `world_complete_<n>` of that world earned (≥2 stars on every skill) | skills with ≥2 stars in that world, target = its skill count |
+| `gold` (frame) | `level`, target 10 | badge `level_10` earned (level 10) | the current level |
+
+`progress` is `{"current", "target"}` with `0 ≤ current < target` while locked (clamped, like
+badge progress) and `null` once unlocked. Badges are awarded at session/duel/exam/daily finishes
+and at server start, so a part unlocks with the badge.
+
+**Default.** The stored avatar may be empty (`null` in the database):
+- a **new player** (registered from cycle 40) gets a random friendly avatar at registration, made
+  of free parts only (`frame: "none"`), stored at once;
+- an **existing player** (no stored avatar) gets a **deterministic default derived from their
+  user id**: free parts only, `frame: "none"`, the same every time (the server computes it with a
+  fixed hash of the id; it never changes until the player saves their own avatar).
+- `PATCH /api/me` with `"avatar": null` goes back to that id-derived default.
+
+So every API response carries a concrete `Avatar` object (never `null`) wherever an avatar is
+documented: clients don't need to derive anything. (A client talking to an older server that
+lacks the field should draw a neutral placeholder.)
+
+**Where avatars appear** — the field `avatar: Avatar` is added to:
+- every `{user}` (register, login, `GET /api/auth/me`, change-password, `PATCH /api/me`,
+  shield-notice seen);
+- leaderboard `entries[]` (both scopes; not `me`);
+- `Friend`, `IncomingRequest`, `OutgoingRequest` (all friends endpoints and the
+  `POST /api/friends/requests` responses);
+- `Duel.friend` (`{"username", "level", "avatar"}`; the caller's own avatar is `User.avatar`)
+  and `DuelStats.head_to_head[]`;
+- the teacher's class roster: `Pupil` (`GET /api/teacher/classes/{id}`).
+Privacy: an avatar is a cosmetic choice, not personal data beyond that; it is shown wherever the
+username already is. Each list is built with the same single query as before (no per-row query).
+
+**Endpoints**
+- `GET /api/me/avatar-parts` (auth) →
+```json
+{"avatar": Avatar,
+ "categories": [
+   {"key": "face", "parts": [{"id": "tone_1", "unlocked": true, "condition": null, "progress": null}, …]},
+   …,
+   {"key": "accessory", "parts": [
+      {"id": "crown", "unlocked": false,
+       "condition": {"kind": "worlds_completed", "target": 3},
+       "progress": {"current": 1, "target": 3}}, …]},
+   {"key": "background", "parts": [
+      {"id": "planet_numbers", "unlocked": true,
+       "condition": {"kind": "world_completed", "world_key": "numbers"}, "progress": null}, …]},
+   {"key": "frame", "parts": [{"id": "none", …},
+      {"id": "gold", "unlocked": false, "condition": {"kind": "level", "target": 10},
+       "progress": {"current": 4, "target": 10}}]}]}
+```
+  Categories always in the order `face, hair, hair_color, eyes, mouth, accessory, background,
+  frame`; parts in catalogue order. `condition` is `null` for free parts and set for lockable
+  parts (also once unlocked, to show "earned by …"). `condition.kind` ∈ `worlds_completed`,
+  `streak`, `badges`, `level` (with `target`) and `world_completed` (with `world_key`, no
+  target); clients must tolerate unknown kinds (show just the lock). The frontend writes the
+  condition text ("Finish 3 worlds", "Reach a 7-day streak", "Earn 10 badges", "Complete
+  <world title>", "Reach level 10").
+- `PATCH /api/me` accepts `avatar`: omitted = unchanged; `null` = back to the id-derived default;
+  otherwise an object with **exactly** the eight fields, each a string. Errors (400
+  `validation_error`, nothing is changed — the other fields of the same PATCH neither):
+  - wrong JSON types, a missing field, an extra field → the usual "Invalid request body: …"
+    messages;
+  - a part id that is not in that category's catalogue (`"crown"` as `face`, `"Crown"`, `""`) →
+    `message` exactly `AVATAR_PART_UNKNOWN`;
+  - a known part that is locked for the caller → `message` exactly `AVATAR_PART_LOCKED`.
+  The response is the usual PATCH response with the new `user.avatar`.
+- Session finish (`POST /api/sessions/{id}/finish`, practice and mistakes) gains
+  `new_cosmetics: [part id]` — the lockable parts unlocked since the last time they were
+  announced, in catalogue order; usually `[]`. Each unlock is announced **exactly once** per
+  player: the finish records it (unique per user and part, same transaction, so two concurrent
+  finishes never both announce it). Show one "New look unlocked!" toast per finish that has a
+  non-empty list. A part unlocked by a badge earned outside a practice session (duel, exam, daily
+  challenge, server start) is announced by the next session finish. Parts that players already had
+  when cycle 40 was deployed were recorded silently by migration 0018 (no toast for old progress).
+- Account export gains `avatar`:
+  `{"avatar": Avatar, "is_default": false, "unlocked": [{"id": "crown", "announced_at": "RFC3339"}]}`
+  (`avatar` = the effective avatar; `is_default` = nothing stored (id-derived default);
+  `unlocked` = the recorded unlocks, oldest first).
+- Account deletion removes the stored avatar (it lives on the user row) and every recorded unlock.
+
 ## Badges
 `GET /api/badges` (auth) → `{"badges": [Badge]}` — the whole catalogue, in a fixed display order,
 earned and locked alike.
@@ -2485,7 +2618,7 @@ and `scope` to `global` when omitted; any other value of either → 400 `validat
 ```json
 {"period": "week", "scope": "global",
  "week_start": "2026-11-30T00:00:00+01:00", "week_end": "2026-12-07T00:00:00+01:00",
- "entries": [{"rank": 1, "username": "ana", "level": 4, "xp": 340}],
+ "entries": [{"rank": 1, "username": "ana", "level": 4, "xp": 340, "avatar": Avatar}],
  "me": {"rank": 12, "xp": 90} | null}
 ```
 - `week`: XP earned from `week_start` (Monday 00:00 Europe/Madrid, ISO week, DST-aware; offset
@@ -2506,7 +2639,8 @@ and `scope` to `global` when omitted; any other value of either → 400 `validat
   completed daily challenge records one too (once per challenge), so its XP counts here.
   Since cycle 36 a reached weekly goal records its +30 XP bonus once per week, so it counts here
   too.
-- Only username, level and numbers of other users are exposed (no ids, no emails).
+- Only username, level, avatar (since cycle 40) and numbers of other users are exposed (no ids,
+  no emails).
 - `scope` (since cycle 8) echoes the scope. `scope=friends`: the same shape, but the candidates are
   the caller **and** their friends only, and **everyone** in that circle is listed — friends and the
   caller even with `show_on_leaderboard: false` (the flag only hides you from strangers), admins
@@ -2520,14 +2654,15 @@ only see each other's username, level, XP, weekly XP, streak, stars and badges c
 user search or listing endpoint — you must know the exact username. Admins can be friends like
 anyone. All endpoints require auth (`CurrentUser`: 401 / 403 `password_change_required` as usual).
 
-`IncomingRequest = {"id": 12, "username": "bob", "level": 3, "created_at": "RFC3339"}`
-`OutgoingRequest = {"id": 13, "username": "cid", "created_at": "RFC3339"}`
+`IncomingRequest = {"id": 12, "username": "bob", "level": 3, "created_at": "RFC3339", "avatar": Avatar}`
+`OutgoingRequest = {"id": 13, "username": "cid", "created_at": "RFC3339", "avatar": Avatar}`
 `Friend`:
 ```json
 {"username": "bob", "level": 3, "xp": 450, "weekly_xp": 80, "streak_days": 2,
  "stars_total": 17, "badges_count": 5, "last_active_date": "2026-12-05" | null,
- "since": "RFC3339"}
+ "since": "RFC3339", "avatar": Avatar}
 ```
+`avatar` (since cycle 40, also in both request shapes): see "Avatar & cosmetics".
 - `level` from total `xp` (same formula as `User`); `weekly_xp` = XP earned in the current
   leaderboard week (Monday 00:00 Europe/Madrid, same bounds as the week leaderboard);
   `streak_days` = the current streak (0 once it is broken, like `User.streak_days`; since cycle 36
@@ -2634,7 +2769,7 @@ Rules:
 ```json
 {"id": "uuid", "status": "pending" | "active" | "finished" | "declined" | "cancelled" | "expired",
  "role": "challenger" | "challenged",
- "friend": {"username": "bob", "level": 3},
+ "friend": {"username": "bob", "level": 3, "avatar": Avatar},
  "skill": {"id": 8, "key": "add_within_100", "world_key": "addition_subtraction",
            "title": L10n},
  "total": 10,
@@ -2651,7 +2786,8 @@ Rules:
 `DuelSide = {"state": "not_started" | "playing" | "finished", "correct_count": 7 | null,
 "duration_ms": 95000 | null, "deadline": "RFC3339" | null}`
 
-- `role`: the caller's side; `friend`: the other player (stored capitalization, current level).
+- `role`: the caller's side; `friend`: the other player (stored capitalization, current level,
+  current avatar since cycle 40; the caller's own avatar is `User.avatar`).
 - `expires_at`: end of the current phase (`pending`: created + 48 h; `active`: accepted + 72 h);
   `null` once closed. `ended_at`: when it closed, `null` while open.
 - `action` (for the caller): `respond` = a `pending` challenge sent to you (accept/decline);
@@ -2671,7 +2807,7 @@ Rules:
 `DuelStats`:
 ```json
 {"wins": 4, "losses": 2, "draws": 1, "played": 7,
- "head_to_head": [{"username": "bob", "wins": 3, "losses": 1, "draws": 0}]}
+ "head_to_head": [{"username": "bob", "wins": 3, "losses": 1, "draws": 0, "avatar": Avatar}]}
 ```
 Counts over `finished` duels (forfeits included; a forfeit loss counts as a loss). `played` =
 wins + losses + draws. `head_to_head`: one entry per **current friend** with at least one finished
@@ -3004,12 +3140,12 @@ the old one invalid at once (pupils already in the class stay).
 `join_code` is `null` once archived; `purge_at` = `archived_at` + 30 days (when the class and its
 assignments are deleted for good), `null` while active.
 
-`Pupil` (teacher's class view) — **exactly these fields, nothing else** of the pupil (no email,
+`Pupil` (teacher's class view; `avatar` since cycle 40) — **exactly these fields, nothing else** of the pupil (no email,
 id, XP, friends, duels, suggestions, badges, sessions or answers):
 ```json
 {"username": "ana", "joined_at": "RFC3339", "level": 4, "stars_total": 37,
  "last_active_date": "2026-12-15" | null, "current_world": "fractions_decimals" | null,
- "sessions_this_week": 5,
+ "sessions_this_week": 5, "avatar": Avatar,
  "weak_skills": [{"skill_id": 14, "skill_key": "add_fractions", "accuracy": 0.55, "answers": 20}]}
 ```
 - `level` from total XP (same formula as `User.level`); `stars_total` = sum of best stars per
@@ -3068,13 +3204,14 @@ locked for the pupil (the teacher can assign any skill); it then stays `not_star
    "privacy": L10n,
    "shared": ["username", "level", "stars_total", "last_active_date", "current_world",
               "sessions_this_week", "weak_skills", "skill_stars", "skill_accuracy",
-              "assignment_status"]}
+              "assignment_status", "avatar"]}
   ```
   Shows what joining means **before** joining: `privacy` is a fixed text (5 languages) saying
   exactly what the teacher sees (the fields of `Pupil`, the pupil's stars and accuracy per skill
   in the per-skill overview, and their assignment status) and what they never see (email,
   friends, duels, suggestions, anything else), and that leaving is possible at any time.
   `shared` lists the same items as keys (stable; the client may render its own list from them).
+  Since cycle 40 `shared` ends with `"avatar"` and `privacy` mentions the avatar.
   Same checks and errors as `join` (below) but nothing is written.
 - `POST /api/classes/join` `{"code": "K7QX2MPA", "accept_privacy": true}` → **201**
   `{"class": JoinedClass}`. `accept_privacy` must be JSON `true` (the user confirmed the privacy

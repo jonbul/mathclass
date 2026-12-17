@@ -8,6 +8,7 @@ use super::sessions::{
 };
 use crate::{
     auth::CurrentUser,
+    avatar::Avatar,
     badges::{self, BadgeOut, Facts},
     duel::{
         self, DuelOut, DuelRecord, DuelStats, FriendBrief, Play, Reaction, Respond, SkillBrief,
@@ -99,13 +100,14 @@ async fn build_views(
         .bind(&ids)
         .fetch_all(&mut *conn)
         .await?;
-    let briefs: Vec<(i64, String, i64)> = sqlx::query_as(duel::BRIEFS_SQL)
-        .bind(&others)
-        .fetch_all(&mut *conn)
-        .await?;
-    let briefs: HashMap<i64, (String, i64)> = briefs
+    let briefs: Vec<(i64, String, i64, Option<serde_json::Value>)> =
+        sqlx::query_as(duel::BRIEFS_SQL)
+            .bind(&others)
+            .fetch_all(&mut *conn)
+            .await?;
+    let briefs: HashMap<i64, (String, i64, Avatar)> = briefs
         .into_iter()
-        .map(|(id, u, xp)| (id, (u, xp)))
+        .map(|(id, u, xp, av)| (id, (u, xp, Avatar::resolve(id, av.as_ref()))))
         .collect();
     let mut out = Vec::with_capacity(records.len());
     for d in records {
@@ -119,13 +121,17 @@ async fn build_views(
             .filter(|(id, _, _)| *id == d.id)
             .map(|(_, u, r)| (*u, r.clone()))
             .collect();
-        let (name, xp) = briefs.get(&d.other(viewer)).cloned().unwrap_or_default();
+        let other = d.other(viewer);
+        let (name, xp, avatar) = briefs
+            .get(&other)
+            .cloned()
+            .unwrap_or_else(|| (String::new(), 0, Avatar::default_for(other)));
         if let Some(v) = duel::view(
             d,
             viewer,
             &p,
             &r,
-            FriendBrief::new(name, xp),
+            FriendBrief::new(name, xp, avatar),
             skill_brief(cur, d.skill_id),
             now,
         ) {
@@ -448,11 +454,16 @@ async fn load_stats(conn: &mut PgConnection, me: i64) -> AppResult<DuelStats> {
         .bind(me)
         .fetch_all(&mut *conn)
         .await?;
-    let friends: Vec<(i64, String)> = sqlx::query_as(duel::FRIEND_NAMES_SQL)
-        .bind(me)
-        .fetch_all(&mut *conn)
-        .await?;
-    Ok(duel::stats(me, &rows, &friends.into_iter().collect()))
+    let friends: Vec<(i64, String, Option<serde_json::Value>)> =
+        sqlx::query_as(duel::FRIEND_NAMES_SQL)
+            .bind(me)
+            .fetch_all(&mut *conn)
+            .await?;
+    let friends = friends
+        .into_iter()
+        .map(|(id, u, av)| (id, (u, Avatar::resolve(id, av.as_ref()))))
+        .collect();
+    Ok(duel::stats(me, &rows, &friends))
 }
 
 pub async fn list(

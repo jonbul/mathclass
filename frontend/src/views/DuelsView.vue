@@ -10,6 +10,7 @@ import { formatDuration } from '@/utils/format'
 import { countdownParts, msUntil } from '@/utils/exam'
 import { DUEL_GROUPS, duelErrorKey, groupDuels, reactionEmoji, resultKind, waitingCount, type DuelGroup } from '@/utils/duels'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import Avatar from '@/components/Avatar.vue'
 
 /**
  * Duels between friends (cycle 12): challenges to answer, duels to play, waiting for a friend,
@@ -144,7 +145,7 @@ const GROUP_ICON: Record<DuelGroup, string> = { incoming: '📨', toPlay: '🎮'
       <ul class="rows">
         <li v-for="d in groups[g]" :key="d.id" class="row card" :data-duel="d.id" :data-kind="g === 'results' || g === 'closed' ? resultKind(d) : g">
           <RouterLink :to="{ name: 'duel', params: { id: d.id } }" class="row-main">
-            <span class="avatar" aria-hidden="true">{{ d.friend.username.slice(0, 1).toUpperCase() }}</span>
+            <Avatar class="avatar" :avatar="d.friend.avatar" :seed="d.friend.username" size="md" />
             <span class="row-text">
               <strong class="name">{{ t('duels.vsName', { name: d.friend.username }) }}</strong>
               <span class="skill">{{ l(d.skill.title) }}</span>
@@ -322,15 +323,6 @@ const GROUP_ICON: Record<DuelGroup, string> = { incoming: '📨', toPlay: '🎮'
 }
 .avatar {
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  font-size: 1.3rem;
-  color: #fff;
-  background: linear-gradient(135deg, var(--c-primary), var(--c-pink));
 }
 .row-text {
   display: grid;

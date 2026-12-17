@@ -5,7 +5,7 @@ const classes = {
   title: 'My classes',
   subtitle: 'Create a class, share its join code and follow how your pupils are doing.',
   privacyNote:
-    'You only see each pupil’s username, level, stars, last active day, current world, sessions this week and weak skills. Nothing else.',
+    'You only see each pupil’s username, avatar, level, stars, last active day, current world, sessions this week and weak skills. Nothing else.',
   createTitle: 'New class',
   nameLabel: 'Class name',
   nameHint: '1 to 40 characters. Your pupils see this name.',
@@ -141,7 +141,7 @@ const classes = {
   adminListTitle: 'Current teachers',
   adminNone: 'No teachers yet.',
   adminClasses: '{n} class | {n} classes',
-  seeUsername: 'your username and avatar (your first letter)',
+  seeUsername: 'your username and avatar',
   seeLevel: 'your level',
   seeStars: 'your total stars',
   seeActive: 'the last day you played',

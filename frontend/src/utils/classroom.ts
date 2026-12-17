@@ -142,6 +142,8 @@ export const STATUS_KEY: Record<AssignmentStatus, string> = {
 /** `shared` keys of POST /classes/preview → the fixed text of each (5 languages). */
 export const SHARED_TEXT: Record<string, string> = {
   username: 'classes.seeUsername',
+  // cycle 40: the avatar is named together with the username (one line)
+  avatar: 'classes.seeUsername',
   level: 'classes.seeLevel',
   stars_total: 'classes.seeStars',
   last_active_date: 'classes.seeActive',

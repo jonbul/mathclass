@@ -300,7 +300,7 @@ describe('Profile → Classes (pupil)', () => {
     expect(dlg.text()).toContain('Teacher: mrs_smith')
     const items = w.findAll('[data-testid="join-privacy"] li').map((li) => li.text())
     expect(items).toHaveLength(10)
-    expect(items[0]).toBe('your username and avatar (your first letter)')
+    expect(items[0]).toBe('your username and avatar')
     expect(items).toContain('the skills you find hardest (lowest accuracy in the last 30 days)')
     expect(dlg.text()).toContain('will not see your email, friends, duels or suggestions')
 

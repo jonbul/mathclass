@@ -2,6 +2,7 @@ import classes from './classes/en'
 import planets from './planets/en'
 import goals from './goals/en'
 import worksheet from './worksheet/en'
+import avatar from './avatar/en'
 const en = {
   app: {
     name: 'MathClass',
@@ -1139,6 +1140,7 @@ const en = {
   planets,
   goals,
   worksheet,
+  avatar,
   common: {
     loading: 'Loading…',
     retry: 'Try again',

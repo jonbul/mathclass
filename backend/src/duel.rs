@@ -5,7 +5,7 @@
 //! writes `users`, `skill_progress`, `practice_sessions`, `session_questions` or `xp_events` (a
 //! unit test checks the SQL). No free text between users: reactions are a closed enum.
 
-use crate::{error::AppError, game, generators::QUESTIONS_PER_SESSION, l10n::L10n};
+use crate::{avatar::Avatar, error::AppError, game, generators::QUESTIONS_PER_SESSION, l10n::L10n};
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -502,13 +502,16 @@ impl DuelRecord {
 pub struct FriendBrief {
     pub username: String,
     pub level: i64,
+    /// Since cycle 40.
+    pub avatar: Avatar,
 }
 
 impl FriendBrief {
-    pub fn new(username: String, xp: i64) -> Self {
+    pub fn new(username: String, xp: i64, avatar: Avatar) -> Self {
         Self {
             username,
             level: game::level_for_xp(xp),
+            avatar,
         }
     }
 }
@@ -663,6 +666,8 @@ pub struct HeadToHead {
     pub username: String,
     #[serde(flatten)]
     pub record: Record,
+    /// Since cycle 40.
+    pub avatar: Avatar,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -678,8 +683,8 @@ pub struct DuelStats {
 pub type FinishedRow = (i64, i64, String);
 
 /// Stats over the user's finished duels; head-to-head only for current friends
-/// (`friends`: id → username), sorted by username (case-insensitive).
-pub fn stats(me: i64, rows: &[FinishedRow], friends: &HashMap<i64, String>) -> DuelStats {
+/// (`friends`: id → username and avatar), sorted by username (case-insensitive).
+pub fn stats(me: i64, rows: &[FinishedRow], friends: &HashMap<i64, (String, Avatar)>) -> DuelStats {
     let mut total = Record::default();
     let mut per: HashMap<i64, Record> = HashMap::new();
     for (c, d, result) in rows {
@@ -694,9 +699,10 @@ pub fn stats(me: i64, rows: &[FinishedRow], friends: &HashMap<i64, String>) -> D
     let mut head_to_head: Vec<HeadToHead> = per
         .into_iter()
         .filter_map(|(id, record)| {
-            friends.get(&id).map(|u| HeadToHead {
+            friends.get(&id).map(|(u, avatar)| HeadToHead {
                 username: u.clone(),
                 record,
+                avatar: avatar.clone(),
             })
         })
         .collect();
@@ -759,8 +765,8 @@ pub const PLAYS_OF_DUEL_SQL: &str =
 pub const REACTIONS_SQL: &str =
     "SELECT duel_id, user_id, reaction FROM duel_reactions WHERE duel_id = ANY($1)";
 
-/// Username and XP (for the level) of the other players.
-pub const BRIEFS_SQL: &str = "SELECT id, username, xp FROM users WHERE id = ANY($1)";
+/// Username, XP (for the level) and avatar (cycle 40) of the other players, in one query.
+pub const BRIEFS_SQL: &str = "SELECT id, username, xp, avatar FROM users WHERE id = ANY($1)";
 
 /// Opens a play (idempotent: the first start wins).
 pub const INSERT_PLAY_SQL: &str =
@@ -838,8 +844,8 @@ pub const OPEN_PAIR_SQL: &str = "SELECT id FROM duels
 pub const ARE_FRIENDS_SQL: &str = "SELECT EXISTS (SELECT 1 FROM friendships
      WHERE user_a = LEAST($1::BIGINT, $2::BIGINT) AND user_b = GREATEST($1::BIGINT, $2::BIGINT))";
 
-/// The caller's current friends: id → username.
-pub const FRIEND_NAMES_SQL: &str = "SELECT u.id, u.username FROM friendships f
+/// The caller's current friends: id → username, avatar (cycle 40).
+pub const FRIEND_NAMES_SQL: &str = "SELECT u.id, u.username, u.avatar FROM friendships f
      JOIN users u ON u.id = CASE WHEN f.user_a = $1 THEN f.user_b ELSE f.user_a END
      WHERE f.user_a = $1 OR f.user_b = $1";
 

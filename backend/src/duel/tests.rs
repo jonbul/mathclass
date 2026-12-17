@@ -69,7 +69,7 @@ fn record(status: Status) -> DuelRecord {
 
 fn brief() -> (FriendBrief, SkillBrief) {
     (
-        FriendBrief::new("Bob".into(), 450),
+        FriendBrief::new("Bob".into(), 450, crate::avatar::Avatar::default_for(BOB)),
         SkillBrief {
             id: 8,
             key: "add_within_100".into(),
@@ -702,7 +702,8 @@ fn duel_serializes_as_documented() {
     assert_eq!(v["action"], "respond");
     assert_eq!(
         v["friend"],
-        serde_json::json!({"username": "Bob", "level": 3})
+        serde_json::json!({"username": "Bob", "level": 3,
+                           "avatar": crate::avatar::Avatar::default_for(BOB).to_json()})
     );
     assert_eq!(v["skill"]["world_key"], "addition_subtraction");
     assert_eq!(v["expires_at"], "2026-12-08T10:00:00Z");
@@ -753,7 +754,11 @@ fn stats_and_head_to_head() {
         (ME, BOB, "nonsense".into()),   // ignored
         (8, 9, "challenger".into()),    // not mine: ignored
     ];
-    let friends = HashMap::from([(BOB, "bob".to_string()), (4, "Ann".to_string())]);
+    let av = crate::avatar::Avatar::default_for;
+    let friends = HashMap::from([
+        (BOB, ("bob".to_string(), av(BOB))),
+        (4, ("Ann".to_string(), av(4))),
+    ]);
     let s = stats(ME, &rows, &friends);
     assert_eq!((s.wins, s.losses, s.draws, s.played), (2, 2, 1, 5));
     // Only current friends with a finished duel.
@@ -770,11 +775,15 @@ fn stats_and_head_to_head() {
     let v = serde_json::to_value(&s).unwrap();
     assert_eq!(
         v["head_to_head"][0],
-        serde_json::json!({"username": "bob", "wins": 2, "losses": 1, "draws": 0})
+        serde_json::json!({"username": "bob", "wins": 2, "losses": 1, "draws": 0,
+                           "avatar": av(BOB).to_json()})
     );
     assert_eq!(v.as_object().unwrap().len(), 5);
     // Sorted by username, case-insensitive.
-    let friends = HashMap::from([(BOB, "bob".to_string()), (cid, "Ann".to_string())]);
+    let friends = HashMap::from([
+        (BOB, ("bob".to_string(), av(BOB))),
+        (cid, ("Ann".to_string(), av(cid))),
+    ]);
     let s = stats(ME, &rows, &friends);
     let names: Vec<&str> = s.head_to_head.iter().map(|h| h.username.as_str()).collect();
     assert_eq!(names, ["Ann", "bob"]);

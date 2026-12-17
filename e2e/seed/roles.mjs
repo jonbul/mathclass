@@ -118,6 +118,10 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     worksheet: { skills: { triangle_angle_sum: 0 }, lessonsSeen: true },
     // cycle 39: the "In real life" card on an unlocked lesson (disclosure, axe)
     reallife: { skills: { add_within_100: 0 }, lessonsSeen: true },
+    // cycle 40: edit and save the avatar (Profile), seen by a friend; no progress, so the crown,
+    // headphones, star clip, gold frame and planets are all locked for avatar_a
+    avatar_a: { friendsWith: ['avatar_b'] },
+    avatar_b: {},
     // cycle 34: the planet overview (3 worlds done → planets by default, world 4 is current); one
     // role per viewport (the test plays a skill) and one for the "Planets | Map" switch
     planets_320: { worldsDone: 3, lessonsSeen: true },

@@ -477,37 +477,39 @@ pub const SHARED: &[&str] = &[
     "skill_stars",
     "skill_accuracy",
     "assignment_status",
+    // Cycle 40: the avatar (a cosmetic choice) is shown in the roster.
+    "avatar",
 ];
 
 /// Fixed text shown before joining (5 languages).
 pub fn privacy_text() -> L10n {
     L10n::new(
-        "Your teacher will see your username, your level, your total stars, the date you last \
+        "Your teacher will see your username, your avatar, your level, your total stars, the date you last \
          played, your current world, your sessions this week, your weakest skills (right answers \
          over the last 30 days), your stars and right answers per skill and whether you have done \
          the class assignments. Your teacher will not see your email, your friends, your duels, \
          your suggestions or anything else. You can leave the class at any time; from then on \
          your teacher no longer sees you.",
-        "Tu profesor o profesora verá tu nombre de usuario, tu nivel, tus estrellas totales, la \
+        "Tu profesor o profesora verá tu nombre de usuario, tu avatar, tu nivel, tus estrellas totales, la \
          fecha en que jugaste por última vez, tu mundo actual, tus sesiones de esta semana, tus \
          habilidades más flojas (aciertos de los últimos 30 días), tus estrellas y aciertos en \
          cada habilidad y si has hecho las tareas de la clase. No verá tu correo, tus amigos, tus \
          duelos, tus sugerencias ni nada más. Puedes salir de la clase cuando quieras; desde ese \
          momento dejará de verte.",
-        "Zure irakasleak hau ikusiko du: zure erabiltzaile-izena, maila, izar guztiak, azkenekoz \
+        "Zure irakasleak hau ikusiko du: zure erabiltzaile-izena, avatarra, maila, izar guztiak, azkenekoz \
          jolastu zenuen data, uneko mundua, aste honetako saioak, zure trebetasun ahulenak \
          (azken 30 egunetako asmatzeak), trebetasun bakoitzeko izarrak eta asmatzeak, eta \
          klaseko zereginak egin dituzun ala ez. Ez du ikusiko zure posta elektronikoa, lagunak, \
          dueloak, iradokizunak edo beste ezer. Klasetik nahi duzunean irten zaitezke; orduan \
          zure irakasleak ez zaitu gehiago ikusiko.",
-        "El teu professor o professora veurà el teu nom d’usuari, el teu nivell, les teves \
+        "El teu professor o professora veurà el teu nom d’usuari, el teu avatar, el teu nivell, les teves \
          estrelles totals, la data en què vas jugar per última vegada, el teu món actual, les \
          teves sessions d’aquesta setmana, les teves habilitats més fluixes (encerts dels \
          darrers 30 dies), les teves estrelles i encerts a cada habilitat i si has fet les \
          tasques de la classe. No veurà el teu correu, els teus amics, els teus duels, els teus \
          suggeriments ni res més. Pots sortir de la classe quan vulguis; a partir d’aquell \
          moment deixarà de veure’t.",
-        "O teu profesor ou profesora verá o teu nome de usuario, o teu nivel, as túas estrelas \
+        "O teu profesor ou profesora verá o teu nome de usuario, o teu avatar, o teu nivel, as túas estrelas \
          totais, a data en que xogaches por última vez, o teu mundo actual, as túas sesións \
          desta semana, as túas habilidades máis febles (acertos dos últimos 30 días), as túas \
          estrelas e acertos en cada habilidade e se fixeches as tarefas da clase. Non verá o teu \
@@ -759,6 +761,8 @@ pub struct MemberRow {
     pub xp: i64,
     pub last_active_date: Option<NaiveDate>,
     pub joined_at: DateTime<Utc>,
+    /// Stored avatar (cycle 40), same query.
+    pub avatar: Option<serde_json::Value>,
 }
 
 /// The teacher's view of one pupil: **exactly** these fields (docs/API.md `Pupil`).
@@ -772,6 +776,8 @@ pub struct PupilOut {
     pub current_world: Option<String>,
     pub sessions_this_week: i64,
     pub weak_skills: Vec<WeakSkill>,
+    /// Since cycle 40.
+    pub avatar: crate::avatar::Avatar,
 }
 
 pub fn rfc3339(t: DateTime<Utc>) -> String {
@@ -794,6 +800,7 @@ pub fn pupil_out(
         current_world: current_world(cur, &cur.unlocked(progress)),
         sessions_this_week,
         weak_skills: weak,
+        avatar: crate::avatar::Avatar::resolve(m.user_id, m.avatar.as_ref()),
     }
 }
 
@@ -1045,7 +1052,8 @@ pub const REMOVE_PUPIL_SQL: &str = "DELETE FROM class_members m USING users u
      WHERE m.class_id = $1 AND m.user_id = u.id AND lower(u.username) = lower($2)";
 
 /// Members of class `$1` with the only user columns the class view uses.
-pub const MEMBERS_SQL: &str = "SELECT u.id, u.username, u.xp, u.last_active_date, m.joined_at
+pub const MEMBERS_SQL: &str = "SELECT u.id, u.username, u.xp, u.last_active_date, m.joined_at,
+            u.avatar
      FROM class_members m JOIN users u ON u.id = m.user_id
      WHERE m.class_id = $1";
 /// Members' progress (like `progress::PROGRESS_SQL`, for every member of class `$1`).

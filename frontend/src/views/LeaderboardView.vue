@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { countdownParts, needsPinnedRow, nextWeekReset } from '@/utils/leaderboard'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import Avatar from '@/components/Avatar.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -213,6 +214,7 @@ onBeforeUnmount(() => {
                 <span class="rank" :class="{ medal: e.rank <= 3 }">{{ e.rank }}</span>
               </td>
               <th scope="row" class="c-name">
+                <Avatar :avatar="e.avatar" :seed="e.username" size="sm" class="row-avatar" />
                 <span class="name">{{ e.username }}</span>
                 <span v-if="e.username === username" class="you">{{ t('leaderboard.you') }}</span>
                 <span class="lvl">{{ t('nav.levelShort', { n: e.level }) }}</span>
@@ -227,6 +229,7 @@ onBeforeUnmount(() => {
             <tr class="me" aria-current="true">
               <td class="c-rank"><span class="rank">{{ board.me.rank }}</span></td>
               <th scope="row" class="c-name">
+                <Avatar v-if="auth.user" :avatar="auth.user.avatar" :seed="auth.user.id" size="sm" class="row-avatar" />
                 <span class="name">{{ username }}</span>
                 <span class="you">{{ t('leaderboard.you') }}</span>
                 <span v-if="auth.user" class="lvl">{{ t('nav.levelShort', { n: auth.user.level }) }}</span>
@@ -389,13 +392,18 @@ thead .c-xp {
 .c-name {
   overflow: hidden;
 }
+.row-avatar {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.45rem;
+}
 .name {
   font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   display: inline-block;
-  max-width: 100%;
+  max-width: calc(100% - 2.6rem);
   vertical-align: middle;
 }
 .lvl,

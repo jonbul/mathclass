@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
 import type { Stats } from '@/api/types'
@@ -20,6 +21,8 @@ import ShieldCount from '@/components/ShieldCount.vue'
 import WeeklyHistoryCard from '@/components/WeeklyHistoryCard.vue'
 import { shieldCount } from '@/utils/weeklyGoal'
 import { isNativeApp } from '@/utils/native'
+import Avatar from '@/components/Avatar.vue'
+import AvatarEditor from '@/components/AvatarEditor.vue'
 
 const { t } = useI18n()
 /** The "get the Android app" card makes no sense inside the app itself. */
@@ -50,8 +53,28 @@ const recentBadges = computed(() =>
     .slice(0, 4),
 )
 
+// ---- cycle 40: the avatar editor (opened from the hero, or with ?avatar=1 from the unlock toast) ----
+const route = useRoute()
+const editorOpen = ref(route.query.avatar === '1')
+const editorEl = ref<HTMLElement | null>(null)
+const editBtn = ref<HTMLButtonElement | null>(null)
+watch(
+  () => route.query.avatar,
+  (v) => {
+    if (v !== '1') return
+    editorOpen.value = true
+    nextTick(() => editorEl.value?.scrollIntoView?.({ block: 'start' }))
+  },
+)
+function toggleEditor() {
+  editorOpen.value = !editorOpen.value
+  if (editorOpen.value) nextTick(() => editorEl.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
+  else nextTick(() => editBtn.value?.focus())
+}
+
 onMounted(() => {
   load()
+  if (editorOpen.value) nextTick(() => editorEl.value?.scrollIntoView?.({ block: 'start' }))
   badges.load(true).catch(() => undefined)
 })
 
@@ -103,13 +126,24 @@ const tiles = computed(() => {
 <template>
   <div class="profile">
     <section v-if="auth.user" class="card hero">
-      <div class="avatar" aria-hidden="true">{{ auth.user.username.slice(0, 1).toUpperCase() }}</div>
+      <Avatar class="hero-avatar" :avatar="auth.user.avatar" :seed="auth.user.id" size="lg" data-testid="profile-avatar" />
       <div class="who">
         <h1>{{ auth.user.username }}</h1>
         <p class="muted">
           {{ t('profile.memberSince', { date: formatDate(auth.user.created_at, locale) }) }}
           <span v-if="auth.user.is_admin" class="pill">{{ t('profile.admin') }}</span>
         </p>
+        <button
+          ref="editBtn"
+          type="button"
+          class="btn btn-ghost edit-avatar"
+          :aria-expanded="editorOpen ? 'true' : 'false'"
+          aria-controls="avatar-editor"
+          data-testid="avatar-edit"
+          @click="toggleEditor"
+        >
+          {{ editorOpen ? t('avatar.close') : t('avatar.edit') }}
+        </button>
       </div>
       <div class="level-box">
         <span class="level-num">{{ level }}</span>
@@ -126,6 +160,11 @@ const tiles = computed(() => {
           {{ xp }} XP · {{ t('profile.toNext', { xp: prog.remaining, level: prog.level + 1 }) }}
         </p>
       </div>
+    </section>
+
+    <section v-if="auth.user && editorOpen" id="avatar-editor" ref="editorEl" class="card avatar-card" aria-labelledby="pav-title">
+      <h2 id="pav-title">{{ t('avatar.title') }}</h2>
+      <AvatarEditor />
     </section>
 
     <div v-if="loading && !stats" class="loading"><span class="spinner" />{{ t('common.loading') }}</div>
@@ -236,17 +275,20 @@ const tiles = computed(() => {
   gap: 1rem;
   align-items: center;
 }
-.avatar {
-  width: 72px;
-  height: 72px;
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  font-size: 2.2rem;
-  font-weight: 900;
-  color: #fff;
-  background: linear-gradient(135deg, var(--c-primary), var(--c-pink));
+.hero-avatar {
   box-shadow: 0 4px 0 var(--c-primary-shadow);
+}
+.edit-avatar {
+  margin-top: 0.4rem;
+  min-height: 44px;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.95rem;
+}
+.avatar-card {
+  scroll-margin-top: 5rem;
+}
+.avatar-card h2 {
+  margin: 0 0 0.5rem;
 }
 .who {
   min-width: 0;
@@ -421,6 +463,39 @@ const tiles = computed(() => {
   .switch,
   .switch::after {
     transition: none;
+  }
+}
+/* Phones (cycle 40): the avatar and the level box share the first column, so the name gets the room */
+@media (max-width: 480px) {
+  .hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'av who'
+      'lvl who'
+      'prog prog';
+    gap: 0.6rem 1rem;
+  }
+  .hero-avatar {
+    grid-area: av;
+  }
+  .who {
+    grid-area: who;
+    align-self: center;
+  }
+  .level-box {
+    grid-area: lvl;
+    align-self: start;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.6rem;
+  }
+  .level-num {
+    font-size: 1.4rem;
+  }
+  .lvl-progress {
+    grid-area: prog;
   }
 }
 @media (min-width: 640px) {

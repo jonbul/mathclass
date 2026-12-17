@@ -1,6 +1,6 @@
 //! Database rows and their API representations.
 
-use crate::{game, weekly};
+use crate::{avatar::Avatar, game, weekly};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
 
@@ -31,13 +31,15 @@ pub struct User {
     pub streak_shields: i32,
     /// Streak days a shield saved, until acknowledged (cycle 36).
     pub shield_used_notice: Option<i32>,
+    /// Chosen avatar (cycle 40); NULL = the default derived from the id.
+    pub avatar: Option<serde_json::Value>,
 }
 
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
      locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at, \
      is_teacher, learn_view, weekly_goal_kind, weekly_goal_target, streak_shields, \
-     shield_used_notice";
+     shield_used_notice, avatar";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -68,6 +70,8 @@ pub struct UserOut {
     pub weekly_progress: weekly::ProgressOut,
     pub streak_shields: i32,
     pub shield_used_notice: Option<i32>,
+    /// Since cycle 40 (see "Avatar & cosmetics"): never null.
+    pub avatar: Avatar,
 }
 
 impl User {
@@ -84,6 +88,11 @@ impl User {
     /// The weekly goal (cycle 36), `None` = no goal.
     pub fn weekly_goal(&self) -> Option<weekly::Goal> {
         weekly::Goal::from_columns(self.weekly_goal_kind.as_deref(), self.weekly_goal_target)
+    }
+
+    /// The effective avatar (cycle 40): the stored one or the id-derived default.
+    pub fn avatar(&self) -> Avatar {
+        Avatar::resolve(self.id, self.avatar.as_ref())
     }
 
     pub fn to_out(
@@ -117,6 +126,7 @@ impl User {
             weekly_progress,
             streak_shields: self.streak_shields,
             shield_used_notice: self.shield_used_notice,
+            avatar: self.avatar(),
         }
     }
 }
@@ -193,6 +203,7 @@ mod tests {
             weekly_goal_target: None,
             streak_shields: 0,
             shield_used_notice: None,
+            avatar: None,
         };
         let wp = weekly::ProgressOut::empty(chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap());
         let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2, true, wp)).unwrap();
@@ -209,5 +220,16 @@ mod tests {
         assert_eq!(v["user"]["daily_challenge_pending"], false);
         assert_eq!(v["user"]["incoming_friend_requests"], 0);
         assert_eq!(v["user"]["duels_waiting"], 0);
+        // Cycle 40: always an avatar object (the id-derived default when none is stored).
+        assert_eq!(v["user"]["avatar"], Avatar::default_for(1).to_json());
+        let chosen = serde_json::json!({"face": "tone_6", "hair": "afro", "hair_color": "pink",
+            "eyes": "wink", "mouth": "grin", "accessory": "bow", "background": "night",
+            "frame": "none"});
+        let u = User {
+            avatar: Some(chosen.clone()),
+            ..u
+        };
+        let v = serde_json::to_value(UserEnvelope::new(&u, 0, 0, false, wp)).unwrap();
+        assert_eq!(v["user"]["avatar"], chosen);
     }
 }

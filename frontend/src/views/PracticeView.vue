@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceCosmetics } from '@/utils/cosmetics'
 import { prefersReducedMotion } from '@/utils/motion'
 import { isUnknownOutcome, isValidationError, mismatchOf, recoverAnswer, safely } from '@/utils/answerFlow'
 import { announce, feedbackAnnouncement, questionAnnouncement, resultsAnnouncement } from '@/composables/useAnnouncer'
@@ -445,6 +446,8 @@ async function finish() {
     result.value = r
     auth.patchProgress({ xp: r.total_xp, level: r.level, streak_days: r.streak_days })
     auth.patchWeekly(r)
+    // cycle 40: a part unlocked by this (or an earlier) finish → one "New look unlocked!" toast
+    announceCosmetics(r.new_cosmetics)
     goalCele.value = celebrationFor(auth.user?.id, r)
     phase.value = 'results'
     loadReview(session.value.session_id)

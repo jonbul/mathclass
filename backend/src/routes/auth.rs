@@ -13,6 +13,10 @@ use axum::{
 };
 use serde::Deserialize;
 
+/// New account (cycle 40: with its random avatar, `$5`).
+pub const REGISTER_SQL: &str =
+    "INSERT INTO users (email, username, password_hash, locale, avatar) VALUES ($1, $2, $3, $4, $5)";
+
 pub const MIN_PASSWORD: usize = 8;
 pub const MAX_PASSWORD: usize = 256;
 
@@ -125,25 +129,24 @@ pub async fn register(
     }
 
     let hash = a::hash_password(req.password).await?;
-    let user: User = sqlx::query_as(&format!(
-        "INSERT INTO users (email, username, password_hash, locale) VALUES ($1, $2, $3, $4)
-         RETURNING {USER_COLUMNS}"
-    ))
-    .bind(&email)
-    .bind(&username)
-    .bind(&hash)
-    .bind(&locale)
-    .fetch_one(&st.pool)
-    .await
-    .map_err(|e| match &e {
-        sqlx::Error::Database(db) if db.constraint() == Some("users_email_key") => {
-            AppError::EmailTaken
-        }
-        sqlx::Error::Database(db) if db.constraint() == Some("users_username_key") => {
-            AppError::UsernameTaken
-        }
-        _ => e.into(),
-    })?;
+    let user: User = sqlx::query_as(&format!("{REGISTER_SQL} RETURNING {USER_COLUMNS}"))
+        .bind(&email)
+        .bind(&username)
+        .bind(&hash)
+        .bind(&locale)
+        // Cycle 40: a new player gets a random friendly avatar (free parts only), stored at once.
+        .bind(crate::avatar::Avatar::random().to_json())
+        .fetch_one(&st.pool)
+        .await
+        .map_err(|e| match &e {
+            sqlx::Error::Database(db) if db.constraint() == Some("users_email_key") => {
+                AppError::EmailTaken
+            }
+            sqlx::Error::Database(db) if db.constraint() == Some("users_username_key") => {
+                AppError::UsernameTaken
+            }
+            _ => e.into(),
+        })?;
 
     let token = a::create_session(&st.pool, user.id).await?;
     tracing::info!(user_id = user.id, "user registered");

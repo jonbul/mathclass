@@ -431,6 +431,7 @@ fn user(is_admin: bool) -> User {
         weekly_goal_target: None,
         streak_shields: 0,
         shield_used_notice: None,
+        avatar: None,
     }
 }
 

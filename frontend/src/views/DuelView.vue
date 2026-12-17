@@ -27,6 +27,7 @@ import ProgressBar from '@/components/ProgressBar.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
+import Avatar from '@/components/Avatar.vue'
 import MathText from '@/components/MathText.vue'
 import FigureView from '@/components/FigureView.vue'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
@@ -558,7 +559,11 @@ onBeforeUnmount(() => clearInterval(clock))
     <template v-else-if="phase === 'overview' && duel">
       <!-- A challenge to answer -->
       <section v-if="duel.action === 'respond'" class="card panel center" aria-labelledby="duel-title" data-state="respond">
-        <p class="big-emoji" aria-hidden="true">⚔️</p>
+        <div class="duo" aria-hidden="true" data-testid="duel-duo">
+          <Avatar :avatar="auth.user?.avatar" :seed="auth.user?.id ?? ''" size="lg" />
+          <span class="duo-vs">⚔️</span>
+          <Avatar :avatar="duel.friend.avatar" :seed="duel.friend.username" size="lg" />
+        </div>
         <h1 id="duel-title" ref="titleEl" tabindex="-1" class="title">{{ t('duels.challengedTitle', { name }) }}</h1>
         <p class="skill-pill">{{ skillName }}</p>
         <p class="lead">{{ t('duels.challengedLead', { total: duel.total }) }}</p>
@@ -577,6 +582,11 @@ onBeforeUnmount(() => clearInterval(clock))
       <!-- Your turn: rules, then start -->
       <section v-else-if="duel.action === 'play'" class="card panel" aria-labelledby="duel-title" data-state="your-turn">
         <p class="turn-pill" data-testid="turn">🎮 {{ t('duels.yourTurn') }}</p>
+        <div class="duo" aria-hidden="true" data-testid="duel-duo">
+          <Avatar :avatar="auth.user?.avatar" :seed="auth.user?.id ?? ''" size="lg" />
+          <span class="duo-vs">⚔️</span>
+          <Avatar :avatar="duel.friend.avatar" :seed="duel.friend.username" size="lg" />
+        </div>
         <h1 id="duel-title" ref="titleEl" tabindex="-1" class="title center">{{ t('duels.vsName', { name }) }}</h1>
         <p class="skill-pill center-block">{{ skillName }}</p>
         <p v-if="duel.friend_side.state === 'finished'" class="lead center" data-testid="friend-played">
@@ -656,6 +666,7 @@ onBeforeUnmount(() => clearInterval(clock))
         <div class="versus" data-testid="versus">
           <div class="side" :class="{ winner: winner === 'me' }" data-side="me">
             <span v-if="winner === 'me'" class="crown" aria-hidden="true">👑</span>
+            <Avatar class="side-avatar" :avatar="auth.user?.avatar" :seed="auth.user?.id ?? ''" size="md" />
             <p class="side-name">{{ t('duels.you') }}</p>
             <p class="side-score">
               <template v-if="duel.me.state === 'finished'">{{ duel.me.correct_count ?? 0 }}<span class="of">/{{ duel.total }}</span></template>
@@ -669,6 +680,7 @@ onBeforeUnmount(() => clearInterval(clock))
           <span class="vs" aria-hidden="true">VS</span>
           <div class="side" :class="{ winner: winner === 'friend' }" data-side="friend">
             <span v-if="winner === 'friend'" class="crown" aria-hidden="true">👑</span>
+            <Avatar class="side-avatar" :avatar="duel.friend.avatar" :seed="duel.friend.username" size="md" />
             <p class="side-name">{{ name }}</p>
             <p class="side-score">
               <template v-if="duel.friend_side.state === 'finished'">{{ duel.friend_side.correct_count ?? 0 }}<span class="of">/{{ duel.total }}</span></template>
@@ -810,6 +822,19 @@ onBeforeUnmount(() => clearInterval(clock))
   display: block;
   width: fit-content;
   margin-inline: auto;
+}
+.duo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.duo-vs {
+  font-size: 1.6rem;
+}
+.side-avatar {
+  margin: 0 auto 0.25rem;
 }
 .big-emoji {
   font-size: 3rem;

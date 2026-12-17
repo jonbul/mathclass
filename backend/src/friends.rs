@@ -4,9 +4,10 @@
 //!
 //! Never any free text between users: only usernames and numbers are exposed.
 
-use crate::{error::AppError, game};
+use crate::{avatar::Avatar, error::AppError, game};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
+use serde_json::Value;
 
 /// Max pending outgoing requests per user.
 pub const MAX_PENDING_OUTGOING: i64 = 20;
@@ -172,6 +173,9 @@ pub struct IncomingRow {
     pub username: String,
     pub xp: i64,
     pub created_at: DateTime<Utc>,
+    /// The sender (cycle 40: their avatar, loaded in the same query).
+    pub user_id: i64,
+    pub avatar: Option<Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -180,6 +184,7 @@ pub struct IncomingOut {
     pub username: String,
     pub level: i64,
     pub created_at: String,
+    pub avatar: Avatar,
 }
 
 impl IncomingRow {
@@ -189,6 +194,7 @@ impl IncomingRow {
             username: self.username.clone(),
             level: game::level_for_xp(self.xp),
             created_at: rfc3339(self.created_at),
+            avatar: Avatar::resolve(self.user_id, self.avatar.as_ref()),
         }
     }
 }
@@ -198,6 +204,9 @@ pub struct OutgoingRow {
     pub id: i64,
     pub username: String,
     pub created_at: DateTime<Utc>,
+    /// The recipient (cycle 40: their avatar).
+    pub user_id: i64,
+    pub avatar: Option<Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -205,6 +214,7 @@ pub struct OutgoingOut {
     pub id: i64,
     pub username: String,
     pub created_at: String,
+    pub avatar: Avatar,
 }
 
 impl OutgoingRow {
@@ -213,6 +223,7 @@ impl OutgoingRow {
             id: self.id,
             username: self.username.clone(),
             created_at: rfc3339(self.created_at),
+            avatar: Avatar::resolve(self.user_id, self.avatar.as_ref()),
         }
     }
 }
@@ -230,6 +241,9 @@ pub struct FriendRow {
     pub stars_total: i64,
     pub badges_count: i64,
     pub since: DateTime<Utc>,
+    /// Cycle 40: the friend's avatar (same query).
+    pub user_id: i64,
+    pub avatar: Option<Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -243,6 +257,7 @@ pub struct FriendOut {
     pub badges_count: i64,
     pub last_active_date: Option<String>,
     pub since: String,
+    pub avatar: Avatar,
 }
 
 impl FriendRow {
@@ -265,6 +280,7 @@ impl FriendRow {
                 .last_active_date
                 .map(|d| d.format("%Y-%m-%d").to_string()),
             since: rfc3339(self.since),
+            avatar: Avatar::resolve(self.user_id, self.avatar.as_ref()),
         }
     }
 }
@@ -283,6 +299,10 @@ pub fn sort_friends(list: &mut [FriendOut]) {
 
 /// Target lookup (case-insensitive, matches the unique `lower(username)` index).
 pub const FIND_USER_SQL: &str = "SELECT id, username FROM users WHERE lower(username) = lower($1)";
+
+/// Like [`FIND_USER_SQL`] plus the stored avatar (cycle 40: the new request's `avatar`).
+pub const FIND_TARGET_SQL: &str =
+    "SELECT id, username, avatar FROM users WHERE lower(username) = lower($1)";
 
 /// Locks both user rows in id order: serializes every request/accept between the pair (crossed
 /// requests) and the caller's pending-limit check.
@@ -331,13 +351,14 @@ pub const DELETE_FRIENDSHIP_SQL: &str = "DELETE FROM friendships f USING users u
 
 pub const INCOMING_COUNT_SQL: &str = "SELECT COUNT(*) FROM friend_requests WHERE to_user_id = $1";
 
-pub const INCOMING_SQL: &str = "SELECT r.id, u.username, u.xp, r.created_at
+pub const INCOMING_SQL: &str = "SELECT r.id, u.username, u.xp, r.created_at, u.id AS user_id,
+            u.avatar
      FROM friend_requests r JOIN users u ON u.id = r.from_user_id
      WHERE r.to_user_id = $1
      ORDER BY r.created_at DESC, r.id DESC
      LIMIT $2";
 
-pub const OUTGOING_SQL: &str = "SELECT r.id, u.username, r.created_at
+pub const OUTGOING_SQL: &str = "SELECT r.id, u.username, r.created_at, u.id AS user_id, u.avatar
      FROM friend_requests r JOIN users u ON u.id = r.to_user_id
      WHERE r.from_user_id = $1
      ORDER BY r.created_at DESC, r.id DESC";
@@ -345,7 +366,7 @@ pub const OUTGOING_SQL: &str = "SELECT r.id, u.username, r.created_at
 /// Friends of $1 with their stats; `weekly_xp` = XP events in [$2, $3). Optional $4 restricts
 /// to one friend (NULL = all).
 pub const FRIENDS_SQL: &str = "SELECT u.username, u.xp, u.streak_days, u.last_active_date,
-            u.streak_shields, f.created_at AS since,
+            u.streak_shields, f.created_at AS since, u.id AS user_id, u.avatar,
             COALESCE((SELECT SUM(e.amount) FROM xp_events e
                       WHERE e.user_id = u.id AND e.created_at >= $2 AND e.created_at < $3),
                      0)::BIGINT AS weekly_xp,
@@ -592,6 +613,8 @@ mod tests {
             since: DateTime::parse_from_rfc3339("2026-12-01T10:00:00Z")
                 .unwrap()
                 .with_timezone(&Utc),
+            user_id: 77,
+            avatar: None,
         }
     }
 
@@ -603,7 +626,7 @@ mod tests {
             serde_json::json!({
                 "username": "Bob", "level": 4, "xp": 900, "weekly_xp": 80, "streak_days": 4,
                 "stars_total": 17, "badges_count": 5, "last_active_date": "2026-12-05",
-                "since": "2026-12-01T10:00:00Z"
+                "since": "2026-12-01T10:00:00Z", "avatar": Avatar::default_for(77).to_json()
             })
         );
     }
@@ -654,20 +677,30 @@ mod tests {
             username: "bob".into(),
             xp: 450,
             created_at: t,
+            user_id: 5,
+            avatar: Some(serde_json::json!({"face": "tone_2", "hair": "bun",
+                "hair_color": "blue", "eyes": "happy", "mouth": "open", "accessory": "crown",
+                "background": "planet_numbers", "frame": "gold"})),
         };
         assert_eq!(
             serde_json::to_value(inc.to_out()).unwrap(),
             serde_json::json!({"id": 12, "username": "bob", "level": 3,
-                               "created_at": "2026-12-06T09:30:00Z"})
+                               "created_at": "2026-12-06T09:30:00Z",
+                               "avatar": {"face": "tone_2", "hair": "bun",
+                "hair_color": "blue", "eyes": "happy", "mouth": "open", "accessory": "crown",
+                "background": "planet_numbers", "frame": "gold"}})
         );
         let out = OutgoingRow {
             id: 13,
             username: "cid".into(),
             created_at: t,
+            user_id: 6,
+            avatar: None,
         };
         assert_eq!(
             serde_json::to_value(out.to_out()).unwrap(),
-            serde_json::json!({"id": 13, "username": "cid", "created_at": "2026-12-06T09:30:00Z"})
+            serde_json::json!({"id": 13, "username": "cid", "created_at": "2026-12-06T09:30:00Z",
+                               "avatar": Avatar::default_for(6).to_json()})
         );
     }
 }
