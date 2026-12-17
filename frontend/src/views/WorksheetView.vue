@@ -110,6 +110,17 @@ function keyLetters(q: WQ): string | null {
   return null
 }
 
+/**
+ * One column for the key when the working is long or holds a matrix (cycle 38 QA): two narrow
+ * columns shrank it to an unreadable size.
+ */
+const keyOneColumn = computed(() =>
+  (sheet.value?.questions ?? []).some((q) => {
+    const w = q.working ? sl(q.working) : ''
+    return w.length > 70 || w.includes('[[') || q.answer.text.includes('[[')
+  }),
+)
+
 watch(() => [props.skillId, count.value, seed.value] as const, load)
 watch(pageTitle, (v) => (document.title = `${v} · MathClass`))
 
@@ -192,7 +203,7 @@ onBeforeUnmount(() => {
       <section v-if="includeKey" class="ws-key" aria-labelledby="ws-key-title" data-testid="ws-key">
         <h2 id="ws-key-title" class="ws-title">{{ st('worksheet.answerKey') }}</h2>
         <p class="ws-world"><MathText :text="sl(sheet.title)" :locale="sheetLocale" /></p>
-        <ol class="ws-key-list">
+        <ol class="ws-key-list" :class="{ 'one-col': keyOneColumn }" data-testid="ws-key-list">
           <li v-for="q in sheet.questions" :key="q.number" :value="q.number" data-testid="ws-key-item">
             <span class="ws-key-ans">
               <template v-if="keyLetters(q)">
@@ -375,6 +386,9 @@ onBeforeUnmount(() => {
   columns: 2 15rem;
   column-gap: 2rem;
 }
+.ws-key-list.one-col {
+  columns: 1;
+}
 .ws-key-list li {
   break-inside: avoid;
   page-break-inside: avoid;
@@ -397,7 +411,7 @@ onBeforeUnmount(() => {
 }
 .ws-working {
   display: block;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   color: #222;
 }
 </style>
@@ -449,8 +463,20 @@ onBeforeUnmount(() => {
   }
   /* figures: crisp SVG, small enough for three or four questions a page */
   html.ws-print-page .ws-paper .fig-svg {
-    max-height: 46mm;
+    max-height: 42mm;
+    max-width: 85mm;
     width: auto;
+  }
+  /* charts and coordinate grids: near their drawn size, so axis numbers stay ≥ 9pt and points ≥ 2 mm */
+  html.ws-print-page .ws-paper .ws-chart .fig-svg {
+    max-height: 54mm;
+    max-width: 110mm;
+  }
+  html.ws-print-page .ws-paper .ws-graph .fig-svg {
+    max-height: 66mm;
+  }
+  html.ws-print-page .ws-paper .ws-has-fig .ws-q-body > .fig {
+    max-width: none;
   }
   html.ws-print-page .ws-paper .ws-expr {
     margin: 0.1rem 0 0.25rem;

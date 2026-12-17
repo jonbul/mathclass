@@ -64,3 +64,38 @@ export function answerSpace(q: WorksheetQuestion): AnswerSpace {
 
 /** Rows of a matrix grid / 1-based numbers of the match items, for `v-for`. */
 export const range = (n: number) => Array.from({ length: Math.max(0, Math.min(n, 40)) }, (_, i) => i)
+
+/**
+ * True when a question's expression only repeats what its figure already shows (cycle 38 QA): a
+ * lone "?" under a clock, "x = ?" next to an angle drawing whose unknown is x, or a triangle's
+ * "∠A = 50°, ∠C = 90°, ∠B = ?" when the drawing marks those angles. The sheet then leaves it out
+ * (the prompt still asks the question). Anything not carried by the drawing keeps the line.
+ */
+export function expressionOnFigure(q: Pick<WorksheetQuestion, 'expression' | 'figure'>): boolean {
+  const f = q.figure as Record<string, unknown> | null
+  const expr = (q.expression ?? '').trim()
+  if (!f || !expr) return false
+  if (expr === '?') return true
+  const angles = (f.angles ?? {}) as Record<string, string>
+  const labels = (f.labels ?? {}) as Record<string, string>
+  const equal = Array.isArray(f.equal_sides) ? (f.equal_sides as string[]) : []
+  const ext = f.exterior as { at?: string; label?: string } | undefined
+  const unknowns = new Set<string>([...Object.values(angles), ...Object.values(labels)].map((s) => String(s).trim()))
+  if (typeof f.unknown === 'string') unknowns.add(f.unknown)
+  const norm = (s: string) => s.replace(/\s+/g, '')
+  const carried = (part: string): boolean => {
+    const m = /^(.+?)\s*=\s*(.+)$/.exec(part.trim())
+    if (!m) return false
+    const [lhs, rhs] = [m[1].trim(), m[2].trim()]
+    const v = /^∠([A-Z])$/.exec(lhs)?.[1]
+    if (v) {
+      if (rhs === '?') return angles[v] === '?'
+      return norm(angles[v] ?? '') === norm(rhs) || (f.right_angle === v && norm(rhs) === '90°')
+    }
+    if (/^∠[A-Z]{3}$/.test(lhs)) return rhs === '?' && !!ext && ext.label === '?' && lhs.includes(ext.at ?? '#')
+    if (/^[A-Z]{2}$/.test(lhs) && /^[A-Z]{2}$/.test(rhs)) return equal.includes(lhs) && equal.includes(rhs)
+    // "x = ?": the unknown is drawn on the figure (an angle or a side named x)
+    return rhs === '?' && /^[a-z]$/.test(lhs) && unknowns.has(lhs)
+  }
+  return expr.split(/,\s*/).every(carried)
+}

@@ -240,6 +240,7 @@ pub fn to_paper(number: usize, q: Question) -> Option<WorksheetQuestion> {
         return None;
     }
     let kind = q.kind.as_str();
+    let lowest_terms = q.lowest_terms;
     let stored = q.choices.clone();
     let (choices, inter) = interactive::payload(kind, q.input.as_str(), q.choices);
     let mut out = WorksheetQuestion {
@@ -379,7 +380,29 @@ pub fn to_paper(number: usize, q: Question) -> Option<WorksheetQuestion> {
         }
     }
     out.instruction = instruction(out.format);
+    // a written answer that must be in lowest terms (the key shows that form): say so on paper
+    if out.format == WRITE && lowest_terms && !asks_simplest(&out.prompt) {
+        out.instruction = Some(simplest_form());
+    }
     Some(out)
+}
+
+/// Whether a prompt already asks for the simplest form ("lowest terms" in English).
+fn asks_simplest(prompt: &L10n) -> bool {
+    let en = prompt.en.to_lowercase();
+    en.contains("lowest terms") || en.contains("simplest form") || en.contains("simplif")
+}
+
+/// Paper instruction for a written fraction answer (cycle 38 QA): the key gives the simplest
+/// form, so the sheet says so.
+pub fn simplest_form() -> L10n {
+    L10n::new(
+        "Give the answer in its simplest form.",
+        "Da el resultado en su forma más simple.",
+        "Eman emaitza bere forma sinpleenean.",
+        "Dona el resultat en la forma més simple.",
+        "Dá o resultado na súa forma máis simple.",
+    )
 }
 
 fn kind_format(kind: &str) -> &'static str {

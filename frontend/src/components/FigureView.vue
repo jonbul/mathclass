@@ -259,7 +259,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   --fig-x: #000;
   --fig-mark: #000;
   --fig-plot: #fff;
-  --fig-grid: #c8c8c8;
+  --fig-grid: #8a8a8a;
   --fig-curve: #000;
   --fig-shade: #9a9a9a;
   --fig-tangent: #000;
@@ -293,7 +293,26 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   -webkit-print-color-adjust: exact;
 }
 .fig-paper .fig-svg {
-  padding: 0.5rem 0.5rem 1rem;
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+/* paper: larger axis numbers and captions (≥ 9pt at the printed size), firmer grid, bolder points */
+.fig-paper .grid {
+  stroke-width: 1.3;
+}
+.fig-paper .lbl-tick {
+  font-size: 14px;
+  font-weight: 800;
+}
+.fig-paper.fig-graph .lbl-tick {
+  font-size: 15px;
+}
+.fig-paper .lbl-cap {
+  font-size: 14px;
+  font-weight: 800;
+}
+.fig-paper .pt {
+  stroke: var(--fig-ink);
+  stroke-width: 1.5;
 }
 .fig-svg {
   display: block;

@@ -127,8 +127,12 @@ fn assert_printable(key: &str, q: &WorksheetQuestion) {
         _ => [false, false, false, false, true],
     };
     assert_eq!(structures, expected, "{ctx}");
-    assert_eq!(q.instruction, instruction(q.format), "{ctx}");
-    assert_eq!(q.instruction.is_none(), q.format == WRITE, "{ctx}");
+    if q.format == WRITE {
+        // none, or "simplest form" for a lowest-terms answer (cycle 38 QA)
+        assert!(q.instruction.is_none() || q.instruction == Some(simplest_form()), "{ctx}");
+    } else {
+        assert_eq!(q.instruction, instruction(q.format), "{ctx}");
+    }
     let letters = |n: usize| (0..n).map(|i| letter(i).unwrap()).collect::<Vec<_>>();
     match q.format {
         WRITE => {
@@ -324,4 +328,28 @@ fn paper_forms_of_interactive_kinds() {
     let tf = to_paper(1, base(Kind::Choice, Input::Choice, s(&["T", "F"]), "F")).unwrap();
     assert_eq!(tf.answer.letter.as_deref(), Some("B"));
     assert!(tf.answer.label.as_ref().unwrap().en.contains("False"));
+}
+
+#[test]
+fn lowest_terms_answers_ask_for_the_simplest_form() {
+    let q = |prompt: &str, lowest_terms: bool| Question {
+        kind: Kind::Numeric,
+        prompt: L10n::new(prompt, "p", "p", "p", "p"),
+        expression: "1/2 + 1/4 = ?".into(),
+        choices: None,
+        answer: "3/4".into(),
+        explanation: None,
+        input: Input::Fraction,
+        lowest_terms,
+        figure: None,
+        tolerance: None,
+    };
+    let p = to_paper(1, q("Solve", true)).unwrap();
+    assert_eq!(p.instruction, Some(simplest_form()));
+    for l in [&simplest_form().en, &simplest_form().es, &simplest_form().eu, &simplest_form().ca, &simplest_form().gl] {
+        assert!(!l.trim().is_empty());
+    }
+    // not when the prompt already says it, nor for answers that need not be simplified
+    assert_eq!(to_paper(1, q("Write it as a fraction in lowest terms", true)).unwrap().instruction, None);
+    assert_eq!(to_paper(1, q("Solve", false)).unwrap().instruction, None);
 }

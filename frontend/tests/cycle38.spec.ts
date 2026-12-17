@@ -17,7 +17,9 @@ import eu from '@/i18n/locales/eu'
 import ca from '@/i18n/locales/ca'
 import gl from '@/i18n/locales/gl'
 import { useAuthStore } from '@/stores/auth'
-import { paperForm, parseCount, parseLang, parseSeed, worksheetQuery, answerSpace } from '@/utils/worksheet'
+import { paperForm, parseCount, parseLang, parseSeed, worksheetQuery, answerSpace, expressionOnFigure } from '@/utils/worksheet'
+import { emojiKey } from '@/utils/emojiNames'
+import WorksheetQuestion from '@/components/WorksheetQuestion.vue'
 import WorksheetView from '@/views/WorksheetView.vue'
 import LessonView from '@/views/LessonView.vue'
 import { mockMatchMedia, user, type Call } from './helpers'
@@ -61,6 +63,50 @@ describe('worksheet query helpers', () => {
     expect(paperForm({ ...qs[8], matrix: { rows: 0, cols: 2 } })).toBe('write')
     expect(paperForm({ ...qs[9], format: 'slider' })).toBe('write')
     expect(qs.slice(0, 3).map(answerSpace)).toEqual(['line', 'time', 'point'])
+  })
+})
+
+describe('worksheet paper fixes (cycle 38 QA)', () => {
+  const tri = { type: 'triangle', points: [[0, 0], [10, 0], [4, 5]], right_angle: 'C', labels: {}, angles: { A: '50°', B: '?' } }
+  it('an expression that only repeats the figure is left out; anything else stays', () => {
+    const on = (expression: string, figure: unknown) => expressionOnFigure({ expression, figure: figure as never })
+    expect(on('?', { type: 'clock', hour: 2, minute: 35 })).toBe(true)
+    expect(on('∠A = 50°, ∠C = 90°, ∠B = ?', tri)).toBe(true)
+    expect(on('∠A = 2x, ∠B = x, ∠C = 6x, x = ?', { type: 'triangle', angles: { A: '2x', B: 'x', C: '6x' } })).toBe(true)
+    expect(on('BC = CA, ∠B = 27°, ∠C = ?', { type: 'triangle', angles: { B: '27°', C: '?' }, equal_sides: ['BC', 'CA'] })).toBe(true)
+    expect(on('∠A = 23°, ∠C = 126°, ∠CBD = ?', { type: 'triangle', angles: { A: '23°', C: '126°' }, exterior: { at: 'B', label: '?' } })).toBe(true)
+    expect(on('x = ?', { type: 'angles', kind: 'vertical', known: [80], unknown: 'x' })).toBe(true)
+    expect(on('x = ?', { type: 'triangle', labels: { AB: '12 cm', BC: 'x' } })).toBe(true)
+    // not carried: a value the drawing does not show, the perimeter, coordinates, chart sums, no figure
+    expect(on('∠A = 60°, ∠C = 90°, ∠B = ?', tri)).toBe(false)
+    expect(on('P = ?', { type: 'rect', w: 3, h: 4 })).toBe(false)
+    expect(on('A(2, 4), B(6, 7) → AB = ?', { type: 'graph' })).toBe(false)
+    expect(on('🐱 − 🐶 = ?', { type: 'bar_chart' })).toBe(false)
+    expect(on('?', null)).toBe(false)
+  })
+  it('emoji key: names in the sheet language, the figure names first, in order of appearance', () => {
+    expect(emojiKey(['1 🔴, 2 🟦 → P(🟦) = ?'], 'es')).toEqual([{ emoji: '🔴', name: 'círculo rojo' }, { emoji: '🟦', name: 'cuadrado azul' }])
+    expect(emojiKey(['🐱 − 🐶 = ?'], 'ca', { '🐶': { ca: 'gos petit' } })).toEqual([{ emoji: '🐱', name: 'gat' }, { emoji: '🐶', name: 'gos petit' }])
+    expect(emojiKey(['3 + 4 = ?'], 'en')).toEqual([])
+  })
+  it('a question with emoji prints the key; a redundant expression is not printed', () => {
+    const base = worksheetQuestions()[9]
+    const w = mount(WorksheetQuestion, {
+      props: { locale: 'en', question: { ...base, prompt: L('What is the probability that it is 🟦?'), expression: '1 🔴, 2 🟦 → P(🟦) = ?' } },
+      global: { plugins: [i18n] },
+    })
+    expect(w.find('[data-testid="ws-legend"]').text()).toMatch(/🔴\s*red circle\s*🟦\s*blue square/)
+    expect(w.find('.ws-expr').exists()).toBe(true)
+    w.unmount()
+    const t = mount(WorksheetQuestion, {
+      props: { locale: 'en', question: { ...base, expression: '∠A = 50°, ∠C = 90°, ∠B = ?', figure: tri as never } },
+      global: { plugins: [i18n] },
+    })
+    expect(t.find('.ws-expr').exists()).toBe(false)
+    expect(t.find('.ws-prompt').text()).toBe('Work it out')
+    expect(t.classes()).toContain('ws-has-fig')
+    expect(t.find('[data-testid="ws-legend"]').exists()).toBe(false)
+    t.unmount()
   })
 })
 
@@ -187,6 +233,12 @@ describe('worksheet preview', () => {
     expect(items[5].find('.ws-key-letters').text()).toBe('1 → C, 2 → A, 3 → B')
     expect(items[6].find('.ws-key-letters').text()).toBe('C < B < A')
     expect(items[7].text()).toContain('3')
+  })
+
+  it('the key is one column when the working is long or has a matrix, two otherwise', async () => {
+    const w = await open('/worksheet/5?seed=X1')
+    // the fixture's matrix question (9) answers with a matrix
+    expect(w.find('[data-testid="ws-key-list"]').classes()).toContain('one-col')
   })
 
   it('"Include answer key" is on by default and hides the key when off', async () => {

@@ -738,7 +738,8 @@ question). All keys are always present (`null` when not used):
   answer space to draw (e.g. `__ : __` for `time`, `( __ , __ )` for `point`, a line for the
   others).
 - `instruction`: a fixed paper instruction for the format (5 languages), shown under the
-  prompt; `null` for `write`:
+  prompt; `null` for `write`, except a written answer that must be in lowest terms whose prompt
+  does not already say so → "Give the answer in its simplest form." (cycle 38 QA):
   - `choice` → "Circle the letter of the right answer.";
   - `match` → "Write the letter of its partner next to each number.";
   - `order` → "Write the letters in the right order.";
