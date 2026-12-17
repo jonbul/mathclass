@@ -476,9 +476,9 @@ function skillAria(s: Skill): string {
   if (s.best_time_ms == null) return `${l(s.title)} — ${stars}`
   return `${l(s.title)} — ${stars}, ${t('learn.bestTime', { time: t('time.spoken', durationParts(s.best_time_ms)) })}`
 }
-/** A map node's name starts with what it shows (its number, "Play"), so voice control users can say it (WCAG 2.5.3). */
+/** A map node's name starts with what it shows (its number, "Lesson"), so voice control users can say it (WCAG 2.5.3). */
 function nodeAria(s: Skill, si: number): string {
-  const play = s.unlocked && s.id === nextSkillId.value ? `${t('learn.play')}: ` : ''
+  const play = s.unlocked && s.id === nextSkillId.value ? `${t('lesson.open')}: ` : ''
   const fresh = s.is_new ? `${t('learn.newSkill')}: ` : ''
   return `${si + 1}. ${play}${fresh}${skillAria(s)}`
 }
@@ -735,31 +735,13 @@ function nodeAria(s: Skill, si: number): string {
               >
                 <RouterLink
                   v-if="s.unlocked"
-                  :to="{ name: 'practice', params: { skillId: s.id } }"
+                  :to="{ name: 'lesson', params: { skillId: s.id } }"
                   class="node"
                   :class="{ next: s.id === nextSkillId, mastered: s.stars >= 3 }"
                   :data-skill-id="s.id"
                   :aria-label="nodeAria(s, si)"
                 >
-                  <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>{{ ' ' }}<span v-if="s.id === nextSkillId" class="next-tag" aria-hidden="true">{{ t('learn.play') }}</span>
-                </RouterLink>
-                <RouterLink
-                  v-if="s.unlocked"
-                  :to="{ name: 'lesson', params: { skillId: s.id } }"
-                  class="lesson-link"
-                  :data-lesson-id="s.id"
-                  :aria-label="t('lesson.openFor', { skill: l(s.title) })"
-                  :title="t('lesson.open')"
-                >
-                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                    <path
-                      d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
+                  <span class="node-num" aria-hidden="true">{{ si + 1 }}</span>{{ ' ' }}<span v-if="s.id === nextSkillId" class="next-tag" aria-hidden="true">{{ t('lesson.open') }}</span>
                 </RouterLink>
                 <button
                   v-else
@@ -1680,31 +1662,6 @@ function nodeAria(s: Skill, si: number): string {
   white-space: nowrap;
   box-shadow: 0 2px 0 #c48f00;
   font-family: var(--font);
-}
-.lesson-link {
-  position: absolute;
-  top: -4px;
-  /* clear of the 76px node (its box ends at 50% + 38px): a full 40x40 target, never overlapped */
-  left: calc(50% + 40px);
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--c-card);
-  color: var(--w-dark);
-  border: 2px solid var(--w-soft);
-  box-shadow: 0 3px 0 var(--w-soft), 0 4px 10px rgba(var(--shadow-rgb), 0.12);
-  text-decoration: none;
-  z-index: 2;
-  transition: transform 0.12s ease;
-}
-.lesson-link:hover {
-  transform: scale(1.08);
-  background: var(--w-soft);
-}
-.lesson-link:focus-visible {
-  box-shadow: var(--focus);
 }
 .node-locked {
   background: var(--c-locked-soft);

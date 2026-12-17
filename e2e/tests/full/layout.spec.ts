@@ -290,7 +290,7 @@ for (const w of [360, 1024, 1280]) for (const where of ['long map', 'world map']
     await world.scrollIntoViewIfNeeded()
     const bad = await world.evaluate((el) => {
       const map = el.querySelector('.map')!.getBoundingClientRect()
-      const blockers = Array.from(el.querySelectorAll('.node-label, .lesson-link, .node')).map((n) => n.getBoundingClientRect()).filter((r) => r.width)
+      const blockers = Array.from(el.querySelectorAll('.node-label, .node')).map((n) => n.getBoundingClientRect()).filter((r) => r.width)
       const out: string[] = []
       for (const g of Array.from(el.querySelectorAll('svg.scenery g[class^="m-"]'))) {
         if (!g.getAttribute('transform')?.startsWith('translate')) continue

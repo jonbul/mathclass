@@ -89,13 +89,19 @@ watch(
     </div>
 
     <LessonContent v-else :lesson="lesson" :level="1" id-prefix="lesson">
-      <template v-if="auto" #banner>
-        <p class="auto-banner" role="status"><span aria-hidden="true">✨</span> {{ t('lesson.autoIntro') }}</p>
+      <template #banner>
+        <p v-if="auto" class="auto-banner" role="status"><span aria-hidden="true">✨</span> {{ t('lesson.autoIntro') }}</p>
+        <!-- always first reachable: the map opens the lesson before practice, and a long lesson needs no scroll to start -->
+        <p class="practise-top-wrap">
+          <RouterLink :to="{ name: 'practice', params: { skillId } }" class="btn btn-lg btn-green practise-top" data-testid="lesson-practise-top">
+            {{ t('lesson.practise') }} <span aria-hidden="true">→</span>
+          </RouterLink>
+        </p>
       </template>
       <template #actions>
         <div class="lesson-actions">
           <RouterLink to="/learn" class="btn btn-lg btn-ghost">{{ t('results.backToMap') }}</RouterLink>
-          <RouterLink :to="{ name: 'practice', params: { skillId } }" class="btn btn-lg btn-green practise-now">
+          <RouterLink :to="{ name: 'practice', params: { skillId } }" class="btn btn-lg btn-green practise-now" data-testid="lesson-practise">
             {{ t('lesson.practise') }} <span aria-hidden="true">→</span>
           </RouterLink>
         </div>
@@ -198,6 +204,16 @@ watch(
   background: var(--c-primary-soft);
   color: var(--c-primary-dark);
   font-weight: 800;
+}
+.practise-top-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 0.75rem 0 0;
+}
+.practise-top {
+  min-height: 52px;
+  min-width: min(100%, 16rem);
+  justify-content: center;
 }
 .lesson-print {
   display: flex;
