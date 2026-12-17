@@ -241,12 +241,13 @@ pub(super) const LESSONS: &[LessonDef] = &[
             choices: None,
             figure: Some(angle_figure),
         },
+        // Cycle 37: the reminder links to the `triangle_angle_sum` lesson (`super::related`).
         tips: &[[
-            "The two acute angles of a right triangle add up to 90°: use that to check.",
-            "Los dos ángulos agudos de un triángulo rectángulo suman 90°: úsalo para comprobar.",
-            "Triangelu zuzen baten bi angelu zorrotzek 90° egiten dute batera: erabili egiaztatzeko.",
-            "Els dos angles aguts d’un triangle rectangle sumen 90°: fes-ho servir per comprovar.",
-            "Os dous ángulos agudos dun triángulo rectángulo suman 90°: úsao para comprobar.",
+            "The angles of a triangle add up to 180°, so in a right triangle the two acute angles add up to 90°: use that to check.",
+            "Los ángulos de un triángulo suman 180°, así que en un triángulo rectángulo los dos ángulos agudos suman 90°: úsalo para comprobar.",
+            "Triangelu baten angeluen batura 180° da; beraz, triangelu zuzen batean bi angelu zorrotzen batura 90° da: erabili egiaztatzeko.",
+            "Els angles d’un triangle sumen 180°, així que en un triangle rectangle els dos angles aguts sumen 90°: fes-ho servir per comprovar.",
+            "Os ángulos dun triángulo suman 180°, así que nun triángulo rectángulo os dous ángulos agudos suman 90°: úsao para comprobar.",
         ]],
         mistakes: &[[
             "Mixing up the opposite and adjacent sides gives the other acute angle, 90° − x.",
@@ -443,6 +444,9 @@ fn ratio_figure() -> Figure {
             ("CA", "5 cm".into()),
         ]),
         angles: labels([("A", "θ".into())]),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }
 
@@ -455,6 +459,9 @@ fn side_figure() -> Figure {
         highlight: None,
         labels: labels([("CA", "10 cm".into()), ("BC", "x".into())]),
         angles: labels([("A", "35°".into())]),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }
 
@@ -467,6 +474,9 @@ fn angle_figure() -> Figure {
         highlight: None,
         labels: labels([("AB", "7 cm".into()), ("BC", "5 cm".into())]),
         angles: labels([("A", "x".into())]),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }
 
@@ -483,5 +493,8 @@ fn cosine_figure() -> Figure {
             ("BC", "x".into()),
         ]),
         angles: labels([("A", "60°".into())]),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }

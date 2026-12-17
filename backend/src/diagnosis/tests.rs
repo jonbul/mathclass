@@ -1106,6 +1106,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_logicmat(&p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_tri(&p, given, d.code) {
+        return ok;
+    }
     match d.code {
         "not_lowest_terms" => q.lowest_terms && gv.is_some() && gv == av,
         // "You are 1 away" must be literally true, for every skill.
@@ -2288,6 +2291,9 @@ fn world_8_constructed_cases() {
             ("CA", "10 cm".into()),
         ]),
         angles: Default::default(),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     };
     let pyth = |ab: &str, ca: &str, bc: &str| Figure::Triangle {
         points: [[0.0, 0.0], [8.0, 0.0], [0.0, 6.0]],
@@ -2296,6 +2302,9 @@ fn world_8_constructed_cases() {
         highlight: None,
         labels: labels([("AB", ab.into()), ("CA", ca.into()), ("BC", bc.into())]),
         angles: Default::default(),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     };
     let angles = |kind, known: Vec<i64>, position| Figure::Angles {
         kind,
@@ -5542,7 +5551,12 @@ fn cycle_30_codes_fire_on_generated_questions() {
         .iter()
         .position(|c| *c == "union_intersection_swapped")
         .unwrap();
-    for c in &CODES[start..] {
+    // (Cycle 37 codes follow; checked by `cycle_37_codes_fire_on_generated_questions`.)
+    let end = CODES
+        .iter()
+        .position(|c| *c == "subtracted_one_angle")
+        .unwrap();
+    for c in &CODES[start..end] {
         assert!(all_seen.contains(c), "{c} never fired");
     }
 }
@@ -5816,5 +5830,222 @@ fn world16_messages_use_the_questions_own_operands() {
             m.contains("q → r") && !m.contains("p → q") && !m.contains(" p "),
             "{m}"
         );
+    }
+}
+
+// ------------------------------------------------------------------ cycle 37: triangle angles
+
+/// `triangle_angle_sum`: every code's wrong answer recomputed from the problem, independently
+/// of `triangles::candidates`.
+fn plausible_tri(p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::diagnosis::triangles::Tri;
+    let Problem::Tri(t) = p else { return None };
+    let g = problem::given_value(given)
+        .filter(|r| r.den == 1)
+        .map(|r| r.num as i64);
+    let is = |v: i64| g == Some(v);
+    let right = match p.answer()? {
+        problem::Ans::Num(r) if r.den == 1 => Some(r.num as i64),
+        _ => None,
+    };
+    Some(match (t, code) {
+        (_, "off_by_ten") => right.is_some_and(|a| g.is_some_and(|g| (g - a).abs() == 10)),
+        (Tri::Missing { k1, k2 }, "subtracted_one_angle") => is(180 - k1) || is(180 - k2),
+        (Tri::Missing { k1, k2 }, "known_angles_added") => is(k1 + k2),
+        (Tri::Missing { k1, k2 }, "wrong_angle_total") => is(360 - k1 - k2),
+        (Tri::Right { acute }, "subtracted_one_angle") => is(180 - acute),
+        (Tri::Right { acute }, "known_angles_added") => is(90 + acute),
+        (Tri::Right { acute }, "wrong_angle_total") => is(360 - 90 - acute),
+        (Tri::IsoApex { apex }, "forgot_to_halve") => is(180 - apex),
+        (Tri::IsoApex { apex }, "isosceles_apex_base_confused") => is(180 - 2 * apex),
+        (Tri::IsoApex { apex }, "wrong_angle_total") => g.is_some_and(|g| 2 * g + apex == 360),
+        (Tri::IsoBase { base }, "subtracted_one_angle") => is(180 - base),
+        (Tri::IsoBase { base }, "isosceles_apex_base_confused") => {
+            g.is_some_and(|g| 2 * g + base == 180)
+        }
+        (Tri::IsoBase { base }, "wrong_angle_total") => is(360 - 2 * base),
+        (Tri::Algebra { terms }, "angle_instead_of_x") => {
+            let x = right?;
+            terms.iter().any(|(k, b)| k * x + b != x && is(k * x + b))
+        }
+        (Tri::Algebra { terms }, "wrong_angle_total") => {
+            g.is_some_and(|g| terms.iter().map(|(k, b)| k * g + b).sum::<i64>() == 360)
+        }
+        (Tri::Exterior { a, c }, "interior_for_exterior") => is(180 - a - c),
+        (Tri::Possible { angles }, "angle_sum_check") => {
+            let ok = angles.iter().sum::<i64>() == 180;
+            given
+                .trim()
+                .eq_ignore_ascii_case(if ok { "F" } else { "T" })
+        }
+        _ => false,
+    })
+}
+
+#[test]
+fn cycle_37_codes_fire_on_generated_questions() {
+    let key = "triangle_angle_sum";
+    let mut seen = std::collections::HashSet::new();
+    let mut fired = 0;
+    for q in sessions(key, 120) {
+        let v = view(key, &q);
+        assert!(diagnose(&v, &q.answer).is_none(), "{q:?}");
+        let tries: Vec<String> = match &q.choices {
+            Some(ch) => ch.clone(),
+            None => (1..=400).map(|v| v.to_string()).collect(),
+        };
+        for g in tries {
+            if let Some(d) = diagnose(&v, &g) {
+                fired += 1;
+                assert!(CODES.contains(&d.code), "{}", d.code);
+                assert!(
+                    plausible(key, &q, &g, &d),
+                    "{:?} answered {g:?} → {d:?}",
+                    q.expression
+                );
+                for t in d.message.all() {
+                    assert!(!t.trim().is_empty());
+                    assert!(!t.contains('{'), "unfilled placeholder: {t}");
+                }
+                assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
+                comparisons_hold(&d.message);
+                no_repeated_equation(&d.message);
+                // The message works with the question's own numbers (the right answer shows).
+                if q.answer.parse::<i64>().is_ok() {
+                    assert!(
+                        d.message.en.contains(&q.answer),
+                        "{:?}: {}",
+                        q.expression,
+                        d.message.en
+                    );
+                }
+                seen.insert(d.code);
+            }
+        }
+    }
+    assert!(fired > 1000, "{fired}");
+    for c in [
+        "subtracted_one_angle",
+        "known_angles_added",
+        "wrong_angle_total",
+        "forgot_to_halve",
+        "isosceles_apex_base_confused",
+        "interior_for_exterior",
+        "angle_instead_of_x",
+        "angle_sum_check",
+        "off_by_ten",
+    ] {
+        assert!(seen.contains(c), "{c} never fired (saw {seen:?})");
+    }
+}
+
+/// Hand-made cases: each typical mistake gets its code, with the question's numbers.
+#[test]
+fn cycle_37_constructed_cases() {
+    use Input::*;
+    let key = "triangle_angle_sum";
+    let code = |expr: &str, answer: &str, input: Input, choices: &[&str], given: &str| {
+        let ch: Vec<String> = choices.iter().map(|c| c.to_string()).collect();
+        diagnose(
+            &QuestionView {
+                skill_key: key,
+                expression: expr,
+                prompt_en: "",
+                answer,
+                input,
+                lowest_terms: false,
+                choices: (input == Choice).then_some(&ch[..]),
+                figure: None,
+                tolerance: None,
+            },
+            given,
+        )
+        .map(|d| (d.code, d.message.en))
+    };
+    let c = |expr: &str, answer: &str, given: &str| {
+        code(expr, answer, Integer, &[], given).map(|d| d.0)
+    };
+    let m = "\u{2220}A = 50°, \u{2220}B = 60°, \u{2220}C = ?";
+    assert_eq!(c(m, "70", "70"), None);
+    assert_eq!(c(m, "70", "130"), Some("subtracted_one_angle"));
+    assert_eq!(c(m, "70", "120"), Some("subtracted_one_angle"));
+    assert_eq!(c(m, "70", "110"), Some("known_angles_added"));
+    assert_eq!(c(m, "70", "250"), Some("wrong_angle_total"));
+    assert_eq!(c(m, "70", "80"), Some("off_by_ten"));
+    assert_eq!(c(m, "70", "71"), None);
+    let (_, msg) = code(m, "70", Integer, &[], "130").unwrap();
+    assert!(
+        msg.contains("50°") && msg.contains("60°") && msg.contains("= 70°"),
+        "{msg}"
+    );
+    // The asked angle may be any vertex.
+    let m2 = "\u{2220}A = 35°, \u{2220}C = 105°, \u{2220}B = ?";
+    assert_eq!(c(m2, "40", "145"), Some("subtracted_one_angle"));
+    // Right triangle.
+    let r = "\u{2220}A = 35°, \u{2220}C = 90°, \u{2220}B = ?";
+    assert_eq!(c(r, "55", "145"), Some("subtracted_one_angle"));
+    assert_eq!(c(r, "55", "125"), Some("known_angles_added"));
+    assert_eq!(c(r, "55", "235"), Some("wrong_angle_total"));
+    assert_eq!(c(r, "55", "65"), Some("off_by_ten"));
+    // Isosceles.
+    let ia = "BC = CA, \u{2220}C = 40°, \u{2220}A = ?";
+    assert_eq!(c(ia, "70", "140"), Some("forgot_to_halve"));
+    assert_eq!(c(ia, "70", "100"), Some("isosceles_apex_base_confused"));
+    assert_eq!(c(ia, "70", "160"), Some("wrong_angle_total"));
+    let ib = "BC = CA, \u{2220}B = 70°, \u{2220}C = ?";
+    assert_eq!(c(ib, "40", "110"), Some("subtracted_one_angle"));
+    assert_eq!(c(ib, "40", "55"), Some("isosceles_apex_base_confused"));
+    assert_eq!(c(ib, "40", "220"), Some("wrong_angle_total"));
+    // Angles with x.
+    let al = "\u{2220}A = x, \u{2220}B = 2x, \u{2220}C = 3x, x = ?";
+    assert_eq!(c(al, "30", "60"), Some("angle_instead_of_x"));
+    assert_eq!(c(al, "30", "90"), Some("angle_instead_of_x"));
+    assert_eq!(c(al, "30", "40"), None);
+    let al2 = "\u{2220}A = x + 20, \u{2220}B = 2x \u{2212} 20, \u{2220}C = x, x = ?";
+    assert_eq!(c(al2, "45", "65"), Some("angle_instead_of_x"));
+    assert_eq!(c(al2, "45", "70"), Some("angle_instead_of_x"));
+    assert_eq!(c(al2, "45", "90"), Some("wrong_angle_total"));
+    // Exterior angle.
+    let ex = "\u{2220}A = 50°, \u{2220}C = 60°, \u{2220}CBD = ?";
+    assert_eq!(c(ex, "110", "70"), Some("interior_for_exterior"));
+    assert_eq!(c(ex, "110", "120"), Some("off_by_ten"));
+    assert_eq!(c(ex, "110", "110"), None);
+    // True / false.
+    let tf = ["T", "F"];
+    let yes = "\u{2220}A = 50°, \u{2220}B = 60°, \u{2220}C = 70°";
+    let no = "\u{2220}A = 50°, \u{2220}B = 60°, \u{2220}C = 80°";
+    assert_eq!(
+        code(yes, "T", Choice, &tf, "F").map(|d| d.0),
+        Some("angle_sum_check")
+    );
+    assert_eq!(code(yes, "T", Choice, &tf, "T"), None);
+    let (cd, msg) = code(no, "F", Choice, &tf, "T").unwrap();
+    assert_eq!(cd, "angle_sum_check");
+    assert!(msg.contains("50° + 60° + 80° = 190°"), "{msg}");
+    // Parse back and solve independently.
+    for (e, a) in [
+        (m, "70"),
+        (r, "55"),
+        (ia, "70"),
+        (ib, "40"),
+        (al, "30"),
+        (al2, "45"),
+        (ex, "110"),
+        (yes, "T"),
+        (no, "F"),
+    ] {
+        let p = problem::parse_full(key, e, "", None).unwrap_or_else(|| panic!("{e}"));
+        assert_eq!(p.answer().unwrap().to_answer_string(), a, "{e}");
+    }
+    // Malformed or impossible expressions are not parsed (no diagnosis claimed).
+    for e in [
+        "\u{2220}A = 100°, \u{2220}B = 90°, \u{2220}C = ?",
+        "\u{2220}A = 50°, \u{2220}A = 60°, \u{2220}C = ?",
+        "\u{2220}A = 50, \u{2220}B = 60°, \u{2220}C = ?",
+        "BC = CA, \u{2220}A = 95°, \u{2220}C = ?",
+        "\u{2220}A = 2y, \u{2220}B = x, \u{2220}C = x, x = ?",
+        "x = ?",
+    ] {
+        assert!(problem::parse_full(key, e, "", None).is_none(), "{e}");
     }
 }

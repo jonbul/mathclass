@@ -106,7 +106,7 @@ describe('2. figure descriptions never contain the answer', () => {
   it('fixtures cover every figure-bearing skill of the backend generators', () => {
     expect(new Set(SAMPLES.map((s) => s.skill))).toEqual(
       new Set(['angles', 'area_circle_circumference', 'area_rect_triangle', 'find_angle', 'find_side', 'linear_functions', 'perimeter', 'pythagoras',
-        'sine_cosine_rule', 'tangent_slope', 'trig_ratios_right_triangle', 'volume_cuboid']),
+        'sine_cosine_rule', 'tangent_slope', 'triangle_angle_sum', 'trig_ratios_right_triangle', 'volume_cuboid']),
     )
     expect(SAMPLES.some((s) => s.skill === 'linear_functions' && s.expression.startsWith('m'))).toBe(true)
     expect(SAMPLES.some((s) => s.skill === 'linear_functions' && s.expression.startsWith('b'))).toBe(true)

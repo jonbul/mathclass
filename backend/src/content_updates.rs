@@ -185,6 +185,28 @@ pub const UPDATES: &[UpdateDef] = &[
             "Conxuntos e diagramas de Venn, táboas de verdade, operacións con matrices, produto de matrices, e determinantes con sistemas de ecuacións: agárdante cinco habilidades novas despois do Mundo 15.",
         ],
     },
+    // Cycle 37 (suggestion #12): one skill inserted in World 8.
+    UpdateDef {
+        id: "2026-12-triangle-angles",
+        date: "2026-12-17",
+        kind: "skills",
+        world_key: "geometry",
+        skill_keys: &["triangle_angle_sum"],
+        title: [
+            "New in MathClass: Angles of a triangle",
+            "Novedad en MathClass: Ángulos de un triángulo",
+            "Berria MathClassen: Triangelu baten angeluak",
+            "Novetat a MathClass: Angles d’un triangle",
+            "Novidade en MathClass: Ángulos dun triángulo",
+        ],
+        body: [
+            "A new skill in World 8, right after Angles: the three angles of a triangle add up to 180°. Missing angles, isosceles and right triangles, angles with x and exterior angles.",
+            "Una habilidad nueva en el Mundo 8, justo después de Ángulos: los tres ángulos de un triángulo suman 180°. Ángulos que faltan, triángulos isósceles y rectángulos, ángulos con x y ángulos exteriores.",
+            "Trebetasun berri bat 8. munduan, Angeluak-en ondoren: triangelu baten hiru angeluen batura 180° da. Falta diren angeluak, triangelu isoszeleak eta zuzenak, x duten angeluak eta kanpo-angeluak.",
+            "Una habilitat nova al Món 8, just després d’Angles: els tres angles d’un triangle sumen 180°. Angles que falten, triangles isòsceles i rectangles, angles amb x i angles exteriors.",
+            "Unha habilidade nova no Mundo 8, xusto despois de Ángulos: os tres ángulos dun triángulo suman 180°. Ángulos que faltan, triángulos isósceles e rectángulos, ángulos con x e ángulos exteriores.",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -436,6 +458,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-triangle-angles",
                 "2026-12-world-16",
                 "2026-12-world-15",
                 "2026-12-world-14",
@@ -498,11 +521,11 @@ mod tests {
         assert!(v["title"]["eu"].is_string() && v["body"]["gl"].is_string());
     }
 
-    /// Cycle 30: the World 16 entry is the newest, a `world` entry for all five skills.
+    /// Cycle 30: the World 16 entry (newest until cycle 37), a `world` entry for all five skills.
     #[test]
     fn world_16_update_entry() {
         let u = find("2026-12-world-16").unwrap();
-        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "logic_matrices");
         assert!(u.title[0].contains("World 16"));
@@ -536,7 +559,7 @@ mod tests {
     #[test]
     fn world_15_update_entry() {
         let u = find("2026-12-world-15").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "adv_calculus");
         assert!(u.title[0].contains("World 15"));
@@ -571,7 +594,7 @@ mod tests {
     #[test]
     fn world_14_update_entry() {
         let u = find("2026-12-world-14").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "exp_log");
         assert!(u.title[0].contains("World 14"));
@@ -600,7 +623,7 @@ mod tests {
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));
@@ -672,6 +695,54 @@ mod tests {
         let (w, s) = new_keys(&both, &[]);
         assert_eq!(w, HashSet::from(["statistics"]));
         assert_eq!(s.len(), 11);
+    }
+
+    /// Cycle 37: the newest entry announces the inserted World 8 skill (5 languages); it makes
+    /// only that skill new, never World 8 itself, and opening it clears it.
+    #[test]
+    fn triangle_angles_update_entry() {
+        let u = find("2026-12-triangle-angles").unwrap();
+        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(u.kind, "skills");
+        assert_eq!(u.world_key, "geometry");
+        assert_eq!(u.skill_keys, crate::curriculum::INSERTED_SKILLS);
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(v["skill_worlds"], serde_json::json!(["geometry"]));
+        assert_eq!(v["skill_keys"], serde_json::json!(["triangle_angle_sum"]));
+        // Title and body name the skill by its curriculum title; the body names World 8.
+        let skill = WORLDS[7]
+            .skills
+            .iter()
+            .find(|s| s.key == "triangle_angle_sum")
+            .unwrap();
+        for lang in 0..5 {
+            assert!(u.title[lang].contains(skill.title[lang]), "[{lang}]");
+            assert!(
+                u.body[lang].contains('8') && u.body[lang].contains("180°"),
+                "[{lang}]"
+            );
+            // ... and the skill it follows (`angles`).
+            assert!(
+                u.body[lang].contains(WORLDS[7].skills[3].title[lang]),
+                "[{lang}]"
+            );
+        }
+        assert!(u.body[3].contains('’') && !u.body[3].contains('\''));
+        assert!(!u.title[3].contains('\''));
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert!(w.is_empty(), "a skills update never makes its world new");
+        assert_eq!(s, HashSet::from(["triangle_angle_sum"]));
+        let opened = opened_rows(
+            &["geometry".to_string()],
+            &["triangle_angle_sum".to_string(), "angles".to_string()],
+        );
+        assert_eq!(
+            opened,
+            vec![("skill".to_string(), "triangle_angle_sum".to_string())]
+        );
+        let (_, s) = new_keys(&active, &opened);
+        assert!(s.is_empty());
     }
 
     #[test]

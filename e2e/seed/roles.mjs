@@ -47,6 +47,8 @@ const WORLD15_SKILLS = { area_under_curve: 0 }
  * grid input (@i18n, @a11y).
  */
 const WORLD16_SKILLS = { sets_venn: 0, matrix_operations: 0 }
+/** World 8 (cycle 37): triangle_angle_sum questions draw a triangle with vertex letters and "?" (@i18n, @a11y). */
+const TRIANGLE_SKILLS = { triangle_angle_sum: 0 }
 
 /** @param {{ loadUsers?: number }} [opts] */
 export function buildRoles({ loadUsers = 0 } = {}) {
@@ -88,7 +90,7 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     pwa: {},
     worlds: { worldsDone: 3, lessonsSeen: true },
     // cycle 31: small-phone layout, the time_clock match flow and the slider value bubble
-    layout: { worldsDone: 3, skills: { sequences: 3, fraction_of_shape: 3, money_change: 3, sets_venn: 0, matrix_operations: 0 }, lessonsSeen: true },
+    layout: { worldsDone: 3, skills: { sequences: 3, fraction_of_shape: 3, money_change: 3, sets_venn: 0, matrix_operations: 0, triangle_angle_sum: 0 }, lessonsSeen: true },
     // cycle 24: an old account (before the world 12 release) that has world 12 unlocked
     newcontent: { registeredAt: '2026-01-01', worldsDone: 11, lessonsSeen: true },
     // cycle 26: an old account (before the extra-skills release) for the "skills" notice (no lesson
@@ -106,8 +108,12 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     // cycle 30: an old account (before the world 16 release) with world 16 unlocked: it gets all
     // six notices, world 16's first (newest first)
     newworld16: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },
+    // cycle 37: an old account with world 16 unlocked: it gets all seven notices, the triangle skill's first
+    newtriangle: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },
     // cycle 30: a matrix_operations practice answered through the grid input
     matrix: { skills: { matrix_operations: 0 }, lessonsSeen: true },
+    // cycle 37: a triangle_angle_sum practice (figure with vertex letters, "?", ticks, exterior angle)
+    triangle: { skills: { triangle_angle_sum: 0 }, lessonsSeen: true },
     // cycle 34: the planet overview (3 worlds done → planets by default, world 4 is current); one
     // role per viewport (the test plays a skill) and one for the "Planets | Map" switch
     planets_320: { worldsDone: 3, lessonsSeen: true },
@@ -121,12 +127,12 @@ export function buildRoles({ loadUsers = 0 } = {}) {
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
     // world 12 chart skills unlocked (cycle 24): the map and a chart question are checked too
-    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS }, lessonsSeen: true }
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS }, lessonsSeen: true }
   }
   // @a11y
   for (const c of A11Y_COMBOS) {
     roles[`a11y_${c}`] = {
-      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS },
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS },
       lessonsSeen: true,
       theme: c.endsWith('d') ? 'dark' : 'light',
       friendsWith: [],

@@ -35,6 +35,12 @@ export interface TriangleFigure {
   labels?: Labels<'AB' | 'BC' | 'CA' | 'h'>
   /** Angle labels by vertex (cycle 13, trigonometry): `{"A": "θ"}`, `{"A": "35°", "C": "x"}`. */
   angles?: Labels<Vertex>
+  /** Write the vertex letters A, B, C (and D at the end of the exterior ray) beside the corners (cycle 37). */
+  names?: boolean
+  /** Sides drawn with one tick mark each: `["BC", "CA"]` (cycle 37). */
+  equal_sides?: ('AB' | 'BC' | 'CA')[]
+  /** Exterior angle (cycle 37): side AB extended beyond `at` (always B) to D, the angle arc outside with `label`. */
+  exterior?: { at: 'B'; label: string } | null
 }
 export interface CircleFigure {
   type: 'circle'
@@ -268,6 +274,7 @@ export function toFigure(raw: unknown): Figure | null {
       const area2 = (pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[2][0] - pts[0][0]) * (pts[1][1] - pts[0][1])
       if (Math.abs(area2) < 1e-9) return null
       const ra = raw.right_angle
+      const ext = raw.exterior as { at?: unknown; label?: unknown } | null | undefined
       return {
         type: 'triangle',
         points: pts,
@@ -276,6 +283,12 @@ export function toFigure(raw: unknown): Figure | null {
         highlight: hl(raw.highlight),
         labels: labelsOf(raw.labels, ['AB', 'BC', 'CA', 'h']),
         angles: labelsOf(raw.angles, ['A', 'B', 'C']),
+        // cycle 37 extras, only when present so earlier figures keep their exact shape
+        ...(raw.names === true ? { names: true } : {}),
+        ...(Array.isArray(raw.equal_sides) && raw.equal_sides.some((s: unknown) => s === 'AB' || s === 'BC' || s === 'CA')
+          ? { equal_sides: raw.equal_sides.filter((s: unknown) => s === 'AB' || s === 'BC' || s === 'CA') }
+          : {}),
+        ...(ext && ext.at === 'B' && typeof ext.label === 'string' && ext.label.trim() ? { exterior: { at: 'B' as const, label: ext.label } } : {}),
       }
     }
     case 'circle':
@@ -702,6 +715,8 @@ export const textWidth = (s: string) => {
 const labelScale = (l: FigLabel) => (l.cls.includes('lbl-coin') ? 12 / FONT : l.cls.includes('lbl-note') ? 16 / FONT : l.cls.includes('lbl-cat') ? 19 / FONT : l.cls.includes('lbl-sec') ? 18 / FONT : l.cls.includes('lbl-cap') ? CAP_FONT / FONT : 1)
 
 const isX = (s: string) => /^[a-zA-Z]$/.test(s.trim())
+/** The unknown of an angle mark: a letter or "?" (cycle 37). */
+const isUnknown = (s: string) => isX(s) || s.trim() === '?'
 function lbl(at: Pt, text: string, anchor: FigLabel['anchor'] = 'middle', unknown = isX(text)): FigLabel {
   return { x: Math.round(at[0] * 10) / 10, y: Math.round(at[1] * 10) / 10, text, anchor, cls: unknown ? 'lbl lbl-x' : 'lbl' }
 }
@@ -823,14 +838,20 @@ function rectModel(f: RectFigure): FigModel {
 
 // ---- triangle
 function triangleModel(f: TriangleFigure): FigModel {
-  const xs = f.points.map((p) => p[0])
-  const ys = f.points.map((p) => p[1])
+  // the exterior ray (cycle 37): AB extended beyond B by half its length, to D
+  const dData: [number, number] | null = f.exterior
+    ? [f.points[1][0] + (f.points[1][0] - f.points[0][0]) / 2, f.points[1][1] + (f.points[1][1] - f.points[0][1]) / 2]
+    : null
+  const all = dData ? [...f.points, dData] : f.points
+  const xs = all.map((p) => p[0])
+  const ys = all.map((p) => p[1])
   const minX = Math.min(...xs)
   const maxY = Math.max(...ys)
   const k = fit(Math.max(...xs) - minX || 1, maxY - Math.min(...ys) || 1)
   // y axis up in the data → down on screen
   const P = f.points.map((p) => [(p[0] - minX) * k, (maxY - p[1]) * k] as Pt)
   const [A, B, C] = P
+  const D: Pt | null = dData ? [(dData[0] - minX) * k, (maxY - dData[1]) * k] : null
   const centroid: Pt = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3]
   const c = shapeClasses(f.highlight)
   const paths: FigPath[] = [
@@ -880,7 +901,31 @@ function triangleModel(f: TriangleFigure): FigModel {
       vertexAngle(p, q, r, text, paths, labels)
     }
   }
-  return finish('triangle', paths, labels, P)
+  for (const s of f.equal_sides ?? []) {
+    const [a, b] = s === 'AB' ? [A, B] : s === 'BC' ? [B, C] : [C, A]
+    paths.push(tick(a, b))
+  }
+  if (D && f.exterior) {
+    paths.push({ d: line(B, D), cls: c.line })
+    const a0 = dirDeg(B, D)
+    const span = normDeg(dirDeg(B, C) - a0)
+    const text = f.exterior.label
+    sector(B, a0, a0 + span, text, isUnknown(text), paths, labels, 26)
+  }
+  if (f.names) {
+    const named: [string, Pt][] = [['A', A], ['B', B], ['C', C]]
+    for (const [name, p] of named) {
+      // outside the corner, away from the middle of the triangle
+      const away = unit(sub(p, centroid))
+      let at = add(p, mul(away, 13))
+      const box = (x: Pt) => labelBox(lbl(x, name), 2)
+      // an angle label already sitting outside the corner: step further out
+      for (let i = 0; i < 4 && labels.some((l) => boxesOverlap(box(at), labelBox(l, 1))); i++) at = add(at, mul(away, 9))
+      labels.push({ ...lbl(at, name), cls: 'lbl lbl-name' })
+    }
+    if (D) labels.push({ ...lbl(add(D, [GAP + CHAR_W / 2 + 2, 0]), 'D'), cls: 'lbl lbl-name' })
+  }
+  return finish('triangle', paths, labels, P, D ? [D] : [])
 }
 
 /** Box of a label's text (upper bounds, see CHAR_W) grown by `m` on every side. */
@@ -891,6 +936,8 @@ export function labelBox(l: FigLabel, m = 0): [number, number, number, number] {
   return [left - m, l.y - (FONT * k) / 2 - m, left + w + m, l.y + (FONT * k) / 2 + m]
 }
 const boxesOverlap = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+/** Test hook: do two label boxes overlap? */
+export const boxesOverlapForTest = boxesOverlap
 /** Does segment p→q cross (or lie in) the box [x0, y0, x1, y1]? (Liang–Barsky clipping) */
 export function segmentHitsBox(p: Pt, q: Pt, b: number[]): boolean {
   const dx = q[0] - p[0]
@@ -1077,7 +1124,7 @@ function vertexAngle(p: Pt, q: Pt, r: Pt, text: string, paths: FigPath[], labels
     a0 = dirDeg(p, r)
     span = 360 - span
   }
-  sector(p, a0, a0 + span, text, isX(text), paths, labels, 22, reachAt(p, q, r))
+  sector(p, a0, a0 + span, text, isUnknown(text), paths, labels, 22, reachAt(p, q, r))
 }
 
 function anglesModel(f: AnglesFigure): FigModel {
@@ -2059,6 +2106,8 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       if (f.height) parts.push(f.labels?.h ? t('figure.heightDrawn', { v: v(f.labels.h) }) : t('figure.heightLine'))
       if (f.right_angle) parts.push(t('figure.rightAngleAt', { p: f.right_angle }))
       for (const k of ['A', 'B', 'C'] as const) if (f.angles?.[k]) parts.push(t('figure.angleAt', { p: k, v: v(f.angles[k]!) }))
+      if (f.equal_sides && f.equal_sides.length >= 2) parts.push(t('figure.equalSides', { a: f.equal_sides[0], b: f.equal_sides[1] }))
+      if (f.exterior) parts.push(t('figure.exteriorAngle', { p: f.exterior.at, v: v(f.exterior.label) }))
       break
     case 'circle':
       name = t('figure.circle')

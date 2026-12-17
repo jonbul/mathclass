@@ -417,6 +417,10 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   font-size: 16px;
   font-weight: 900;
 }
+/* vertex letters of a triangle (cycle 37) */
+.lbl-name {
+  font-weight: 800;
+}
 /* ---- statistics (cycle 24) */
 .bar {
   fill: var(--fig-bar);

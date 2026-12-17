@@ -1,7 +1,7 @@
 //! DB helpers: curriculum structure + a user's per-skill progress and unlock state.
 
 use crate::{
-    curriculum::EXTRA_SKILLS,
+    curriculum::is_extra_skill,
     game::{unlocked_skills, WorldSkills},
     l10n::L10n,
 };
@@ -54,7 +54,7 @@ impl Curriculum {
                 extra_ids: self
                     .skills
                     .iter()
-                    .filter(|s| s.world_id == w.id && EXTRA_SKILLS.contains(&s.key.as_str()))
+                    .filter(|s| s.world_id == w.id && is_extra_skill(&s.key))
                     .map(|s| s.id)
                     .collect(),
             })
@@ -249,7 +249,8 @@ mod tests {
 
     /// The real curriculum as the database holds it after cycle 26: the old skills keep their
     /// ids (1..=64, seeded first), the extra skills get new ids (seeded later) but sit at the end
-    /// of their worlds. `with_extras: false` = the database before cycle 26.
+    /// of their worlds (since cycle 37 one sits in the middle of world 8). `with_extras: false`
+    /// = the database before them.
     fn real_curriculum(with_extras: bool) -> Curriculum {
         use crate::curriculum::WORLDS;
         let t = || Json(L10n::new("a", "b", "c", "d", "e"));
@@ -267,7 +268,7 @@ mod tests {
                 description: t(),
             });
             for (si, sk) in w.skills.iter().enumerate() {
-                let extra = EXTRA_SKILLS.contains(&sk.key);
+                let extra = is_extra_skill(sk.key);
                 if extra && !with_extras {
                     continue;
                 }
@@ -298,9 +299,19 @@ mod tests {
         let before = real_curriculum(false);
         let after = real_curriculum(true);
         assert_eq!(before.skills.len(), 84);
-        assert_eq!(after.skills.len(), 89);
+        assert_eq!(after.skills.len(), 90);
+        // Cycle 37: the inserted skill sits between `angles` and `pythagoras` and is marked
+        // extra too (it gates neither `pythagoras` nor world 9).
+        for k in crate::curriculum::INSERTED_SKILLS {
+            let i = after.skills.iter().position(|s| s.key == *k).unwrap();
+            assert_eq!(after.skills[i - 1].key, "angles");
+            assert_eq!(after.skills[i + 1].key, "pythagoras");
+            let s = &after.skills[i];
+            let st = after.structure(&HashSet::new());
+            assert!(st[s.world_id as usize - 1].extra_ids.contains(&s.id), "{k}");
+        }
         // Every extra skill is the last of its world and is marked in the structure.
-        for k in EXTRA_SKILLS {
+        for k in crate::curriculum::EXTRA_SKILLS {
             let s = after.skills.iter().find(|s| s.key == *k).unwrap();
             let ids = after.world_skill_ids(s.world_id);
             assert_eq!(ids.last(), Some(&s.id), "{k} is not last");

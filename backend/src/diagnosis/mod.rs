@@ -23,6 +23,7 @@ mod percent;
 pub mod poly;
 pub mod problem;
 pub mod stats;
+pub mod triangles;
 mod world10;
 mod world11;
 mod world7;
@@ -448,6 +449,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     world11::candidates(p, given, &mut out);
     stats::candidates(p, given, &mut out);
     extra::candidates(p, given, &mut out);
+    triangles::candidates(p, given, &mut out);
     coords::candidates(p, given, &mut out);
     explog::candidates(p, given, &mut out);
     advcalc::candidates(p, given, &mut out);
@@ -751,6 +753,13 @@ pub const CODES: &[&str] = &[
     "inverse_signs_missing",
     "cramer_unknowns_swapped",
     "cramer_inverted",
+    // Cycle 37: triangle angle sum.
+    "subtracted_one_angle",
+    "known_angles_added",
+    "isosceles_apex_base_confused",
+    "interior_for_exterior",
+    "angle_instead_of_x",
+    "angle_sum_check",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

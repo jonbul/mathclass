@@ -230,6 +230,9 @@ fn tri_fig(
         highlight: hl,
         labels: l,
         angles: Default::default(),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }
 

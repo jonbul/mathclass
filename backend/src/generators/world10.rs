@@ -66,6 +66,9 @@ fn right_fig(opp: f64, adj: f64, at_a: bool, lab: &[(Role, String)], mark: &str)
         highlight: None,
         labels: l,
         angles: labels([(if at_a { "A" } else { "C" }, mark.to_string())]),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }
 
@@ -689,6 +692,9 @@ pub(super) fn sine_cosine_rule<R: Rng + ?Sized>(rng: &mut R, i: usize, n: usize)
         highlight: None,
         labels: l,
         angles: angl,
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     };
     // Explanation and mistakes per rule.
     let (u, j, k) = (pu.1, (pu.1 + 1) % 3, (pu.1 + 2) % 3);

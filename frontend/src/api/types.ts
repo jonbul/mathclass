@@ -447,6 +447,8 @@ export interface Lesson {
    */
   next?: LessonNeighbour | null
   prev?: LessonNeighbour | null
+  /** Lessons worth opening from this one (cycle 37), e.g. find_angle → triangle_angle_sum; absent / [] = none. */
+  related?: LessonNeighbour[]
 }
 
 /** Next / previous lesson link (cycle 17). */

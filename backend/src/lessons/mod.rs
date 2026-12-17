@@ -100,6 +100,16 @@ pub fn find(key: &str) -> Option<&'static LessonDef> {
     all().find(|l| l.key == key)
 }
 
+/// Other lessons a lesson links to (cycle 37, the lesson's `related`), by skill key: the World
+/// 10 `find_angle` lesson reminds that a triangle's angles add up to 180° and links to the
+/// `triangle_angle_sum` lesson.
+pub fn related(key: &str) -> &'static [&'static str] {
+    match key {
+        "find_angle" => &["triangle_angle_sum"],
+        _ => &[],
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct StepOut {
     text: L10n,
@@ -179,7 +189,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 89);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 90);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -322,6 +332,12 @@ mod tests {
         })
     }
 
+    /// Cycle 37 (`triangle_angle_sum`) adds the angle sign `∠`, `°` and the vertex letters.
+    fn notation_ok_tri(s: &str) -> bool {
+        s.chars()
+            .all(|c| notation_ok(&c.to_string()) || "∠°ABCD".contains(c))
+    }
+
     fn notation_ok_advcalc(s: &str) -> bool {
         s.chars()
             .all(|c| notation_ok(&c.to_string()) || c.is_ascii_alphabetic() || "′″∫_≤".contains(c))
@@ -338,6 +354,7 @@ mod tests {
             let explog = crate::diagnosis::explog::KEYS.contains(&ls.key);
             let advcalc = crate::diagnosis::advcalc::KEYS.contains(&ls.key);
             let logicmat = crate::diagnosis::logicmat::KEYS.contains(&ls.key);
+            let tri = crate::diagnosis::triangles::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
                     || (adv && notation_ok_adv(ex.expression))
@@ -346,7 +363,8 @@ mod tests {
                     || (coords && notation_ok_coords(ex.expression))
                     || (explog && notation_ok_explog(ex.expression))
                     || (advcalc && notation_ok_advcalc(ex.expression))
-                    || (logicmat && notation_ok_logicmat(ex.expression)),
+                    || (logicmat && notation_ok_logicmat(ex.expression))
+                    || (tri && notation_ok_tri(ex.expression)),
                 "{}: {}",
                 ls.key,
                 ex.expression
@@ -457,6 +475,83 @@ mod tests {
         }
         assert!(checked >= 60, "only {checked} lines verified");
         assert!(w78 >= 25, "only {w78} world 7–8 lines verified");
+    }
+
+    /// Cycle 37: the `triangle_angle_sum` lesson comes right after `angles`, explains why the
+    /// sum is 180° (corners torn off make a straight line), the special triangles and the
+    /// exterior angle, and its example figure is drawn with its numbers.
+    #[test]
+    fn triangle_angle_sum_lesson() {
+        let keys: Vec<&str> = all().map(|l| l.key).collect();
+        let i = keys
+            .iter()
+            .position(|k| *k == "triangle_angle_sum")
+            .unwrap();
+        assert_eq!((keys[i - 1], keys[i + 1]), ("angles", "pythagoras"));
+        let ls = find("triangle_angle_sum").unwrap();
+        let text: Vec<&str> = ls.steps.iter().map(|t| t[0]).collect();
+        let en = text.join(" ");
+        for w in [
+            "180°",
+            "straight line",
+            "equilateral",
+            "60°",
+            "isosceles",
+            "base angles",
+            "right triangle",
+            "90°",
+            "Exterior angle",
+            "sum of the two opposite",
+        ] {
+            assert!(en.contains(w), "{w} missing in {en}");
+        }
+        // Every language mentions 180° in the intro and 60° / 90° in the special cases.
+        for lang in 0..5 {
+            assert!(ls.intro[lang].contains("180°"), "{lang}");
+            let st = ls
+                .steps
+                .iter()
+                .map(|t| t[lang])
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(st.contains("60°") && st.contains("90°"), "{lang}");
+        }
+        let Some(Figure::Triangle {
+            points,
+            angles,
+            names,
+            ..
+        }) = ls.example.figure.map(|f| f())
+        else {
+            panic!("no triangle figure");
+        };
+        assert!(names);
+        assert_eq!(angles.get("A").map(String::as_str), Some("45°"));
+        assert_eq!(angles.get("B").map(String::as_str), Some("65°"));
+        assert_eq!(angles.get("C").map(String::as_str), Some("?"));
+        // Drawn to scale: the angle at C is the answer, 70°.
+        let (c, a, b) = (points[2], points[0], points[1]);
+        let ang = |o: [f64; 2], p: [f64; 2], q: [f64; 2]| {
+            let (u, v) = ([p[0] - o[0], p[1] - o[1]], [q[0] - o[0], q[1] - o[1]]);
+            ((u[0] * v[0] + u[1] * v[1]) / (u[0].hypot(u[1]) * v[0].hypot(v[1])))
+                .acos()
+                .to_degrees()
+        };
+        assert!((ang(c, a, b) - 70.0).abs() < 0.5);
+        assert!((ang(a, b, c) - 45.0).abs() < 0.5);
+        assert_eq!(related("find_angle"), ["triangle_angle_sum"]);
+        assert!(related("triangle_angle_sum").is_empty());
+        // The World 10 reminder: find_angle's tip names the 180° sum and the 90° of the acute
+        // angles in every language.
+        let fa = find("find_angle").unwrap();
+        for lang in 0..5 {
+            assert!(
+                fa.tips
+                    .iter()
+                    .any(|t| t[lang].contains("180°") && t[lang].contains("90°")),
+                "{lang}"
+            );
+        }
     }
 
     /// Proofreading fixes from QA (cycle 7, round 1) stay fixed.
@@ -596,7 +691,13 @@ mod tests {
             if let Some(f) = ls.example.figure {
                 match f() {
                     Figure::Triangle { angles, .. } => {
-                        assert_eq!(!angles.is_empty(), in_world(9), "{}", ls.key)
+                        // World 10, and the cycle 37 triangle angle sum (world 8).
+                        assert_eq!(
+                            !angles.is_empty(),
+                            in_world(9) || ls.key == "triangle_angle_sum",
+                            "{}",
+                            ls.key
+                        )
                     }
                     Figure::Graph { .. } => assert!(
                         in_world(8)

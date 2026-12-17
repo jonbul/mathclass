@@ -322,13 +322,21 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%; exam rule since cycle 11):
   player who had already opened world N+1 keeps it open, and new players are not forced through
   them (they stay on the map as normal nodes with stars, best times and badges). Badges
   `world_complete_<n>` / `mastery_world_<n>` do count them (a badge already earned stays earned).
+- **inserted skills** (since cycle 37): `triangle_angle_sum` (world 8) sits in the middle of its
+  world, right after `angles` and before `pythagoras`. It is an extra skill too, and gates
+  **nothing**: it unlocks when `angles` has ≥2 stars (or by the world 8 exam, or grandfathered),
+  and the skill after it (`pythagoras`) still unlocks from `angles` ≥2 stars, whatever the stars
+  on `triangle_angle_sum`; it does not count for opening world 9 either. In general: the next
+  skill after an extra skill unlocks from the last non-extra skill before it. So no player loses
+  a skill or a world, and the client needs no rule of its own (read `unlocked`).
 - a world's `unlocked` = its first skill is unlocked.
 
 World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multiplication_division`,
 `fractions_decimals`, `percent_ratio`, `integers_powers`, `algebra_1` (skills
 `evaluate_expressions`, `simplify_like_terms`, `one_step_equations`, `two_step_equations`,
 `equations_negatives_fractions`), `geometry` (skills `perimeter`, `area_rect_triangle`,
-`area_circle_circumference`, `angles`, `pythagoras`, `volume_cuboid`), and since cycle 13
+`area_circle_circumference`, `angles`, `pythagoras`, `volume_cuboid`; since cycle 37 also
+`triangle_angle_sum` between `angles` and `pythagoras`), and since cycle 13
 `algebra_2` (world 9, "Algebra II & functions": skills `expand_factorise`, `quadratic_equations`,
 `linear_functions`, `function_values`, `simultaneous_equations`), `trigonometry` (world 10:
 `trig_ratios_right_triangle`, `find_side`, `find_angle`, `special_angles`, `sine_cosine_rule`),
@@ -340,7 +348,8 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `addition_subtraction` + `money_change` (6th skill), world 3 `multiplication_division` +
 `time_clock` (6th), world 5 `percent_ratio` + `measurement_units` (6th; conversions are scale
 factors, i.e. proportions), world 7 `algebra_1` + `sequences` (6th), world 8 `geometry` +
-`transformations` (7th). World 7 opens when every skill of world 6 has ≥2 stars,
+`transformations` (7th; since cycle 37 the 8th, after the inserted `triangle_angle_sum`, see
+"inserted skills" above; the curriculum has 90 skills). World 7 opens when every skill of world 6 has ≥2 stars,
 world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 → 13 (same 2-star rule;
 every world from 2 on also has a skip exam). Since cycle 27: `coordinates` (world 13, "Coordinate
 geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `vectors_basic`,
@@ -379,6 +388,11 @@ the world of its **first** skill (`skill_worlds[0]`). `title` e.g. "New in MathC
 Statistics & probability", `body` one or two sentences. "Take me there": for `world`, the world
 `world_key`; for `skills`, focus the node of `skill_keys[0]` in world `skill_worlds[0]` (the
 first new skill in curriculum order).
+Since cycle 37 the newest entry is `2026-12-triangle-angles` (`kind: "skills"`, `date`
+`2026-12-17`, `world_key` `geometry`, `skill_keys` `["triangle_angle_sum"]`, `skill_worlds`
+`["geometry"]`; title "New in MathClass: Angles of a triangle", the body says it is a new skill
+in World 8 right after Angles). As for every `skills` entry, only the skill gets `is_new`; the
+client shows the "New" badge on the skill node and on its world (planet/map) from it.
 Entries so far: `2026-12-world-12` (world 12) and, since cycle 26, `2026-12-extra-skills`
 (`kind: "skills"`, `date` `2026-12-11`, `world_key` `addition_subtraction`, `skill_keys`
 `["money_change", "time_clock", "measurement_units", "sequences", "transformations"]`,
@@ -561,7 +575,8 @@ Every skill has a hand-written lesson (all five languages).
  "tips": [L10n],
  "common_mistakes": [L10n],
  "prev": LessonLink | null,
- "next": LessonLink | null}
+ "next": LessonLink | null,
+ "related": [LessonLink]}
 ```
 `LessonLink` (since cycle 17): `{"skill_id": 9, "title": L10n, "world_id": 2, "unlocked": true}`.
 - `next` / `prev` = the skill right after / before this one in **curriculum order** (worlds by
@@ -575,6 +590,11 @@ Every skill has a hand-written lesson (all five languages).
   is still returned (so the UI can show it disabled with "Get 2 ★ here…" when it is in the
   same world, or the exam hint when `world_id` differs); its lesson GET stays 403 until unlocked.
   `prev` can be locked too (e.g. the first skill of a world opened by exam).
+- `related` (since cycle 37, always present, usually `[]`): other lessons worth opening from
+  this one, shown as links (same `LessonLink` as `prev`/`next`, `unlocked` with the same rule; a
+  locked one is shown disabled and its lesson GET stays 403). The World 10 `find_angle` lesson has
+  `related: [triangle_angle_sum]` and a tip "The angles of a triangle add up to 180°, so in a
+  right triangle the two acute angles add up to 90°: use that to check." (all 5 languages).
 - `title` = the skill title (same as in the curriculum). `intro`: one or two short sentences.
 - `steps`: the method, in order (2–5 items; the UI numbers them).
 - `example`: one fully worked example. `prompt` is the question as it would be asked in practice
@@ -696,6 +716,8 @@ Every skill has a hand-written lesson (all five languages).
   `integer` (a number of coins); `time_clock` → `time` or `integer` (a duration in minutes);
   `measurement_units` → `decimal`; `sequences` → `integer` (may be negative: offer `-`);
   `transformations` → `point` (coordinates may be negative). All five also send `choice`.
+  `triangle_angle_sum` (since cycle 37) → `integer` (degrees, or x), plus `choice` (numbers, or
+  the true/false keys `T`/`F`).
   World 12 (since cycle 24): `mean_median_mode` → `decimal` (mean, median: digits, `.`/`,`; the
   median of an even count may end in `.5`, a mean has at most 1 decimal place) or `integer` (mode,
   a missing value); `range_spread`, `read_charts` → `integer` (`range_spread` lists may contain
@@ -780,7 +802,8 @@ Every skill has a hand-written lesson (all five languages).
   their own text in all five languages, `not_defined` is labelled "Not defined" / "No está
   definido" / "Ez dago definituta" / "No està definit" / "Non está definido".
   `figure` (since cycle 10; always present): a drawing to show with the question (see "Figures"
-  below), `null` for questions without one (all of worlds 1–7; every world 8 question has one;
+  below), `null` for questions without one (all of worlds 1–7; every world 8 question has one,
+  except the true/false questions of `triangle_angle_sum` (cycle 37), which have `null`;
   since cycle 13: every world 10 question except `special_angles` has a `triangle`; some
   `linear_functions` questions and every `tangent_slope` question have a `graph`; all other
   world 9 and 11 questions have `null`; since cycle 24: every `read_charts` question has a
@@ -1018,6 +1041,28 @@ Every skill has a hand-written lesson (all five languages).
     x = k / y = k (k ≠ 0), that line in `lines`; never the image. Answer: the image coordinates,
     `input: "point"`, `correct_answer` `(x, y)` in ASCII (`(3, -2)`). Choice questions have
     coordinate choices `(3, −2)` (U+2212, compared as text).
+  **World 8 triangle angle sum notation** (since cycle 37, `triangle_angle_sum`). Angles are
+  written with the angle sign U+2220 and the vertex letter of the figure, values in whole degrees
+  with `°`; parts are separated by `, `; U+2212 minus. Shapes (the prompt in brackets):
+  - a missing angle `∠A = 50°, ∠B = 60°, ∠C = ?` (the two known angles in vertex order, then the
+    asked one, any vertex; "Find the angle marked ? (in degrees).");
+  - a right triangle `∠A = 35°, ∠C = 90°, ∠B = ?` (the right angle always at C; "The triangle
+    has a right angle at C. Find the angle marked ? …"; answer 90° − the given acute angle);
+  - isosceles, apex C given `BC = CA, ∠C = 40°, ∠A = ?` (a base angle, `(180 − 40) ÷ 2`) or a
+    base angle given `BC = CA, ∠A = 70°, ∠C = ?` (the apex, `180 − 2 × 70`); prompt "The
+    triangle is isosceles: BC = CA. Find the angle marked ? …";
+  - angles with x `∠A = x, ∠B = 2x, ∠C = x + 20, x = ?` (forms `x`, `kx`, `kx + b`, `kx − b`;
+    "The angles of the triangle are written with x. Find x."; answer x, a whole number);
+  - an exterior angle `∠A = 50°, ∠C = 60°, ∠CBD = ?` (D on AB extended beyond B; "Side AB is
+    extended to D. Find the exterior angle ∠CBD marked ? (in degrees)."; answer ∠A + ∠C);
+  - true/false `∠A = 50°, ∠B = 60°, ∠C = 80°` ("True or false? A triangle can have these three
+    angles."), `choices` `["T", "F"]` with the true/false `choice_labels`; `T` exactly when the
+    three angles add up to 180°. No figure.
+  Answers are whole numbers (`input: "integer"`; choices are whole numbers, 4 of them). Easy
+  positions ask missing angles and right triangles (multiples of 5); middle positions add
+  isosceles triangles, true/false and any whole angles; the top positions ask angles with x,
+  exterior angles and true/false. Angles are 10°–160° (true/false sets 5°–170°), never a
+  degenerate triangle.
   **World 13 notation** (since cycle 27, "Coordinate geometry & vectors"). Points are written
   `A(2, −3)` (a capital letter, then the coordinates, U+2212 minus); vectors are lower-case
   letters `u`, `v` with their components in brackets, `u = (3, −1)`; the vector from A to B is
@@ -1670,6 +1715,14 @@ Every skill has a hand-written lesson (all five languages).
   | `inverse_signs_missing` | (since cycle 30) inverse: b and c not negated |
   | `cramer_unknowns_swapped` | (since cycle 30) system: the value of the other unknown (y for x) |
   | `cramer_inverted` | (since cycle 30) Cramer's rule: D ÷ Dx instead of Dx ÷ D |
+  | `subtracted_one_angle` | (since cycle 37) triangle angles: only one of the known angles subtracted from 180° (also: the right angle or the second base angle of an isosceles triangle forgotten) |
+  | `known_angles_added` | (since cycle 37) triangle angles: the two known angles added, not subtracted from 180° |
+  | `isosceles_apex_base_confused` | (since cycle 37) isosceles triangle: the angle between the equal sides taken as a base angle, or a base angle as that angle |
+  | `interior_for_exterior` | (since cycle 37) the interior angle at B given instead of the exterior angle ∠CBD |
+  | `angle_instead_of_x` | (since cycle 37) angles with x: the size of an angle (2x, x + 20, …) given instead of x |
+  | `angle_sum_check` | (since cycle 37) true/false "can a triangle have these angles?": answered without checking that they add up to exactly 180° |
+  Also used by `triangle_angle_sum` (since cycle 37): `wrong_angle_total` (360° instead of 180°),
+  `forgot_to_halve` (isosceles: 180° − apex not halved), `off_by_ten`.
 
   Existing codes also used in worlds 7–8: `wrong_operation` (e.g. 3x = 21 → 21 − 3; rectangle
   area 8 + 5; volume 6 + 4 + 3), `ignored_brackets` (3(x + 2) worked as 3x + 2), `ignored_sign`
@@ -1747,6 +1800,21 @@ Every skill has a hand-written lesson (all five languages).
     "labels":{"AB":"4 cm","BC":"3 cm","CA":"5 cm"},"angles":{"A":"θ"}}`. Non-right triangles
     (`sine_cosine_rule`) have `right_angle: null` and no 90° angle; their base angles at A and B are always below
     90° (0 < C.x < B.x), an obtuse angle is always at C.
+    Since cycle 37 (`triangle_angle_sum`; optional, additive, absent = off — older clients may
+    ignore them): `names: true` → write the vertex letters `A`, `B`, `C` just outside their
+    vertices (and `D` at the end of the exterior ray when `exterior` is present);
+    `equal_sides: ["BC", "CA"]` (any of `AB`, `BC`, `CA`) → one small tick mark across the middle
+    of each listed side (isosceles triangles); `exterior: {"at": "B", "label": "?"}` → extend side
+    AB beyond B to a point D (the extension half as long as AB, drawn like a side), mark the angle
+    at B between ray BD and side BC (outside the triangle) with an arc and write `label` next to
+    it (`at` is always `"B"`; B then has no `angles` entry). Example:
+    `{"type":"triangle","points":[[0,0],[10,0],[4.06,5.81]],"right_angle":null,"height":false,
+    "labels":{},"angles":{"A":"55°","C":"60°"},"names":true,"exterior":{"at":"B","label":"?"}}`.
+    In `triangle_angle_sum` A and B are always acute (0 < C.x < B.x; the largest, obtuse or right
+    angle is at C), the drawn angles equal the numbers within 1°, the asked angle is labelled
+    `?` (an isosceles "apex given" question labels both base angles `?`), angles written with x
+    are labelled with their expression (`x`, `2x`, `x + 20`, `2x − 10`), and a right angle (always
+    at C) is shown by `right_angle: "C"` with no `angles` entry.
   - `circle` — `{"type":"circle","r":4,"highlight":"area","labels":{"r":"4 cm"}}`: circle of
     radius `r` with a dot at the centre. Exactly one of the label keys: `r` → draw a radius
     (centre to the right edge) labelled with it; `d` → draw a diameter (left edge to right edge,

@@ -192,6 +192,32 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844]] as const) {
   })
 }
 
+// Cycle 37: triangle_angle_sum draws a triangle with vertex letters, equal-side ticks, an exterior ray and
+// "?" marks; the expressions are long (`∠A = x, ∠B = 2x, ∠C = x + 20, x = ?`). A whole session fits at 320.
+test('triangle_angle_sum session fits at 320x568: figure inside the card, expressions never cut @full', async ({ page, loginAs, apiAs }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await loginAs('layout')
+  const api = await apiAs('layout')
+  const feed = new QuestionFeed(page)
+  await openPractice(page, await skillId(api, 'triangle_angle_sum'))
+  const first = await feed.next()
+  for (let i = 0; i < feed.total; i++) {
+    const q = i === 0 ? first : await feed.next()
+    await expectFits(page, `triangle_angle_sum ${q.kind} ${i + 1}`)
+    const fig = page.locator('.qcard [data-testid="figure"] svg').first()
+    if (await fig.count()) {
+      const box = (await fig.boundingBox())!
+      expect(box.x, `figure ${i + 1} left edge`).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, `figure ${i + 1} right edge`).toBeLessThanOrEqual(320)
+    }
+    await actionButtonReachable(page, `triangle_angle_sum ${i + 1}`)
+    await answerQuestion(page, q, { answer: solved('triangle_angle_sum', q) })
+    await expectFits(page, `triangle_angle_sum feedback ${i + 1}`)
+    await nextQuestion(page)
+    if (i < feed.total - 1) await expect(page.locator('.feedback')).toHaveCount(0)
+  }
+})
+
 test('matrix entries stay whole at 320px (-7/32, -31/52) and 1/0 is refused with its own message @full', async ({ page, loginAs, apiAs }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await loginAs('layout')
