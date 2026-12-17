@@ -5,7 +5,7 @@ const classes: ClassesSchema = {
   title: 'Les meves classes',
   subtitle: 'Crea una classe, comparteix-ne el codi i segueix com van els teus alumnes.',
   privacyNote:
-    'De cada alumne només veus el nom d’usuari, el nivell, les estrelles, l’últim dia actiu, el món actual, les sessions d’aquesta setmana i les habilitats fluixes. Res més.',
+    'De cada alumne només veus el nom d’usuari, l’avatar, el nivell, les estrelles, l’últim dia actiu, el món actual, les sessions d’aquesta setmana i les habilitats fluixes. Res més.',
   createTitle: 'Classe nova',
   nameLabel: 'Nom de la classe',
   nameHint: 'D’1 a 40 caràcters. Els teus alumnes veuen aquest nom.',

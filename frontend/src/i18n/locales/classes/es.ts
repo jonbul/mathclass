@@ -5,7 +5,7 @@ const classes: ClassesSchema = {
   title: 'Mis clases',
   subtitle: 'Crea una clase, comparte su código y sigue cómo van tus alumnos.',
   privacyNote:
-    'Solo ves de cada alumno su nombre de usuario, nivel, estrellas, último día activo, mundo actual, sesiones de esta semana y habilidades flojas. Nada más.',
+    'Solo ves de cada alumno su nombre de usuario, avatar, nivel, estrellas, último día activo, mundo actual, sesiones de esta semana y habilidades flojas. Nada más.',
   createTitle: 'Nueva clase',
   nameLabel: 'Nombre de la clase',
   nameHint: 'De 1 a 40 caracteres. Tus alumnos ven este nombre.',

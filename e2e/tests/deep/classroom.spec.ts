@@ -7,7 +7,7 @@ import { runMeta } from '../../lib/users'
 import { anonymous, answerAndCheck, as, expectStatus, runUser, skills, startPractice } from './support'
 
 const PUPIL_KEYS = [
-  'current_world', 'joined_at', 'last_active_date', 'level', 'sessions_this_week', 'stars_total', 'username', 'weak_skills',
+  'avatar', 'current_world', 'joined_at', 'last_active_date', 'level', 'sessions_this_week', 'stars_total', 'username', 'weak_skills',
 ]
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const randomCode = () => Array.from({ length: 8 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('')

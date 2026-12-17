@@ -5,7 +5,7 @@ const classes = {
   title: 'My classes',
   subtitle: 'Create a class, share its join code and follow how your pupils are doing.',
   privacyNote:
-    'You only see each pupil’s username, level, stars, last active day, current world, sessions this week and weak skills. Nothing else.',
+    'You only see each pupil’s username, avatar, level, stars, last active day, current world, sessions this week and weak skills. Nothing else.',
   createTitle: 'New class',
   nameLabel: 'Class name',
   nameHint: '1 to 40 characters. Your pupils see this name.',
