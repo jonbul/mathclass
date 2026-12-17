@@ -254,6 +254,16 @@ pub const RECORD_FINISH_SQL: &str = "INSERT INTO weekly_goals
            goal_kind = EXCLUDED.goal_kind, goal_target = EXCLUDED.goal_target,
            updated_at = now()";
 
+/// Cycle 41: a finish credited to an earlier week (offline sync): a new row snapshots the current
+/// goal, an existing week keeps the goal it had.
+pub const RECORD_PAST_FINISH_SQL: &str = "INSERT INTO weekly_goals
+       (user_id, week_start, sessions, stars, goal_kind, goal_target)
+     SELECT u.id, $2, $3, $4, u.weekly_goal_kind, u.weekly_goal_target FROM users u WHERE u.id = $1
+     ON CONFLICT (user_id, week_start) DO UPDATE
+       SET sessions = weekly_goals.sessions + EXCLUDED.sessions,
+           stars = weekly_goals.stars + EXCLUDED.stars,
+           updated_at = now()";
+
 /// Stores the goal on the user and snapshots it into the current week.
 pub const SET_GOAL_SQL: &str =
     "UPDATE users SET weekly_goal_kind = $2, weekly_goal_target = $3 WHERE id = $1";
@@ -420,7 +430,12 @@ pub async fn record_finish(
             shields,
         });
     }
-    sqlx::query(RECORD_FINISH_SQL)
+    let sql = if week_start(day) < week_start(today()) {
+        RECORD_PAST_FINISH_SQL
+    } else {
+        RECORD_FINISH_SQL
+    };
+    sqlx::query(sql)
         .bind(user_id)
         .bind(week_start(day))
         .bind(1i32)

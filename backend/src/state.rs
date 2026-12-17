@@ -27,6 +27,8 @@ pub struct AppState {
     pub assignment_limiter: Arc<RateLimiter>,
     /// Worksheets per user (`RATE_LIMIT_WORKSHEETS_*`, cycle 38).
     pub worksheet_limiter: Arc<RateLimiter>,
+    /// Offline packs per user (`RATE_LIMIT_OFFLINE_PACK_*`, cycle 41).
+    pub offline_pack_limiter: Arc<RateLimiter>,
 }
 
 fn limiter(l: Limit) -> Arc<RateLimiter> {
@@ -46,6 +48,7 @@ impl AppState {
             class_writes,
             assignments,
             worksheets,
+            offline_pack,
         } = config.rate_limits;
         Self {
             pool,
@@ -59,6 +62,7 @@ impl AppState {
             class_write_limiter: limiter(class_writes),
             assignment_limiter: limiter(assignments),
             worksheet_limiter: limiter(worksheets),
+            offline_pack_limiter: limiter(offline_pack),
         }
     }
 }

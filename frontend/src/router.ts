@@ -62,6 +62,15 @@ export const router = createRouter({
       meta: { auth: true },
       props: (r) => ({ skillId: Number(r.params.skillId) }),
     },
+    // cycle 41: a session from the offline pack (graded when it syncs) and the review after sync
+    {
+      path: '/practice/:skillId(\\d+)/offline',
+      name: 'offline-practice',
+      component: () => import('@/views/OfflinePracticeView.vue'),
+      meta: { auth: true },
+      props: (r) => ({ skillId: Number(r.params.skillId) }),
+    },
+    { path: '/offline/review', name: 'offline-review', component: () => import('@/views/OfflineReviewView.vue'), meta: { auth: true } },
     {
       path: '/lesson/:skillId(\\d+)',
       name: 'lesson',

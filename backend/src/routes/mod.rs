@@ -15,7 +15,8 @@ mod leaderboard;
 mod lessons;
 mod me;
 mod mistakes;
-mod sessions;
+mod offline;
+pub(crate) mod sessions;
 mod suggestions;
 mod worksheets;
 
@@ -87,6 +88,8 @@ pub fn router(state: AppState) -> Router {
         .route("/sessions/{session_id}/review", get(sessions::review))
         .route("/sessions/{session_id}/answer", post(sessions::answer))
         .route("/sessions/{session_id}/finish", post(sessions::finish))
+        .route("/offline/pack", post(offline::pack))
+        .route("/offline/sync", post(offline::sync))
         .route("/mistakes", get(mistakes::list))
         .route("/mistakes/start", post(mistakes::start))
         .route("/daily-challenge", get(daily::status))
@@ -181,6 +184,7 @@ mod tests {
             admin: None,
             claude_state_dir: "/nonexistent".into(),
             rate_limits: crate::config::RateLimits::DEFAULT,
+            offline_secret: b"test-offline-secret-0123456789abcdef".to_vec(),
         };
         let pool = sqlx::postgres::PgPoolOptions::new()
             .connect_lazy(&config.database_url)

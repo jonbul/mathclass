@@ -45,6 +45,8 @@ const props = defineProps<{
   inputId?: string
   /** The answer already given (resumed interactive questions show their arrangement). */
   given?: string | null
+  /** Cycle 41 (offline): the answer is saved but not judged — locked like after feedback, no colours. */
+  saved?: boolean
 }>()
 const emit = defineEmits<{ submit: [answer: string]; next: [] }>()
 
@@ -242,11 +244,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         :aria-describedby="`${id}-prompt ${id}-expr ${id}-hint`"
         @input="onInput"
       />
-      <button v-if="!feedback" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
+      <button v-if="!feedback && !saved" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
         {{ t('practice.check') }}
       </button>
       <p :id="`${id}-hint`" class="hint" :class="{ warn: inputHint }">{{ inputHint || hintText }}</p>
-      <div v-if="showKeypad && !feedback" class="keypad" role="group" :aria-label="t('practice.keypad')">
+      <div v-if="showKeypad && !feedback && !saved" class="keypad" role="group" :aria-label="t('practice.keypad')">
         <button
           v-for="k in keypadInfo.keys"
           :key="k"

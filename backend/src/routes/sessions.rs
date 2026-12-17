@@ -18,7 +18,7 @@ use axum::{
     extract::{Path, State},
     Json,
 };
-use chrono::{NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::types::Json as SqlJson;
@@ -807,6 +807,15 @@ pub struct FinishOut {
     shields_spent: i32,
     /// Lockable avatar parts unlocked and announced by this finish (cycle 40), usually `[]`.
     new_cosmetics: Vec<String>,
+    /// Offline sessions only (cycle 41): the UTC day the session was credited to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    credited_on: Option<NaiveDate>,
+}
+
+impl FinishOut {
+    pub(crate) fn correct_count(&self) -> i64 {
+        self.correct_count
+    }
 }
 
 /// Streak (with shields) and weekly goal bookkeeping of a finish, after the session's own XP.
@@ -818,6 +827,8 @@ struct FinishBook {
 
 /// Writes the user's XP/streak/shields, the session's XP event, then the weekly goal (which may
 /// add the bonus XP and a shield). Runs in the finish transaction with the user row locked.
+/// `credit_at` (offline sessions, cycle 41): credit the streak day, the XP event and the week
+/// as of that time instead of now.
 #[allow(clippy::too_many_arguments)]
 async fn book_finish(
     tx: &mut sqlx::PgConnection,
@@ -827,15 +838,27 @@ async fn book_finish(
     counts: bool,
     xp_gained: i64,
     stars_risen: i32,
+    credit_at: Option<DateTime<Utc>>,
 ) -> AppResult<FinishBook> {
     let today = weekly::today();
-    let streak = game::shielded_streak_after_finish(
-        counts,
-        facts.last_active,
-        facts.streak,
-        facts.shields,
-        today,
-    );
+    let day = credit_at.map_or(today, |t| t.date_naive().min(today));
+    let streak = match credit_at {
+        None => game::shielded_streak_after_finish(
+            counts,
+            facts.last_active,
+            facts.streak,
+            facts.shields,
+            today,
+        ),
+        Some(_) => game::streak_after_credit(
+            counts,
+            facts.last_active,
+            facts.streak,
+            facts.shields,
+            day,
+            today,
+        ),
+    };
     let total_xp = facts.xp + xp_gained;
     sqlx::query(UPDATE_USER_SQL)
         .bind(total_xp)
@@ -850,10 +873,10 @@ async fn book_finish(
         .bind(user_id)
         .bind(xp_gained)
         .bind(session_id)
+        .bind(credit_at)
         .execute(&mut *tx)
         .await?;
-    let week =
-        weekly::record_finish(tx, user_id, today, counts, stars_risen, streak.shields).await?;
+    let week = weekly::record_finish(tx, user_id, day, counts, stars_risen, streak.shields).await?;
     Ok(FinishBook {
         streak,
         total_xp: total_xp + week.bonus_xp,
@@ -865,6 +888,12 @@ async fn book_finish(
 const FINISH_SESSION_SQL: &str = "UPDATE practice_sessions
      SET finished_at = now(), correct_count = $1, stars = $2, xp_gained = $3
      WHERE id = $4
+     RETURNING GREATEST(0, (EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000)::BIGINT)";
+
+/// Cycle 41: the same for an offline session, finished at its credited time (`$5`).
+const CREDIT_SESSION_SQL: &str = "UPDATE practice_sessions
+     SET finished_at = $5, correct_count = $1, stars = $2, xp_gained = $3
+     WHERE id = $4 AND offline
      RETURNING GREATEST(0, (EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000)::BIGINT)";
 
 /// Skills newly unlocked by a finish (curriculum order), never the session's own skill.
@@ -881,7 +910,7 @@ fn newly_unlocked(
 
 /// XP history row for a finished session (unique per session: never double counted).
 const XP_EVENT_SQL: &str = "INSERT INTO xp_events (user_id, amount, created_at, session_id)
-     VALUES ($1, $2, now(), $3)
+     VALUES ($1, $2, COALESCE($4, now()), $3)
      ON CONFLICT (session_id) DO NOTHING";
 
 pub async fn finish(
@@ -934,7 +963,10 @@ pub async fn finish(
             .fetch_one(&mut *tx)
             .await?;
         // No stars: a mistakes session counts one session for the weekly goal, never stars.
-        let book = book_finish(&mut tx, user.id, session_id, facts, counts, xp_gained, 0).await?;
+        let book = book_finish(
+            &mut tx, user.id, session_id, facts, counts, xp_gained, 0, None,
+        )
+        .await?;
         let total_xp = book.total_xp;
         let new_badges = award_badges(&mut tx, user.id).await?;
         let new_cosmetics = crate::avatar::record_unlocks(&mut tx, user.id).await?;
@@ -963,23 +995,85 @@ pub async fn finish(
             streak_shields: book.week.shields,
             shields_spent: book.streak.spent,
             new_cosmetics,
+            credited_on: None,
         }));
     }
 
-    let progress_before = load_progress(&mut tx, user.id).await?;
+    let out = finish_practice(
+        &mut tx,
+        &cur,
+        user.id,
+        facts,
+        PracticeFinish {
+            session_id,
+            skill_id,
+            total,
+            answered,
+            correct_count,
+            credit_at: None,
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(out))
+}
+
+/// A practice session to finish (in [`finish_practice`]).
+pub(crate) struct PracticeFinish {
+    pub(crate) session_id: Uuid,
+    pub(crate) skill_id: i32,
+    pub(crate) total: i64,
+    pub(crate) answered: i64,
+    pub(crate) correct_count: i64,
+    /// Offline sessions (cycle 41): the credited finish time; `None` = now (online).
+    pub(crate) credit_at: Option<DateTime<Utc>>,
+}
+
+/// The practice finish: stars, best score/time, unlocks, XP, streak, weekly goal, badges and
+/// cosmetics. Runs in the caller's transaction, with the user row and the session locked. Online
+/// finishes and credited offline sessions (cycle 41) both go through here.
+pub(crate) async fn finish_practice(
+    tx: &mut sqlx::PgConnection,
+    cur: &crate::progress::Curriculum,
+    user_id: i64,
+    facts: UserFacts,
+    f: PracticeFinish,
+) -> AppResult<FinishOut> {
+    let PracticeFinish {
+        session_id,
+        skill_id,
+        total,
+        answered,
+        correct_count,
+        credit_at,
+    } = f;
+    let xp_before = facts.xp;
+    let progress_before = load_progress(&mut *tx, user_id).await?;
     let prior_stars = progress_before.get(&skill_id).map(|p| p.stars).unwrap_or(0);
     let outcome = game::finish_outcome(answered, correct_count, total, prior_stars);
     let (stars, xp_gained) = (outcome.stars, outcome.xp);
 
-    let duration_ms: i64 = sqlx::query_scalar(FINISH_SESSION_SQL)
-        .bind(correct_count as i32)
-        .bind(stars)
-        .bind(xp_gained as i32)
-        .bind(session_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let q = sqlx::query_scalar(if credit_at.is_some() {
+        CREDIT_SESSION_SQL
+    } else {
+        FINISH_SESSION_SQL
+    })
+    .bind(correct_count as i32)
+    .bind(stars)
+    .bind(xp_gained as i32)
+    .bind(session_id);
+    let q = match credit_at {
+        Some(at) => q.bind(at),
+        None => q,
+    };
+    let duration_ms: i64 = q.fetch_one(&mut *tx).await?;
     let prior_best = progress_before.get(&skill_id).and_then(|p| p.best_time_ms);
-    let (best_time, new_record) = game::best_time_after(prior_best, duration_ms, stars);
+    // Offline sessions never set a best time (their duration comes from the device clock).
+    let (best_time, new_record) = if credit_at.is_some() {
+        (prior_best, false)
+    } else {
+        game::best_time_after(prior_best, duration_ms, stars)
+    };
 
     let mut unlocked_skill_ids: Vec<i32> = Vec::new();
     if outcome.counts {
@@ -996,7 +1090,7 @@ pub async fn finish(
                      ELSE LEAST(skill_progress.best_time_ms, EXCLUDED.best_time_ms) END,
                    updated_at = now()",
         )
-        .bind(user.id)
+        .bind(user_id)
         .bind(skill_id)
         .bind(stars)
         .bind(outcome.score)
@@ -1004,7 +1098,7 @@ pub async fn finish(
         .execute(&mut *tx)
         .await?;
 
-        let progress_after = load_progress(&mut tx, user.id).await?;
+        let progress_after = load_progress(&mut *tx, user_id).await?;
         let unlocked_after = cur.unlocked(&progress_after);
         unlocked_skill_ids = newly_unlocked(
             cur.skills.iter().map(|s| s.id),
@@ -1021,25 +1115,25 @@ pub async fn finish(
         0
     };
     let book = book_finish(
-        &mut tx,
-        user.id,
+        &mut *tx,
+        user_id,
         session_id,
         facts,
         outcome.counts,
         xp_gained,
         stars_risen,
+        credit_at,
     )
     .await?;
     let total_xp = book.total_xp;
     // Badges are awarded in the same transaction (the user row is locked above).
-    let new_badges = award_badges(&mut tx, user.id).await?;
+    let new_badges = award_badges(&mut *tx, user_id).await?;
     // Cycle 40: parts unlocked by those badges (or earlier ones not announced yet), once each.
-    let new_cosmetics = crate::avatar::record_unlocks(&mut tx, user.id).await?;
-    tx.commit().await?;
+    let new_cosmetics = crate::avatar::record_unlocks(&mut *tx, user_id).await?;
 
     let level_before = game::level_for_xp(xp_before);
     let level = game::level_for_xp(total_xp);
-    Ok(Json(FinishOut {
+    Ok(FinishOut {
         kind: KIND_PRACTICE,
         correct_count,
         total,
@@ -1061,20 +1155,22 @@ pub async fn finish(
         streak_shields: book.week.shields,
         shields_spent: book.streak.spent,
         new_cosmetics,
-    }))
+        credited_on: credit_at.map(|t| t.date_naive().min(weekly::today())),
+    })
 }
 
 /// The caller's XP, streak and shields (read after [`lock_caller`]).
-const USER_FACTS_SQL: &str = "SELECT xp, streak_days AS streak, last_active_date AS last_active,
+pub(crate) const USER_FACTS_SQL: &str =
+    "SELECT xp, streak_days AS streak, last_active_date AS last_active,
             streak_shields AS shields
      FROM users WHERE id = $1";
 
 #[derive(Debug, Clone, Copy, sqlx::FromRow)]
-struct UserFacts {
-    xp: i64,
-    streak: i32,
-    last_active: Option<NaiveDate>,
-    shields: i32,
+pub(crate) struct UserFacts {
+    pub(crate) xp: i64,
+    pub(crate) streak: i32,
+    pub(crate) last_active: Option<NaiveDate>,
+    pub(crate) shields: i32,
 }
 
 /// XP, streak and shields after a finish; the shield notice is only (over)written when shields
@@ -1217,6 +1313,7 @@ mod tests {
             streak_shields: 1,
             shields_spent: 0,
             new_cosmetics: vec!["crown".into()],
+            credited_on: None,
         };
         let v = serde_json::to_value(out).unwrap();
         // Cycle 36: the weekly goal and shield fields.
@@ -1271,6 +1368,7 @@ mod tests {
             streak_shields: 1,
             shields_spent: 0,
             new_cosmetics: vec!["crown".into()],
+            credited_on: None,
         };
         let v = serde_json::to_value(out).unwrap();
         assert_eq!(v["kind"], "mistakes");

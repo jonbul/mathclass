@@ -57,6 +57,7 @@ impl User {
             admin: None,
             claude_state_dir: "/nonexistent".into(),
             rate_limits: limits,
+            offline_secret: b"test-offline-secret-0123456789abcdef".to_vec(),
         };
         User {
             app: router(AppState::new(pool.clone(), config)),

@@ -26,6 +26,7 @@ mod leaderboard;
 mod lessons;
 mod mistakes;
 mod models;
+mod offline;
 mod progress;
 mod routes;
 mod session_rules;
@@ -82,6 +83,12 @@ async fn main() -> anyhow::Result<()> {
                     Ok(n) if n > 0 => tracing::info!(removed = n, "expired sessions removed"),
                     Ok(_) => {}
                     Err(e) => tracing::warn!(error = %e, "session cleanup failed"),
+                }
+                // Offline packs that can no longer sync (cycle 41).
+                match offline::purge_expired(&pool).await {
+                    Ok(n) if n > 0 => tracing::info!(removed = n, "expired offline packs purged"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!(error = %e, "offline pack purge failed"),
                 }
                 // Classes archived more than 30 days ago (cycle 33).
                 match classroom::purge_archived(&pool).await {

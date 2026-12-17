@@ -16,7 +16,7 @@ test.describe('PWA', () => {
     expect(m.icons.some((i: any) => /512/.test(i.sizes))).toBe(true)
   })
 
-  test('service worker registers; offline navigation shows the offline page; update toast @full', async ({ page, context, loginAs }) => {
+  test('service worker registers; offline navigation opens the app shell; update toast @full', async ({ page, context, loginAs }) => {
     await loginAs('pwa')
     // install a slightly different (but always the same) worker first, so only the real /sw.js
     // counts as a new version later (a changing body would let navigations install extra versions)
@@ -38,13 +38,14 @@ test.describe('PWA', () => {
     await page.reload()
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
 
+    // cycle 41: a navigation with no connection opens the app itself (the cached app shell), which
+    // says it is offline (the offline page is only the fallback when the shell is not cached)
     await context.setOffline(true)
-    await page.goto('/leaderboard').catch(() => undefined)
-    await expect(page.locator('#retry')).toBeVisible()
-    await expect(page.locator('#title')).toHaveText(/connection|internet|offline/i)
+    await page.goto('/learn').catch(() => undefined)
+    await expect(page.getByTestId('offline-banner')).toBeVisible()
+    await expect(page.getByTestId('offline-banner').getByRole('heading', { level: 2 })).toHaveText('You’re offline')
     await context.setOffline(false)
-    // back online: the offline page reloads by itself (or on "Retry")
-    await page.locator('#retry').click({ timeout: 3000 }).catch(() => undefined)
+    await page.reload()
     await expect(page.locator('#main h1')).toBeVisible()
 
     // a new service worker version (the real one) → "update ready" toast; Reload activates it

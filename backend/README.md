@@ -6,6 +6,8 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
 - `src/main.rs` – startup: env config, DB connect (with retry), migrations, curriculum seed, admin seed, server.
 - `src/config.rs` – env vars: `DATABASE_URL`, `BIND_ADDR`, `APP_VERSION`, `COOKIE_SECURE`,
   `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`, `CLAUDE_STATE_DIR`, `RUST_LOG`.
+  `OFFLINE_PACK_SECRET` (cycle 41, optional): HMAC key for offline packs, ≥ 32 characters;
+  unset = derived from `DATABASE_URL` (stable dev default). Never commit a real value.
   Rate limits (cycle 22, all optional, defaults = the production values below; see "Rate limits").
 - `src/error.rs` – `AppError` → `{"error","message"}` JSON; `ApiJson` extractor (bad JSON → `validation_error`
   with a short stable message naming the field, via `serde_path_to_error`).
@@ -19,6 +21,9 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `src/routes/exams.rs` wires them up, reusing the session answer checker/diagnosis/review; expired
   exams are closed lazily (curriculum, exam status, start). A pass inserts `world_unlocks`, which
   the unlock rule (`game::unlocked_skills`, `WorldSkills::exam_unlocked`) treats as "whole world open".
+- `src/offline.rs` – offline practice (cycle 41): pack skills, HMAC signature, timing/backdating
+  rules, answer list checks and SQL; `src/routes/offline.rs` wires `POST /api/offline/pack|sync`
+  and credits a synced session through the normal practice finish (`sessions::finish_practice`).
 - `src/account.rs` – "Your data" (cycle 15): `DELETE /api/me` statement list (children first, one
   transaction after locking the user row; a test parses every migration and fails if a table
   referencing `users`, or hanging from a deleted table, is not covered or is handled out of
@@ -150,6 +155,7 @@ compose override under `e2e/ci/`, so the suites can log in/register many users q
 | `RATE_LIMIT_FRIEND_REQUESTS` | 30 per 3600 s | `POST /api/friends/requests` per user (every call counts) |
 | `RATE_LIMIT_DELETE_ACCOUNT` | 5 per 900 s | `DELETE /api/me` per user (every call counts) |
 | `RATE_LIMIT_EXPORT` | 10 per 600 s | `GET /api/me/export` per user |
+| `RATE_LIMIT_OFFLINE_PACK` | 30 per 3600 s | `POST /api/offline/pack` per user (every call counts; cycle 41) |
 
 E.g. `RATE_LIMIT_LOGIN_MAX=1000`, `RATE_LIMIT_LOGIN_WINDOW_SECS=60`. Count limits that are game
 rules (20 pending friend requests, 5 open duels, 5 pending suggestions, exam cooldown) are not

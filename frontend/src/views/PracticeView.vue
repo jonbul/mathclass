@@ -56,6 +56,8 @@ import { enrichReview, instructionKey, interactiveKind, speakInteractiveAnswer }
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import BadgeIcon from '@/components/BadgeIcon.vue'
 import { useBadgesStore } from '@/stores/badges'
+import { useOfflineStore } from '@/stores/offline'
+import { isOffline } from '@/offline/connectivity'
 import { shouldAutoOpenLesson, useLessonsStore } from '@/stores/lessons'
 import { mistakesOf, wrongStreak, STUCK_AFTER } from '@/utils/review'
 import LessonDialog from '@/components/LessonDialog.vue'
@@ -82,6 +84,7 @@ const auth = useAuthStore()
 const curriculum = useCurriculumStore()
 const badgesStore = useBadgesStore()
 const lessons = useLessonsStore()
+const offline = useOfflineStore()
 
 type Phase = 'loading' | 'error' | 'question' | 'finishing' | 'results'
 const phase = ref<Phase>('loading')
@@ -233,6 +236,8 @@ async function start() {
       focusQuestion()
       return
     }
+    // cycle 41: no connection and this skill is in the offline pack → the offline session
+    if (await goOffline()) return
     // First time on this skill: show the lesson before the first question.
     if (shouldAutoOpenLesson(curriculum.findSkill(props.skillId)?.skill, lessons.wasSeen(props.skillId))) {
       router.replace({ name: 'lesson', params: { skillId: props.skillId }, query: { auto: '1' } })
@@ -249,10 +254,22 @@ async function start() {
     phase.value = 'question'
     focusQuestion()
   } catch (e) {
+    if (!isMistakes.value && isUnknownOutcome(e) && (await goOffline(true))) return
     loadError.value = e
     phase.value = 'error'
   }
 }
+
+/** Cycle 41: play this skill from the offline pack instead (no connection). True when redirected. */
+async function goOffline(failed = false): Promise<boolean> {
+  if (isMistakes.value || (!failed && !isOffline.value)) return false
+  await offline.ready()
+  if (!offline.hasSkill(props.skillId)) return false
+  router.replace({ name: 'offline-practice', params: { skillId: props.skillId } })
+  return true
+}
+/** The start failed for lack of a connection (the skill is not in the offline pack). */
+const offlineMiss = computed(() => !isMistakes.value && isUnknownOutcome(loadError.value))
 
 function resetQuestion() {
   justFixed.value = false
@@ -450,6 +467,8 @@ async function finish() {
     announceCosmetics(r.new_cosmetics)
     goalCele.value = celebrationFor(auth.user?.id, r)
     phase.value = 'results'
+    // cycle 41: the next skills may have changed: refresh the offline pack in the background
+    void offline.refreshPack({ afterSession: true })
     loadReview(session.value.session_id)
     animateXp(r.xp_gained)
     // The results title gets focus (read by itself); the live region adds score, stars and XP.
@@ -696,7 +715,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="phase === 'error'" class="card center">
       <p class="big-emoji" aria-hidden="true">{{ isLocked ? '🔒' : '😕' }}</p>
-      <p role="alert" class="err-text">{{ isLocked ? t('errors.skillLocked') : t(errorKey(loadError)) }}</p>
+      <p role="alert" class="err-text">{{ isLocked ? t('errors.skillLocked') : offlineMiss ? t('offline.notInPack') : t(errorKey(loadError)) }}</p>
       <div class="row">
         <RouterLink v-if="isMistakes" :to="{ name: 'mistakes' }" class="btn btn-ghost">{{ t('mistakes.backToList') }}</RouterLink>
         <RouterLink v-else to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>

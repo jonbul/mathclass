@@ -215,6 +215,28 @@ pub fn shielded_effective_streak(
     }
 }
 
+/// Cycle 41: the streak after a session credited on `day` (an offline session synced later;
+/// `day` ≤ `today`). `day` after the last active day → exactly [`shielded_streak_after_finish`]
+/// on `day` (shields bridge missed days before it); `day` equal to it → no change; `day` before
+/// it (played online since) → the stored streak is left unchanged. The shown `streak` is the one
+/// seen on `today` ([`shielded_effective_streak`]). `day == today` is the online finish.
+pub fn streak_after_credit(
+    counts: bool,
+    last_active: Option<NaiveDate>,
+    stored: i32,
+    shields: i32,
+    day: NaiveDate,
+    today: NaiveDate,
+) -> ShieldedStreak {
+    let mut s = if last_active.is_some_and(|l| day < l) {
+        shielded_streak_after_finish(false, last_active, stored, shields, today)
+    } else {
+        shielded_streak_after_finish(counts, last_active, stored, shields, day)
+    };
+    s.streak = shielded_effective_streak(s.last_active, s.stored, s.shields, today);
+    s
+}
+
 /// Minimal view of curriculum structure needed for unlock rules.
 #[derive(Debug, Clone, Default)]
 pub struct WorldSkills {
@@ -682,6 +704,46 @@ mod tests {
             unlocked_skills(&worlds3(), &HashMap::new(), &none),
             HashSet::from([1])
         );
+    }
+
+    /// Cycle 41: an offline day counts for the streak like an online one.
+    #[test]
+    fn credited_days_count_for_the_streak() {
+        let d = |n: u32| NaiveDate::from_ymd_opt(2026, 12, n).unwrap();
+        let today = d(17);
+        // Same day as online: identical to the online rule.
+        for (last, stored, shields) in [(None, 0, 0), (Some(d(16)), 3, 0), (Some(d(14)), 3, 2)] {
+            assert_eq!(
+                streak_after_credit(true, last, stored, shields, today, today),
+                shielded_streak_after_finish(true, last, stored, shields, today)
+            );
+        }
+        // Last active 2 days ago (streak 3), offline yesterday, synced today: 4, alive today.
+        let s = streak_after_credit(true, Some(d(15)), 3, 0, d(16), today);
+        assert_eq!((s.streak, s.stored, s.last_active), (4, 4, Some(d(16))));
+        // Without the offline day the streak would be broken today.
+        assert_eq!(effective_streak(Some(d(15)), 3, today), 0);
+        // A gap before the offline day is bridged by a shield.
+        let s = streak_after_credit(true, Some(d(13)), 5, 1, d(15), today);
+        assert_eq!(
+            (s.stored, s.shields, s.spent, s.last_active),
+            (6, 0, 1, Some(d(15)))
+        );
+        // Credited 3 days ago and nothing since: stored, but broken as seen today.
+        let s = streak_after_credit(true, Some(d(13)), 2, 0, d(14), today);
+        assert_eq!((s.stored, s.streak, s.last_active), (3, 0, Some(d(14))));
+        // Same day as the last active day: unchanged.
+        let s = streak_after_credit(true, Some(d(16)), 4, 0, d(16), today);
+        assert_eq!((s.stored, s.streak, s.last_active), (4, 4, Some(d(16))));
+        // Before the last active day (played online since): unchanged, nothing spent.
+        let s = streak_after_credit(true, Some(d(17)), 1, 2, d(15), today);
+        assert_eq!(
+            (s.stored, s.streak, s.last_active, s.shields, s.spent),
+            (1, 1, Some(d(17)), 2, 0)
+        );
+        // Empty sessions never count.
+        let s = streak_after_credit(false, Some(d(15)), 3, 0, d(16), today);
+        assert_eq!((s.stored, s.last_active, s.streak), (3, Some(d(15)), 0));
     }
 
     #[test]

@@ -33,6 +33,8 @@ import ContentUpdateNotice from '@/components/ContentUpdateNotice.vue'
 import AssignedStrip from '@/components/AssignedStrip.vue'
 import WeeklyGoalCard from '@/components/WeeklyGoalCard.vue'
 import ShieldNotice from '@/components/ShieldNotice.vue'
+import OfflineBanner from '@/components/OfflineBanner.vue'
+import { isOffline } from '@/offline/connectivity'
 import { pickNotice, updateTarget, type NoticeKind, type NoticeState } from '@/utils/contentUpdates'
 import { durationParts, formatDuration } from '@/utils/format'
 import PlanetArt from '@/components/PlanetArt.vue'
@@ -490,6 +492,9 @@ function nodeAria(s: Skill, si: number): string {
         <p class="intro">{{ t('learn.intro') }}</p>
       </header>
 
+      <!-- cycle 41: offline practice (no connection, or results waiting to be checked) -->
+      <OfflineBanner />
+
       <!-- cycle 36: the weekly goal (from the session user: renders with the page, no late push) -->
       <WeeklyGoalCard v-if="auth.user" />
 
@@ -559,6 +564,7 @@ function nodeAria(s: Skill, si: number): string {
           {{ t('learn.world', { n: around.index + 2 }) }} <span aria-hidden="true">›</span>
         </RouterLink>
       </nav>
+      <OfflineBanner />
       <p v-if="store.data && !shownWorld" class="card" data-testid="world-not-found">{{ t('planets.notFound') }}</p>
       <div v-if="examChip && shownWorld" class="exam-chip-wrap">
         <RouterLink :to="{ name: 'exam', params: { worldKey: shownWorld.key } }" class="exam-chip" data-testid="world-exam-chip">
@@ -579,8 +585,8 @@ function nodeAria(s: Skill, si: number): string {
     </div>
 
     <div v-if="store.loading && !store.data" class="loading"><span class="spinner" />{{ t('common.loading') }}</div>
-    <ErrorAlert v-else-if="store.error && !store.data" :error="store.error" retry @retry="store.load(true)" />
-    <p v-else-if="worlds.length === 0" class="card">{{ t('learn.empty') }}</p>
+    <ErrorAlert v-else-if="store.error && !store.data && !isOffline" :error="store.error" retry @retry="store.load(true)" />
+    <p v-else-if="worlds.length === 0 && !isOffline" class="card">{{ t('learn.empty') }}</p>
 
     <!-- cycle 34: the overview, a space map with one planet per world along a flight path -->
     <section v-if="view === 'planets' && worlds.length" class="space" aria-labelledby="planets-title" data-testid="planets">

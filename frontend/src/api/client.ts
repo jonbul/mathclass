@@ -49,6 +49,9 @@ import type {
   Locale,
   MistakesOverview,
   MistakesSession,
+  OfflinePack,
+  OfflineSyncBody,
+  OfflineSyncResult,
   PracticeSession,
   SessionReview,
   Stats,
@@ -163,6 +166,23 @@ export function onApiError(fn: ErrorListener): () => void {
 
 const BASE = '/api'
 
+/** Cycle 41: called whenever the server answered (any status) — the connection works. */
+type ReachListener = () => void
+const reachListeners = new Set<ReachListener>()
+export function onServerReached(fn: ReachListener): () => void {
+  reachListeners.add(fn)
+  return () => reachListeners.delete(fn)
+}
+function reached() {
+  reachListeners.forEach((l) => {
+    try {
+      l()
+    } catch {
+      /* a listener never breaks a request */
+    }
+  })
+}
+
 /** Build (and announce to the listeners) the ApiError of a non-2xx answer with body `data`. */
 function apiErrorFrom(status: number, data: unknown, path: string): ApiError {
   const obj = (data ?? {}) as { error?: string; message?: string }
@@ -260,6 +280,7 @@ export async function request<T>(
       if (e instanceof DOMException && e.name === 'AbortError') throw e
       throw networkError(e, path)
     }
+    reached()
 
     if (res.status === 204) return undefined as T
 
@@ -308,6 +329,8 @@ export interface AnswerBody {
   /** `index` of the question on screen: the server refuses a mismatch with 409 `question_mismatch`. */
   question_index?: number
 }
+/** A sync waits this long at most (then it is retried later: the server ignores a session synced twice). */
+export const OFFLINE_SYNC_TIMEOUT_MS = 30000
 const patch = <T>(p: string, b: unknown) => request<T>('PATCH', p, b)
 
 export const api = {
@@ -354,6 +377,9 @@ export const api = {
       questions: list<SessionReview['questions'][number]>(r, 'questions'),
     })),
   lesson: (skillId: number) => get<unknown>(`/skills/${skillId}/lesson`).then((r) => one<Lesson>(r, 'lesson')),
+  // offline practice (cycle 41)
+  offlinePack: (skillId?: number | null) => post<OfflinePack>(skillId ? `/offline/pack?skill_id=${skillId}` : '/offline/pack'),
+  offlineSync: (b: OfflineSyncBody) => post<OfflineSyncResult>('/offline/sync', b, { timeoutMs: OFFLINE_SYNC_TIMEOUT_MS }),
   lessonSeen: (skillId: number) => post<unknown>(`/skills/${skillId}/lesson/seen`),
   // printable worksheet (cycle 38): read-only, never touches progress
   // (no seed: the server picks a new one and returns it)

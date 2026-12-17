@@ -156,7 +156,7 @@ pub const BEST_TIME_BACKFILL_SQL: &str = "UPDATE skill_progress sp
      FROM (SELECT user_id, skill_id,
                   MIN(GREATEST(0, (EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000)::BIGINT)) AS ms
            FROM practice_sessions
-           WHERE finished_at IS NOT NULL AND stars >= 1 AND kind = 'practice'
+           WHERE finished_at IS NOT NULL AND stars >= 1 AND kind = 'practice' AND NOT offline
            GROUP BY user_id, skill_id) b
      WHERE sp.user_id = b.user_id AND sp.skill_id = b.skill_id
        AND (sp.best_time_ms IS NULL OR sp.best_time_ms > b.ms)";

@@ -18,6 +18,8 @@ pub struct Config {
     pub admin: Option<AdminSeed>,
     pub claude_state_dir: PathBuf,
     pub rate_limits: RateLimits,
+    /// HMAC key signing offline packs (cycle 41, `OFFLINE_PACK_SECRET`).
+    pub offline_secret: Vec<u8>,
 }
 
 /// One sliding-window limit: at most `max` hits per `window` per key.
@@ -59,11 +61,13 @@ pub struct RateLimits {
     pub assignments: Limit,
     /// `GET /api/skills/{id}/worksheet` calls per user (cycle 38, every call counts).
     pub worksheets: Limit,
+    /// `POST /api/offline/pack` calls per user (cycle 41, every call counts).
+    pub offline_pack: Limit,
 }
 
 /// `(env prefix, getter)` of every limit: `<PREFIX>_MAX` and `<PREFIX>_WINDOW_SECS`.
 type LimitField = fn(&mut RateLimits) -> &mut Limit;
-const LIMIT_VARS: [(&str, LimitField); 9] = [
+const LIMIT_VARS: [(&str, LimitField); 10] = [
     ("RATE_LIMIT_LOGIN", |r| &mut r.login),
     ("RATE_LIMIT_REGISTER", |r| &mut r.register),
     ("RATE_LIMIT_FRIEND_REQUESTS", |r| &mut r.friend_requests),
@@ -73,6 +77,7 @@ const LIMIT_VARS: [(&str, LimitField); 9] = [
     ("RATE_LIMIT_CLASS_WRITES", |r| &mut r.class_writes),
     ("RATE_LIMIT_ASSIGNMENTS", |r| &mut r.assignments),
     ("RATE_LIMIT_WORKSHEETS", |r| &mut r.worksheets),
+    ("RATE_LIMIT_OFFLINE_PACK", |r| &mut r.offline_pack),
 ];
 
 impl RateLimits {
@@ -104,6 +109,10 @@ impl RateLimits {
         worksheets: Limit::new(
             crate::worksheet::WORKSHEETS,
             crate::worksheet::WORKSHEETS_WINDOW_SECS,
+        ),
+        offline_pack: Limit::new(
+            crate::offline::PACKS_PER_WINDOW,
+            crate::offline::PACKS_WINDOW_SECS,
         ),
     };
 
@@ -165,6 +174,10 @@ impl Config {
             }),
             _ => None,
         };
+        let offline_secret = offline_secret(
+            env_nonempty("OFFLINE_PACK_SECRET").as_deref(),
+            &database_url,
+        )?;
         Ok(Self {
             database_url,
             bind_addr: env_nonempty("BIND_ADDR").unwrap_or_else(|| "0.0.0.0:8080".into()),
@@ -177,7 +190,30 @@ impl Config {
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("/claude-state")),
             rate_limits: RateLimits::from_lookup(env_nonempty)?,
+            offline_secret,
         })
+    }
+}
+
+/// Shortest accepted `OFFLINE_PACK_SECRET`.
+pub const MIN_OFFLINE_SECRET_LEN: usize = 32;
+
+/// The offline pack HMAC key (cycle 41): `OFFLINE_PACK_SECRET` as is (≥ 32 characters, else the
+/// startup fails), or by default a key derived from `DATABASE_URL` (it holds the database
+/// password: stable across restarts and never a public constant).
+pub fn offline_secret(set: Option<&str>, database_url: &str) -> anyhow::Result<Vec<u8>> {
+    use sha2::{Digest, Sha256};
+    match set {
+        Some(s) if s.chars().count() < MIN_OFFLINE_SECRET_LEN => anyhow::bail!(
+            "OFFLINE_PACK_SECRET must be at least {MIN_OFFLINE_SECRET_LEN} characters"
+        ),
+        Some(s) => Ok(s.as_bytes().to_vec()),
+        None => {
+            let mut h = Sha256::new();
+            h.update(b"mathclass offline pack key v1\0");
+            h.update(database_url.as_bytes());
+            Ok(h.finalize().to_vec())
+        }
     }
 }
 
@@ -207,6 +243,7 @@ mod tests {
         assert_eq!(secs(d.class_writes), (30, 3600));
         assert_eq!(secs(d.assignments), (60, 3600));
         assert_eq!(secs(d.worksheets), (60, 600));
+        assert_eq!(secs(d.offline_pack), (30, 3600));
         // Nothing set (or only empty values) → exactly the defaults.
         assert_eq!(RateLimits::from_lookup(lookup(&[])).unwrap(), d);
         assert_eq!(
@@ -245,6 +282,8 @@ mod tests {
                 "RATE_LIMIT_ASSIGNMENTS_WINDOW_SECS",
                 "RATE_LIMIT_WORKSHEETS_MAX",
                 "RATE_LIMIT_WORKSHEETS_WINDOW_SECS",
+                "RATE_LIMIT_OFFLINE_PACK_MAX",
+                "RATE_LIMIT_OFFLINE_PACK_WINDOW_SECS",
             ]
         );
         for (i, name) in names.iter().enumerate() {
@@ -259,6 +298,7 @@ mod tests {
                 got.class_writes,
                 got.assignments,
                 got.worksheets,
+                got.offline_pack,
             ];
             let defaults = [
                 RateLimits::DEFAULT.login,
@@ -270,6 +310,7 @@ mod tests {
                 RateLimits::DEFAULT.class_writes,
                 RateLimits::DEFAULT.assignments,
                 RateLimits::DEFAULT.worksheets,
+                RateLimits::DEFAULT.offline_pack,
             ];
             for (j, (g, d)) in fields.iter().zip(defaults).enumerate() {
                 if j != i / 2 {
@@ -313,5 +354,26 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(ok.login, Limit::new(1_000_000_000, 1));
+    }
+
+    /// Cycle 41: the offline pack key — a short secret stops the startup; unset = derived from
+    /// the database URL (stable, different per database, never empty).
+    #[test]
+    fn offline_secret_rules() {
+        let short = "x".repeat(MIN_OFFLINE_SECRET_LEN - 1);
+        assert!(offline_secret(Some(&short), "postgres://a")
+            .unwrap_err()
+            .to_string()
+            .contains("OFFLINE_PACK_SECRET"));
+        let ok = "k".repeat(MIN_OFFLINE_SECRET_LEN);
+        assert_eq!(
+            offline_secret(Some(&ok), "postgres://a").unwrap(),
+            ok.as_bytes()
+        );
+        let a = offline_secret(None, "postgres://u:p1@db/x").unwrap();
+        assert_eq!(a.len(), 32);
+        assert_eq!(a, offline_secret(None, "postgres://u:p1@db/x").unwrap());
+        assert_ne!(a, offline_secret(None, "postgres://u:p2@db/x").unwrap());
+        assert_ne!(a, b"postgres://u:p1@db/x".to_vec());
     }
 }

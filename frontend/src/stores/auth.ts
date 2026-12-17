@@ -5,11 +5,15 @@ import type { LearnViewPref, Locale, User, WeeklyFinishFields, WeeklyGoal } from
 import { celebrationFor, weeklyPatch, type GoalCelebration } from '@/utils/weeklyGoal'
 import { forgetAllExams } from '@/utils/exam'
 import { applyTheme, isThemePref, themePref, type ThemePref } from '@/utils/theme'
+import { readUserSnapshot } from '@/offline/snapshot'
+import { useOfflineStore } from './offline'
 import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const ready = ref(false)
+  /** Cycle 41: the app opened with no connection and uses the user saved on this device. */
+  const offlineSession = ref(false)
   let initPromise: Promise<void> | null = null
 
   const isLoggedIn = computed(() => user.value !== null)
@@ -34,7 +38,12 @@ export const useAuthStore = defineStore('auth', () => {
       initPromise = api
         .me()
         .then((u) => setUser(u, true))
-        .catch(() => setUser(null))
+        .catch(async (e) => {
+          // no connection at all (not a 401): open with the saved user for offline practice
+          const snap = e instanceof ApiError && e.code === 'network' ? await readUserSnapshot() : null
+          offlineSession.value = !!snap
+          setUser(snap)
+        })
         .finally(() => {
           ready.value = true
         })
@@ -45,6 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function refresh() {
     try {
       setUser(await api.me())
+      offlineSession.value = false
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setUser(null)
     }
@@ -98,6 +108,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout() {
+    // cycle 41: send unsynced offline results first, then wipe the pack from this device
+    try {
+      await useOfflineStore().forget({ trySync: true })
+    } catch {
+      /* never blocks the logout */
+    }
     try {
       await api.logout()
     } catch {
@@ -112,6 +128,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   function forgetDeletedAccount() {
     setUser(null)
+    void useOfflineStore().forget()
     forgetAllExams()
   }
 
@@ -227,6 +244,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     user,
     ready,
+    offlineSession,
     isLoggedIn,
     isAdmin,
     isTeacher,
