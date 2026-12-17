@@ -16,6 +16,9 @@ import InstallAppCard from '@/components/InstallAppCard.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import YourDataCard from '@/components/YourDataCard.vue'
 import ClassesCard from '@/components/ClassesCard.vue'
+import ShieldCount from '@/components/ShieldCount.vue'
+import WeeklyHistoryCard from '@/components/WeeklyHistoryCard.vue'
+import { shieldCount } from '@/utils/weeklyGoal'
 import { isNativeApp } from '@/utils/native'
 
 const { t } = useI18n()
@@ -78,6 +81,7 @@ async function toggleLeaderboard(e: Event) {
   }
 }
 
+const shields = computed(() => shieldCount(auth.user))
 const xp = computed(() => stats.value?.xp ?? auth.user?.xp ?? 0)
 const prog = computed(() => levelProgress(xp.value))
 const level = computed(() => stats.value?.level ?? auth.user?.level ?? prog.value.level)
@@ -132,8 +136,13 @@ const tiles = computed(() => {
         <span class="tile-icon" aria-hidden="true">{{ tile.icon }}</span>
         <span class="tile-value">{{ tile.value }}</span>
         <span class="tile-label">{{ tile.label }}</span>
+        <!-- cycle 36: streak shields next to the streak -->
+        <ShieldCount v-if="tile.key === 'streak'" :n="shields" class="tile-shields" />
       </li>
     </ul>
+
+    <!-- cycle 36: this week's goal, shields and the last 8 weeks -->
+    <WeeklyHistoryCard v-if="auth.user" />
 
     <section class="card badges-card" aria-labelledby="pb-title">
       <div class="badges-head">
@@ -308,6 +317,10 @@ const tiles = computed(() => {
 .tile-xp { background: var(--c-primary-soft); color: var(--c-primary-dark); }
 .tile-icon {
   font-size: 1.4rem;
+}
+.tile-shields {
+  align-self: flex-start;
+  margin-top: 0.25rem;
 }
 .tile-value {
   font-size: 1.8rem;

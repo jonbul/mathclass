@@ -62,6 +62,8 @@ pub const DELETE_ACCOUNT_SQL: &[&str] = &[
     "DELETE FROM friend_requests WHERE from_user_id = $1 OR to_user_id = $1",
     "DELETE FROM friendships WHERE user_a = $1 OR user_b = $1",
     "DELETE FROM xp_events WHERE user_id = $1",
+    // Cycle 36: weekly goal history (the goal and shields live on the user row).
+    "DELETE FROM weekly_goals WHERE user_id = $1",
     "DELETE FROM daily_questions WHERE challenge_id IN \
      (SELECT id FROM daily_challenges WHERE user_id = $1)",
     "DELETE FROM daily_challenges WHERE user_id = $1",
@@ -160,6 +162,8 @@ pub struct Export {
     content_updates: ContentUpdates,
     /// Since cycle 33: classes joined, their assignments (own status), classes taught (counts).
     classes: Classes,
+    /// Since cycle 36: weekly goal, shields, notice and every stored week, oldest first.
+    weekly_goals: crate::weekly::ExportOut,
 }
 
 #[derive(Serialize)]
@@ -500,6 +504,7 @@ const EXPORT_SESSIONS_SQL: &str = "SELECT s.key AS skill_key, ps.created_at AS s
 const EXPORT_XP_SQL: &str = "SELECT amount,
             CASE WHEN session_id IS NOT NULL THEN 'practice'
                  WHEN daily_challenge_id IS NOT NULL THEN 'daily'
+                 WHEN weekly_goal_week IS NOT NULL THEN 'weekly_goal'
                  ELSE 'other' END AS source,
             created_at
      FROM xp_events WHERE user_id = $1 ORDER BY created_at, id";
@@ -560,8 +565,15 @@ const EXPORT_TEACHING_SQL: &str = "SELECT c.name, c.created_at, c.archived_at,
             (SELECT COUNT(*) FROM class_assignments a WHERE a.class_id = c.id) AS assignments
      FROM classes c WHERE c.teacher_id = $1 ORDER BY c.created_at, c.id";
 
+/// Cycle 36: the caller's weekly goal, shields and notice.
+const EXPORT_WEEKLY_USER_SQL: &str = "SELECT weekly_goal_kind, weekly_goal_target, streak_shields,
+            shield_used_notice
+     FROM users WHERE id = $1";
+
 #[cfg(test)]
 const EXPORT_SQL: &[&str] = &[
+    EXPORT_WEEKLY_USER_SQL,
+    crate::weekly::EXPORT_WEEKS_SQL,
     EXPORT_LOGIN_SESSIONS_SQL,
     EXPORT_PROGRESS_SQL,
     EXPORT_LESSONS_SQL,
@@ -632,6 +644,20 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
             .map(|(a, status)| class_assignment(a, status))
             .collect();
     assignments.sort_by_key(|a| a.created_at);
+    let weeks: Vec<crate::weekly::WeekRow> =
+        rows(&mut tx, crate::weekly::EXPORT_WEEKS_SQL, id).await?;
+    // Goal, shields and notice from the snapshot (the `user` passed in may be older).
+    let (goal_kind, goal_target, streak_shields, shield_used_notice): (
+        Option<String>,
+        Option<i32>,
+        i32,
+        Option<i32>,
+    ) = crate::auth::caller_row(
+        sqlx::query_as(EXPORT_WEEKLY_USER_SQL)
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await,
+    )?;
     let out = Export {
         format: "mathclass-export",
         version: 1,
@@ -668,6 +694,12 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
             joined: rows(&mut tx, EXPORT_JOINED_SQL, id).await?,
             assignments,
             teaching: rows(&mut tx, EXPORT_TEACHING_SQL, id).await?,
+        },
+        weekly_goals: crate::weekly::ExportOut {
+            goal: crate::weekly::Goal::from_columns(goal_kind.as_deref(), goal_target),
+            streak_shields,
+            shield_used_notice,
+            weeks: weeks.into_iter().map(Into::into).collect(),
         },
     };
     tx.commit().await?;

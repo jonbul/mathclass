@@ -1,6 +1,7 @@
 import type { MessageSchema } from './en'
 import classes from './classes/eu'
 import planets from './planets/eu'
+import goals from './goals/eu'
 
 const eu: MessageSchema = {
   app: {
@@ -961,7 +962,7 @@ const eu: MessageSchema = {
     seeTeam: "Bidaltzen dituzun iradokizunak MathClass taldeak irakurtzen ditu.",
     deviceTitle: "Cookieak eta zure gailua",
     cookie: "Cookie bakarra, mc_session, saioa irekita mantentzeko. Saioa ixtean ezabatzen da.",
-    local: "Zure nabigatzaileak, gainera, zure hizkuntza (mc_locale, mc_locale_explicit), kolore-gaia (mc_theme) eta martxan dagoen azterketa (mathclass.exam.…) gogoratzen ditu, orria berriz kargatzean ez galtzeko.",
+    local: "Zure nabigatzaileak, gainera, zure hizkuntza (mc_locale, mc_locale_explicit), kolore-gaia (mc_theme) eta martxan dagoen azterketa (mathclass.exam.…) gogoratzen ditu, orria berriz kargatzean ez galtzeko. Gainera, «Jarri asteko helburu bat» iradokizuna itxi duzula gogoratzen du (mc_goal_prompt.…), berriz ez erakusteko.",
     swCache: "Azkarrago irekitzeko, zure nabigatzaileak aplikazioaren beraren fitxategien kopia bat gordetzen du (orriak, estiloak eta irudiak). Ez da han datu pertsonalik gordetzen, ezta zure kontuko ezer ere.",
     server: "Gure zerbitzariak zure IP helbidea ikusten du aplikazioa erabiltzen duzun bitartean, gehiegikeriak geldiarazteko, adibidez saioa hasteko saiakera gehiegi. Ez da zure kontuan gordetzen.",
     controlTitle: "Zure datuak, zure erabakia",
@@ -1129,6 +1130,7 @@ const eu: MessageSchema = {
   },
   classes,
   planets,
+  goals,
   common: {
     loading: 'Kargatzen…',
     retry: 'Saiatu berriro',

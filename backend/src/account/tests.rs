@@ -253,6 +253,7 @@ fn migrations_parse_every_foreign_key() {
         "suggestions",
         "user_badges",
         "world_exams",
+        "weekly_goals",
         "world_unlocks",
         "xp_events",
     ];
@@ -426,6 +427,10 @@ fn user(is_admin: bool) -> User {
         learn_view: None,
         created_at: Utc::now(),
         is_teacher: true,
+        weekly_goal_kind: None,
+        weekly_goal_target: None,
+        streak_shields: 0,
+        shield_used_notice: None,
     }
 }
 
@@ -703,4 +708,72 @@ fn classroom_data_is_deleted_and_exported() {
     assert!(v["skill_key"].is_null());
     let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
     assert_eq!(keys.len(), 8, "{keys:?}");
+}
+
+/// Cycle 36: deleting an account removes the weekly goal history (goal, shields and notice are
+/// columns of the user row; the bonus XP events go with all XP events); the export carries the
+/// goal, shields, notice and every week, and names the bonus XP source.
+#[test]
+fn weekly_goal_data_is_deleted_and_exported() {
+    let fks = migration_fks();
+    assert!(fks
+        .iter()
+        .any(|f| f.table == "weekly_goals" && f.column == "user_id" && f.target == "users"));
+    assert!(DELETE_ACCOUNT_SQL.contains(&"DELETE FROM weekly_goals WHERE user_id = $1"));
+    let stmts: Vec<&str> = DELETE_ACCOUNT_SQL
+        .iter()
+        .copied()
+        .filter(|s| target(s) != "weekly_goals")
+        .collect();
+    assert!(!coverage_errors(&stmts, &fks).is_empty());
+    assert!(EXPORT_SQL.contains(&crate::weekly::EXPORT_WEEKS_SQL));
+    assert!(EXPORT_SQL.contains(&EXPORT_WEEKLY_USER_SQL));
+    for col in [
+        "weekly_goal_kind",
+        "weekly_goal_target",
+        "streak_shields",
+        "shield_used_notice",
+    ] {
+        assert!(EXPORT_WEEKLY_USER_SQL.contains(col), "{col}");
+    }
+    assert!(EXPORT_XP_SQL.contains("WHEN weekly_goal_week IS NOT NULL THEN 'weekly_goal'"));
+    let t = Utc::now();
+    let week = crate::weekly::WeekRow {
+        week_start: NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(),
+        sessions: 5,
+        stars: 3,
+        goal_kind: Some("stars".into()),
+        goal_target: Some(10),
+        reached_at: Some(t),
+        reached_kind: Some("sessions".into()),
+        reached_target: Some(3),
+        bonus_xp: 30,
+    };
+    let out = crate::weekly::ExportOut {
+        goal: crate::weekly::Goal::from_columns(Some("sessions"), Some(5)),
+        streak_shields: 2,
+        shield_used_notice: Some(4),
+        weeks: vec![week.into()],
+    };
+    let v = serde_json::to_value(out).unwrap();
+    assert_eq!(
+        v["goal"],
+        serde_json::json!({"kind": "sessions", "target": 5})
+    );
+    assert_eq!(v["streak_shields"], 2);
+    assert_eq!(v["shield_used_notice"], 4);
+    let w = &v["weeks"][0];
+    assert_eq!(w["week_start"], "2026-12-07");
+    assert_eq!(
+        (w["sessions"].as_i64(), w["stars"].as_i64()),
+        (Some(5), Some(3))
+    );
+    // A reached week shows the goal it reached.
+    assert_eq!(
+        w["goal"],
+        serde_json::json!({"kind": "sessions", "target": 3})
+    );
+    assert!(w["reached_at"].is_string());
+    assert_eq!(w["bonus_xp"], 30);
+    assert_eq!(w.as_object().unwrap().len(), 6);
 }

@@ -88,6 +88,9 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
   `learn_view` (since cycle 34) exactly `"planets"|"map"` or `null`; unlike the other fields an
   explicit `null` CLEARS it back to automatic (omitted = unchanged); anything else (`""`, `"Map"`,
   numbers) → 400 `validation_error`.
+  `weekly_goal` (since cycle 36): `{"kind": "sessions", "target": 3|5|7}`, `{"kind": "stars",
+  "target": 5|10|20}` or `null` (clears it; omitted = unchanged) — see "Weekly goals & streak
+  shields" (also for the extra response fields).
 
 `User`:
 ```json
@@ -96,8 +99,13 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
  "streak_days": 3, "show_on_leaderboard": true, "theme": "system",
  "learn_view": null,
  "created_at": "RFC3339", "incoming_friend_requests": 2, "duels_waiting": 1,
- "daily_challenge_pending": true, "is_teacher": false}
+ "daily_challenge_pending": true, "is_teacher": false,
+ "weekly_goal": {"kind": "sessions", "target": 3} | null,
+ "weekly_progress": {"week_start": "2026-12-14", "value": 2, "reached": false},
+ "streak_shields": 1, "shield_used_notice": null}
 ```
+`weekly_goal`, `weekly_progress`, `streak_shields`, `shield_used_notice` (since cycle 36): see
+"Weekly goals & streak shields". Present in every `{user}` response.
 `is_teacher` (since cycle 33): the admin made this user a teacher (see "Classroom"); the client
 shows the "My classes" page only when it is true. Present in every `{user}` response.
 `daily_challenge_pending` (since cycle 14): `true` while today's (Europe/Madrid day) daily
@@ -122,6 +130,8 @@ While `must_change_password` is true, every endpoint except `auth/me`, `auth/log
 Level formula: `level = floor(sqrt(xp / 100)) + 1`.
 Streak: days in a row (UTC) with at least one finished session that has ≥1 answered question
 (practice or, since cycle 16, "Fix my mistakes" sessions).
+Since cycle 36 streak shields can bridge missed days (see "Weekly goals & streak shields"); a
+player without shields sees no change.
 
 ## Your data (since cycle 15)
 - `DELETE /api/me` (auth) `{password, confirm}` → **204** (no body) + cookie cleared
@@ -145,7 +155,8 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
   state (notices seen, new worlds/skills opened). Since cycle 33 also every class membership
   (the user leaves every class at once and disappears from the teachers' views) and, for a
   teacher, **every class they own** (active or archived) with its assignments and memberships
-  (its pupils simply are no longer in that class). Other users' XP, stars and badges are not
+  (its pupils simply are no longer in that class). Since cycle 36 also the weekly goal, the
+  streak shields and the weekly goal history. Other users' XP, stars and badges are not
   changed. Afterwards the username and the email can be registered again; the old session
   cookie returns 401.
 - `GET /api/me/export` (auth, also admin) → 200 JSON download of the caller's own data, with
@@ -172,7 +183,7 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
      "stars": 3 | null, "xp_gained": 30 | null, "kind": "practice" | "mistakes"}]},
  "mistakes_fixed": [{"skill_key": "add_within_100", "code": "forgot_carry" | null,
    "fixed_at": "RFC3339"}],
- "xp_history": [{"amount": 30, "source": "practice" | "daily" | "other", "created_at": "RFC3339"}],
+ "xp_history": [{"amount": 30, "source": "practice" | "daily" | "weekly_goal" | "other", "created_at": "RFC3339"}],
  "friends": [{"username": "bea", "since": "RFC3339"}],
  "friend_requests": {"sent": [{"username": "carl", "created_at": "RFC3339"}],
    "received": [{"username": "dani", "created_at": "RFC3339"}]},
@@ -201,8 +212,15 @@ Streak: days in a row (UTC) with at least one finished session that has ≥1 ans
      "due_date": "2026-12-20" | null, "created_at": "RFC3339", "closed_at": "RFC3339" | null,
      "status": "not_started" | "in_progress" | "done"}],
    "teaching": [{"name": "5B Maths", "created_at": "RFC3339", "archived_at": "RFC3339" | null,
-     "pupils": 24, "assignments": 7}]}}
+     "pupils": 24, "assignments": 7}]},
+ "weekly_goals": {"goal": {"kind": "sessions", "target": 3} | null, "streak_shields": 1,
+   "shield_used_notice": null,
+   "weeks": [{"week_start": "2026-12-07", "sessions": 5, "stars": 3,
+     "goal": {"kind": "sessions", "target": 3} | null, "reached_at": "RFC3339" | null,
+     "bonus_xp": 30}]}}
 ```
+  Since cycle 36: `weekly_goals` (see "Weekly goals & streak shields") and the XP source
+  `"weekly_goal"`.
   Since cycle 33: `profile.is_teacher`, and `classes` = the caller's class data (see
   "Classroom"): `joined` = the classes the caller is a pupil of (class name + teacher username
   only), `assignments` = every assignment (open and closed) of those classes with the caller's
@@ -1959,8 +1977,14 @@ Every skill has a hand-written lesson (all five languages).
 ```json
 {"correct_count": 8, "total": 10, "stars": 2, "xp_gained": 80, "total_xp": 200,
  "level": 2, "level_up": false, "streak_days": 3, "unlocked_skill_ids": [5],
- "new_badges": [Badge], "duration_ms": 83500, "new_record": true}
+ "new_badges": [Badge], "duration_ms": 83500, "new_record": true,
+ "weekly_progress": {"week_start": "2026-12-14", "value": 3, "reached": true},
+ "weekly_goal_reached_now": true, "shield_earned": true, "weekly_bonus_xp": 30,
+ "streak_shields": 1, "shields_spent": 0}
 ```
+  Since cycle 36: `weekly_progress`, `weekly_goal_reached_now`, `shield_earned`, `weekly_bonus_xp`,
+  `streak_shields`, `shields_spent` (also for "Fix my mistakes" sessions) — see "Weekly goals &
+  streak shields". `total_xp`/`level`/`level_up` include a weekly bonus.
   `unlocked_skill_ids`: skills that became unlocked by this finish under the 2-star rule (never
   the session's own skill); usually `[]`, e.g. a 1-star session unlocks nothing.
   `duration_ms` (since cycle 6): this session's duration, `finished_at − started_at` on the server
@@ -2111,6 +2135,109 @@ Endpoints (all auth; `CurrentUser` rules as usual):
 Since cycle 16, `sessions_played` and `accuracy` count practice sessions only (not "Fix my
 mistakes" sessions).
 
+## Weekly goals & streak shields (since cycle 36)
+A player may pick a **weekly goal** and earns **streak shields** by reaching it.
+
+**Day and week rules.** Everything uses the same day as the practice streak (`streak_days`,
+`last_active_date`): the **UTC** date. A week runs **Monday 00:00 UTC to Sunday 24:00 UTC**;
+`week_start` is that Monday (`YYYY-MM-DD`). (The leaderboard week uses Europe/Madrid; the goal week
+deliberately follows the streak day, not the leaderboard.)
+
+**Goal.** `WeeklyGoal = {"kind": "sessions" | "stars", "target": int} | null`. Allowed values:
+`sessions` with target `3`, `5` or `7`; `stars` with target `5`, `10` or `20`; or `null` (no goal,
+the default for every player).
+
+**What counts** — exactly what counts for the practice streak, nothing else:
+- `sessions`: +1 for every finished session that counts for the streak: a practice session or a
+  "Fix my mistakes" session with ≥1 answered question. Sessions finished with 0 answers, the daily
+  challenge, world exams, lessons and duels never count (none of them gives a streak day; see
+  "Daily challenge", "World exams", "Duels").
+- `stars`: the **rise** of the skill's best stars by a practice finish: `max(0, session stars −
+  the skill's best stars before)`. Replaying a skill without beating its best, "Fix my mistakes"
+  sessions (always 0 stars), the daily challenge, exams (exam unlocks give no stars) and duels add
+  0. So the stars of a week can never exceed the stars actually won.
+- Progress is counted for every player, with or without a goal. Setting or changing the goal
+  mid-week applies from now on but keeps this week's progress (e.g. 2 sessions done on Monday,
+  goal "3 sessions" set on Tuesday → 2/3). Clearing the goal also keeps the counters.
+
+**Reaching the goal** — at most **once per user and week**:
+- It is checked at every counting finish and when `PATCH /api/me` sets a goal: if the week is not
+  reached yet and the progress of the current goal's kind is ≥ its target, the week becomes
+  reached. It never "un-reaches" (changing or clearing the goal later keeps `reached: true`, and a
+  second goal reached in the same week gives nothing).
+- Rewards, once: **+30 XP** (`weekly_bonus_xp`) and **one streak shield** (max 2 held; at 2 the
+  shield is not given and `shield_earned` is `false`).
+- **XP decision**: the bonus follows the existing rule "all XP that raises `users.xp` is recorded as
+  an XP event" (like practice and daily-challenge XP). So it counts for the level, the level badges,
+  the all-time **and** weekly leaderboards (at the reach time, Madrid week) and friends'
+  `weekly_xp`; it appears in the export `xp_history` with `source: "weekly_goal"`.
+- Race-safe: finishes and `PATCH /api/me` lock the user row; the week row is marked reached with a
+  conditional update (`reached_at IS NULL`), and the bonus XP event is unique per user and week in
+  the database, so concurrent finishes reach the goal exactly once.
+
+**Streak shields** (`streak_shields`, 0–2):
+- A shield bridges **exactly one missed UTC day**. They are spent automatically, server-side, at
+  the next counting finish: if the last active day was `k + 1` days ago (`k` missed days, `k ≥ 1`),
+  the stored streak is ≥ 1 and the player holds **≥ k** shields, `k` shields are spent and the
+  streak continues (`streak + 1`, the missed days themselves add nothing). With fewer shields than
+  missed days the streak breaks as before (restarts at 1) and **no shield is spent**. Examples:
+  1 missed day + 1 shield → saved, 0 shields left; 2 missed days + 2 shields → saved, 0 left;
+  2 missed days + 1 shield → streak back to 1, the shield is kept.
+- Spending happens before earning: a shield earned by the same finish never bridges the gap that
+  finish closed.
+- Displayed streak: everywhere `streak_days` is shown (`User`, stats, friends, streak badge
+  progress, export) a streak stays alive while `last_active_date ≥ today − 1 − streak_shields`
+  (a gap the held shields can still bridge if the player plays today). Players with 0 shields see
+  exactly the old rule. Streak badges use the same streak (best ever = max of the stored streak
+  and the longest run of active days).
+- When a finish spends shields, `shield_used_notice` is set to the streak (days) it saved — the
+  streak just before the gap — until acknowledged (a later spend overwrites it).
+- No double-spend: spending is computed and written inside the finish transaction with the user
+  row locked.
+
+**Endpoints and fields**
+- Every `{user}` response (register, login, `GET /api/auth/me`, change-password, `PATCH /api/me`)
+  gains:
+  - `weekly_goal`: `WeeklyGoal` (null = no goal);
+  - `weekly_progress`: `{"week_start": "2026-12-14", "value": 2, "reached": false}` — the current
+    week; `value` is the progress of the goal's kind (sessions, or stars risen); with no goal it
+    is the **sessions** count; always present;
+  - `streak_shields`: int 0..2;
+  - `shield_used_notice`: `null` or the number of streak days a shield saved (show "Your shield
+    saved your N-day streak" once, then acknowledge).
+- `PATCH /api/me` accepts `weekly_goal`: omitted = unchanged; `null` = no goal; otherwise exactly
+  `{"kind", "target"}` with an allowed pair. Anything else → 400 `validation_error`: wrong JSON
+  types, missing `kind`/`target`, extra fields, other kinds/targets (`"Sessions"`, `4`, `"3"`,
+  `3.0`, stars `7`, sessions `10`…) — message for a well-typed but not allowed pair:
+  `"weekly_goal must be {kind: sessions, target: 3|5|7}, {kind: stars, target: 5|10|20} or null"`.
+  The response is `{user, "weekly_goal_reached_now": bool, "shield_earned": bool,
+  "weekly_bonus_xp": 0 | 30}` (the extra fields are `false`/`0` unless this PATCH reached the
+  goal, e.g. "3 sessions" set when 3 sessions are already done this week).
+- `POST /api/me/shield-notice/seen` (auth, no body) → `{user}` with `shield_used_notice: null`.
+  Idempotent.
+- `GET /api/me/weekly-history` (auth) → the last 8 weeks, **oldest first**, the current week last:
+```json
+{"weeks": [{"week_start": "2026-10-26", "goal": WeeklyGoal, "value": 0, "reached": false}, …,
+           {"week_start": "2026-12-14", "goal": {"kind": "sessions", "target": 3}, "value": 2,
+            "reached": false}]}
+```
+  Always 8 entries. `goal` = the goal in force at the end of that week (the reached goal for a
+  reached week; `null` = no goal); `value` = progress of that goal's kind (sessions when `goal` is
+  null); weeks without any activity have `value: 0`.
+- Session finish (`POST /api/sessions/{id}/finish`, practice and mistakes) gains:
+  `weekly_progress` (as in `User`, after this finish), `weekly_goal_reached_now: bool` (this finish
+  reached the goal), `shield_earned: bool` (a shield was added), `weekly_bonus_xp: 0 | 30`,
+  `streak_shields: int` (held after this finish) and `shields_spent: int` (0..2, spent by this
+  finish). `xp_gained` stays the session's own XP; `total_xp`, `level` and `level_up` include the
+  bonus. `streak_days` is the streak after the shields.
+- Account export gains `weekly_goals`:
+  `{"goal": WeeklyGoal, "streak_shields": 1, "shield_used_notice": 4 | null,
+   "weeks": [{"week_start": "2026-12-07", "sessions": 5, "stars": 3,
+     "goal": WeeklyGoal, "reached_at": "RFC3339" | null, "bonus_xp": 30}]}` (every stored week,
+  oldest first); `xp_history[].source` may be `"weekly_goal"`.
+- Account deletion removes the goal, the shields, the notice and every weekly row (and the bonus
+  XP events, like all XP events).
+
 ## Badges
 `GET /api/badges` (auth) → `{"badges": [Badge]}` — the whole catalogue, in a fixed display order,
 earned and locked alike.
@@ -2180,6 +2307,8 @@ and `scope` to `global` when omitted; any other value of either → 400 `validat
 - XP history: every finish records an XP event (amount = `xp_gained`, time = finish time); existing
   finished sessions were backfilled from `practice_sessions` (idempotent). Since cycle 14 a
   completed daily challenge records one too (once per challenge), so its XP counts here.
+  Since cycle 36 a reached weekly goal records its +30 XP bonus once per week, so it counts here
+  too.
 - Only username, level and numbers of other users are exposed (no ids, no emails).
 - `scope` (since cycle 8) echoes the scope. `scope=friends`: the same shape, but the candidates are
   the caller **and** their friends only, and **everyone** in that circle is listed — friends and the
@@ -2204,7 +2333,8 @@ anyone. All endpoints require auth (`CurrentUser`: 401 / 403 `password_change_re
 ```
 - `level` from total `xp` (same formula as `User`); `weekly_xp` = XP earned in the current
   leaderboard week (Monday 00:00 Europe/Madrid, same bounds as the week leaderboard);
-  `streak_days` = the current streak (0 once it is broken, like `User.streak_days`);
+  `streak_days` = the current streak (0 once it is broken, like `User.streak_days`; since cycle 36
+  the friend's held shields keep it alive the same way — the shield count itself is not shown);
   `stars_total` = sum of best stars per skill; `badges_count` = earned badges;
   `last_active_date` = UTC date (`YYYY-MM-DD`) of the last finished session with ≥1 answer, `null`
   if none; `since` = when the friendship started.

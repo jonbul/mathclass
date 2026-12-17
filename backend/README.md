@@ -114,6 +114,8 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `mistake_fixes` (unique per user, skill, code, last occurrence).
   `0014` adds `content_update_releases` (update id → first server run with it),
   `content_update_seen` and `content_opened` (per user, cascade on user delete; cycle 24).
+  `0017` adds the weekly goal / streak shield columns on `users`, `weekly_goals` (one row per
+  user and UTC week) and the unique `xp_events.weekly_goal_week` (cycle 36).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`
@@ -127,6 +129,9 @@ notice and the `is_new` marks; its release time is recorded at the first startup
 docker run --rm -v "$PWD":/src -v mathclass-cargo-registry:/usr/local/cargo/registry \
   -v mathclass-cargo-target:/src/target -w /src rust:1-bookworm cargo test
 ```
+Database integration tests (cycle 36, `src/weekly/db_tests.rs`) run when `TEST_DATABASE_URL`
+points at an empty Postgres 17 database (migrated by the tests); without it they are skipped
+(CI sets it and `REQUIRE_DB_TESTS=1`).
 Clippy: same command with `sh -c "rustup component add clippy && cargo clippy --all-targets -- -D warnings"`.
 
 ## Rate limits

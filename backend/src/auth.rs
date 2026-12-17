@@ -433,6 +433,10 @@ mod tests {
             learn_view: None,
             created_at: chrono::Utc::now(),
             is_teacher: false,
+            weekly_goal_kind: None,
+            weekly_goal_target: None,
+            streak_shields: 0,
+            shield_used_notice: None,
         };
         let err = require_admin(user(false)).err().unwrap();
         assert_eq!(err.status(), axum::http::StatusCode::FORBIDDEN);

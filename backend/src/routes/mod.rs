@@ -40,6 +40,8 @@ pub fn router(state: AppState) -> Router {
         .route("/me", patch(me::update_me).delete(me::delete_me))
         .route("/me/export", get(me::export))
         .route("/me/stats", get(me::stats))
+        .route("/me/weekly-history", get(me::weekly_history))
+        .route("/me/shield-notice/seen", post(me::shield_notice_seen))
         .route("/curriculum", get(curriculum::get_curriculum))
         .route("/content-updates/unseen", get(content_updates::unseen))
         .route("/content-updates/seen", post(content_updates::seen))

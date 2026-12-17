@@ -436,15 +436,16 @@ describe('Privacy note', () => {
       }
     }
     walk(join(process.cwd(), 'src'))
-    expect(files.filter((f) => !f.startsWith('i18n/locales/')).sort()).toEqual(['i18n/index.ts', 'utils/exam.ts', 'utils/theme.ts'])
+    expect(files.filter((f) => !f.startsWith('i18n/locales/')).sort()).toEqual(['i18n/index.ts', 'utils/exam.ts', 'utils/theme.ts', 'utils/weeklyGoal.ts'])
     expect(read('../src/i18n/index.ts')).toContain("STORAGE_KEY = 'mc_locale'")
     expect(read('../src/i18n/index.ts')).toContain("EXPLICIT_KEY = 'mc_locale_explicit'")
     expect(read('../src/utils/exam.ts')).toContain("KEY = 'mathclass.exam.'")
     expect(THEME_STORAGE_KEY).toBe('mc_theme')
+    expect(read('../src/utils/weeklyGoal.ts')).toContain("PROMPT_KEY = 'mc_goal_prompt.'") // cycle 36
     expect(read('../public/theme-init.js')).not.toMatch(/setItem|cookie/)
     for (const loc of [en, es, eu, ca, gl]) {
       expect(loc.privacy.cookie).toContain('mc_session')
-      for (const k of ['mc_locale', 'mc_locale_explicit', 'mc_theme', 'mathclass.exam.']) expect(loc.privacy.local).toContain(k)
+      for (const k of ['mc_locale', 'mc_locale_explicit', 'mc_theme', 'mathclass.exam.', 'mc_goal_prompt.']) expect(loc.privacy.local).toContain(k)
     }
   })
 
