@@ -141,7 +141,7 @@ const classes = {
   adminListTitle: 'Current teachers',
   adminNone: 'No teachers yet.',
   adminClasses: '{n} class | {n} classes',
-  seeUsername: 'your username and avatar (your first letter)',
+  seeUsername: 'your username and avatar',
   seeLevel: 'your level',
   seeStars: 'your total stars',
   seeActive: 'the last day you played',

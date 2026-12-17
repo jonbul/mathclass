@@ -24,6 +24,7 @@ import {
   type SortDir,
 } from '@/utils/classroom'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import Avatar from '@/components/Avatar.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
 /**
@@ -418,7 +419,7 @@ async function assign() {
           <ul class="pupils" :aria-label="t('classes.pupilsCaption')" data-testid="pupils">
             <li v-for="p in sorted" :key="p.username" class="card pupil" :data-username="p.username">
               <div class="pupil-head">
-                <span class="avatar" aria-hidden="true">{{ p.username.slice(0, 1).toUpperCase() }}</span>
+                <Avatar class="avatar" :avatar="p.avatar" :seed="p.username" :size="40" />
                 <h3 class="pname">{{ p.username }}</h3>
                 <button
                   v-if="!archived"
@@ -776,14 +777,6 @@ async function assign() {
 }
 .avatar {
   flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  color: #fff;
-  background: linear-gradient(135deg, var(--c-primary), var(--c-pink));
 }
 .pname {
   margin: 0;

@@ -1,7 +1,7 @@
 //! Leaderboards: ISO weeks in Europe/Madrid (DST-aware, no tz database needed), competition
 //! ranking, privacy and admin exclusion. Pure logic here; the HTTP handler loads candidates.
 
-use crate::game;
+use crate::{avatar::Avatar, game};
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, TimeZone, Utc};
 use serde::Serialize;
 
@@ -119,6 +119,8 @@ pub struct Candidate {
     #[allow(dead_code)]
     pub is_admin: bool,
     pub show_on_leaderboard: bool,
+    /// Stored avatar (cycle 40), loaded in the same query (NULL = id-derived default).
+    pub avatar: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -127,6 +129,8 @@ pub struct Entry {
     pub username: String,
     pub level: i64,
     pub xp: i64,
+    /// Since cycle 40.
+    pub avatar: Avatar,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -174,6 +178,7 @@ pub fn build_scoped(
             username: c.username.clone(),
             level: game::level_for_xp(c.total_xp),
             xp: c.period_xp,
+            avatar: Avatar::resolve(c.user_id, c.avatar.as_ref()),
         });
     }
     let me = cands
@@ -192,7 +197,7 @@ pub fn build_scoped(
 /// Candidates for the week: XP events in [$1, $2). Admins are candidates like anyone (cycle 31);
 /// hidden users are only loaded when they are the caller ($3).
 pub const WEEK_SQL: &str = "SELECT u.id AS user_id, u.username, u.xp AS total_xp,
-            SUM(e.amount)::BIGINT AS period_xp, u.is_admin, u.show_on_leaderboard
+            SUM(e.amount)::BIGINT AS period_xp, u.is_admin, u.show_on_leaderboard, u.avatar
      FROM xp_events e JOIN users u ON u.id = e.user_id
      WHERE e.created_at >= $1 AND e.created_at < $2
        AND (u.show_on_leaderboard OR u.id = $3)
@@ -201,7 +206,7 @@ pub const WEEK_SQL: &str = "SELECT u.id AS user_id, u.username, u.xp AS total_xp
 
 /// Candidates for all time: total XP.
 pub const ALL_SQL: &str = "SELECT id AS user_id, username, xp AS total_xp, xp AS period_xp,
-            is_admin, show_on_leaderboard
+            is_admin, show_on_leaderboard, avatar
      FROM users
      WHERE xp > 0 AND (show_on_leaderboard OR id = $1)";
 
@@ -220,7 +225,7 @@ pub fn friends_week_sql() -> String {
             COALESCE((SELECT SUM(e.amount) FROM xp_events e
                       WHERE e.user_id = u.id AND e.created_at >= $2 AND e.created_at < $3),
                      0)::BIGINT AS period_xp,
-            u.is_admin, u.show_on_leaderboard
+            u.is_admin, u.show_on_leaderboard, u.avatar
      FROM circle c JOIN users u ON u.id = c.id"
     )
 }
@@ -230,7 +235,7 @@ pub fn friends_all_sql() -> String {
     format!(
         "{CIRCLE_CTE}
      SELECT u.id AS user_id, u.username, u.xp AS total_xp, u.xp AS period_xp,
-            u.is_admin, u.show_on_leaderboard
+            u.is_admin, u.show_on_leaderboard, u.avatar
      FROM circle c JOIN users u ON u.id = c.id"
     )
 }
@@ -251,6 +256,7 @@ mod tests {
             period_xp: xp,
             is_admin: false,
             show_on_leaderboard: true,
+            avatar: None,
         }
     }
 
@@ -558,7 +564,8 @@ mod tests {
         let (e, me) = build(&[cand(1, "ana", 120)], 1, TOP_N);
         assert_eq!(
             serde_json::to_value(&e[0]).unwrap(),
-            serde_json::json!({"rank": 1, "username": "ana", "level": 2, "xp": 120})
+            serde_json::json!({"rank": 1, "username": "ana", "level": 2, "xp": 120,
+                               "avatar": Avatar::default_for(1).to_json()})
         );
         assert_eq!(
             serde_json::to_value(me).unwrap(),

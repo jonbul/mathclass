@@ -3,6 +3,7 @@
 mod account;
 mod answer;
 mod auth;
+mod avatar;
 mod badges;
 mod classroom;
 mod claude_state;

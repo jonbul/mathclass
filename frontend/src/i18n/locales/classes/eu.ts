@@ -135,7 +135,7 @@ const classes: ClassesSchema = {
   adminListTitle: 'Oraingo irakasleak',
   adminNone: 'Oraindik ez dago irakaslerik.',
   adminClasses: 'Gela {n} | {n} gela',
-  seeUsername: 'zure erabiltzaile-izena eta avatarra (zure hasierako letra)',
+  seeUsername: 'zure erabiltzaile-izena eta avatarra',
   seeLevel: 'zure maila',
   seeStars: 'zure izarrak guztira',
   seeActive: 'jolastu zenuen azken eguna',

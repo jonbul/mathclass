@@ -3,6 +3,7 @@ import classes from './classes/gl'
 import planets from './planets/gl'
 import goals from './goals/gl'
 import worksheet from './worksheet/gl'
+import avatar from './avatar/gl'
 
 const gl: MessageSchema = {
   app: {
@@ -1141,6 +1142,7 @@ const gl: MessageSchema = {
   planets,
   goals,
   worksheet,
+  avatar,
   common: {
     loading: 'Cargando…',
     retry: 'Tentar de novo',

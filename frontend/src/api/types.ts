@@ -85,6 +85,45 @@ export interface User {
   streak_shields?: number
   /** A shield saved the streak: the number of streak days it saved, until acknowledged (cycle 36). */
   shield_used_notice?: number | null
+  /** The player's avatar (cycle 40): null = the default. Older APIs omit it. */
+  avatar?: AvatarSpec | null
+}
+
+// ---- Avatar & cosmetics (cycle 40) ----
+/** One avatar: a part id per slot (docs/API.md → Avatar). */
+export interface AvatarSpec {
+  face: string
+  hair: string
+  hair_color: string
+  eyes: string
+  mouth: string
+  accessory: string
+  background: string
+  frame: string
+}
+export type AvatarConditionKind = 'worlds_completed' | 'streak' | 'badges' | 'level' | 'world_completed'
+/** How a lockable part is earned; clients tolerate unknown kinds (just the lock). */
+export interface AvatarCondition {
+  kind: AvatarConditionKind | string
+  target?: number
+  world_key?: string
+}
+export interface AvatarPart {
+  id: string
+  unlocked: boolean
+  /** null for free parts; set for lockable parts (also once unlocked). */
+  condition: AvatarCondition | null
+  /** `{current, target}` while locked, null once unlocked. */
+  progress: { current: number; target: number } | null
+}
+export interface AvatarCategory {
+  key: string
+  parts: AvatarPart[]
+}
+/** GET /api/me/avatar-parts */
+export interface AvatarParts {
+  avatar: AvatarSpec
+  categories: AvatarCategory[]
 }
 
 // ---- Weekly goals & streak shields (cycle 36) ----
@@ -520,6 +559,8 @@ export interface FinishResult extends WeeklyFinishFields {
   kind?: SessionKind
   /** Mistakes sessions only: topics fixed by this session's answers, in fix order. */
   topics_fixed?: FixedTopic[]
+  /** Cycle 40: lockable avatar parts unlocked (announced once), usually empty. */
+  new_cosmetics?: string[]
 }
 
 // ---- Suggestions (one-way user → team; never shown to other users) ----
@@ -584,6 +625,8 @@ export interface LeaderboardEntry {
   username: string
   level: number
   xp: number
+  /** Cycle 40. Older APIs omit it. */
+  avatar?: AvatarSpec | null
 }
 
 export type LeaderboardScope = 'global' | 'friends'
@@ -609,12 +652,14 @@ export interface IncomingRequest {
   username: string
   level: number
   created_at: string
+  avatar?: AvatarSpec | null
 }
 
 export interface OutgoingRequest {
   id: number
   username: string
   created_at: string
+  avatar?: AvatarSpec | null
 }
 
 export interface FriendRequests {
@@ -633,6 +678,7 @@ export interface Friend {
   /** UTC date `YYYY-MM-DD` of the last finished session, or null. */
   last_active_date: string | null
   since: string
+  avatar?: AvatarSpec | null
 }
 
 export type SendRequestResult =
@@ -747,7 +793,7 @@ export interface Duel {
   id: string
   status: DuelStatus
   role: 'challenger' | 'challenged'
-  friend: { username: string; level: number }
+  friend: { username: string; level: number; avatar?: AvatarSpec | null }
   skill: DuelSkill
   total: number
   created_at: string
@@ -766,6 +812,7 @@ export interface Duel {
 
 export interface DuelHeadToHead {
   username: string
+  avatar?: AvatarSpec | null
   wins: number
   losses: number
   draws: number
@@ -920,6 +967,8 @@ export interface WeakSkill {
 /** Exactly what a teacher sees of a pupil (docs/API.md → Classroom). */
 export interface Pupil {
   username: string
+  /** Cycle 40. Older APIs omit it. */
+  avatar?: AvatarSpec | null
   joined_at: string
   level: number
   stars_total: number

@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import UpdateToast from '@/components/UpdateToast.vue'
+import CosmeticToast from '@/components/CosmeticToast.vue'
 import LiveAnnouncer from '@/components/LiveAnnouncer.vue'
 
 const auth = useAuthStore()
@@ -23,5 +24,6 @@ const tabbar = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
   </main>
   <AppFooter :class="{ 'with-tabbar': tabbar }" />
   <UpdateToast />
+  <CosmeticToast />
   <LiveAnnouncer />
 </template>

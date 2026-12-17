@@ -364,7 +364,14 @@ async fn load_members(
     conn: &mut PgConnection,
     class_id: i64,
 ) -> AppResult<(Vec<MemberRow>, HashMap<i64, UserProgress>)> {
-    type Row = (i64, String, i64, Option<NaiveDate>, DateTime<Utc>);
+    type Row = (
+        i64,
+        String,
+        i64,
+        Option<NaiveDate>,
+        DateTime<Utc>,
+        Option<serde_json::Value>,
+    );
     let rows: Vec<Row> = sqlx::query_as(cl::MEMBERS_SQL)
         .bind(class_id)
         .fetch_all(&mut *conn)
@@ -372,12 +379,13 @@ async fn load_members(
     let mut members: Vec<MemberRow> = rows
         .into_iter()
         .map(
-            |(user_id, username, xp, last_active_date, joined_at)| MemberRow {
+            |(user_id, username, xp, last_active_date, joined_at, avatar)| MemberRow {
                 user_id,
                 username,
                 xp,
                 last_active_date,
                 joined_at,
+                avatar,
             },
         )
         .collect();

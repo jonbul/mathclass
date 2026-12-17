@@ -35,6 +35,7 @@ fn user(id: i64, is_teacher: bool, is_admin: bool) -> User {
         weekly_goal_target: None,
         streak_shields: 0,
         shield_used_notice: None,
+        avatar: None,
     }
 }
 
@@ -273,6 +274,7 @@ fn the_teacher_sees_only_the_documented_pupil_fields() {
         xp: 900,
         last_active_date: Some(d("2026-12-15")),
         joined_at: t("2026-12-01T10:00:00Z"),
+        avatar: None,
     };
     let p = UserProgress {
         skills: stars(&[(1, 3), (2, 2), (4, 1)]),
@@ -285,6 +287,7 @@ fn the_teacher_sees_only_the_documented_pupil_fields() {
     assert_eq!(
         keys,
         [
+            "avatar",
             "current_world",
             "joined_at",
             "last_active_date",
@@ -299,6 +302,11 @@ fn the_teacher_sees_only_the_documented_pupil_fields() {
     assert_eq!(v["stars_total"], 6);
     assert_eq!(v["current_world"], "fractions");
     assert_eq!(v["last_active_date"], "2026-12-15");
+    // Cycle 40: the avatar (default derived from the id, which itself is never sent).
+    assert_eq!(
+        v["avatar"],
+        crate::avatar::Avatar::default_for(77).to_json()
+    );
     let s = v.to_string();
     assert!(
         !s.contains("900") && !s.contains("77") && !s.contains('@'),
@@ -348,8 +356,9 @@ fn class_queries_never_read_private_columns() {
         }
     }
     // Members: id/username/xp/last active/joined only.
-    assert!(flat(MEMBERS_SQL)
-        .starts_with("SELECT u.id, u.username, u.xp, u.last_active_date, m.joined_at FROM"));
+    assert!(flat(MEMBERS_SQL).starts_with(
+        "SELECT u.id, u.username, u.xp, u.last_active_date, m.joined_at, u.avatar FROM"
+    ));
 }
 
 #[test]
@@ -368,7 +377,11 @@ fn privacy_text_in_five_languages() {
     }
     assert!(p.gl.contains("desta") && p.gl.contains("dos últimos"));
     assert!(p.es.contains("correo") && p.en.contains("email"));
-    assert_eq!(SHARED.len(), 10);
+    assert_eq!(SHARED.len(), 11);
+    // Cycle 40: the avatar is announced in every language.
+    assert!(p.en.contains("your avatar") && p.es.contains("tu avatar"));
+    assert!(p.eu.contains("avatarra") && p.ca.contains("el teu avatar"));
+    assert!(p.gl.contains("o teu avatar"));
 }
 
 // ------------------------------------------------------------------ class name
@@ -1047,6 +1060,7 @@ fn members_sort_case_insensitively() {
         xp: 0,
         last_active_date: None,
         joined_at: Utc::now(),
+        avatar: None,
     };
     let mut v = vec![m("carl"), m("Bea"), m("ana"), m("bea")];
     sort_members(&mut v);

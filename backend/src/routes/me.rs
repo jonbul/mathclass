@@ -1,6 +1,7 @@
 use crate::{
     account,
     auth::{self as a, CurrentUser},
+    avatar::{self, Avatar},
     error::{ApiJson, AppError, AppResult},
     game,
     l10n::{is_valid_locale, LOCALE_ERROR},
@@ -129,6 +130,10 @@ pub struct UpdateMeReq {
     /// `{kind, target}` or `null` (clears it); omitted = unchanged (cycle 36).
     #[serde(default, deserialize_with = "double_option")]
     weekly_goal: Option<Option<weekly::Goal>>,
+    /// The 8 part ids, or `null` (back to the id-derived default); omitted = unchanged
+    /// (cycle 40).
+    #[serde(default, deserialize_with = "double_option")]
+    avatar: Option<Option<Avatar>>,
 }
 
 fn double_option<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
@@ -158,8 +163,9 @@ const UPDATE_ME_SQL: &str = "UPDATE users
      SET locale = COALESCE($1, locale),
          show_on_leaderboard = COALESCE($2, show_on_leaderboard),
          theme = COALESCE($3, theme),
-         learn_view = CASE WHEN $4 THEN $5 ELSE learn_view END
-     WHERE id = $6";
+         learn_view = CASE WHEN $4 THEN $5 ELSE learn_view END,
+         avatar = CASE WHEN $6 THEN $7 ELSE avatar END
+     WHERE id = $8";
 
 pub async fn update_me(
     State(st): State<AppState>,
@@ -172,8 +178,21 @@ pub async fn update_me(
     let learn_set = req.learn_view.is_some();
     let learn_view = patch_learn_view(req.learn_view.as_ref().and_then(|v| v.as_deref()))?;
     let goal = patch_weekly_goal(req.weekly_goal)?;
+    let avatar_set = req.avatar.is_some();
+    // Cycle 40: every part must exist and be unlocked (from the earned badges, never revoked),
+    // checked before anything is written.
+    if let Some(Some(av)) = &req.avatar {
+        let mut conn = st.pool.acquire().await?;
+        av.validate(&avatar::earned_badges(&mut conn, user.id).await?)?;
+    }
+    let avatar_json = req.avatar.flatten().map(|a| a.to_json());
     let mut week = None;
-    if locale.is_some() || req.show_on_leaderboard.is_some() || theme.is_some() || learn_set {
+    if locale.is_some()
+        || req.show_on_leaderboard.is_some()
+        || theme.is_some()
+        || learn_set
+        || avatar_set
+    {
         // The row gone (account deleted while this request ran) → 401, not 500.
         user = a::caller_row(
             sqlx::query_as::<_, User>(&format!("{UPDATE_ME_SQL} RETURNING {USER_COLUMNS}"))
@@ -182,6 +201,8 @@ pub async fn update_me(
                 .bind(theme)
                 .bind(learn_set)
                 .bind(learn_view)
+                .bind(avatar_set)
+                .bind(avatar_json)
                 .bind(user.id)
                 .fetch_one(&st.pool)
                 .await,
@@ -235,6 +256,18 @@ pub async fn shield_notice_seen(
         .await,
     )?;
     Ok(Json(UserEnvelope::load(&st.pool, &user).await?))
+}
+
+/// `GET /api/me/avatar-parts` (cycle 40): the catalogue with the caller's locked/unlocked state,
+/// conditions and progress.
+pub async fn avatar_parts(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> AppResult<Json<avatar::PartsOut>> {
+    let mut conn = st.pool.acquire().await?;
+    let earned = avatar::earned_badges(&mut conn, user.id).await?;
+    let facts = crate::badges::load_facts(&mut conn, user.id).await?;
+    Ok(Json(avatar::parts_out(user.avatar(), &earned, &facts)))
 }
 
 /// `GET /api/me/weekly-history` (cycle 36): the last 8 weeks, oldest first.
@@ -445,7 +478,8 @@ mod tests {
         assert!(sql.contains("show_on_leaderboard = COALESCE($2, show_on_leaderboard)"));
         assert!(sql.contains("theme = COALESCE($3, theme)"));
         assert!(sql.contains("learn_view = CASE WHEN $4 THEN $5 ELSE learn_view END"));
-        assert!(sql.contains("WHERE id = $6"));
+        assert!(sql.contains("avatar = CASE WHEN $6 THEN $7 ELSE avatar END"));
+        assert!(sql.contains("WHERE id = $8"));
     }
 
     #[test]

@@ -12,6 +12,7 @@ import { formatDate } from '@/utils/format'
 import { activeDateIso, addFriendErrorKey, normalizeUsername, REQUEST_ACTION_OVERRIDES } from '@/utils/friends'
 import type { ErrorOverrides } from '@/utils/errors'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import Avatar from '@/components/Avatar.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
 /**
@@ -234,7 +235,7 @@ const lastActive = (f: Friend) => {
       <ul class="rows">
         <li v-for="r in incoming" :key="r.id" class="row">
           <span class="who">
-            <span class="avatar" aria-hidden="true">{{ r.username.slice(0, 1).toUpperCase() }}</span>
+            <Avatar class="avatar" :avatar="r.avatar" :seed="r.username" size="md" />
             <span class="who-text">
               <strong class="name">{{ r.username }}</strong>
               <span class="muted small">
@@ -317,7 +318,7 @@ const lastActive = (f: Friend) => {
       <ul v-if="friends.length" class="friends" data-testid="friends">
         <li v-for="f in friends" :key="f.username" class="card friend">
           <div class="friend-head">
-            <span class="avatar" aria-hidden="true">{{ f.username.slice(0, 1).toUpperCase() }}</span>
+            <Avatar class="avatar" :avatar="f.avatar" :seed="f.username" size="md" />
             <div class="who-text">
               <h3 class="name">{{ f.username }}</h3>
               <span class="muted small">{{ lastActive(f) }}</span>
@@ -391,7 +392,7 @@ const lastActive = (f: Friend) => {
       <ul class="rows">
         <li v-for="r in outgoing" :key="r.id" class="row">
           <span class="who">
-            <span class="avatar small-avatar" aria-hidden="true">{{ r.username.slice(0, 1).toUpperCase() }}</span>
+            <Avatar class="avatar" :avatar="r.avatar" :seed="r.username" :size="36" />
             <span class="who-text">
               <strong class="name">{{ r.username }}</strong>
               <span class="muted small">{{ t('friends.waiting') }}</span>
@@ -521,21 +522,6 @@ h2 {
 }
 .avatar {
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  font-size: 1.3rem;
-  color: #fff;
-  background: linear-gradient(135deg, var(--c-primary), var(--c-pink));
-}
-.small-avatar {
-  width: 36px;
-  height: 36px;
-  font-size: 1.05rem;
-  border-radius: 12px;
 }
 .lvl {
   display: inline-block;

@@ -1,0 +1,1827 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`avatar renderer > matches the art snapshot of each part > lilac 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#cfbcff",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 20,
+      "fill": "#e4d9ff",
+      "r": 16,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 110,
+      "cy": 30,
+      "fill": "#e4d9ff",
+      "r": 12,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > mint 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#b2ecd0",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 22,
+      "cy": 26,
+      "fill": "#d6f7e7",
+      "r": 4,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 96,
+      "cy": 20,
+      "fill": "#d6f7e7",
+      "r": 4,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > night 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#2e3a66",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "fill": "#ffe27a",
+      "points": "22.0,20.0 23.6,23.8 27.7,24.1 24.6,26.8 25.5,30.9 22.0,28.7 18.5,30.9 19.4,26.8 16.3,24.1 20.4,23.8",
+    },
+    "tag": "polygon",
+  },
+  {
+    "attrs": {
+      "fill": "#ffe27a",
+      "points": "98.0,17.5 99.2,20.4 102.3,20.6 99.9,22.6 100.6,25.6 98.0,24.0 95.4,25.6 96.1,22.6 93.7,20.6 96.8,20.4",
+    },
+    "tag": "polygon",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > ocean 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#7fcbd9",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "d": "M0 40 Q15 32 30 40 T60 40 T90 40 T120 40 L120 50 Q105 42 90 50 T60 50 T30 50 T0 50 Z",
+      "fill": "#b0e2ea",
+    },
+    "tag": "path",
+  },
+  {
+    "attrs": {
+      "d": "M0 14 Q15 6 30 14 T60 14 T90 14 T120 14 L120 22 Q105 14 90 22 T60 22 T30 22 T0 22 Z",
+      "fill": "#b0e2ea",
+    },
+    "tag": "path",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > peach 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#ffc3a1",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "d": "M0 20 L120 -10 L120 8 L0 38 Z",
+      "fill": "#ffdcc8",
+    },
+    "tag": "path",
+  },
+  {
+    "attrs": {
+      "d": "M0 62 L120 32 L120 50 L0 80 Z",
+      "fill": "#ffdcc8",
+    },
+    "tag": "path",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_addition_subtraction 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_adv_calculus 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_algebra_1 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_algebra_2 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_calculus 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_coordinates 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_exp_log 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_fractions_decimals 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_geometry 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_integers_powers 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_logic_matrices 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_multiplication_division 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_numbers 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_percent_ratio 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_statistics 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > planet_trigonometry 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > rose 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#ffb3cb",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "d": "M20 34 C14 26 4 30 8 38 L20 48 L32 38 C36 30 26 26 20 34 Z",
+      "fill": "#ffd3e1",
+    },
+    "tag": "path",
+  },
+  {
+    "attrs": {
+      "d": "M100 22 C96 17 89 20 92 25 L100 32 L108 25 C111 20 104 17 100 22 Z",
+      "fill": "#ffd3e1",
+    },
+    "tag": "path",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > sky 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#a9dbff",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 26,
+      "cy": 30,
+      "fill": "#ffffff",
+      "opacity": 0.8,
+      "rx": 14,
+      "ry": 7,
+    },
+    "tag": "ellipse",
+  },
+  {
+    "attrs": {
+      "cx": 36,
+      "cy": 26,
+      "fill": "#ffffff",
+      "opacity": 0.8,
+      "rx": 9,
+      "ry": 7,
+    },
+    "tag": "ellipse",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part > sun 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#ffe08a",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "d": "M60 60 L40 0 L80 0 Z",
+      "fill": "#fff0bf",
+    },
+    "tag": "path",
+  },
+  {
+    "attrs": {
+      "d": "M60 60 L120 30 L120 70 Z",
+      "fill": "#fff0bf",
+    },
+    "tag": "path",
+  },
+]
+`;
+
+exports[`avatar renderer > matches the art snapshot of each part 1`] = `
+{
+  "accessory": {
+    "bow": {
+      "front": [
+        {
+          "attrs": {
+            "d": "M70 30 L84 22 Q88 30 84 38 Z",
+            "fill": "#ff5d8f",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M98 30 L84 22 Q80 30 84 38 Z",
+            "fill": "#ff5d8f",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M70 30 L84 22 L84 38 Z",
+            "fill": "#ff5d8f",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "cx": 84,
+            "cy": 30,
+            "fill": "#d63f73",
+            "r": 4.5,
+          },
+          "tag": "circle",
+        },
+      ],
+    },
+    "cap": {
+      "front": [
+        {
+          "attrs": {
+            "d": "M29 48 C29 24 44 15 60 15 C76 15 91 24 91 48 Z",
+            "fill": "#2f7de1",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M60 15 C52 22 50 36 51 48 L47 48 C46 34 50 22 60 15 Z",
+            "fill": "#5b9cf0",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M58 44 L100 44 Q112 46 106 53 L58 53 Z",
+            "fill": "#1f5fbf",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "fill": "#1f5fbf",
+            "height": 6,
+            "rx": 3,
+            "width": 62,
+            "x": 29,
+            "y": 44,
+          },
+          "tag": "rect",
+        },
+        {
+          "attrs": {
+            "cx": 60,
+            "cy": 15.5,
+            "fill": "#ffc61a",
+            "r": 3.8,
+          },
+          "tag": "circle",
+        },
+      ],
+    },
+    "crown": {
+      "front": [
+        {
+          "attrs": {
+            "d": "M36 38 L38 16 L49 28 L60 12 L71 28 L82 16 L84 38 Z",
+            "fill": "#ffc61a",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "fill": "#e0a200",
+            "height": 8,
+            "rx": 3,
+            "width": 50,
+            "x": 35,
+            "y": 34,
+          },
+          "tag": "rect",
+        },
+        {
+          "attrs": {
+            "cx": 60,
+            "cy": 24,
+            "fill": "#e2446f",
+            "r": 3.5,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 45,
+            "cy": 31,
+            "fill": "#2fb4e8",
+            "r": 2.5,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 75,
+            "cy": 31,
+            "fill": "#2fb4e8",
+            "r": 2.5,
+          },
+          "tag": "circle",
+        },
+      ],
+    },
+    "flower": {
+      "front": [
+        {
+          "attrs": {
+            "cx": 88,
+            "cy": 32,
+            "fill": "#ffffff",
+            "r": 5,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 83.9,
+            "cy": 37.7,
+            "fill": "#ffffff",
+            "r": 5,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 77.1,
+            "cy": 35.5,
+            "fill": "#ffffff",
+            "r": 5,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 77.1,
+            "cy": 28.5,
+            "fill": "#ffffff",
+            "r": 5,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 83.9,
+            "cy": 26.3,
+            "fill": "#ffffff",
+            "r": 5,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 82,
+            "cy": 32,
+            "fill": "#ffc61a",
+            "r": 4.5,
+          },
+          "tag": "circle",
+        },
+      ],
+    },
+    "glasses": {
+      "front": [
+        {
+          "attrs": {
+            "cx": 48,
+            "cy": 57,
+            "fill": "#ffffff",
+            "opacity": 0.25,
+            "r": 9,
+            "stroke": "#2a1f3d",
+            "stroke-width": 3.2,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 72,
+            "cy": 57,
+            "fill": "#ffffff",
+            "opacity": 0.25,
+            "r": 9,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 72,
+            "cy": 57,
+            "fill": "none",
+            "r": 9,
+            "stroke": "#2a1f3d",
+            "stroke-width": 3.2,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 48,
+            "cy": 57,
+            "fill": "none",
+            "r": 9,
+            "stroke": "#2a1f3d",
+            "stroke-width": 3.2,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "d": "M57 56 Q60 54 63 56",
+            "fill": "none",
+            "stroke": "#2a1f3d",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "stroke-width": 3,
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M39 55 L31 53",
+            "fill": "none",
+            "stroke": "#2a1f3d",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "stroke-width": 3,
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M81 55 L89 53",
+            "fill": "none",
+            "stroke": "#2a1f3d",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "stroke-width": 3,
+          },
+          "tag": "path",
+        },
+      ],
+    },
+    "headphones": {
+      "back": [
+        {
+          "attrs": {
+            "d": "M27 60 C24 26 42 16 60 16 C78 16 96 26 93 60",
+            "fill": "none",
+            "stroke": "#3b3f8f",
+            "stroke-linecap": "round",
+            "stroke-width": 6,
+          },
+          "tag": "path",
+        },
+      ],
+      "front": [
+        {
+          "attrs": {
+            "fill": "#5b3df5",
+            "height": 24,
+            "rx": 7,
+            "width": 15,
+            "x": 20,
+            "y": 50,
+          },
+          "tag": "rect",
+        },
+        {
+          "attrs": {
+            "fill": "#5b3df5",
+            "height": 24,
+            "rx": 7,
+            "width": 15,
+            "x": 85,
+            "y": 50,
+          },
+          "tag": "rect",
+        },
+        {
+          "attrs": {
+            "fill": "#8f7bff",
+            "height": 16,
+            "rx": 3.5,
+            "width": 7,
+            "x": 24,
+            "y": 54,
+          },
+          "tag": "rect",
+        },
+        {
+          "attrs": {
+            "fill": "#8f7bff",
+            "height": 16,
+            "rx": 3.5,
+            "width": 7,
+            "x": 89,
+            "y": 54,
+          },
+          "tag": "rect",
+        },
+      ],
+    },
+    "none": {
+      "front": [],
+    },
+    "star_clip": {
+      "front": [
+        {
+          "attrs": {
+            "fill": "#ffc61a",
+            "points": "82.0,20.0 85.2,27.6 93.4,28.3 87.1,33.7 89.1,41.7 82.0,37.4 74.9,41.7 76.9,33.7 70.6,28.3 78.8,27.6",
+          },
+          "tag": "polygon",
+        },
+        {
+          "attrs": {
+            "fill": "#fff3b0",
+            "points": "82.0,27.0 83.3,30.2 86.8,30.5 84.1,32.7 84.9,36.0 82.0,34.3 79.1,36.0 79.9,32.7 77.2,30.5 80.7,30.2",
+          },
+          "tag": "polygon",
+        },
+      ],
+    },
+    "sunglasses": {
+      "front": [
+        {
+          "attrs": {
+            "d": "M37 51 L58 51 L57 60 Q55 65 48 65 Q40 65 38 60 Z",
+            "fill": "#2b2b4a",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M62 51 L83 51 L82 60 Q80 65 72 65 Q65 65 63 60 Z",
+            "fill": "#2b2b4a",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "fill": "#2b2b4a",
+            "height": 3.5,
+            "rx": 1.5,
+            "width": 8,
+            "x": 56,
+            "y": 51,
+          },
+          "tag": "rect",
+        },
+        {
+          "attrs": {
+            "d": "M37 53 L31 52",
+            "fill": "none",
+            "stroke": "#2b2b4a",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "stroke-width": 3,
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M83 53 L89 52",
+            "fill": "none",
+            "stroke": "#2b2b4a",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "stroke-width": 3,
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M41 54 L46 54 L42 60 Z",
+            "fill": "#ffffff",
+            "opacity": 0.45,
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "d": "M66 54 L71 54 L67 60 Z",
+            "fill": "#ffffff",
+            "opacity": 0.45,
+          },
+          "tag": "path",
+        },
+      ],
+    },
+  },
+  "eyes": {
+    "happy": [
+      {
+        "attrs": {
+          "d": "M42 59 Q48 52 54 59",
+          "fill": "none",
+          "stroke": "#2a1f3d",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 3.8,
+        },
+        "tag": "path",
+      },
+      {
+        "attrs": {
+          "d": "M66 59 Q72 52 78 59",
+          "fill": "none",
+          "stroke": "#2a1f3d",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 3.8,
+        },
+        "tag": "path",
+      },
+    ],
+    "round": [
+      {
+        "attrs": {
+          "cx": 48,
+          "cy": 57,
+          "fill": "#2a1f3d",
+          "r": 4.5,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 72,
+          "cy": 57,
+          "fill": "#2a1f3d",
+          "r": 4.5,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 49.6,
+          "cy": 55.4,
+          "fill": "#ffffff",
+          "r": 1.5,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 73.6,
+          "cy": 55.4,
+          "fill": "#ffffff",
+          "r": 1.5,
+        },
+        "tag": "circle",
+      },
+    ],
+    "sleepy": [
+      {
+        "attrs": {
+          "d": "M42.5 57 A5.5 5.5 0 0 0 53.5 57 Z",
+          "fill": "#2a1f3d",
+        },
+        "tag": "path",
+      },
+      {
+        "attrs": {
+          "d": "M66.5 57 A5.5 5.5 0 0 0 77.5 57 Z",
+          "fill": "#2a1f3d",
+        },
+        "tag": "path",
+      },
+      {
+        "attrs": {
+          "d": "M41 57 L55 57",
+          "fill": "none",
+          "stroke": "#2a1f3d",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 3,
+        },
+        "tag": "path",
+      },
+      {
+        "attrs": {
+          "d": "M65 57 L79 57",
+          "fill": "none",
+          "stroke": "#2a1f3d",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 3,
+        },
+        "tag": "path",
+      },
+    ],
+    "sparkle": [
+      {
+        "attrs": {
+          "cx": 48,
+          "cy": 57,
+          "fill": "#2a1f3d",
+          "rx": 5.5,
+          "ry": 6.5,
+        },
+        "tag": "ellipse",
+      },
+      {
+        "attrs": {
+          "cx": 72,
+          "cy": 57,
+          "fill": "#2a1f3d",
+          "rx": 5.5,
+          "ry": 6.5,
+        },
+        "tag": "ellipse",
+      },
+      {
+        "attrs": {
+          "cx": 50,
+          "cy": 54.5,
+          "fill": "#ffffff",
+          "r": 2.2,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 74,
+          "cy": 54.5,
+          "fill": "#ffffff",
+          "r": 2.2,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 46.5,
+          "cy": 59.5,
+          "fill": "#ffffff",
+          "r": 1,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 70.5,
+          "cy": 59.5,
+          "fill": "#ffffff",
+          "r": 1,
+        },
+        "tag": "circle",
+      },
+    ],
+    "wink": [
+      {
+        "attrs": {
+          "cx": 48,
+          "cy": 57,
+          "fill": "#2a1f3d",
+          "r": 4.5,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 49.6,
+          "cy": 55.4,
+          "fill": "#ffffff",
+          "r": 1.5,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "d": "M66 58 Q72 62 78 58",
+          "fill": "none",
+          "stroke": "#2a1f3d",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 3.8,
+        },
+        "tag": "path",
+      },
+    ],
+  },
+  "face": {
+    "tone_1": [
+      "#ffe3cc",
+      "#f4c4a1",
+    ],
+    "tone_2": [
+      "#f6c9a2",
+      "#e5a979",
+    ],
+    "tone_3": [
+      "#e0a878",
+      "#c98b57",
+    ],
+    "tone_4": [
+      "#c08552",
+      "#a4693b",
+    ],
+    "tone_5": [
+      "#8e5a34",
+      "#774826",
+    ],
+    "tone_6": [
+      "#5f3c25",
+      "#4c2f1c",
+    ],
+  },
+  "frame": {
+    "gold": [
+      {
+        "attrs": {
+          "cx": 60,
+          "cy": 60,
+          "fill": "none",
+          "r": 56,
+          "stroke": "#ffc61a",
+          "stroke-width": 8,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "cx": 60,
+          "cy": 60,
+          "fill": "none",
+          "r": 56,
+          "stroke": "#e0a200",
+          "stroke-dasharray": "4 8",
+          "stroke-width": 2,
+        },
+        "tag": "circle",
+      },
+      {
+        "attrs": {
+          "fill": "#ffc61a",
+          "points": "60.0,-1.0 61.9,3.5 66.7,3.8 63.0,7.0 64.1,11.7 60.0,9.2 55.9,11.7 57.0,7.0 53.3,3.8 58.1,3.5",
+        },
+        "tag": "polygon",
+      },
+      {
+        "attrs": {
+          "fill": "#fff3b0",
+          "points": "60.0,3.0 60.8,4.9 62.9,5.1 61.3,6.4 61.8,8.4 60.0,7.3 58.2,8.4 58.7,6.4 57.1,5.1 59.2,4.9",
+        },
+        "tag": "polygon",
+      },
+    ],
+    "none": [],
+  },
+  "hair": {
+    "afro": {
+      "back": [
+        {
+          "attrs": {
+            "cx": 60,
+            "cy": 46,
+            "fill": "HAIR",
+            "r": 38,
+          },
+          "tag": "circle",
+        },
+      ],
+      "front": [
+        {
+          "attrs": {
+            "d": "M31 54 C34 42 46 36 60 36 C74 36 86 42 89 54 C82 48 72 46 60 46 C48 46 38 48 31 54 Z",
+            "fill": "HAIR_SHADE",
+          },
+          "tag": "path",
+        },
+      ],
+    },
+    "bun": {
+      "back": [
+        {
+          "attrs": {
+            "cx": 60,
+            "cy": 22,
+            "fill": "HAIR",
+            "r": 12,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "fill": "HAIR_SHADE",
+            "height": 5,
+            "rx": 2.5,
+            "width": 16,
+            "x": 52,
+            "y": 28,
+          },
+          "tag": "rect",
+        },
+      ],
+      "front": [
+        {
+          "attrs": {
+            "d": "M31 56 C30 38 44 29 60 29 C76 29 90 38 89 56 C84 45 72 41 60 41 C48 41 36 45 31 56 Z",
+            "fill": "HAIR",
+          },
+          "tag": "path",
+        },
+      ],
+    },
+    "curly": {
+      "back": [
+        {
+          "attrs": {
+            "cx": 34,
+            "cy": 52,
+            "fill": "HAIR",
+            "r": 10,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 86,
+            "cy": 52,
+            "fill": "HAIR",
+            "r": 10,
+          },
+          "tag": "circle",
+        },
+      ],
+      "front": [
+        {
+          "attrs": {
+            "cx": 38,
+            "cy": 40,
+            "fill": "HAIR",
+            "r": 11,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 52,
+            "cy": 32,
+            "fill": "HAIR",
+            "r": 12,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 68,
+            "cy": 32,
+            "fill": "HAIR",
+            "r": 12,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 82,
+            "cy": 40,
+            "fill": "HAIR",
+            "r": 11,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 60,
+            "cy": 40,
+            "fill": "HAIR",
+            "r": 9,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 46,
+            "cy": 38,
+            "fill": "HAIR_SHADE",
+            "r": 7,
+          },
+          "tag": "circle",
+        },
+        {
+          "attrs": {
+            "cx": 74,
+            "cy": 38,
+            "fill": "HAIR_SHADE",
+            "r": 7,
+          },
+          "tag": "circle",
+        },
+      ],
+    },
+    "long": {
+      "back": [
+        {
+          "attrs": {
+            "d": "M26 60 C24 34 40 24 60 24 C80 24 96 34 94 60 L96 100 C90 104 82 104 78 100 L78 70 L42 70 L42 100 C38 104 30 104 24 100 Z",
+            "fill": "HAIR",
+          },
+          "tag": "path",
+        },
+      ],
+      "front": [
+        {
+          "attrs": {
+            "d": "M31 58 C30 38 44 28 60 28 C76 28 90 38 89 58 C84 46 72 40 60 40 C48 40 36 46 31 58 Z",
+            "fill": "HAIR",
+          },
+          "tag": "path",
+        },
+      ],
+    },
+    "none": {
+      "back": [],
+      "front": [],
+    },
+    "ponytail": {
+      "back": [
+        {
+          "attrs": {
+            "d": "M84 40 C104 40 108 64 100 86 C96 94 90 90 92 82 C96 66 94 54 84 52 Z",
+            "fill": "HAIR",
+          },
+          "tag": "path",
+        },
+      ],
+      "front": [
+        {
+          "attrs": {
+            "d": "M31 56 C30 37 44 28 60 28 C78 28 91 38 89 56 C82 44 66 38 50 42 C42 44 34 50 31 56 Z",
+            "fill": "HAIR",
+          },
+          "tag": "path",
+        },
+        {
+          "attrs": {
+            "cx": 87,
+            "cy": 44,
+            "fill": "#ff5d8f",
+            "r": 5,
+          },
+          "tag": "circle",
+        },
+      ],
+    },
+    "short": {
+      "back": [],
+      "front": [
+        {
+          "attrs": {
+            "d": "M30 58 C28 36 42 26 60 26 C80 26 93 38 90 58 C86 48 80 42 70 41 C62 46 46 46 40 44 C34 47 32 52 30 58 Z",
+            "fill": "HAIR",
+          },
+          "tag": "path",
+        },
+      ],
+    },
+    "spiky": {
+      "back": [],
+      "front": [
+        {
+          "attrs": {
+            "d": "M30 56 L28 38 L38 42 L40 24 L50 34 L58 18 L66 32 L76 22 L80 38 L92 36 L90 56 C84 46 74 42 60 42 C46 42 36 46 30 56 Z",
+            "fill": "HAIR",
+          },
+          "tag": "path",
+        },
+      ],
+    },
+  },
+  "hair_color": {
+    "black": [
+      "#2b2630",
+      "#18151c",
+    ],
+    "blonde": [
+      "#ebc66a",
+      "#d2a947",
+    ],
+    "blue": [
+      "#3f7fdc",
+      "#2f64b8",
+    ],
+    "brown": [
+      "#6b4226",
+      "#52311b",
+    ],
+    "chestnut": [
+      "#94502c",
+      "#773e20",
+    ],
+    "ginger": [
+      "#d76a22",
+      "#b65618",
+    ],
+    "grey": [
+      "#aaa6b4",
+      "#8d8899",
+    ],
+    "pink": [
+      "#ea6fa7",
+      "#cf5289",
+    ],
+  },
+  "mouth": {
+    "calm": [
+      {
+        "attrs": {
+          "d": "M52 76 Q62 79 69 72",
+          "fill": "none",
+          "stroke": "#2a1f3d",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 3.6,
+        },
+        "tag": "path",
+      },
+    ],
+    "grin": [
+      {
+        "attrs": {
+          "d": "M49 72 Q60 73 71 72 Q70 84 60 84 Q50 84 49 72 Z",
+          "fill": "#2a1f3d",
+        },
+        "tag": "path",
+      },
+      {
+        "attrs": {
+          "d": "M52 72.8 L68 72.8 L67 76.5 L53 76.5 Z",
+          "fill": "#ffffff",
+        },
+        "tag": "path",
+      },
+    ],
+    "open": [
+      {
+        "attrs": {
+          "cx": 60,
+          "cy": 76,
+          "fill": "#2a1f3d",
+          "rx": 4.5,
+          "ry": 5.5,
+        },
+        "tag": "ellipse",
+      },
+      {
+        "attrs": {
+          "cx": 60,
+          "cy": 78.5,
+          "fill": "#ff7a90",
+          "rx": 3,
+          "ry": 2,
+        },
+        "tag": "ellipse",
+      },
+    ],
+    "smile": [
+      {
+        "attrs": {
+          "d": "M51 74 Q60 82 69 74",
+          "fill": "none",
+          "stroke": "#2a1f3d",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 3.6,
+        },
+        "tag": "path",
+      },
+    ],
+    "tongue": [
+      {
+        "attrs": {
+          "d": "M50 73 Q60 85 70 73 Z",
+          "fill": "#2a1f3d",
+        },
+        "tag": "path",
+      },
+      {
+        "attrs": {
+          "d": "M55 77 Q60 87 65 77 Z",
+          "fill": "#ff6f8e",
+        },
+        "tag": "path",
+      },
+    ],
+  },
+}
+`;

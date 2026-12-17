@@ -135,7 +135,7 @@ const classes: ClassesSchema = {
   adminListTitle: 'Mestres actuals',
   adminNone: 'Encara no hi ha mestres.',
   adminClasses: '{n} classe | {n} classes',
-  seeUsername: 'el teu nom d’usuari i el teu avatar (la teva inicial)',
+  seeUsername: 'el teu nom d’usuari i el teu avatar',
   seeLevel: 'el teu nivell',
   seeStars: 'les teves estrelles en total',
   seeActive: 'l’últim dia que vas jugar',

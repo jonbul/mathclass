@@ -805,6 +805,8 @@ pub struct FinishOut {
     weekly_bonus_xp: i64,
     streak_shields: i32,
     shields_spent: i32,
+    /// Lockable avatar parts unlocked and announced by this finish (cycle 40), usually `[]`.
+    new_cosmetics: Vec<String>,
 }
 
 /// Streak (with shields) and weekly goal bookkeeping of a finish, after the session's own XP.
@@ -935,6 +937,7 @@ pub async fn finish(
         let book = book_finish(&mut tx, user.id, session_id, facts, counts, xp_gained, 0).await?;
         let total_xp = book.total_xp;
         let new_badges = award_badges(&mut tx, user.id).await?;
+        let new_cosmetics = crate::avatar::record_unlocks(&mut tx, user.id).await?;
         let topics_fixed = mroutes::session_fixes(&mut tx, &cur, user.id, session_id).await?;
         tx.commit().await?;
         let level = game::level_for_xp(total_xp);
@@ -959,6 +962,7 @@ pub async fn finish(
             weekly_bonus_xp: book.week.bonus_xp,
             streak_shields: book.week.shields,
             shields_spent: book.streak.spent,
+            new_cosmetics,
         }));
     }
 
@@ -1029,6 +1033,8 @@ pub async fn finish(
     let total_xp = book.total_xp;
     // Badges are awarded in the same transaction (the user row is locked above).
     let new_badges = award_badges(&mut tx, user.id).await?;
+    // Cycle 40: parts unlocked by those badges (or earlier ones not announced yet), once each.
+    let new_cosmetics = crate::avatar::record_unlocks(&mut tx, user.id).await?;
     tx.commit().await?;
 
     let level_before = game::level_for_xp(xp_before);
@@ -1054,6 +1060,7 @@ pub async fn finish(
         weekly_bonus_xp: book.week.bonus_xp,
         streak_shields: book.week.shields,
         shields_spent: book.streak.spent,
+        new_cosmetics,
     }))
 }
 
@@ -1209,6 +1216,7 @@ mod tests {
             weekly_bonus_xp: 30,
             streak_shields: 1,
             shields_spent: 0,
+            new_cosmetics: vec!["crown".into()],
         };
         let v = serde_json::to_value(out).unwrap();
         // Cycle 36: the weekly goal and shield fields.
@@ -1221,6 +1229,7 @@ mod tests {
         assert_eq!(v["weekly_bonus_xp"], 30);
         assert_eq!(v["streak_shields"], 1);
         assert_eq!(v["shields_spent"], 0);
+        assert_eq!(v["new_cosmetics"], serde_json::json!(["crown"]));
         assert_eq!(v["kind"], "practice");
         assert!(v.get("topics_fixed").is_none());
         assert_eq!(v["duration_ms"], 83_500);
@@ -1261,6 +1270,7 @@ mod tests {
             weekly_bonus_xp: 30,
             streak_shields: 1,
             shields_spent: 0,
+            new_cosmetics: vec!["crown".into()],
         };
         let v = serde_json::to_value(out).unwrap();
         assert_eq!(v["kind"], "mistakes");
