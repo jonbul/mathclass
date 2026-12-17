@@ -116,6 +116,8 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     triangle: { skills: { triangle_angle_sum: 0 }, lessonsSeen: true },
     // cycle 38: a printable worksheet opened from the triangle lesson (preview, answer key, PDF, axe)
     worksheet: { skills: { triangle_angle_sum: 0 }, lessonsSeen: true },
+    // cycle 39: the "In real life" card on an unlocked lesson (disclosure, axe)
+    reallife: { skills: { add_within_100: 0 }, lessonsSeen: true },
     // cycle 34: the planet overview (3 worlds done → planets by default, world 4 is current); one
     // role per viewport (the test plays a skill) and one for the "Planets | Map" switch
     planets_320: { worldsDone: 3, lessonsSeen: true },

@@ -7,6 +7,7 @@
 //! arithmetic) for correctness.
 
 mod extra;
+pub mod real_life;
 mod world1;
 mod world10;
 mod world11;
@@ -134,10 +135,14 @@ pub struct LessonOut {
     example: ExampleOut,
     tips: Vec<L10n>,
     common_mistakes: Vec<L10n>,
+    /// "In real life" (cycle 39): 1 or 2 situations, and the card's icon key.
+    real_life: Vec<real_life::RealLifeOut>,
+    real_life_icon: &'static str,
 }
 
 impl LessonDef {
     pub fn to_out(&self, skill_id: i32, title: L10n) -> LessonOut {
+        let (real_life, real_life_icon) = real_life::out(self.key);
         LessonOut {
             skill_id,
             title,
@@ -160,6 +165,8 @@ impl LessonDef {
             },
             tips: self.tips.iter().map(l).collect(),
             common_mistakes: self.mistakes.iter().map(l).collect(),
+            real_life,
+            real_life_icon,
         }
     }
 }
@@ -657,7 +664,13 @@ mod tests {
         assert!(st["text"]["gl"].is_string());
         assert!(st.get("expression").is_some());
         assert!(v["tips"].is_array() && v["common_mistakes"].is_array());
-        assert_eq!(v.as_object().unwrap().len(), 7);
+        // Cycle 39: plus `real_life` and `real_life_icon`.
+        assert_eq!(v.as_object().unwrap().len(), 9);
+        assert_eq!(v["real_life_icon"], "sport");
+        let rl = v["real_life"].as_array().unwrap();
+        assert!((1..=2).contains(&rl.len()));
+        assert!(rl[0]["text"]["ca"].is_string());
+        assert!(rl[0]["example"]["answer"]["eu"].is_string());
         assert!(v["example"]["figure"].is_null());
         let ls = find("pythagoras").unwrap();
         let v = serde_json::to_value(ls.to_out(40, L10n::same("T"))).unwrap();

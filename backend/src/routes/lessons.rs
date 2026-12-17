@@ -290,6 +290,11 @@ mod tests {
             let v = serde_json::to_value(lesson_for(s).unwrap()).unwrap();
             assert_eq!(v["skill_id"], s.id);
             assert_eq!(v["title"]["en"], format!("title {}", s.key));
+            // Cycle 39: every lesson has its "In real life" section and icon.
+            let rl = v["real_life"].as_array().unwrap();
+            assert!((1..=2).contains(&rl.len()), "{}", s.key);
+            assert!(rl[0]["text"]["gl"].is_string(), "{}", s.key);
+            assert!(v["real_life_icon"].as_str().is_some_and(|i| !i.is_empty()));
         }
         let unknown = SkillRow {
             key: "nope".into(),

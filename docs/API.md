@@ -575,6 +575,9 @@ Every skill has a hand-written lesson (all five languages).
              "answer": "85"},
  "tips": [L10n],
  "common_mistakes": [L10n],
+ "real_life": [{"text": L10n,
+                "example": {"question": L10n, "answer": L10n} | null}],
+ "real_life_icon": "cooking",
  "prev": LessonLink | null,
  "next": LessonLink | null,
  "related": [LessonLink]}
@@ -647,6 +650,22 @@ Every skill has a hand-written lesson (all five languages).
   `det(A) = 3 × 4 − 1 × 2 = 10`). Lesson step expressions with truth values use the canonical
   `T`/`F` (shown with the language's letters by the client, as in questions).
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
+- `real_life` (since cycle 39, always present, every lesson): "In real life", 1 or 2 short,
+  concrete situations where the topic is actually used. Each item:
+  - `text`: L10n, 1–3 sentences (20–320 characters in every language).
+  - `example`: a tiny worked "try it" or `null`. `question` (L10n, 10–240 characters) asks
+    for one value; `answer` (L10n, 1–160 characters) is the full answer in words, e.g.
+    `"450 g of flour"`, to be shown only after "Show answer" is pressed. Numbers in both
+    follow the prose rule below (`es`/`eu`/`ca`/`gl` write `1,5`); they are plain text (no
+    practice notation, no MathText needed, no `^`). Usually one item per lesson has an
+    example.
+  The section is shown after the explanation. Old clients ignore both fields; a client
+  reading an old response (no `real_life`) just hides the card.
+- `real_life_icon` (since cycle 39, always present): one key of a fixed set, for the card's
+  icon. Keys and the suggested emoji: `shopping` 🛒, `cooking` 🍳, `sport` ⚽, `travel` 🧭,
+  `time` ⏰, `building` 🏗️, `games` 🎲, `tech` 💻, `science` 🔬, `nature` 🌱, `music` 🎵,
+  `health` 🩺, `jobs` 👷, `weather` 🌦️, `money` 💶, `space` 🚀. A client that meets an
+  unknown key shows a generic icon (💡). No key is used by more than 13 lessons.
 - Decimals in **prose** (every L10n text field: intro, steps, step `text`, tips, mistakes, prompt)
   follow the language (since cycle 14): `en` writes `35.5`, `es`/`eu`/`ca`/`gl` write `35,5` (lists
   of decimals there are separated by `;`). Every **expression** (`example.expression`, step

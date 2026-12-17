@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '@/api/client'
-import type { Lesson, LessonNeighbour } from '@/api/types'
+import type { Lesson, LessonNeighbour, RealLifeEntry } from '@/api/types'
 import { useCurriculumStore } from './curriculum'
 
 /** Lessons are static content: fetch each once per page load. */
@@ -71,7 +71,25 @@ export function normalizeLesson(l: Partial<Lesson> | null | undefined, skillId: 
     next: neighbour(l?.next),
     prev: neighbour(l?.prev),
     related: Array.isArray(l?.related) ? l.related.map(neighbour).filter((n): n is LessonNeighbour => !!n) : [],
+    real_life: realLife(l?.real_life),
+    real_life_icon: typeof l?.real_life_icon === 'string' && l.real_life_icon.trim() ? l.real_life_icon.trim() : null,
   }
+}
+
+const hasText = (v: unknown): boolean =>
+  typeof v === 'string' ? !!v.trim() : !!v && typeof v === 'object' && Object.values(v).some((x) => typeof x === 'string' && !!x.trim())
+
+/** Entries with a text only; an example needs both a question and an answer (older lessons: `[]`). */
+function realLife(raw: unknown): RealLifeEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: RealLifeEntry[] = []
+  for (const e of raw as Partial<RealLifeEntry>[]) {
+    if (!e || typeof e !== 'object' || !hasText(e.text)) continue
+    const ex = e.example
+    const ok = !!ex && typeof ex === 'object' && hasText(ex.question) && hasText(ex.answer)
+    out.push({ text: e.text!, example: ok ? { question: ex!.question, answer: ex!.answer } : null })
+  }
+  return out
 }
 
 /** A well-formed neighbour, `null` (none), or `undefined` (absent or broken: older API → derive it). */

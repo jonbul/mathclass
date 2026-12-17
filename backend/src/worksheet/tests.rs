@@ -129,7 +129,10 @@ fn assert_printable(key: &str, q: &WorksheetQuestion) {
     assert_eq!(structures, expected, "{ctx}");
     if q.format == WRITE {
         // none, or "simplest form" for a lowest-terms answer (cycle 38 QA)
-        assert!(q.instruction.is_none() || q.instruction == Some(simplest_form()), "{ctx}");
+        assert!(
+            q.instruction.is_none() || q.instruction == Some(simplest_form()),
+            "{ctx}"
+        );
     } else {
         assert_eq!(q.instruction, instruction(q.format), "{ctx}");
     }
@@ -346,10 +349,21 @@ fn lowest_terms_answers_ask_for_the_simplest_form() {
     };
     let p = to_paper(1, q("Solve", true)).unwrap();
     assert_eq!(p.instruction, Some(simplest_form()));
-    for l in [&simplest_form().en, &simplest_form().es, &simplest_form().eu, &simplest_form().ca, &simplest_form().gl] {
+    for l in [
+        &simplest_form().en,
+        &simplest_form().es,
+        &simplest_form().eu,
+        &simplest_form().ca,
+        &simplest_form().gl,
+    ] {
         assert!(!l.trim().is_empty());
     }
     // not when the prompt already says it, nor for answers that need not be simplified
-    assert_eq!(to_paper(1, q("Write it as a fraction in lowest terms", true)).unwrap().instruction, None);
+    assert_eq!(
+        to_paper(1, q("Write it as a fraction in lowest terms", true))
+            .unwrap()
+            .instruction,
+        None
+    );
     assert_eq!(to_paper(1, q("Solve", false)).unwrap().instruction, None);
 }
