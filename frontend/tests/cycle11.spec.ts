@@ -294,7 +294,7 @@ describe('map after an exam', () => {
     for (const id of [6, 7, 8]) {
       const node = wrapper.find(`.node[data-skill-id="${id}"]`)
       expect(node.element.tagName).toBe('A')
-      expect(node.attributes('href')).toBe(`/practice/${id}`)
+      expect(node.attributes('href')).toBe(`/lesson/${id}`)
       expect(node.attributes('aria-label')).toContain('0 of 3 stars')
     }
     expect(wrapper.find('.node[data-skill-id="11"]').element.tagName).toBe('BUTTON')

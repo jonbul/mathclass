@@ -143,7 +143,9 @@ for (const c of CASES) {
     // ---- play its next skill, then back: "All worlds" focuses world 4's planet ----
     const id = await page.locator('a.node.next').getAttribute('data-skill-id')
     await page.locator('a.node.next').click()
-    await expect(page).toHaveURL(new RegExp(`/(practice|lesson)/${id}$`))
+    await expect(page).toHaveURL(new RegExp(`/lesson/${id}$`)) // a node opens the lesson first
+    await page.getByTestId('lesson-practise-top').click()
+    await expect(page).toHaveURL(new RegExp(`/practice/${id}$`))
     await startFromLessonIfShown(page)
     await expect(page.locator('.qcard')).toBeVisible()
     await page.goto(`/learn/world/${w4.key}`)

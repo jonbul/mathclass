@@ -32,10 +32,14 @@ test('register, lesson, practice to results, XP/stars on the map, language, logo
     // cycle 34: Learn opens the planet overview; world 1's planet opens its map
     await page.locator('[data-testid="planet"][href="/learn/world/numbers"]').click()
     await expect(page).toHaveURL(/\/learn\/world\/numbers$/)
+    // a map node always opens its lesson first; the Practise button then starts the questions
     await page.locator(`a.node[data-skill-id="${first.id}"]`).click()
-    await expect(page.locator('.practise-now, .qcard').first()).toBeVisible()
-    await expect(page.locator('.practise-now')).toBeVisible() // auto lesson before the first practice
+    await expect(page).toHaveURL(new RegExp(`/lesson/${first.id}$`))
+    await expect(page.locator('.qcard')).toHaveCount(0)
     await expect(page.locator('#main h1, #main h2').first()).not.toBeEmpty()
+    await expect(page.getByTestId('lesson-practise-top')).toBeVisible()
+    await page.getByTestId('lesson-practise').click()
+    await expect(page).toHaveURL(new RegExp(`/practice/${first.id}$`))
     await startFromLessonIfShown(page)
   })
 

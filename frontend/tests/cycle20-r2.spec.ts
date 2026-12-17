@@ -60,17 +60,6 @@ describe('scrollable maths is keyboard-focusable only when it overflows', () => 
   })
 })
 
-describe('lesson-link target size', () => {
-  it('sits fully clear of the 76px node (left offset >= 38px)', () => {
-    const css = src('src/views/LearnView.vue')
-    const rule = css.match(/\.lesson-link \{[^}]*\}/)![0]
-    const off = Number(rule.match(/left: calc\(50% \+ (\d+)px\)/)![1])
-    expect(off).toBeGreaterThanOrEqual(38)
-    expect(rule).toMatch(/width: 40px/)
-    expect(rule).toMatch(/height: 40px/)
-  })
-})
-
 describe('ChallengeDialog focus between steps', () => {
   it('moves focus to the heading on pick and back to the skill on Back', async () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute('open', '') }

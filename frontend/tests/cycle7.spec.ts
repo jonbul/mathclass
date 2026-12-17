@@ -294,7 +294,7 @@ describe('Play marker / auto-scroll target (cycle-6 leftover)', () => {
     expect(playTargetSkillId(worlds)).toBeNull()
     expect(scrollTargetSkillId(worlds)).toBe(3)
   })
-  it('the map shows "Play" on the blocking skill', async () => {
+  it('the map tags the blocking skill', async () => {
     const { wrapper } = await mountAt('/learn', [{ path: '/curriculum', body: curriculum() }])
     expect(wrapper.find('.node.next').attributes('data-skill-id')).toBe('8')
     expect(wrapper.find('.node[data-skill-id="8"] .next-tag').exists()).toBe(true)
@@ -430,6 +430,13 @@ describe('LessonView (/lesson/:skillId)', () => {
     const practise = wrapper.find('a.practise-now')
     expect(practise.attributes('href')).toBe('/practice/8')
     expect(wrapper.find('.auto-banner').exists()).toBe(false)
+    // the Practise button is also the first thing after the title, not only at the bottom
+    const top = wrapper.find('a.practise-top')
+    expect(top.attributes('href')).toBe('/practice/8')
+    expect(top.text()).toContain('Practise now')
+    const html = wrapper.html()
+    expect(html.indexOf('practise-top')).toBeLessThan(html.indexOf('lc-intro'))
+    expect(html.indexOf('practise-top')).toBeLessThan(html.indexOf('practise-now'))
     wrapper.unmount()
   })
 
@@ -479,11 +486,29 @@ describe('LessonView (/lesson/:skillId)', () => {
     wrapper.unmount()
   })
 
-  it('the map has a lesson link on every unlocked node (none on locked ones)', async () => {
+  it('every unlocked map node opens the lesson first (no separate lesson icon, none on locked nodes)', async () => {
     const { wrapper } = await mountAt('/learn', [{ path: '/curriculum', body: curriculum() }])
-    const links = wrapper.findAll('a.lesson-link')
-    expect(links.map((a) => a.attributes('href'))).toEqual(['/lesson/7', '/lesson/8'])
-    expect(links[0]!.attributes('aria-label')).toBe('Lesson: Alpha')
+    const nodes = wrapper.findAll('a.node')
+    expect(nodes.map((a) => a.attributes('href'))).toEqual(['/lesson/7', '/lesson/8'])
+    expect(wrapper.findAll('a[href^="/practice/"]')).toHaveLength(0)
+    expect(wrapper.find('.lesson-link').exists()).toBe(false)
+    expect(nodes[0]!.attributes('aria-label')).not.toMatch(/play/i)
+    expect(nodes[1]!.attributes('aria-label')).toMatch(/^2\. Lesson: Beta/)
+    wrapper.unmount()
+  })
+
+  it('tapping a node opens the lesson, whose Practise button starts practice', async () => {
+    const { wrapper, router } = await mountAt('/learn', [
+      { path: '/curriculum', body: curriculum() },
+      { path: '/skills/7/lesson', body: LESSON },
+      { method: 'POST', path: '/skills/7/lesson/seen', body: { skill_id: 7, lesson_seen: true } },
+    ])
+    await wrapper.find('a.node[data-skill-id="7"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/lesson/7')
+    await wrapper.find('a.practise-now').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('practice')
     wrapper.unmount()
   })
 })

@@ -215,7 +215,7 @@ describe('LearnView: best times and the 2-star hint', () => {
     const labels = wrapper.findAll('.node-label')
     expect(labels[0]!.find('.node-time').text()).toBe('⏱ 01:23')
     expect(labels[1]!.find('.node-time').exists()).toBe(false)
-    expect(wrapper.find('.node[data-skill-id="8"]').attributes('aria-label')).toMatch(/^2\. (Play: )?Beta — 1 of 3 stars$/)
+    expect(wrapper.find('.node[data-skill-id="8"]').attributes('aria-label')).toMatch(/^2\. (Lesson: )?Beta — 1 of 3 stars$/)
     expect(document.body.innerHTML).not.toMatch(/node-time[^>]*style=/)
     wrapper.unmount()
   })
