@@ -15,7 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 89 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+/** All 90 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
  *  world 13 since cycle 27, world 14 since cycle 28, world 15 since cycle 29, world 16 since
  *  cycle 30). */
 const ALL_SKILLS = [
@@ -27,7 +27,7 @@ const ALL_SKILLS = [
   'proportions', 'compare_integers', 'add_sub_integers', 'mul_div_integers', 'order_of_operations', 'powers',
   'square_roots', 'evaluate_expressions', 'simplify_like_terms', 'one_step_equations', 'two_step_equations',
   'equations_negatives_fractions', 'perimeter', 'area_rect_triangle', 'area_circle_circumference', 'angles',
-  'pythagoras', 'volume_cuboid', 'expand_factorise', 'quadratic_equations', 'linear_functions',
+  'triangle_angle_sum', 'pythagoras', 'volume_cuboid', 'expand_factorise', 'quadratic_equations', 'linear_functions',
   'function_values', 'simultaneous_equations', 'trig_ratios_right_triangle', 'find_side', 'find_angle',
   'special_angles', 'sine_cosine_rule', 'limits_basic', 'derivative_power_rule', 'tangent_slope',
   'stationary_points', 'integral_basic',

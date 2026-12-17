@@ -42,6 +42,9 @@ export const APP_PAGES: PageDef[] = [
   // matrix answer grid (or a match of entries). Wait for the card only.
   { name: 'practice-venn', path: (ids) => `/practice/${ids.sets_venn}`, ready: '.qcard' },
   { name: 'practice-matrix', path: (ids) => `/practice/${ids.matrix_operations}`, ready: '.qcard' },
+  // cycle 37: world 8 — triangle_angle_sum questions draw a triangle with vertex letters A, B, C,
+  // the given angles and the asked "?" (the true / false ones have no figure). Wait for the card only.
+  { name: 'practice-triangle', path: (ids) => `/practice/${ids.triangle_angle_sum}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

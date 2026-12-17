@@ -70,6 +70,7 @@ export function normalizeLesson(l: Partial<Lesson> | null | undefined, skillId: 
     common_mistakes: Array.isArray(l?.common_mistakes) ? l.common_mistakes : [],
     next: neighbour(l?.next),
     prev: neighbour(l?.prev),
+    related: Array.isArray(l?.related) ? l.related.map(neighbour).filter((n): n is LessonNeighbour => !!n) : [],
   }
 }
 

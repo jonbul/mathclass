@@ -34,6 +34,19 @@ pub const EXTRA_SKILLS: &[&str] = &[
     "transformations",
 ];
 
+/// Skills inserted in the middle of a released world (cycle 37), at their natural place in the
+/// curriculum order. Like [`EXTRA_SKILLS`] they unlock after the previous skill of their world
+/// (≥ 2 stars), and they gate nothing: neither the next skill of their world (it still unlocks
+/// from the skill before them) nor the next world. So inserting one never re-locks a skill or
+/// a world a player had opened (docs/API.md "Unlock rules").
+pub const INSERTED_SKILLS: &[&str] = &["triangle_angle_sum"];
+
+/// Whether a skill is an extra skill (appended in cycle 26 or inserted since cycle 37): it
+/// never gates another skill or world.
+pub fn is_extra_skill(key: &str) -> bool {
+    EXTRA_SKILLS.contains(&key) || INSERTED_SKILLS.contains(&key)
+}
+
 /// All worlds in order. Text arrays are `[en, es, eu, ca, gl]`.
 pub const WORLDS: &[WorldDef] = &[
     WorldDef {
@@ -947,6 +960,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Zuzen baten gaineko angeluak, puntu baten ingurukoak, triangelu batekoak eta erpinez aurkakoak.",
                     "Angles sobre una recta, al voltant d’un punt, en un triangle i oposats pel vèrtex.",
                     "Ángulos sobre unha recta, arredor dun punto, nun triángulo e opostos polo vértice.",
+                ],
+            },
+            // Inserted skill (cycle 37): right after `angles`, see `INSERTED_SKILLS`.
+            SkillDef {
+                key: "triangle_angle_sum",
+                title: [
+                    "Angles of a triangle",
+                    "Ángulos de un triángulo",
+                    "Triangelu baten angeluak",
+                    "Angles d’un triangle",
+                    "Ángulos dun triángulo",
+                ],
+                description: [
+                    "The three angles of a triangle add up to 180°: missing angles, special triangles and exterior angles.",
+                    "Los tres ángulos de un triángulo suman 180°: ángulos que faltan, triángulos especiales y ángulos exteriores.",
+                    "Triangelu baten hiru angeluen batura 180° da: falta diren angeluak, triangelu bereziak eta kanpo-angeluak.",
+                    "Els tres angles d’un triangle sumen 180°: angles que falten, triangles especials i angles exteriors.",
+                    "Os tres ángulos dun triángulo suman 180°: ángulos que faltan, triángulos especiais e ángulos exteriores.",
                 ],
             },
             SkillDef {
@@ -1902,7 +1933,7 @@ mod tests {
         let mut keys = HashSet::new();
         for w in WORLDS {
             assert!(keys.insert(w.key), "duplicate world key {}", w.key);
-            assert!((4..=7).contains(&w.skills.len()));
+            assert!((4..=8).contains(&w.skills.len()));
             for t in w.title.iter().chain(w.description.iter()) {
                 assert!(!t.is_empty());
             }
@@ -1938,7 +1969,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 16 + 2 * 89);
+        assert_eq!(n, 2 * 16 + 2 * 90);
     }
 
     #[test]
@@ -2050,6 +2081,7 @@ mod tests {
                 "area_rect_triangle",
                 "area_circle_circumference",
                 "angles",
+                "triangle_angle_sum",
                 "pythagoras",
                 "volume_cuboid",
                 "transformations"
@@ -2365,6 +2397,95 @@ mod tests {
             !u.contains(&worlds[2].skill_ids[0]),
             "world 3 needs missing_number"
         );
+    }
+
+    /// Cycle 37: `triangle_angle_sum` is inserted in world 8 right after `angles` (no other key
+    /// moved), is the only inserted skill, counts as extra and has its texts in 5 languages.
+    #[test]
+    fn triangle_angle_sum_is_inserted_after_angles() {
+        assert_eq!(INSERTED_SKILLS, ["triangle_angle_sum"]);
+        let w = &WORLDS[7];
+        assert_eq!(w.key, "geometry");
+        assert_eq!(w.skills.len(), 8);
+        let i = w
+            .skills
+            .iter()
+            .position(|s| s.key == "triangle_angle_sum")
+            .unwrap();
+        assert_eq!(w.skills[i - 1].key, "angles");
+        assert_eq!(w.skills[i + 1].key, "pythagoras");
+        // Exactly one skill more than before, in all of the curriculum.
+        let total: usize = WORLDS.iter().map(|w| w.skills.len()).sum();
+        assert_eq!(total, 90);
+        assert!(is_extra_skill("triangle_angle_sum") && is_extra_skill("transformations"));
+        assert!(!is_extra_skill("angles") && !is_extra_skill("pythagoras"));
+        for k in INSERTED_SKILLS {
+            assert!(!EXTRA_SKILLS.contains(k));
+        }
+        let s = &w.skills[i];
+        assert_eq!(
+            s.title,
+            [
+                "Angles of a triangle",
+                "Ángulos de un triángulo",
+                "Triangelu baten angeluak",
+                "Angles d’un triangle",
+                "Ángulos dun triángulo",
+            ]
+        );
+        for t in s.description {
+            assert!(t.contains("180°"), "{t}");
+        }
+    }
+
+    /// Cycle 37 on the real curriculum: with the inserted skill marked extra, the 2-star chain
+    /// over every other skill still opens the whole map; `pythagoras` and world 9 never wait for
+    /// it, and it waits for `angles`.
+    #[test]
+    fn inserted_skill_gates_nothing_on_the_real_curriculum() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let mut ids = HashMap::new();
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| {
+                let mut ws = WorldSkills::default();
+                for s in w.skills {
+                    next += 1;
+                    ws.skill_ids.push(next);
+                    ids.insert(s.key, next);
+                    if is_extra_skill(s.key) {
+                        ws.extra_ids.insert(next);
+                    }
+                }
+                ws
+            })
+            .collect();
+        assert_eq!(worlds[7].extra_ids.len(), 2);
+        let none = HashSet::new();
+        let tri = ids["triangle_angle_sum"];
+        let stars: HashMap<i32, i16> = ids
+            .iter()
+            .filter(|(k, _)| !is_extra_skill(k))
+            .map(|(_, id)| (*id, 2))
+            .collect();
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert_eq!(u.len(), next as usize, "every skill, extras included");
+        // `angles` at 1 star: neither the inserted skill nor pythagoras.
+        let mut s = stars.clone();
+        s.insert(ids["angles"], 1);
+        let u = unlocked_skills(&worlds, &s, &none);
+        assert!(!u.contains(&tri) && !u.contains(&ids["pythagoras"]));
+        // `angles` at 2 stars, nothing after it played: both open.
+        let upto: HashMap<i32, i16> = stars
+            .iter()
+            .filter(|(id, _)| **id <= ids["angles"])
+            .map(|(id, v)| (*id, *v))
+            .collect();
+        let u = unlocked_skills(&worlds, &upto, &none);
+        assert!(u.contains(&tri) && u.contains(&ids["pythagoras"]));
+        assert!(!u.contains(&ids["volume_cuboid"]));
     }
 
     #[test]

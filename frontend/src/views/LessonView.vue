@@ -33,6 +33,8 @@ const nav = computed(() => lessonNav(props.skillId, lesson.value, curriculum.dat
 const nextHint = computed(() =>
   nav.value.next?.reason === 'world' ? t('lesson.nextLockedWorld') : t('lesson.nextLockedStars'),
 )
+/** Related lessons (cycle 37), e.g. the angle sum from the trigonometry lesson. */
+const related = computed(() => lesson.value?.related ?? [])
 const isLocked = computed(() => error.value instanceof ApiError && error.value.code === 'forbidden')
 const isMissing = computed(() => error.value instanceof ApiError && error.value.code === 'not_found')
 
@@ -132,6 +134,25 @@ watch(
             </button>
             <p id="lesson-next-hint" class="ln-hint" data-testid="lesson-next-hint">{{ nextHint }}</p>
           </div>
+        </nav>
+        <nav v-if="related.length" class="lesson-nav lesson-related" :aria-label="t('lesson.related')" data-testid="lesson-related">
+          <template v-for="r in related" :key="r.skill_id">
+            <RouterLink
+              v-if="r.unlocked"
+              :to="{ name: 'lesson', params: { skillId: r.skill_id } }"
+              class="ln-link ln-prev"
+              data-testid="lesson-related-link"
+            >
+              <span class="ln-dir"><span aria-hidden="true">🔗</span> {{ t('lesson.relatedOne') }}</span>
+              <span class="ln-title"><MathText :text="l(r.title)" /></span>
+            </RouterLink>
+            <button v-else type="button" class="ln-link ln-prev" disabled data-testid="lesson-related-link">
+              <span class="ln-dir"
+                ><span aria-hidden="true">🔒</span> {{ t('lesson.relatedOne') }} <span class="sr-only">({{ t('lesson.locked') }})</span></span
+              >
+              <span class="ln-title"><MathText :text="l(r.title)" /></span>
+            </button>
+          </template>
         </nav>
       </template>
     </LessonContent>

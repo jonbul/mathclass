@@ -3234,5 +3234,2200 @@
 ],
 "y_step": 5
 }
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠B = 35°, ∠C = 80°, ∠A = ?",
+"answer": "65",
+"figure": {
+"angles": {
+"A": "?",
+"B": "35°",
+"C": "80°"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+2.46,
+5.28
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠A = 20°, ∠C = 140°, ∠B = ?",
+"answer": "20",
+"figure": {
+"angles": {
+"A": "20°",
+"B": "?",
+"C": "140°"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+1.82
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠A = 50°, ∠C = 80°, ∠B = ?",
+"answer": "50",
+"figure": {
+"angles": {
+"A": "50°",
+"B": "?",
+"C": "80°"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+5.96
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠B = 30°, ∠C = 115°, ∠A = ?",
+"answer": "35",
+"figure": {
+"angles": {
+"A": "?",
+"B": "30°",
+"C": "115°"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+4.52,
+3.16
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠A = 23°, ∠C = 110°, ∠B = ?",
+"answer": "47",
+"figure": {
+"angles": {
+"A": "23°",
+"B": "?",
+"C": "110°"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+7.16,
+3.04
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠A = 36°, ∠C = ?",
+"answer": "108",
+"figure": {
+"angles": {
+"A": "36°",
+"C": "?"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+3.63
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 3x, ∠B = 3x, ∠C = 4x, x = ?",
+"answer": "18",
+"figure": {
+"angles": {
+"A": "3x",
+"B": "3x",
+"C": "4x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+6.88
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Side AB is extended to D. Find the exterior angle ∠CBD marked ? (in degrees).",
+"expression": "∠A = 30°, ∠C = 112°, ∠CBD = ?",
+"answer": "142",
+"figure": {
+"angles": {
+"A": "30°",
+"C": "112°"
+},
+"exterior": {
+"at": "B",
+"label": "?"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.75,
+3.32
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠A = 40°, ∠B = 35°, ∠C = ?",
+"answer": "105",
+"figure": {
+"angles": {
+"A": "40°",
+"B": "35°",
+"C": "?"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+4.55,
+3.82
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠B = 35°, ∠C = 120°, ∠A = ?",
+"answer": "25",
+"figure": {
+"angles": {
+"A": "?",
+"B": "35°",
+"C": "120°"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+6.0,
+2.8
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠A = 55°, ∠B = 55°, ∠C = ?",
+"answer": "70",
+"figure": {
+"angles": {
+"A": "55°",
+"B": "55°",
+"C": "?"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+7.14
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠C = 36°, ∠A = ?",
+"answer": "72",
+"figure": {
+"angles": {
+"A": "?",
+"B": "?",
+"C": "36°"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+15.39
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Side AB is extended to D. Find the exterior angle ∠CBD marked ? (in degrees).",
+"expression": "∠A = 46°, ∠C = 64°, ∠CBD = ?",
+"answer": "110",
+"figure": {
+"angles": {
+"A": "46°",
+"C": "64°"
+},
+"exterior": {
+"at": "B",
+"label": "?"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+7.26,
+7.52
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x − 10, ∠B = x + 35, ∠C = x + 55, x = ?",
+"answer": "25",
+"figure": {
+"angles": {
+"A": "2x − 10",
+"B": "x + 35",
+"C": "x + 55"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+6.74,
+5.65
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Side AB is extended to D. Find the exterior angle ∠CBD marked ? (in degrees).",
+"expression": "∠A = 79°, ∠C = 66°, ∠CBD = ?",
+"answer": "145",
+"figure": {
+"angles": {
+"A": "79°",
+"C": "66°"
+},
+"exterior": {
+"at": "B",
+"label": "?"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+1.2,
+6.16
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠C = 138°, ∠A = ?",
+"answer": "21",
+"figure": {
+"angles": {
+"A": "?",
+"B": "?",
+"C": "138°"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+1.92
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠C = 142°, ∠B = ?",
+"answer": "19",
+"figure": {
+"angles": {
+"A": "?",
+"B": "?",
+"C": "142°"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+1.72
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠A = 66°, ∠C = ?",
+"answer": "48",
+"figure": {
+"angles": {
+"A": "66°",
+"C": "?"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+11.23
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠C = 124°, ∠B = ?",
+"answer": "28",
+"figure": {
+"angles": {
+"A": "?",
+"B": "?",
+"C": "124°"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+2.66
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 35, ∠B = x − 13, ∠C = x + 35, x = ?",
+"answer": "41",
+"figure": {
+"angles": {
+"A": "x + 35",
+"B": "x − 13",
+"C": "x + 35"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+1.17,
+4.69
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 20, ∠B = 2x − 40, ∠C = x + 40, x = ?",
+"answer": "40",
+"figure": {
+"angles": {
+"A": "x + 20",
+"B": "2x − 40",
+"C": "x + 40"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.26,
+5.65
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "Find the angle marked ? (in degrees).",
+"expression": "∠A = 35°, ∠B = 60°, ∠C = ?",
+"answer": "85",
+"figure": {
+"angles": {
+"A": "35°",
+"B": "60°",
+"C": "?"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+7.12,
+4.99
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠B = 35°, ∠C = ?",
+"answer": "110",
+"figure": {
+"angles": {
+"B": "35°",
+"C": "?"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+3.5
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠B = 69°, ∠C = ?",
+"answer": "42",
+"figure": {
+"angles": {
+"B": "69°",
+"C": "?"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+13.03
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 10, ∠B = 2x − 15, ∠C = 2x + 70, x = ?",
+"answer": "23",
+"figure": {
+"angles": {
+"A": "x + 10",
+"B": "2x − 15",
+"C": "2x + 70"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+4.81,
+3.12
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠B = 71°, ∠C = ?",
+"answer": "38",
+"figure": {
+"angles": {
+"B": "71°",
+"C": "?"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+14.52
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 20, ∠B = x + 25, ∠C = 2x + 35, x = ?",
+"answer": "25",
+"figure": {
+"angles": {
+"A": "x + 20",
+"B": "x + 25",
+"C": "2x + 35"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.44,
+5.44
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠C = 86°, ∠B = ?",
+"answer": "47",
+"figure": {
+"angles": {
+"A": "?",
+"B": "?",
+"C": "86°"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+5.36
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 30, ∠B = 2x − 10, ∠C = 2x + 45, x = ?",
+"answer": "23",
+"figure": {
+"angles": {
+"A": "x + 30",
+"B": "2x − 10",
+"C": "2x + 45"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.54,
+4.69
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x, ∠B = 4x, ∠C = 4x, x = ?",
+"answer": "18",
+"figure": {
+"angles": {
+"A": "2x",
+"B": "4x",
+"C": "4x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+8.09,
+5.88
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠A = 37°, ∠C = ?",
+"answer": "106",
+"figure": {
+"angles": {
+"A": "37°",
+"C": "?"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+3.77
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 3x, ∠B = 2x, ∠C = 4x, x = ?",
+"answer": "20",
+"figure": {
+"angles": {
+"A": "3x",
+"B": "2x",
+"C": "4x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.26,
+5.65
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 10, ∠B = x + 30, ∠C = 2x + 28, x = ?",
+"answer": "28",
+"figure": {
+"angles": {
+"A": "x + 10",
+"B": "x + 30",
+"C": "2x + 28"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+6.72,
+5.25
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The triangle is isosceles: BC = CA. Find the angle marked ? (in degrees).",
+"expression": "BC = CA, ∠C = 132°, ∠A = ?",
+"answer": "24",
+"figure": {
+"angles": {
+"A": "?",
+"B": "?",
+"C": "132°"
+},
+"equal_sides": [
+"BC",
+"CA"
+],
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+2.23
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 10, ∠B = x − 22, ∠C = 2x + 20, x = ?",
+"answer": "48",
+"figure": {
+"angles": {
+"A": "x − 10",
+"B": "x − 22",
+"C": "2x + 20"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.84,
+3.0
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 5, ∠B = x + 20, ∠C = 2x − 3, x = ?",
+"answer": "42",
+"figure": {
+"angles": {
+"A": "x − 5",
+"B": "x + 20",
+"C": "2x − 3"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+7.14,
+5.38
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 5, ∠B = 2x − 40, ∠C = x + 35, x = ?",
+"answer": "45",
+"figure": {
+"angles": {
+"A": "x + 5",
+"B": "2x − 40",
+"C": "x + 35"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+5.96
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 5, ∠B = x + 30, ∠C = 2x + 47, x = ?",
+"answer": "27",
+"figure": {
+"angles": {
+"A": "x − 5",
+"B": "x + 30",
+"C": "2x + 47"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+7.92,
+3.2
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x − 25, ∠B = x − 5, ∠C = 2x, x = ?",
+"answer": "42",
+"figure": {
+"angles": {
+"A": "2x − 25",
+"B": "x − 5",
+"C": "2x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.12,
+5.19
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x, ∠B = x, ∠C = 4x, x = ?",
+"answer": "30",
+"figure": {
+"angles": {
+"A": "x",
+"B": "x",
+"C": "4x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+2.89
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 5, ∠B = x + 5, ∠C = x + 26, x = ?",
+"answer": "48",
+"figure": {
+"angles": {
+"A": "x + 5",
+"B": "x + 5",
+"C": "x + 26"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+6.64
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 5, ∠B = x + 25, ∠C = 2x − 10, x = ?",
+"answer": "40",
+"figure": {
+"angles": {
+"A": "x + 5",
+"B": "x + 25",
+"C": "2x − 10"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+6.82,
+6.82
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 20, ∠B = x + 22, ∠C = 2x + 10, x = ?",
+"answer": "32",
+"figure": {
+"angles": {
+"A": "x + 20",
+"B": "x + 22",
+"C": "2x + 10"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.18,
+6.63
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 25, ∠B = x + 24, ∠C = x + 35, x = ?",
+"answer": "32",
+"figure": {
+"angles": {
+"A": "x + 25",
+"B": "x + 24",
+"C": "x + 35"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+4.91,
+7.55
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x, ∠B = x, ∠C = 4x, x = ?",
+"answer": "30",
+"figure": {
+"angles": {
+"A": "x",
+"B": "x",
+"C": "4x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+2.89
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x + 20, ∠B = x + 5, ∠C = 2x + 45, x = ?",
+"answer": "22",
+"figure": {
+"angles": {
+"A": "2x + 20",
+"B": "x + 5",
+"C": "2x + 45"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+1.99,
+4.08
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 10, ∠B = 2x − 80, ∠C = 2x + 20, x = ?",
+"answer": "50",
+"figure": {
+"angles": {
+"A": "x − 10",
+"B": "2x − 80",
+"C": "2x + 20"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.03,
+2.54
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x, ∠B = x + 5, ∠C = 2x + 80, x = ?",
+"answer": "19",
+"figure": {
+"angles": {
+"A": "2x",
+"B": "x + 5",
+"C": "2x + 80"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.63,
+2.84
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 25, ∠B = x, ∠C = x + 53, x = ?",
+"answer": "34",
+"figure": {
+"angles": {
+"A": "x + 25",
+"B": "x",
+"C": "x + 53"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+2.88,
+4.8
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x, ∠B = x − 5, ∠C = 2x + 45, x = ?",
+"answer": "35",
+"figure": {
+"angles": {
+"A": "x",
+"B": "x − 5",
+"C": "2x + 45"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+4.52,
+3.16
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x, ∠B = x, ∠C = 2x, x = ?",
+"answer": "36",
+"figure": {
+"angles": {
+"A": "2x",
+"B": "x",
+"C": "2x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+1.91,
+5.88
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x − 8, ∠B = x + 25, ∠C = x + 35, x = ?",
+"answer": "32",
+"figure": {
+"angles": {
+"A": "2x − 8",
+"B": "x + 25",
+"C": "x + 35"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.09,
+7.55
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x, ∠B = x, ∠C = 3x, x = ?",
+"answer": "36",
+"figure": {
+"angles": {
+"A": "x",
+"B": "x",
+"C": "3x"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.0,
+3.63
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 5, ∠B = x − 15, ∠C = 2x + 60, x = ?",
+"answer": "35",
+"figure": {
+"angles": {
+"A": "x − 5",
+"B": "x − 15",
+"C": "2x + 60"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.87,
+2.23
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x + 10, ∠B = x + 25, ∠C = 2x + 15, x = ?",
+"answer": "26",
+"figure": {
+"angles": {
+"A": "2x + 10",
+"B": "x + 25",
+"C": "2x + 15"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+3.96,
+7.45
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x, ∠B = x + 20, ∠C = x + 76, x = ?",
+"answer": "28",
+"figure": {
+"angles": {
+"A": "x",
+"B": "x + 20",
+"C": "x + 76"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+6.76,
+3.6
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 35, ∠B = x + 25, ∠C = x + 48, x = ?",
+"answer": "24",
+"figure": {
+"angles": {
+"A": "x + 35",
+"B": "x + 25",
+"C": "x + 48"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+4.09,
+6.8
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 35, ∠B = x, ∠C = 2x + 21, x = ?",
+"answer": "31",
+"figure": {
+"angles": {
+"A": "x + 35",
+"B": "x",
+"C": "2x + 21"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+2.11,
+4.74
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 10, ∠B = x + 15, ∠C = 2x − 17, x = ?",
+"answer": "43",
+"figure": {
+"angles": {
+"A": "x + 10",
+"B": "x + 15",
+"C": "2x − 17"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+5.47,
+7.25
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x − 30, ∠B = x − 15, ∠C = 2x − 15, x = ?",
+"answer": "48",
+"figure": {
+"angles": {
+"A": "2x − 30",
+"B": "x − 15",
+"C": "2x − 15"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+2.24,
+5.04
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 8, ∠B = x + 10, ∠C = x + 40, x = ?",
+"answer": "46",
+"figure": {
+"angles": {
+"A": "x − 8",
+"B": "x + 10",
+"C": "x + 40"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+6.55,
+5.12
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x − 25, ∠B = x + 5, ∠C = 2x + 15, x = ?",
+"answer": "37",
+"figure": {
+"angles": {
+"A": "2x − 25",
+"B": "x + 5",
+"C": "2x + 15"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+4.39,
+5.05
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = 2x + 30, ∠B = x + 15, ∠C = x + 63, x = ?",
+"answer": "18",
+"figure": {
+"angles": {
+"A": "2x + 30",
+"B": "x + 15",
+"C": "x + 63"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+2.24,
+5.04
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 5, ∠B = x + 10, ∠C = 2x + 71, x = ?",
+"answer": "26",
+"figure": {
+"angles": {
+"A": "x − 5",
+"B": "x + 10",
+"C": "2x + 71"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+6.54,
+2.51
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x − 15, ∠B = 2x − 5, ∠C = x + 68, x = ?",
+"answer": "33",
+"figure": {
+"angles": {
+"A": "x − 15",
+"B": "2x − 5",
+"C": "x + 68"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+8.47,
+2.75
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 20, ∠B = x − 10, ∠C = x + 53, x = ?",
+"answer": "39",
+"figure": {
+"angles": {
+"A": "x + 20",
+"B": "x − 10",
+"C": "x + 53"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+2.5,
+4.16
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
+},
+{
+"skill": "triangle_angle_sum",
+"prompt": "The angles of the triangle are written with x. Find x.",
+"expression": "∠A = x + 20, ∠B = 2x + 30, ∠C = x + 58, x = ?",
+"answer": "18",
+"figure": {
+"angles": {
+"A": "x + 20",
+"B": "2x + 30",
+"C": "x + 58"
+},
+"height": false,
+"labels": {},
+"names": true,
+"points": [
+[
+0.0,
+0.0
+],
+[
+10.0,
+0.0
+],
+[
+7.42,
+5.8
+]
+],
+"right_angle": null,
+"type": "triangle"
+}
 }
 ]

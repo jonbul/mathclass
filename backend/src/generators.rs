@@ -13,6 +13,8 @@ mod interactive;
 #[cfg(test)]
 mod tests_extra;
 #[cfg(test)]
+mod tests_triangles;
+#[cfg(test)]
 mod tests_w12;
 #[cfg(test)]
 mod tests_w13;
@@ -22,6 +24,7 @@ mod tests_w14;
 mod tests_w15;
 #[cfg(test)]
 mod tests_w16;
+pub(crate) mod triangles;
 mod world10;
 mod world11;
 pub(crate) mod world12;
@@ -1265,6 +1268,8 @@ gen_table! {
     "area_rect_triangle" => world8::area_rect_triangle,
     "area_circle_circumference" => world8::area_circle_circumference,
     "angles" => world8::angles,
+    // Cycle 37: inserted after `angles` (an extra skill, see `curriculum::INSERTED_SKILLS`).
+    "triangle_angle_sum" => triangles::triangle_angle_sum,
     "pythagoras" => world8::pythagoras,
     "volume_cuboid" => world8::volume_cuboid,
     "expand_factorise" => world9::expand_factorise,

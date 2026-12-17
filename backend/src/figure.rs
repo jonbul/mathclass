@@ -58,6 +58,15 @@ pub enum Figure {
         /// Angle labels by vertex (`"A"` → `"35°"`, `"θ"`, `"x"`); since cycle 13.
         #[serde(default, skip_serializing_if = "Labels::is_empty")]
         angles: Labels,
+        /// Write the vertex letters A, B, C (and D of `exterior`) on the drawing (cycle 37).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        names: bool,
+        /// Sides (`"AB"`, `"BC"`, `"CA"`) drawn with an equal-length tick mark (cycle 37).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        equal_sides: Vec<String>,
+        /// An exterior angle: side AB extended beyond `at` to a point D (cycle 37).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exterior: Option<Exterior>,
     },
     Circle {
         r: i64,
@@ -162,6 +171,14 @@ pub enum Figure {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         shaded: Vec<String>,
     },
+}
+
+/// The exterior angle of a `triangle` (cycle 37): side AB is extended beyond vertex `at`
+/// (always `"B"`) to a point D, and the angle between BD and BC is marked with `label`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Exterior {
+    pub at: String,
+    pub label: String,
 }
 
 /// A side of a rectangle (cycle 30).
@@ -339,6 +356,9 @@ mod tests {
             highlight: Some(Highlight::Area),
             labels: labels([("AB", "8 cm".into()), ("h", "4 cm".into())]),
             angles: Labels::new(),
+            names: false,
+            equal_sides: Vec::new(),
+            exterior: None,
         };
         let tv = serde_json::to_value(&t).unwrap();
         assert_eq!(tv["type"], "triangle");
@@ -372,6 +392,9 @@ mod tests {
                 ("CA", "5 cm".into()),
             ]),
             angles: labels([("A", "θ".into())]),
+            names: false,
+            equal_sides: Vec::new(),
+            exterior: None,
         };
         assert_eq!(
             serde_json::to_value(&rt).unwrap(),
@@ -379,6 +402,48 @@ mod tests {
                    "height":false,"labels":{"AB":"4 cm","BC":"3 cm","CA":"5 cm"},
                    "angles":{"A":"θ"}})
         );
+        // Cycle 37: vertex names, equal-side ticks and an exterior angle (additive, absent on
+        // the older triangles above).
+        let ext = Figure::Triangle {
+            points: [[0.0, 0.0], [10.0, 0.0], [4.2, 5.1]],
+            right_angle: None,
+            height: false,
+            highlight: None,
+            labels: Labels::new(),
+            angles: labels([("A", "50°".into()), ("C", "60°".into())]),
+            names: true,
+            equal_sides: vec!["BC".into(), "CA".into()],
+            exterior: Some(Exterior {
+                at: "B".into(),
+                label: "?".into(),
+            }),
+        };
+        let ev = serde_json::to_value(&ext).unwrap();
+        assert_eq!(
+            ev,
+            json!({"type":"triangle","points":[[0.0,0.0],[10.0,0.0],[4.2,5.1]],
+                   "right_angle":null,"height":false,"labels":{},
+                   "angles":{"A":"50°","C":"60°"},"names":true,
+                   "equal_sides":["BC","CA"],"exterior":{"at":"B","label":"?"}})
+        );
+        assert_eq!(serde_json::from_value::<Figure>(ev).unwrap(), ext);
+        for old in [&tv, &serde_json::to_value(&rt).unwrap()] {
+            for k in ["names", "equal_sides", "exterior"] {
+                assert!(old.get(k).is_none(), "{k}");
+            }
+        }
+        // An old stored triangle (without the new fields) still reads.
+        let back: Figure = serde_json::from_value(json!({"type":"triangle",
+            "points":[[0,0],[4,0],[4,3]],"right_angle":"B","labels":{}}))
+        .unwrap();
+        assert!(matches!(
+            back,
+            Figure::Triangle {
+                names: false,
+                exterior: None,
+                ..
+            }
+        ));
         let g = Figure::Graph {
             x_range: [-2, 6],
             y_range: [-2, 8],

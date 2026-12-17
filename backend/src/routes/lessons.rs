@@ -60,6 +60,8 @@ pub struct LessonResponse {
     lesson: LessonOut,
     prev: Option<LessonLink>,
     next: Option<LessonLink>,
+    /// Lessons this one links to (cycle 37), usually none.
+    related: Vec<LessonLink>,
 }
 
 /// `(prev, next)` of `skill_id` in curriculum order (`cur.skills` is ordered by world order,
@@ -81,6 +83,20 @@ fn neighbours(
     let prev = i.checked_sub(1).and_then(|j| cur.skills.get(j)).map(link);
     let next = cur.skills.get(i + 1).map(link);
     (prev, next)
+}
+
+/// The `related` lessons of a skill's lesson (cycle 37), with the caller's unlock state.
+fn related_links(cur: &Curriculum, unlocked: &HashSet<i32>, key: &str) -> Vec<LessonLink> {
+    lessons::related(key)
+        .iter()
+        .filter_map(|k| cur.skills.iter().find(|s| s.key == *k))
+        .map(|s| LessonLink {
+            skill_id: s.id,
+            title: s.title.0.clone(),
+            world_id: s.world_id,
+            unlocked: unlocked.contains(&s.id),
+        })
+        .collect()
 }
 
 fn lesson_for(skill: &SkillRow) -> AppResult<LessonOut> {
@@ -107,11 +123,13 @@ fn lesson_response(
     progress: &UserProgress,
     skill: &SkillRow,
 ) -> AppResult<LessonResponse> {
-    let (prev, next) = neighbours(cur, &cur.unlocked(progress), skill.id);
+    let unlocked = cur.unlocked(progress);
+    let (prev, next) = neighbours(cur, &unlocked, skill.id);
     Ok(LessonResponse {
         lesson: lesson_for(skill)?,
         prev,
         next,
+        related: related_links(cur, &unlocked, &skill.key),
     })
 }
 
@@ -170,8 +188,11 @@ mod tests {
                 description: SqlJson(L10n::same("")),
             });
             for (si, s) in w.skills.iter().enumerate() {
-                // Worlds 13–15 (cycles 27–29) were seeded after the cycle 26 extra skills: ids 70–84.
-                let id = if crate::curriculum::EXTRA_SKILLS.contains(&s.key) || wi >= 12 {
+                // Worlds 13–16 (cycles 27–30) were seeded after the cycle 26 extra skills: ids
+                // 70–89; the cycle 37 inserted skill (world 8) came last: id 90.
+                let id = if crate::curriculum::INSERTED_SKILLS.contains(&s.key) {
+                    90
+                } else if crate::curriculum::EXTRA_SKILLS.contains(&s.key) || wi >= 12 {
                     extra_id += 1;
                     extra_id
                 } else {
@@ -213,7 +234,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "90", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "91", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -344,7 +365,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 89);
+        assert_eq!(cur.skills.len(), 90);
     }
 
     #[test]
@@ -428,6 +449,68 @@ mod tests {
         assert_eq!(v["next"]["unlocked"], false);
         // Unknown id: no neighbours.
         assert_eq!(neighbours(&cur, &HashSet::new(), 999), (None, None));
+    }
+
+    /// Cycle 37: the inserted `triangle_angle_sum` (id 90) sits between `angles` and
+    /// `pythagoras` in the prev/next chain, opens with `angles` at 2 stars without locking
+    /// `pythagoras`, and the World 10 `find_angle` lesson links to it in `related`.
+    #[test]
+    fn inserted_skill_links_and_related_lessons() {
+        let cur = curriculum();
+        let id = |k: &str| cur.skills.iter().find(|s| s.key == k).unwrap().id;
+        let (angles, tri, pyth) = (id("angles"), id("triangle_angle_sum"), id("pythagoras"));
+        assert_eq!(tri, 90);
+        let before_pyth: Vec<i32> = cur
+            .skills
+            .iter()
+            .take_while(|s| s.key != "angles")
+            .map(|s| s.id)
+            .collect();
+        let p = stars_on(before_pyth.iter().copied().chain([angles]), 2);
+        let v = links(&cur, &p, angles);
+        assert_eq!(v["next"]["skill_id"], tri);
+        assert_eq!(v["next"]["unlocked"], true);
+        let v = links(&cur, &p, tri);
+        assert_eq!(v["prev"]["skill_id"], angles);
+        assert_eq!(v["next"]["skill_id"], pyth);
+        assert_eq!(
+            v["next"]["unlocked"], true,
+            "the inserted skill gates nothing"
+        );
+        // `related`: only find_angle has one, with the caller's unlock state.
+        let skill = |k: &str| cur.skills.iter().find(|s| s.key == k).unwrap();
+        let all = stars_on(cur.skills.iter().map(|s| s.id), 2);
+        let v = serde_json::to_value(lesson_response(&cur, &all, skill("find_angle")).unwrap())
+            .unwrap();
+        assert_eq!(
+            v["related"],
+            serde_json::json!([link(tri, "triangle_angle_sum", 8, true)])
+        );
+        // The reminder is in the lesson's tips, in every language.
+        let tips = v["tips"].as_array().unwrap();
+        assert!(tips.iter().any(|t| t["en"]
+            .as_str()
+            .unwrap()
+            .contains("The angles of a triangle add up to 180°, so in a right triangle the two acute angles add up to 90°")));
+        assert!(tips
+            .iter()
+            .any(|t| t["es"].as_str().unwrap().contains("suman 180°")));
+        assert!(tips.iter().any(|t| t["ca"]
+            .as_str()
+            .unwrap()
+            .contains("d’un triangle sumen 180°")));
+        // Locked for a player who never got 2 stars on `angles` (it still shows, disabled).
+        let none = UserProgress::default();
+        let v = serde_json::to_value(lesson_response(&cur, &none, skill("find_angle")).unwrap())
+            .unwrap();
+        assert_eq!(v["related"][0]["unlocked"], false);
+        for s in &cur.skills {
+            if s.key == "find_angle" {
+                continue;
+            }
+            let v = serde_json::to_value(lesson_response(&cur, &all, s).unwrap()).unwrap();
+            assert_eq!(v["related"], serde_json::json!([]), "{}", s.key);
+        }
     }
 
     #[test]

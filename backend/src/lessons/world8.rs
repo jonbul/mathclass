@@ -433,6 +433,134 @@ pub(super) const LESSONS: &[LessonDef] = &[
             ],
         ],
     },
+    // ------------------------------------------------------------------ triangle_angle_sum
+    // Cycle 37 (suggestion #12): inserted right after `angles`.
+    LessonDef {
+        key: "triangle_angle_sum",
+        intro: [
+            "The three angles of every triangle add up to 180°, whatever its shape or size.",
+            "Los tres ángulos de cualquier triángulo suman 180°, sea cual sea su forma o su tamaño.",
+            "Edozein triangeluren hiru angeluen batura 180° da, edozein dela haren forma edo tamaina.",
+            "Els tres angles de qualsevol triangle sumen 180°, sigui quina sigui la seva forma o mida.",
+            "Os tres ángulos de calquera triángulo suman 180°, sexa cal sexa a súa forma ou o seu tamaño.",
+        ],
+        steps: &[
+            [
+                "Why 180°? Tear off the three corners of a paper triangle and put them side by side: together they make a straight line, and a straight line is 180°.",
+                "¿Por qué 180°? Corta las tres esquinas de un triángulo de papel y ponlas una junto a otra: juntas forman una línea recta, y una recta mide 180°.",
+                "Zergatik 180°? Moztu paperezko triangelu baten hiru izkinak eta jarri elkarren ondoan: batera lerro zuzen bat osatzen dute, eta zuzen batek 180° neurtzen du.",
+                "Per què 180°? Retalla les tres puntes d’un triangle de paper i posa-les l’una al costat de l’altra: juntes formen una línia recta, i una recta fa 180°.",
+                "Por que 180°? Corta as tres esquinas dun triángulo de papel e ponas unha xunto á outra: xuntas forman unha liña recta, e unha recta mide 180°.",
+            ],
+            [
+                "A missing angle: add the two known angles and subtract the result from 180°.",
+                "Un ángulo que falta: suma los dos ángulos conocidos y resta el resultado de 180°.",
+                "Falta den angelua: batu ezagutzen diren bi angeluak eta kendu emaitza 180°-ri.",
+                "Un angle que falta: suma els dos angles coneguts i resta el resultat de 180°.",
+                "Un ángulo que falta: suma os dous ángulos coñecidos e resta o resultado de 180°.",
+            ],
+            [
+                "Special triangles: in an equilateral triangle each angle is 180° ÷ 3 = 60°; in an isosceles triangle the two base angles (at the ends of the unequal side) are equal; in a right triangle the right angle takes 90°, so the other two add up to 90°.",
+                "Triángulos especiales: en un triángulo equilátero cada ángulo mide 180° ÷ 3 = 60°; en uno isósceles los dos ángulos de la base (en los extremos del lado desigual) son iguales; en uno rectángulo el ángulo recto ocupa 90°, así que los otros dos suman 90°.",
+                "Triangelu bereziak: triangelu aldeberdin batean angelu bakoitzak 180° ÷ 3 = 60° neurtzen du; isoszele batean oinarriko bi angeluak (alde desberdinaren muturretan) berdinak dira; zuzen batean angelu zuzenak 90° hartzen ditu, eta beste bien batura 90° da.",
+                "Triangles especials: en un triangle equilàter cada angle fa 180° ÷ 3 = 60°; en un d’isòsceles els dos angles de la base (als extrems del costat desigual) són iguals; en un de rectangle l’angle recte ocupa 90°, així que els altres dos sumen 90°.",
+                "Triángulos especiais: nun triángulo equilátero cada ángulo mide 180° ÷ 3 = 60°; nun isóscele os dous ángulos da base (nos extremos do lado desigual) son iguais; nun rectángulo o ángulo recto ocupa 90°, así que os outros dous suman 90°.",
+            ],
+            [
+                "Exterior angle: extend one side past a corner. The angle outside equals the sum of the two opposite inside angles, because both it and those two angles make 180° with the same inside angle.",
+                "Ángulo exterior: prolonga un lado más allá de un vértice. El ángulo de fuera es igual a la suma de los dos ángulos interiores opuestos, porque él y esos dos forman 180° con el mismo ángulo interior.",
+                "Kanpo-angelua: luzatu alde bat erpin batetik haratago. Kanpoko angelua aurkako bi barne-angeluen baturaren berdina da, biek barne-angelu berarekin 180° osatzen baitute.",
+                "Angle exterior: allarga un costat més enllà d’un vèrtex. L’angle de fora és igual a la suma dels dos angles interiors oposats, perquè ell i aquests dos formen 180° amb el mateix angle interior.",
+                "Ángulo exterior: prolonga un lado máis alá dun vértice. O ángulo de fóra é igual á suma dos dous ángulos interiores opostos, porque el e eses dous forman 180° co mesmo ángulo interior.",
+            ],
+        ],
+        example: ExampleDef {
+            prompt: [
+                "Find the angle marked ? (in degrees).",
+                "Halla el ángulo marcado con ? (en grados).",
+                "Aurkitu ? ikurrarekin markatutako angelua (gradutan).",
+                "Troba l’angle marcat amb ? (en graus).",
+                "Acha o ángulo marcado con ? (en graos).",
+            ],
+            expression: "∠A = 45°, ∠B = 65°, ∠C = ?",
+            steps: &[
+                StepDef {
+                    text: [
+                        "Add the two angles you know.",
+                        "Suma los dos ángulos que conoces.",
+                        "Batu ezagutzen dituzun bi angeluak.",
+                        "Suma els dos angles que coneixes.",
+                        "Suma os dous ángulos que coñeces.",
+                    ],
+                    expression: Some("45 + 65 = 110"),
+                },
+                StepDef {
+                    text: [
+                        "The three angles make 180°, so subtract: ∠C = 180° − 110° = 70°.",
+                        "Los tres ángulos suman 180°, así que resta: ∠C = 180° − 110° = 70°.",
+                        "Hiru angeluen batura 180° da; beraz, kendu: ∠C = 180° − 110° = 70°.",
+                        "Els tres angles sumen 180°, així que resta: ∠C = 180° − 110° = 70°.",
+                        "Os tres ángulos suman 180°, así que resta: ∠C = 180° − 110° = 70°.",
+                    ],
+                    expression: Some("180 − 110 = 70"),
+                },
+                StepDef {
+                    text: [
+                        "Check: the three angles together make exactly 180°. So ∠C = 70°.",
+                        "Comprueba: los tres ángulos juntos dan exactamente 180°. Así que ∠C = 70°.",
+                        "Egiaztatu: hiru angeluek batera 180° zehazki ematen dute. Beraz, ∠C = 70°.",
+                        "Comprova: els tres angles junts donen exactament 180°. Així que ∠C = 70°.",
+                        "Comproba: os tres ángulos xuntos dan exactamente 180°. Así que ∠C = 70°.",
+                    ],
+                    expression: Some("45 + 65 + 70 = 180"),
+                },
+            ],
+            answer: "70",
+            input: Input::Integer,
+            lowest_terms: false,
+            choices: None,
+            figure: Some(triangle_angles_figure),
+        },
+        tips: &[
+            [
+                "Always check: the three angles must add up to exactly 180°. Two right angles or two obtuse angles can never be in the same triangle.",
+                "Comprueba siempre: los tres ángulos deben sumar exactamente 180°. Dos ángulos rectos u obtusos nunca pueden estar en el mismo triángulo.",
+                "Egiaztatu beti: hiru angeluen baturak 180° zehazki eman behar du. Bi angelu zuzen edo kamuts ezin dira inoiz triangelu berean egon.",
+                "Comprova sempre: els tres angles han de sumar exactament 180°. Dos angles rectes o obtusos no poden estar mai en el mateix triangle.",
+                "Comproba sempre: os tres ángulos deben sumar exactamente 180°. Dous ángulos rectos ou obtusos nunca poden estar no mesmo triángulo.",
+            ],
+            [
+                "Angles written with x (x, 2x, 3x): add them, set the sum equal to 180 and solve. Here x + 2x + 3x = 6x = 180, so x = 30.",
+                "Ángulos escritos con x (x, 2x, 3x): súmalos, iguala la suma a 180 y resuelve. Aquí x + 2x + 3x = 6x = 180, así que x = 30.",
+                "x-rekin idatzitako angeluak (x, 2x, 3x): batu itzazu, berdindu batura 180rekin eta ebatzi. Hemen x + 2x + 3x = 6x = 180; beraz, x = 30.",
+                "Angles escrits amb x (x, 2x, 3x): suma’ls, iguala la suma a 180 i resol. Aquí x + 2x + 3x = 6x = 180, així que x = 30.",
+                "Ángulos escritos con x (x, 2x, 3x): súmaos, iguala a suma a 180 e resolve. Aquí x + 2x + 3x = 6x = 180, así que x = 30.",
+            ],
+        ],
+        mistakes: &[
+            [
+                "Subtracting only one of the known angles from 180°: subtract both.",
+                "Restar a 180° solo uno de los ángulos conocidos: hay que restar los dos.",
+                "180°-ri angelu ezagunetako bat bakarrik kentzea: biak kendu behar dira.",
+                "Restar a 180° només un dels angles coneguts: cal restar-los tots dos.",
+                "Restar a 180° só un dos ángulos coñecidos: hai que restar os dous.",
+            ],
+            [
+                "Using 360°: that is the total around a point, not inside a triangle.",
+                "Usar 360°: esa es la suma alrededor de un punto, no dentro de un triángulo.",
+                "360° erabiltzea: hori puntu baten inguruko batura da, ez triangelu baten barrukoa.",
+                "Fer servir 360°: aquesta és la suma al voltant d’un punt, no dins d’un triangle.",
+                "Usar 360°: esa é a suma arredor dun punto, non dentro dun triángulo.",
+            ],
+            [
+                "In an isosceles triangle, taking the angle between the equal sides as a base angle.",
+                "En un triángulo isósceles, tomar el ángulo entre los lados iguales por un ángulo de la base.",
+                "Triangelu isoszele batean, alde berdinen arteko angelua oinarriko angelutzat hartzea.",
+                "En un triangle isòsceles, prendre l’angle entre els costats iguals per un angle de la base.",
+                "Nun triángulo isóscele, tomar o ángulo entre os lados iguais por un ángulo da base.",
+            ],
+        ],
+    },
     // ------------------------------------------------------------------ pythagoras
     LessonDef {
         key: "pythagoras",
@@ -677,6 +805,9 @@ fn area_figure() -> Figure {
             ("CA", "10 cm".into()),
         ]),
         angles: Default::default(),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }
 
@@ -697,6 +828,21 @@ fn angles_figure() -> Figure {
     }
 }
 
+/// A = 45°, B = 65°, C = ? (cycle 37), drawn to scale like the practice figures.
+fn triangle_angles_figure() -> Figure {
+    Figure::Triangle {
+        points: crate::generators::triangles::triangle_points(45, 65),
+        right_angle: None,
+        height: false,
+        highlight: None,
+        labels: Default::default(),
+        angles: labels([("A", "45°".into()), ("B", "65°".into()), ("C", "?".into())]),
+        names: true,
+        equal_sides: Vec::new(),
+        exterior: None,
+    }
+}
+
 fn pythagoras_figure() -> Figure {
     Figure::Triangle {
         points: [[0.0, 0.0], [8.0, 0.0], [0.0, 6.0]],
@@ -709,6 +855,9 @@ fn pythagoras_figure() -> Figure {
             ("BC", "x".into()),
         ]),
         angles: Default::default(),
+        names: false,
+        equal_sides: Vec::new(),
+        exterior: None,
     }
 }
 

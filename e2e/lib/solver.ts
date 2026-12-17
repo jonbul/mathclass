@@ -331,6 +331,66 @@ function angles(q: Question): Sol {
   return fail(`angles kind ${f.kind}`)
 }
 
+/**
+ * triangle_angle_sum (cycle 37), from the expression alone (the drawing is only a picture):
+ * `∠A = 50°, ∠B = 60°, ∠C = ?`, `BC = CA, ∠C = 40°, ∠A = ?`, `∠A = x, ∠B = 2x, ∠C = x + 20, x = ?`,
+ * `∠A = 50°, ∠C = 60°, ∠CBD = ?` (exterior) and the true / false "can these be the angles".
+ */
+function triangleAngleSum(q: Question): Sol {
+  const e = q.expression.trim()
+  const parts = e.split(',').map((x) => x.trim())
+  const known: Record<string, string> = {}
+  let asked: string | null = null
+  let equal = false
+  for (const part of parts) {
+    if (/^BC\s*=\s*CA$/.test(part)) {
+      equal = true
+      continue
+    }
+    const m = /^∠([A-Z]+)\s*=\s*(.+)$/.exec(part)
+    if (m) {
+      if (m[2].trim() === '?') asked = m[1]
+      else known[m[1]] = m[2].replace(/°/g, '')
+      continue
+    }
+    if (/^x\s*=\s*\?$/.test(part)) {
+      asked = 'x'
+      continue
+    }
+    fail(`triangle_angle_sum part "${part}" of ${e}`)
+  }
+  const val = (v: string) => exact(known[v] ?? fail(`no ∠${v} in ${e}`), {})
+  const ONE80 = Q.of(180)
+  if (asked === 'x') {
+    const total = ['A', 'B', 'C'].reduce((acc, v) => acc.add(poly(known[v] ?? fail(`no ∠${v}`))), Poly.const(Q.ZERO))
+    const roots = total.sub(Poly.const(ONE80)).roots()
+    if (roots.length !== 1) fail(`x of ${e}`)
+    return { q: roots[0] }
+  }
+  if (asked === null) {
+    // "True or false? A triangle can have these three angles."
+    const a = ['A', 'B', 'C'].map(val)
+    const ok = a.reduce((x, y) => x.add(y), Q.ZERO).eq(ONE80) && a.every((v) => v.cmp(Q.ZERO) > 0)
+    return { pick: (c) => c.trim() === (ok ? 'T' : 'F'), what: ok ? 'T' : 'F' }
+  }
+  if (asked === 'CBD') {
+    // exterior angle at B = the two opposite interior angles
+    return { q: val('A').add(val('C')) }
+  }
+  if (equal) {
+    // isosceles with BC = CA: the angles at A and B are equal
+    if (asked === 'C') {
+      const base = known.A !== undefined ? val('A') : val('B')
+      return { q: ONE80.sub(base.mul(Q.of(2))) }
+    }
+    if (known.C !== undefined) return { q: ONE80.sub(val('C')).div(Q.of(2)) }
+    return { q: known.A !== undefined ? val('A') : val('B') }
+  }
+  if (!['A', 'B', 'C'].includes(asked)) fail(`unknown ∠${asked}`)
+  const others = ['A', 'B', 'C'].filter((v) => v !== asked)
+  return { q: ONE80.sub(val(others[0])).sub(val(others[1])) }
+}
+
 function pythagoras(q: Question): Sol {
   const f = q.figure ?? fail('pythagoras without figure')
   const r = f.right_angle as string
@@ -1084,6 +1144,7 @@ const HANDLERS: Record<string, Handler> = {
   area_rect_triangle: area,
   area_circle_circumference: circle,
   angles,
+  triangle_angle_sum: triangleAngleSum,
   pythagoras,
   volume_cuboid: volume,
   expand_factorise: expandFactorise,
