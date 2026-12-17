@@ -86,7 +86,9 @@ test('weekly goal: set 3 sessions, the 3rd session reaches it once with +30 XP a
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
   const axe = new AxeAudit(page, info)
   await axe.scan('goal sheet 390')
-  await sheet.getByText('3 sessions').click()
+  // tap the option's label (the visible chip); the hidden radio underneath gets checked
+  await sheet.locator('label', { hasText: '3 sessions' }).click()
+  await expect(sheet.getByTestId('goal-opt-sessions-3')).toBeChecked()
   const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/me' && r.request().method() === 'PATCH')
   await page.getByTestId('goal-save').click()
   const patch = await (await saved).json()

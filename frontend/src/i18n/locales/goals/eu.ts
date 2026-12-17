@@ -40,6 +40,9 @@ const goals = {
   weekReached: '{week}: {progress}, helburua lortuta',
   weekMissed: '{week}: {progress}',
   weekNoGoal: '{week}: helbururik ez',
+  /** Short month names for the week labels when the browser has no date data for this language. */
+  monthsShort: 'urt.,ots.,mar.,api.,mai.,eka.,uzt.,abu.,ira.,urr.,aza.,abe.',
+  dayMonth: '{m} {d}',
   weekNow: 'aste hau',
   progSessions: '{n}/{target} saio',
   progStars: '{n}/{target} izar',

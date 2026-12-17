@@ -33,7 +33,8 @@ const count = computed(() => Math.max(0, Math.min(MAX_SHIELDS, Math.floor(Number
   font-family: var(--font-num);
 }
 .shields.none {
+  /* dimmed but readable: ink-soft on locked-soft is ≥ 4.5:1 in both themes (locked-ink was 4.36) */
   background: var(--c-locked-soft);
-  color: var(--c-locked-ink);
+  color: var(--c-ink-soft);
 }
 </style>

@@ -194,12 +194,13 @@ legend {
   overflow-wrap: break-word;
 }
 .opt input {
-  /* the label is the target; the native radio stays for keyboard and screen readers */
+  /* the label is the tap target (a click on it checks the radio); the native radio stays for
+     keyboard and screen readers, and never sits on top of the label's text catching the click */
   position: absolute;
   opacity: 0;
   inset: 0;
   margin: 0;
-  cursor: pointer;
+  pointer-events: none;
 }
 .opt:has(input:checked) {
   border-color: var(--c-primary);

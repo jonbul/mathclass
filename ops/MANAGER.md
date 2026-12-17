@@ -59,3 +59,7 @@ QA automation (owner, 2026-12-09, from cycle 22): once the CI e2e suite exists, 
 
 Rules: never commit secrets (`.state/`, `*.env`). Never add chat/messaging between users.
 DB migrations are additive only (release data must survive). Release only rebuilds after QA PASS.
+
+**Claude tab status (owner, 2026-12-17):** at each cycle start run `ops/status.py task "<title>" "<desc>" <branch>`
+and `ops/status.py state <state> --cycle N` (state takes only the enum; extra text is ignored), keep
+`agent manager ...` current, and `task-clear` + `state idle` after release.

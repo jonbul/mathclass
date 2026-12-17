@@ -40,6 +40,9 @@ const goals = {
   weekReached: '{week}: {progress}, objetivo cumplido',
   weekMissed: '{week}: {progress}',
   weekNoGoal: '{week}: sin objetivo',
+  /** Short month names for the week labels when the browser has no date data for this language. */
+  monthsShort: 'ene,feb,mar,abr,may,jun,jul,ago,sept,oct,nov,dic',
+  dayMonth: '{d} {m}',
   weekNow: 'esta semana',
   progSessions: '{n} de {target} sesiones',
   progStars: '{n} de {target} estrellas',

@@ -70,7 +70,7 @@ function onSaved(goal: WeeklyGoal | null, c: GoalCelebration | null) {
 </script>
 
 <template>
-  <div v-if="supported && (state || showPrompt || cele)" class="goal-wrap">
+  <div v-if="supported && (state || showPrompt || cele || shields > 0)" class="goal-wrap">
     <div v-if="state" class="goal-row" data-testid="goal-row">
       <button
         type="button"
@@ -107,7 +107,7 @@ function onSaved(goal: WeeklyGoal | null, c: GoalCelebration | null) {
       <ShieldCount :n="shields" class="goal-shields" />
     </div>
 
-    <section v-else class="goal-prompt" aria-labelledby="goal-prompt-title" data-testid="goal-prompt">
+    <section v-else-if="showPrompt" class="goal-prompt" aria-labelledby="goal-prompt-title" data-testid="goal-prompt">
       <span class="gp-icon" aria-hidden="true">🎯</span>
       <div class="gp-body">
         <h2 id="goal-prompt-title" class="gp-title">{{ t('goals.promptTitle') }}</h2>
@@ -127,6 +127,8 @@ function onSaved(goal: WeeklyGoal | null, c: GoalCelebration | null) {
       </button>
     </section>
 
+    <!-- shields held without a goal: still shown (hidden at 0) -->
+    <p v-if="!state && shields > 0" class="goal-shields-only" data-testid="goal-shields-only"><ShieldCount :n="shields" /></p>
     <GoalCelebrationCard v-if="cele" :celebration="cele" announce class="goal-cele-here" @close="closeCele" />
     <WeeklyGoalSheet :open="sheetOpen" @close="sheetOpen = false" @saved="onSaved" />
   </div>
@@ -223,6 +225,14 @@ function onSaved(goal: WeeklyGoal | null, c: GoalCelebration | null) {
 }
 .goal-cele-here {
   margin-top: 0.6rem;
+}
+.goal-shields-only {
+  display: flex;
+  justify-content: center;
+  margin: 0.5rem 0 0;
+}
+.goal-shields-only:first-child {
+  margin-top: 0;
 }
 .goal-shields {
   flex: none;

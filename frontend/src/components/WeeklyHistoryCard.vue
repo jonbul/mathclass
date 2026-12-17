@@ -5,6 +5,7 @@ import { api } from '@/api/client'
 import type { WeeklyHistoryWeek } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useL10n } from '@/composables/useL10n'
+import { hasIntlLocale, intlLocale } from '@/utils/format'
 import GoalCelebrationCard from '@/components/GoalCelebration.vue'
 import ShieldCount from '@/components/ShieldCount.vue'
 import WeeklyGoalSheet from '@/components/WeeklyGoalSheet.vue'
@@ -55,12 +56,24 @@ onMounted(() => {
   if (supported.value) load()
 })
 
+/**
+ * "26 Oct" in the page's language. Intl where the browser has data for it; otherwise (and always
+ * for Basque, whose CLDR data is incomplete in some browsers) our own month names, so a week label
+ * never falls back to English month names.
+ */
 function dateOf(ymd: string): string {
-  try {
-    return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${ymd}T00:00:00Z`))
-  } catch {
-    return ymd
+  const d = new Date(`${ymd}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return ymd
+  const loc = locale.value
+  if (loc !== 'eu' && hasIntlLocale(loc)) {
+    try {
+      return new Intl.DateTimeFormat(intlLocale(loc), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d)
+    } catch {
+      /* our own names below */
+    }
   }
+  const m = t('goals.monthsShort').split(',')[d.getUTCMonth()] ?? String(d.getUTCMonth() + 1)
+  return t('goals.dayMonth', { d: d.getUTCDate(), m })
 }
 function weekName(w: WeeklyHistoryWeek): string {
   return w.week_start === thisWeek ? t('goals.weekNow') : t('goals.weekOf', { date: dateOf(w.week_start) })

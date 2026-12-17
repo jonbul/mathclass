@@ -443,6 +443,63 @@ describe('WeeklyHistoryCard (Profile)', () => {
   })
 })
 
+describe('cycle 36 QA fixes', () => {
+  it('the dimmed "🛡 x 0" is readable: ink-soft on locked-soft (≥4.5:1, was 4.36)', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/components/ShieldCount.vue'), 'utf8')
+    expect(src).toMatch(/\.shields\.none \{[^}]*color: var\(--c-ink-soft\)/)
+    expect(src).not.toContain('--c-locked-ink')
+  })
+  it('the sheet’s hidden radio never catches the tap on its label', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/components/WeeklyGoalSheet.vue'), 'utf8')
+    expect(src).toMatch(/\.opt input \{[^}]*pointer-events: none/)
+  })
+  it('shields without a goal still show on Learn (with the prompt, and after closing it); never at 0', async () => {
+    const a = await mountWith(WeeklyGoalCard, player({ streak_shields: 1 }))
+    expect(a.wrapper.find('[data-testid="goal-prompt"]').exists()).toBe(true)
+    expect(a.wrapper.get('[data-testid="goal-shields-only"] [data-testid="shield-count"]').attributes('data-n')).toBe('1')
+    await a.wrapper.get('[data-testid="goal-prompt-close"]').trigger('click')
+    expect(a.wrapper.find('[data-testid="goal-prompt"]').exists()).toBe(false)
+    expect(a.wrapper.find('[data-testid="shield-count"]').exists()).toBe(true)
+    a.wrapper.unmount()
+    const b = await mountWith(WeeklyGoalCard, player({ streak_shields: 0 }))
+    expect(b.wrapper.find('[data-testid="shield-count"]').exists()).toBe(false)
+    b.wrapper.unmount()
+  })
+
+  /** The first week of the row (8 weeks back) and its own label for screen readers. */
+  async function firstWeekLabel(loc: 'es' | 'eu' | 'ca' | 'gl') {
+    applyLocale(loc)
+    const { wrapper } = await mountWith(WeeklyHistoryCard, player(), [{ path: '/me/weekly-history', body: { weeks: [] } }])
+    const label = wrapper.get('[data-testid="wh-row"]').findAll('li')[0].get('.sr-only').text()
+    wrapper.unmount()
+    applyLocale('en')
+    const d = new Date(`${historyRow([])[0].week_start}T00:00:00Z`)
+    return { label, day: d.getUTCDate(), month: d.getUTCMonth() }
+  }
+  const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const OWN = { es: es.goals, eu: eu.goals, ca: ca.goals, gl: gl.goals }
+  for (const loc of ['es', 'eu', 'ca', 'gl'] as const) {
+    it(`week labels in ${loc} use ${loc} month names (Intl), never English`, async () => {
+      const { label, day, month } = await firstWeekLabel(loc)
+      const want = loc === 'eu'
+        ? `Astea: ${OWN.eu.monthsShort.split(',')[month]} ${day}` // Basque: always our own names
+        : new Intl.DateTimeFormat(`${loc}-ES`, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month, day)))
+      expect(label).toContain(want)
+      expect(label).not.toContain(EN_MONTHS[month])
+    })
+    it(`week labels in ${loc} without browser date data: our own ${loc} month names`, async () => {
+      vi.spyOn(Intl.DateTimeFormat, 'supportedLocalesOf').mockReturnValue([])
+      const { label, day, month } = await firstWeekLabel(loc)
+      const m = OWN[loc].monthsShort.split(',')[month]
+      expect(label).toContain(loc === 'eu' ? `${m} ${day}` : `${day} ${m}`)
+      expect(label).not.toContain(EN_MONTHS[month])
+    })
+  }
+  it('every language has 12 short month names', () => {
+    for (const loc of [en, es, eu, ca, gl]) expect(loc.goals.monthsShort.split(',')).toHaveLength(12)
+  })
+})
+
 // ---------------------------------------------------------------- after a session
 const L = (s: string) => ({ en: s, es: s, eu: s, ca: s, gl: s })
 function practiceCurriculum() {
