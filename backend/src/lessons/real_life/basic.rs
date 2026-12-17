@@ -46,10 +46,10 @@ pub const ENTRIES: &[RealLifeDef] = &[
             ],
             [
                 "Your birthday is on the 9th. On what date is the day before your birthday?",
-                "Tu cumpleaños es el día 9. ¿Qué día es la víspera?",
-                "Zure urtebetetzea hilaren 9an da. Zein egun da bezpera?",
-                "El teu aniversari és el dia 9. Quin dia és la vigília?",
-                "O teu aniversario é o día 9. Que día é a véspera?",
+                "Tu cumpleaños es el día 9. ¿Qué día es la víspera de tu cumpleaños?",
+                "Zure urtebetetzea hilaren 9an da. Zein egun da zure urtebetetzearen bezpera?",
+                "El teu aniversari és el dia 9. Quin dia és la vigília del teu aniversari?",
+                "O teu aniversario é o día 9. Que día é a véspera do teu aniversario?",
             ],
             ["The 8th.", "El día 8.", "Hilaren 8a.", "El dia 8.", "O día 8."],
             "9 − 1",
@@ -530,14 +530,14 @@ pub const ENTRIES: &[RealLifeDef] = &[
             [
                 "Musical notes are equivalent fractions: a half note lasts as long as two quarter notes or four eighth notes, so 1/2 = 2/4 = 4/8 of a whole note.",
                 "Las figuras musicales son fracciones equivalentes: una blanca dura lo mismo que dos negras o cuatro corcheas, así que 1/2 = 2/4 = 4/8 de una redonda.",
-                "Musika-figurak zatiki baliokideak dira: zuri batek bi beltzek edo lau kortxeak adina irauten du; beraz, 1/2 = 2/4 = 4/8 borobil batena.",
+                "Musika-figurak zatiki baliokideak dira: zuri batek bi beltzek edo lau kortxek adina irauten du; beraz, 1/2 = 2/4 = 4/8 borobil batena.",
                 "Les figures musicals són fraccions equivalents: una blanca dura el mateix que dues negres o quatre corxeres, així que 1/2 = 2/4 = 4/8 d’una rodona.",
                 "As figuras musicais son fraccións equivalentes: unha branca dura o mesmo ca dúas negras ou catro corcheas, así que 1/2 = 2/4 = 4/8 dunha redonda.",
             ],
             [
                 "An eighth note is 1/8 of a whole note. How many eighth notes last as long as a half note plus a quarter note?",
                 "Una corchea es 1/8 de redonda. ¿Cuántas corcheas duran lo mismo que una blanca más una negra?",
-                "Kortxea bat borobil baten 1/8 da. Zenbat kortxeak irauten dute zuri batek gehi beltz batek adina?",
+                "Kortxea bat borobil baten 1/8 da. Zenbat kortxea irauten dute zuri bat gehi beltz bat adina?",
                 "Una corxera és 1/8 de rodona. Quantes corxeres duren el mateix que una blanca més una negra?",
                 "Unha corchea é 1/8 de redonda. Cantas corcheas duran o mesmo ca unha branca máis unha negra?",
             ],
@@ -571,7 +571,7 @@ pub const ENTRIES: &[RealLifeDef] = &[
                 "Un porteiro para 6 de 8 penaltis no adestramento. Simplifica 6/8.",
             ],
             [
-                "3/4: he saves three out of every four.",
+                "3/4: three saves out of every four.",
                 "3/4: para tres de cada cuatro.",
                 "3/4: lautik hiru geldiarazten ditu.",
                 "3/4: n’atura tres de cada quatre.",
@@ -586,7 +586,7 @@ pub const ENTRIES: &[RealLifeDef] = &[
         icon: "building",
         items: &[ex(
             [
-                "In some countries spanners and bolts are sized in fractions of an inch, so a DIY job means comparing fractions: a 5/16 inch bolt is thinner than a 3/8 inch one.",
+                "In some countries wrenches and bolts are sized in fractions of an inch, so a DIY job means comparing fractions: a 5/16 inch bolt is thinner than a 3/8 inch one.",
                 "En algunos países las llaves y los tornillos se miden en fracciones de pulgada, así que hacer bricolaje obliga a comparar fracciones: un tornillo de 5/16 de pulgada es más fino que uno de 3/8.",
                 "Herrialde batzuetan giltzak eta torlojuak hazbete-zatikitan neurtzen dira; beraz, brikolajean zatikiak alderatu behar dira: 5/16 hazbeteko torlojua 3/8koa baino meheagoa da.",
                 "En alguns països les claus i els cargols es mesuren en fraccions de polzada, així que fer bricolatge obliga a comparar fraccions: un cargol de 5/16 de polzada és més prim que un de 3/8.",
@@ -733,7 +733,7 @@ pub const ENTRIES: &[RealLifeDef] = &[
         items: &[ex(
             [
                 "News reports talk about prices going up 10% or a town losing 5% of its people. A percent change compares the change with the starting value, so small and big numbers can be compared fairly.",
-                "Las noticias hablan de precios que suben un 10 % o de pueblos que pierden un 5 % de sus habitantes. El porcentaje de cambio compara la variación con el valor inicial, para comparar con justicia cantidades pequeñas y grandes.",
+                "Las noticias hablan de precios que suben un 10 % o de pueblos que pierden un 5 % de sus habitantes. El porcentaje de cambio compara la variación con el valor inicial, para poder comparar de forma justa cantidades pequeñas y grandes.",
                 "Albisteek prezioak % 10 igotzen direla edo herri batek biztanleen % 5 galtzen duela esaten dute. Aldaketa-ehunekoak aldaketa hasierako balioarekin alderatzen du, kopuru txikiak eta handiak bidezko moduan alderatzeko.",
                 "Les notícies parlen de preus que pugen un 10 % o de pobles que perden un 5 % dels habitants. El percentatge de canvi compara la variació amb el valor inicial, per comparar amb justícia quantitats petites i grans.",
                 "As noticias falan de prezos que soben un 10 % ou de vilas que perden un 5 % dos seus habitantes. A porcentaxe de cambio compara a variación co valor inicial, para comparar con xustiza cantidades pequenas e grandes.",
@@ -1313,18 +1313,18 @@ pub const ENTRIES: &[RealLifeDef] = &[
         icon: "sport",
         items: &[ex(
             [
-                "Skaters and snowboarders name their spins by angles: a 180 is half a turn and a 360 a full turn. Pool players aim by thinking of the angle at which the ball bounces off the cushion.",
-                "Skaters y snowboarders nombran sus giros por ángulos: un 180 es media vuelta y un 360, una vuelta entera. En el billar se apunta pensando en el ángulo con el que la bola rebota en la banda.",
+                "Skateboarders and snowboarders name their spins by angles: a 180 is half a turn and a 360 a full turn. Pool players aim by thinking of the angle at which the ball bounces off the cushion.",
+                "Patinadores y practicantes de snowboard nombran sus giros por ángulos: un 180 es media vuelta y un 360, una vuelta entera. En el billar se apunta pensando en el ángulo con el que la bola rebota en la banda.",
                 "Skateboard eta snowboard egiten dutenek biren izenak angeluekin jartzen dituzte: 180 bat bira erdia da eta 360 bat bira osoa. Billarrean, bolak bandan errebotatzeko angeluan pentsatuz apuntatzen da.",
-                "Els skaters i els surfistes de neu anomenen els girs per angles: un 180 és mitja volta i un 360, una volta sencera. Al billar s’apunta pensant en l’angle amb què la bola rebota a la banda.",
-                "Os skaters e os snowboarders nomean os seus xiros por ángulos: un 180 é media volta e un 360, unha volta enteira. No billar apúntase pensando no ángulo co que a bóla rebota na banda.",
+                "Els patinadors i els practicants de surf de neu anomenen els girs per angles: un 180 és mitja volta i un 360, una volta sencera. Al billar s’apunta pensant en l’angle amb què la bola rebota a la banda.",
+                "Os patinadores e os practicantes de snowboard nomean os seus xiros por ángulos: un 180 é media volta e un 360, unha volta enteira. No billar apúntase pensando no ángulo co que a bóla rebota na banda.",
             ],
             [
-                "A snowboarder lands a 540. How many full turns is that?",
-                "Una snowboarder hace un 540. ¿Cuántas vueltas completas son?",
-                "Snowboardlari batek 540 bat egiten du. Zenbat bira oso dira?",
-                "Una surfista de neu fa un 540. Quantes voltes senceres són?",
-                "Unha snowboarder fai un 540. Cantas voltas completas son?",
+                "A snowboarder spins 540° in one jump. How many full turns is that?",
+                "Una practicante de snowboard hace un giro de 540°. ¿Cuántas vueltas completas son?",
+                "Snowboardlari batek 540°-ko bira egiten du jauzi batean. Zenbat bira oso dira?",
+                "Una practicant de surf de neu fa un gir de 540°. Quantes voltes senceres són?",
+                "Unha practicante de snowboard fai un xiro de 540°. Cantas voltas completas son?",
             ],
             [
                 "1.5 turns: 540 ÷ 360 = 1.5.",
@@ -1371,11 +1371,11 @@ pub const ENTRIES: &[RealLifeDef] = &[
         icon: "jobs",
         items: &[ex(
             [
-                "Firefighters and builders use Pythagoras to know how high a ladder reaches. Screen sizes are diagonals too: a screen 16 cm by 12 cm has a 20 cm diagonal.",
-                "Bomberos y albañiles usan Pitágoras para saber hasta dónde llega una escalera. El tamaño de las pantallas también es una diagonal: una pantalla de 16 cm por 12 cm tiene 20 cm de diagonal.",
-                "Suhiltzaileek eta igeltseroek Pitagoras erabiltzen dute eskailera bat zenbateraino iristen den jakiteko. Pantailen neurria ere diagonal bat da: 16 cm bider 12 cm-ko pantaila batek 20 cm-ko diagonala du.",
-                "Bombers i paletes fan servir Pitàgores per saber fins on arriba una escala. La mida de les pantalles també és una diagonal: una pantalla de 16 cm per 12 cm té 20 cm de diagonal.",
-                "Bombeiros e albaneis usan Pitágoras para saber ata onde chega unha escaleira. O tamaño das pantallas tamén é unha diagonal: unha pantalla de 16 cm por 12 cm ten 20 cm de diagonal.",
+                "Firefighters and builders use Pythagoras to know how high a ladder reaches. Screen sizes are diagonals in inches too: a screen 16 in wide and 12 in high is sold as a 20-inch screen.",
+                "Bomberos y albañiles usan Pitágoras para saber hasta dónde llega una escalera. El tamaño de las pantallas también es una diagonal en pulgadas: una pantalla de 16 por 12 pulgadas se vende como de 20 pulgadas.",
+                "Suhiltzaileek eta igeltseroek Pitagoras erabiltzen dute eskailera bat zenbateraino iristen den jakiteko. Pantailen neurria ere hazbetetan neurtutako diagonal bat da: 16 bider 12 hazbeteko pantaila bat 20 hazbetekoa dela esaten da.",
+                "Bombers i paletes fan servir Pitàgores per saber fins on arriba una escala. La mida de les pantalles també és una diagonal en polzades: una pantalla de 16 per 12 polzades es ven com a pantalla de 20 polzades.",
+                "Bombeiros e albaneis usan Pitágoras para saber ata onde chega unha escaleira. O tamaño das pantallas tamén é unha diagonal en polgadas: unha pantalla de 16 por 12 polgadas véndese como de 20 polgadas.",
             ],
             [
                 "A 5 m ladder stands with its foot 3 m from a wall. How high up the wall does it reach?",
