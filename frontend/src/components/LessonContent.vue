@@ -5,6 +5,7 @@ import type { Lesson } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import MathText from './MathText.vue'
 import FigureView from './FigureView.vue'
+import RealLifeCard from './RealLifeCard.vue'
 
 /**
  * The body of a lesson: intro, numbered method, a worked example revealed one step at a time,
@@ -118,6 +119,8 @@ function showAll() {
         </div>
       </div>
     </section>
+
+    <RealLifeCard :entries="lesson.real_life ?? []" :icon="lesson.real_life_icon" :level="level" :id-prefix="idPrefix" />
 
     <section v-if="lesson.tips.length" class="lc-section lc-tips" :aria-labelledby="id('tips')">
       <component :is="sectionTag" :id="id('tips')" class="lc-h"><span aria-hidden="true">💡</span> {{ t('lesson.tips') }}</component>

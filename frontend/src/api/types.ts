@@ -449,6 +449,16 @@ export interface Lesson {
   prev?: LessonNeighbour | null
   /** Lessons worth opening from this one (cycle 37), e.g. find_angle → triangle_angle_sum; absent / [] = none. */
   related?: LessonNeighbour[]
+  /** "In real life" (cycle 39): 1-2 situations where the topic is used; absent / [] = no card. */
+  real_life?: RealLifeEntry[]
+  /** Icon key of the "In real life" card (an unknown key shows 💡). */
+  real_life_icon?: string | null
+}
+
+/** One "In real life" situation; the optional example's answer is hidden until "Show answer". */
+export interface RealLifeEntry {
+  text: string | Partial<L10n>
+  example?: { question: string | Partial<L10n>; answer: string | Partial<L10n> } | null
 }
 
 /** Next / previous lesson link (cycle 17). */
