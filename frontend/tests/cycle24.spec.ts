@@ -386,7 +386,7 @@ describe('/learn: "New" badges (text, not colour)', () => {
     const tags = worlds[1].findAll('[data-testid="new-skill"]')
     expect(tags.map((t) => t.text())).toEqual(['New', 'New'])
     const n70 = worlds[1].get('.node[data-skill-id="70"]')
-    expect(n70.attributes('aria-label')).toBe('1. Play: New skill: Skill mean_median_mode — 0 of 3 stars')
+    expect(n70.attributes('aria-label')).toBe('1. Lesson: New skill: Skill mean_median_mode — 0 of 3 stars')
     expect(worlds[1].get('.node[data-skill-id="71"]').attributes('aria-label')).toBe('2. New skill: Skill range_spread — Locked')
     expect(worlds[1].get('.node[data-skill-id="72"]').attributes('aria-label')).not.toContain('New')
     wrapper.unmount()
