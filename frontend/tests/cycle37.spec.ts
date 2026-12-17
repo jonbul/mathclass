@@ -12,7 +12,7 @@ import { applyLocale, i18n } from '@/i18n'
 import { LOCALES, type Lesson } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { normalizeLesson } from '@/stores/lessons'
-import { boxesOverlapForTest, figureModel, labelBox, toFigure } from '@/utils/figure'
+import { boxesOverlapForTest, figureModel, labelBox, segmentHitsBox, toFigure, type FigModel, type Pt } from '@/utils/figure'
 import { describeFigure } from '@/utils/speech'
 import FigureView from '@/components/FigureView.vue'
 import LessonView from '@/views/LessonView.vue'
@@ -98,6 +98,89 @@ describe('triangle figure: cycle 37 parts', () => {
     const w = mount(FigureView, { props: { figure: EXT } as never, global: { plugins: [i18n] } })
     expect(w.findAll('text.lbl-name').map((t) => t.text()).sort()).toEqual(['A', 'B', 'C', 'D'])
     w.unmount()
+  })
+})
+
+// ---------------------------------------------------------------- label clearances (QA of cycle 37)
+const nums = (d: string) => (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+/** Straight pieces (sides, ticks, the exterior ray) and sampled arc points of a model. */
+function strokes(m: FigModel) {
+  const segs: { cls: string; a: Pt; b: Pt }[] = []
+  const arcs: Pt[] = []
+  for (const p of m.paths) {
+    const n = nums(p.d)
+    if (p.d.includes('A')) {
+      const [x0, y0, r, , large, , x1, y1] = [n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7]]
+      // the centre is the vertex at distance r from the arc's start
+      const c = m.outline.find((v) => Math.abs(Math.hypot(v[0] - x0, v[1] - y0) - r) < 1.5)
+      if (!c) continue
+      let a0 = Math.atan2(y0 - c[1], x0 - c[0])
+      let a1 = Math.atan2(y1 - c[1], x1 - c[0])
+      let d = a1 - a0
+      while (d > Math.PI) d -= 2 * Math.PI
+      while (d < -Math.PI) d += 2 * Math.PI
+      if (large) d = d > 0 ? d - 2 * Math.PI : d + 2 * Math.PI
+      for (let i = 0; i <= 24; i++) arcs.push([c[0] + r * Math.cos(a0 + (d * i) / 24), c[1] + r * Math.sin(a0 + (d * i) / 24)])
+      continue
+    }
+    if (p.cls.startsWith('fill') || p.cls === 'dot') {
+      if (p.d.endsWith('Z')) for (let i = 0; i < 3; i++) segs.push({ cls: 'side', a: [n[2 * i], n[2 * i + 1]], b: [n[(2 * i + 2) % 6], n[(2 * i + 3) % 6]] })
+      continue
+    }
+    if (p.cls === 'line' && p.d.endsWith('Z')) continue
+    for (let i = 0; i + 3 < n.length; i += 2) segs.push({ cls: p.cls, a: [n[i], n[i + 1]], b: [n[i + 2], n[i + 3]] })
+  }
+  return { segs, arcs }
+}
+/** Every label keeps `gap` units from every line, tick and arc. */
+function expectClear(raw: unknown, gap: number) {
+  const m = figureModel(raw)!
+  const { segs, arcs } = strokes(m)
+  for (const l of m.labels) {
+    const b = labelBox(l, gap)
+    for (const sg of segs) expect(segmentHitsBox(sg.a, sg.b, b), `${l.text} touches a ${sg.cls} line`).toBe(false)
+    for (const a of arcs) expect(a[0] > b[0] && a[0] < b[2] && a[1] > b[1] && a[1] < b[3], `${l.text} touches an arc`).toBe(false)
+  }
+  return m
+}
+const nearest = (m: FigModel, l: { x: number; y: number }) => ['A', 'B', 'C'][m.outline.map((v) => Math.hypot(v[0] - l.x, v[1] - l.y)).reduce((bi, d, i, a) => (d < a[bi] ? i : bi), 0)]
+const pts = (a: number, b: number) => {
+  const ta = Math.tan((a * Math.PI) / 180), tb = Math.tan((b * Math.PI) / 180)
+  const x = (10 * tb) / (ta + tb)
+  return [[0, 0], [10, 0], [x, x * ta]]
+}
+const OBTUSE = { type: 'triangle', points: pts(26, 31), right_angle: null, height: false, labels: {}, angles: { A: '26°', C: '123°' }, names: true, exterior: { at: 'B', label: '?' } }
+const TALL = { type: 'triangle', points: [[0, 0], [10, 0], [5, 40.7]], right_angle: null, height: false, labels: {}, angles: { B: '83°', C: '?' }, names: true, equal_sides: ['BC', 'CA'] }
+
+describe('triangle figure: labels keep clear of lines, arcs and ticks', () => {
+  it('exterior angle: "B" sits below the A-B-D line, away from the triangle and the arc', () => {
+    for (const raw of [EXT, OBTUSE]) {
+      const m = expectClear(raw, 1.5)
+      const B = m.outline[1]
+      const b = m.labels.find((l) => l.text === 'B')!
+      expect(b.y).toBeGreaterThan(B[1] + 7) // below the line, not on it
+      expect(Math.abs(b.x - B[0])).toBeLessThan(6) // right under the vertex
+      expect(nearest(m, b)).toBe('B')
+    }
+  })
+
+  it('obtuse C with an exterior angle: "26°" stays at A, "123°" at C, "?" at B', () => {
+    const m = expectClear(OBTUSE, 1.5)
+    const at = (t: string) => m.labels.find((l) => l.text === t)!
+    expect(nearest(m, at('26°'))).toBe('A')
+    expect(nearest(m, at('123°'))).toBe('C')
+    expect(nearest(m, at('?'))).toBe('B')
+    const A = m.outline[0]
+    expect(Math.hypot(at('26°').x - A[0], at('26°').y - A[1])).toBeLessThan(60)
+  })
+
+  it('very tall isosceles: "83°", "B", "?" and the letters clear every line, arc and tick', () => {
+    const m = expectClear(TALL, 1.5)
+    const at = (t: string) => m.labels.find((l) => l.text === t)!
+    expect(nearest(m, at('83°'))).toBe('B')
+    expect(nearest(m, at('?'))).toBe('C')
+    // no two labels touch
+    m.labels.forEach((l, i) => m.labels.slice(i + 1).forEach((o) => expect(boxesOverlapForTest(labelBox(l, 1), labelBox(o, 1)), `${l.text} vs ${o.text}`).toBe(false)))
   })
 })
 

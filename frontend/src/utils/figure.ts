@@ -916,8 +916,9 @@ function triangleModel(f: TriangleFigure): FigModel {
     const named: [string, Pt][] = [['A', A], ['B', B], ['C', C]]
     for (const [name, p] of named) {
       // outside the corner, away from the middle of the triangle
-      const away = unit(sub(p, centroid))
-      let at = add(p, mul(away, 13))
+      // B with an exterior ray: straight below the A-B-D line, away from the triangle and the arc
+      const away = name === 'B' && D ? ([0, 1] as Pt) : unit(sub(p, centroid))
+      let at = add(p, mul(away, name === 'B' && D ? FONT / 2 + 8 : 13))
       const box = (x: Pt) => labelBox(lbl(x, name), 2)
       // an angle label already sitting outside the corner: step further out
       for (let i = 0; i < 4 && labels.some((l) => boxesOverlap(box(at), labelBox(l, 1))); i++) at = add(at, mul(away, 9))
@@ -1086,7 +1087,7 @@ const ARC_R = 30
  * would pass `maxR` (e.g. the opposite side of a flat triangle) the label goes just outside the
  * vertex instead.
  */
-function sector(o: Pt, a0: number, a1: number, text: string, unknown: boolean, paths: FigPath[], labels: FigLabel[], r = ARC_R, maxR = Infinity) {
+function sector(o: Pt, a0: number, a1: number, text: string, unknown: boolean, paths: FigPath[], labels: FigLabel[], r = ARC_R, maxR = Infinity, fitCap = Infinity) {
   const span = a1 - a0
   const ar = span < 30 ? r + 12 : r
   if (!unknown && Math.abs(span - 90) < 1e-6) {
@@ -1098,7 +1099,15 @@ function sector(o: Pt, a0: number, a1: number, text: string, unknown: boolean, p
   const need = (w / 2 + 4) / Math.max(Math.sin(rad(Math.min(span, 180) / 2)), 0.2)
   const lr = Math.max(ar + 18, Math.min(need, ar + 80))
   const bis = a0 + span / 2
-  if (lr + FONT / 2 > maxR) labels.push(lbl(polar(bis + 180, FONT + 4, o), text, 'middle', unknown))
+  // (finite `fitCap`: also when the wedge is narrower than the text at that distance)
+  const tooNarrow = Number.isFinite(fitCap) && lr * Math.sin(rad(Math.min(span, 180) / 2)) < w / 2 + 4
+  if (lr > ar + fitCap || tooNarrow || lr + FONT / 2 > maxR) {
+    // a mark that does not fit between the sides (a narrow or short corner) goes just outside the
+    // vertex, along the bisector backwards; finite `fitCap` (triangles, cycle 37) clears its whole box
+    const back = polar(bis + 180, 1, [0, 0])
+    const dist = Number.isFinite(fitCap) ? 7 + (Math.abs(back[0]) * w) / 2 + (Math.abs(back[1]) * FONT) / 2 : FONT + 4
+    labels.push(lbl(polar(bis + 180, dist, o), text, 'middle', unknown))
+  }
   else labels.push(lbl(polar(bis, lr, o), text, 'middle', unknown))
 }
 
@@ -1124,7 +1133,7 @@ function vertexAngle(p: Pt, q: Pt, r: Pt, text: string, paths: FigPath[], labels
     a0 = dirDeg(p, r)
     span = 360 - span
   }
-  sector(p, a0, a0 + span, text, isUnknown(text), paths, labels, 22, reachAt(p, q, r))
+  sector(p, a0, a0 + span, text, isUnknown(text), paths, labels, 22, reachAt(p, q, r), 34)
 }
 
 function anglesModel(f: AnglesFigure): FigModel {
