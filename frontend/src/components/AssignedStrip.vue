@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
+import { onReconnect } from '@/offline/connectivity'
 import type { PupilAssignment } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import { useCurriculumStore } from '@/stores/curriculum'
@@ -22,14 +23,23 @@ const list = ref<PupilAssignment[]>([])
 const items = computed(() => stripOrder(list.value))
 const open = computed(() => openCount(list.value))
 
+let failed = false
 async function load() {
+  failed = false
   try {
     list.value = (await api.myAssignments()).assignments
   } catch {
+    failed = true
     list.value = []
   }
 }
 onMounted(load)
+// loaded with no connection: try again when it is back
+onBeforeUnmount(
+  onReconnect(() => {
+    if (failed) load()
+  }),
+)
 defineExpose({ load })
 
 /** A skill the teacher assigned may still be locked for the pupil: no link then. */

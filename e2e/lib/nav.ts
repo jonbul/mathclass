@@ -21,8 +21,10 @@ export async function startFromLessonIfShown(page: Page) {
   const q = page.locator('.qcard')
   const go = page.locator('.practise-now')
   await expect(q.or(go).first()).toBeVisible({ timeout: 20_000 })
-  if (!(await q.isVisible()) && (await go.isVisible())) await go.first().click()
-  await expect(q).toBeVisible()
+  // The lesson may already be fading out (its button was just clicked): then the button goes away
+  // under this click, which is fine. What counts is that a question shows.
+  if (!(await q.isVisible()) && (await go.first().isVisible())) await go.first().click({ timeout: 5_000 }).catch(() => {})
+  await expect(q).toBeVisible({ timeout: 20_000 })
 }
 
 /** Wait until the SPA has rendered a page (main has content, no spinner). */

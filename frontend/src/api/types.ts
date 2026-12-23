@@ -1086,3 +1086,70 @@ export interface Worksheet {
   instructions: L10n
   questions: WorksheetQuestion[]
 }
+
+// ---- Offline practice (cycle 41, docs/API.md "Offline practice") ----
+/** One signed, server-issued session of an offline pack. Questions carry no answers. */
+export interface OfflinePackSession {
+  offline_session_id: string
+  skill_id: number
+  total?: number
+  questions: Question[]
+  /** HMAC from the server: stored and sent back unchanged with the result. */
+  signature: string
+}
+
+export interface OfflinePack {
+  pack_id: string
+  issued_at?: string
+  /** ISO time: a session must be finished by then (7 days). */
+  expires_at: string
+  /** ISO time: results are accepted until then (expires_at + 7 days). */
+  sync_until?: string
+  /** The session must last at least this long per answered question. */
+  min_ms_per_answer?: number
+  sessions: OfflinePackSession[]
+}
+
+export interface OfflineAnswer {
+  question_id: string
+  answer: string
+}
+
+export interface OfflineResultBody {
+  offline_session_id: string
+  signature: string
+  answers: OfflineAnswer[]
+  started_at: string
+  finished_at: string
+}
+
+export interface OfflineSyncBody {
+  pack_id: string
+  /** 1–9 entries. */
+  results: OfflineResultBody[]
+}
+
+export type OfflineSyncError =
+  | 'already_synced'
+  | 'unknown_session'
+  | 'bad_signature'
+  | 'expired'
+  | 'implausible_timing'
+  | 'invalid_answers'
+
+/** The outcome of one synced session, in request order. */
+export interface OfflineSyncItem {
+  offline_session_id: string
+  status: 'credited' | 'rejected'
+  error?: OfflineSyncError | string | null
+  /** The finished practice session (review: GET /sessions/{session_id}/review); also for `already_synced`. */
+  session_id?: string | null
+  skill_id?: number
+  credited_at?: string | null
+  backdated?: boolean
+  result?: (FinishResult & { credited_on?: string }) | null
+}
+
+export interface OfflineSyncResult {
+  results: OfflineSyncItem[]
+}

@@ -63,3 +63,10 @@ DB migrations are additive only (release data must survive). Release only rebuil
 **Claude tab status (owner, 2026-12-17):** at each cycle start run `ops/status.py task "<title>" "<desc>" <branch>`
 and `ops/status.py state <state> --cycle N` (state takes only the enum; extra text is ignored), keep
 `agent manager ...` current, and `task-clear` + `state idle` after release.
+
+**Watch mode (owner, 2026-12-17):** after cycle 41 (offline practice) the roadmap is empty, so the loop stops starting
+cycles on its own. Each heartbeat (~30–60 min) the Manager only runs cheap checks itself (no agents): the stop flag,
+new `pending` suggestions in the release DB, and repeated 4xx/5xx in the release logs. A new cycle starts only when a
+new suggestion arrives (answer it in the player's language, then plan it as usual) or a real bug shows up in the logs.
+
+**Models (owner, 2026-12-23, until 2027-01-02):** use Opus 5.6 and Sonnet 5.6 for the Manager and all agents (promotion).

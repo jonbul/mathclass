@@ -256,6 +256,8 @@ pub const USER_FK_CONSTRAINTS: &[&str] = &[
     "friendships_user_b_fkey",
     "lesson_views_user_id_fkey",
     "mistake_fixes_user_id_fkey",
+    "offline_packs_user_id_fkey",
+    "offline_sessions_user_id_fkey",
     "practice_sessions_user_id_fkey",
     "skill_progress_user_id_fkey",
     "suggestions_reviewed_by_fkey",

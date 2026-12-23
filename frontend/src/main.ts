@@ -10,6 +10,7 @@ import { watchReducedMotion } from './utils/motion'
 import { initServiceWorker } from './pwa/register'
 import { installRecovery, recoveryWanted } from './pwa/recovery'
 import { listenForInstall } from './pwa/install'
+import { installOffline } from './offline/boot'
 import './styles/main.css'
 
 initTheme()
@@ -41,6 +42,9 @@ onApiError((err, path) => {
 })
 
 app.mount('#app')
+
+// Offline practice (cycle 41): the pack, offline detection and the sync queue.
+installOffline(pinia)
 
 // Installable web app (cycle 18): cache the app files, offline page, update toast. Never /api.
 void initServiceWorker()

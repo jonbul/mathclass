@@ -128,6 +128,10 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     planets_390: { worldsDone: 3, lessonsSeen: true },
     planets_1280: { worldsDone: 3, lessonsSeen: true },
     planets_switch: { worldsDone: 3, lessonsSeen: true },
+    // cycle 41: offline practice — download the pack, play offline, sync (only count_to_20 is
+    // unlocked, so the pack holds that skill alone); a second user for axe on the offline banner
+    offline: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    offline_axe: { skills: { count_to_20: 0 }, lessonsSeen: true },
     // cycle 34: an old account (before the world 16 release) on the overview: "Take me there" opens
     // world 16's own map
     newplanets: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },

@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import type { Lesson, LessonNeighbour, RealLifeEntry } from '@/api/types'
 import { useCurriculumStore } from './curriculum'
+import { useOfflineStore } from './offline'
 
 /** Lessons are static content: fetch each once per page load. */
 export const useLessonsStore = defineStore('lessons', () => {
@@ -18,6 +19,14 @@ export const useLessonsStore = defineStore('lessons', () => {
     if (!p) {
       p = api
         .lesson(skillId)
+        .catch(async (e) => {
+          // cycle 41: with no connection, the copy saved with the offline pack
+          if (e instanceof ApiError && e.code === 'network') {
+            const saved = await useOfflineStore().cachedLesson(skillId)
+            if (saved) return saved
+          }
+          throw e
+        })
         .then((l) => {
           cache.value = { ...cache.value, [skillId]: normalizeLesson(l, skillId) }
           return cache.value[skillId]

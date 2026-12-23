@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useBadgesStore } from '@/stores/badges'
+import { useOfflineStore } from '@/stores/offline'
+import ConfirmDialog from './ConfirmDialog.vue'
 import LangSwitcher from './LangSwitcher.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 import Avatar from './Avatar.vue'
@@ -14,6 +16,7 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const curriculum = useCurriculumStore()
 const badges = useBadgesStore()
+const offline = useOfflineStore()
 const router = useRouter()
 const route = useRoute()
 /** During a practice session the keypad needs the room: no bottom tab bar on phones. */
@@ -76,7 +79,26 @@ watch(
   { immediate: true },
 )
 
+/** Offline sessions that could not be sent: the player decides before the wipe. */
+const unsent = ref(0)
+const askLogout = ref(false)
+let loggingOut = false
+
 async function logout() {
+  if (loggingOut) return
+  loggingOut = true
+  try {
+    const n = await offline.unsentAfterSync().catch(() => 0)
+    if (n > 0) {
+      unsent.value = n
+      askLogout.value = true
+    } else await finishLogout()
+  } finally {
+    loggingOut = false
+  }
+}
+async function finishLogout() {
+  askLogout.value = false
   await auth.logout()
   curriculum.invalidate()
   badges.reset()
@@ -153,6 +175,19 @@ async function logout() {
         </template>
       </div>
     </div>
+    <!-- only once it is needed: views have dialogs of their own -->
+    <ConfirmDialog
+      v-if="unsent"
+      :open="askLogout"
+      :title="t('offline.logoutTitle')"
+      :message="t('offline.logoutWarning', { n: unsent }, unsent)"
+      :cancel-label="t('offline.logoutStay')"
+      :confirm-label="t('offline.logoutAnyway')"
+      danger
+      data-testid="logout-dialog"
+      @cancel="askLogout = false"
+      @confirm="finishLogout"
+    />
   </header>
 </template>
 

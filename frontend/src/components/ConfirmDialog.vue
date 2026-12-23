@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch, nextTick, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
 
@@ -8,12 +8,15 @@ const props = defineProps<{
   title: string
   message: string
   confirmLabel?: string
+  cancelLabel?: string
   danger?: boolean
   /** The confirm button shows a busy state and is disabled (cycle 33). */
   busy?: boolean
 }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const { t } = useI18n()
+/** Two dialogs can be on one page (the header's and the view's): each names itself. */
+const titleId = `dlg-title-${useId()}`
 const dlg = ref<HTMLDialogElement | null>(null)
 const cancelBtn = ref<HTMLButtonElement | null>(null)
 // Focus stays inside while open and returns to the button that opened it (cycle 20).
@@ -40,15 +43,15 @@ function onBackdrop(e: MouseEvent) {
 </script>
 
 <template>
-  <dialog ref="dlg" class="dialog" aria-labelledby="dlg-title" @cancel="onCancel" @click="onBackdrop">
+  <dialog ref="dlg" class="dialog" :aria-labelledby="titleId" @cancel="onCancel" @click="onBackdrop">
     <div class="body">
-      <h2 id="dlg-title">{{ title }}</h2>
+      <h2 :id="titleId">{{ title }}</h2>
       <p v-if="message">{{ message }}</p>
       <!-- extra fixed content (cycle 33: what the teacher will see) -->
       <slot />
       <div class="actions">
         <button ref="cancelBtn" type="button" class="btn btn-ghost" @click="emit('cancel')">
-          {{ t('common.cancel') }}
+          {{ cancelLabel || t('common.cancel') }}
         </button>
         <button type="button" class="btn" :class="danger ? 'btn-red' : ''" :disabled="busy" data-testid="dialog-confirm" @click="emit('confirm')">
           {{ confirmLabel || t('common.confirm') }}

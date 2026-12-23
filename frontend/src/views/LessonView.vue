@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { ApiError } from '@/api/client'
 import type { Lesson } from '@/api/types'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { useLessonsStore } from '@/stores/lessons'
+import { useOfflineStore } from '@/stores/offline'
+import { isOffline, onReconnect } from '@/offline/connectivity'
 import { useL10n } from '@/composables/useL10n'
 import { errorKey } from '@/utils/errors'
 import LessonContent from '@/components/LessonContent.vue'
@@ -19,6 +21,7 @@ const { l } = useL10n()
 const route = useRoute()
 const curriculum = useCurriculumStore()
 const lessons = useLessonsStore()
+const offline = useOfflineStore()
 
 const lesson = ref<Lesson | null>(null)
 const loading = ref(true)
@@ -37,6 +40,11 @@ const nextHint = computed(() =>
 const related = computed(() => lesson.value?.related ?? [])
 const isLocked = computed(() => error.value instanceof ApiError && error.value.code === 'forbidden')
 const isMissing = computed(() => error.value instanceof ApiError && error.value.code === 'not_found')
+/**
+ * Offline with neither the lesson nor a session to play saved: "Practise now" would lead nowhere,
+ * so say why instead.
+ */
+const notSaved = computed(() => isOffline.value && !!error.value && !isLocked.value && !isMissing.value && !offline.hasSkill(props.skillId))
 
 async function load() {
   loading.value = true
@@ -51,16 +59,23 @@ async function load() {
     // Move focus to the title so keyboard / screen-reader users start at the top of the lesson.
     document.getElementById('lesson-title')?.focus({ preventScroll: true })
   } catch (e) {
+    await offline.ready()
     error.value = e
     // A lesson that fails to load must not block practising (no redirect loop). Locked or unknown
     // skills (403/404) have nothing to practise, so the server isn't told anything.
-    if (!isLocked.value && !isMissing.value) lessons.markSeen(props.skillId)
+    // Not saved for offline: there is no way to practise, so the lesson still opens first next time.
+    if (!isLocked.value && !isMissing.value && !notSaved.value) lessons.markSeen(props.skillId)
   } finally {
     loading.value = false
   }
 }
 
 onMounted(load)
+onBeforeUnmount(
+  onReconnect(() => {
+    if (error.value) load()
+  }),
+)
 watch(
   () => props.skillId,
   (n, o) => {
@@ -77,12 +92,20 @@ watch(
       <p class="big-emoji" aria-hidden="true">{{ isLocked ? '🔒' : '📖' }}</p>
       <h1 class="err-title">{{ (!isMissing && skillTitle) || t('lesson.kicker') }}</h1>
       <p role="alert" class="err-text">
-        {{ isLocked ? t('errors.skillLocked') : isMissing ? t('lesson.notFound') : t(errorKey(error)) }}
+        {{
+          isLocked
+            ? t('errors.skillLocked')
+            : isMissing
+              ? t('lesson.notFound')
+              : notSaved
+                ? t(offline.pack?.skills[skillId] ? 'offline.noSessionLeft' : 'offline.notInPack')
+                : t(errorKey(error))
+        }}
       </p>
       <div class="row">
         <RouterLink to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>
         <button v-if="!isLocked && !isMissing" type="button" class="btn btn-ghost" @click="load">{{ t('common.retry') }}</button>
-        <RouterLink v-if="!isLocked && !isMissing" :to="{ name: 'practice', params: { skillId } }" class="btn btn-green">
+        <RouterLink v-if="!isLocked && !isMissing && !notSaved" :to="{ name: 'practice', params: { skillId } }" class="btn btn-green">
           {{ t('lesson.practise') }}
         </RouterLink>
       </div>

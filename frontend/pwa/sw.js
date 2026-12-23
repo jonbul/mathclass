@@ -3,8 +3,9 @@
  * Rules (see frontend/README.md "Service worker"):
  *  - /api/* and anything not same-origin GET is never touched (no respondWith → plain network).
  *    API responses and user data are never cached.
- *  - Navigations: network first; only when the network fails, the precached offline page.
- *    HTML is never served from the cache while online, so a new deploy is always picked up.
+ *  - Navigations: network first; only when the network fails, the precached app shell (cycle 41:
+ *    the app opens offline for offline practice), else the offline page. HTML is never served
+ *    from the cache while online, so a new deploy is always picked up.
  *  - /assets/* (content-hashed, immutable): cache first.
  *  - Other precached static files (offline page, icons, theme script): network first, cache fallback.
  *  - One cache per build ("mathclass-<version>"); activate deletes every other "mathclass-" cache.
@@ -21,6 +22,8 @@ var BUILD = /*@MC_BUILD@*/ { version: 'dev', assets: [] }
 var CACHE_PREFIX = 'mathclass-'
 var CACHE_NAME = CACHE_PREFIX + BUILD.version
 var OFFLINE_URL = '/offline.html'
+/** The app shell served to navigations with no connection (cycle 41). */
+var SHELL_URL = '/index.html'
 /** Unhashed files needed by the offline page, plus the app shell. Kept small on purpose. */
 var STATIC_FILES = ['/index.html', OFFLINE_URL, '/offline.css', '/offline.js', '/icons/icon-192.png', '/favicon.svg', '/theme-init.js']
 /** Never handled by the worker, even though they are same-origin static files. */
@@ -77,11 +80,18 @@ function isCacheable(res) {
   return !!res && res.status === 200 && res.type === 'basic'
 }
 
-/** Navigation: the network answer as is (even 404/500: the server is reachable); offline page only when fetch fails. */
+/**
+ * Navigation: the network answer as is (even 404/500: the server is reachable). When fetch fails
+ * (no connection), the precached app shell (cycle 41: the app opens offline and offers offline
+ * practice), else the offline page.
+ */
 function networkFirstNavigation(request, fetchFn, cacheMatch) {
   return fetchFn(request).catch(function () {
-    return cacheMatch(OFFLINE_URL).then(function (r) {
-      return r || Response.error()
+    return cacheMatch(SHELL_URL).then(function (shell) {
+      if (shell) return shell
+      return cacheMatch(OFFLINE_URL).then(function (r) {
+        return r || Response.error()
+      })
     })
   })
 }

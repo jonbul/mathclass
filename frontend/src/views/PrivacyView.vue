@@ -7,7 +7,11 @@ import { useAuthStore } from '@/stores/auth'
  * Keep it in sync with the code: the only cookie is the API's `mc_session`; the localStorage keys
  * are `mc_locale`, `mc_locale_explicit` (src/i18n), `mc_theme` (utils/theme, public/theme-init.js)
  * and `mathclass.exam.<id>` (utils/exam). The service worker cache (cycle 18, pwa/sw.js) holds only
- * the app's own files ("mathclass-<version>"), never /api answers.
+ * the app's own files ("mathclass-<version>"), never /api answers. Cycle 41 (offline practice):
+ * IndexedDB `mathclass-offline` (src/offline/db.ts: the pack, queued answers, saved lessons and a
+ * small user snapshot, wiped on logout) and localStorage `mc_offline_pack` (the switch) and
+ * `mc_offline_sync_lease` (the cross-tab sync lock, offline/queue.ts) and `mc_logout_pending`
+ * (a logout made with no connection, stores/auth.ts).
  */
 const { t } = useI18n()
 const auth = useAuthStore()

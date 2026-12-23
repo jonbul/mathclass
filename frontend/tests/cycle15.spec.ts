@@ -436,7 +436,7 @@ describe('Privacy note', () => {
       }
     }
     walk(join(process.cwd(), 'src'))
-    expect(files.filter((f) => !f.startsWith('i18n/locales/')).sort()).toEqual(['i18n/index.ts', 'utils/exam.ts', 'utils/theme.ts', 'utils/weeklyGoal.ts'])
+    expect(files.filter((f) => !f.startsWith('i18n/locales/')).sort()).toEqual(['i18n/index.ts', 'stores/auth.ts', 'stores/offline.ts', 'utils/exam.ts', 'utils/theme.ts', 'utils/weeklyGoal.ts'])
     expect(read('../src/i18n/index.ts')).toContain("STORAGE_KEY = 'mc_locale'")
     expect(read('../src/i18n/index.ts')).toContain("EXPLICIT_KEY = 'mc_locale_explicit'")
     expect(read('../src/utils/exam.ts')).toContain("KEY = 'mathclass.exam.'")
@@ -445,7 +445,7 @@ describe('Privacy note', () => {
     expect(read('../public/theme-init.js')).not.toMatch(/setItem|cookie/)
     for (const loc of [en, es, eu, ca, gl]) {
       expect(loc.privacy.cookie).toContain('mc_session')
-      for (const k of ['mc_locale', 'mc_locale_explicit', 'mc_theme', 'mathclass.exam.', 'mc_goal_prompt.']) expect(loc.privacy.local).toContain(k)
+      for (const k of ['mc_locale', 'mc_locale_explicit', 'mc_theme', 'mathclass.exam.', 'mc_goal_prompt.', 'mathclass-offline', 'mc_offline_pack', 'mc_offline_sync_lease', 'mc_logout_pending']) expect(loc.privacy.local).toContain(k)
     }
   })
 

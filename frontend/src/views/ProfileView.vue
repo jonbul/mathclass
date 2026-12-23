@@ -17,6 +17,7 @@ import InstallAppCard from '@/components/InstallAppCard.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import YourDataCard from '@/components/YourDataCard.vue'
 import ClassesCard from '@/components/ClassesCard.vue'
+import OfflineSettingsCard from '@/components/OfflineSettingsCard.vue'
 import ShieldCount from '@/components/ShieldCount.vue'
 import WeeklyHistoryCard from '@/components/WeeklyHistoryCard.vue'
 import { shieldCount } from '@/utils/weeklyGoal'
@@ -220,6 +221,9 @@ const tiles = computed(() => {
 
     <!-- cycle 33: join a class with a code, see / leave joined classes -->
     <ClassesCard v-if="auth.user" />
+
+    <!-- cycle 41: keep an offline pack on this device -->
+    <OfflineSettingsCard v-if="auth.user" />
 
     <section class="card appearance" aria-labelledby="pt-title" data-testid="appearance">
       <h2 id="pt-title">{{ t('profile.appearanceTitle') }}</h2>

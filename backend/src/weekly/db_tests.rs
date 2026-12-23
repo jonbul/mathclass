@@ -84,6 +84,7 @@ impl Player {
             admin: None,
             claude_state_dir: "/nonexistent".into(),
             rate_limits: crate::config::RateLimits::DEFAULT,
+            offline_secret: b"test-offline-secret-0123456789abcdef".to_vec(),
         };
         Player {
             app: router(AppState::new(pool.clone(), config)),

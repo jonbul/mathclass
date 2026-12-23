@@ -4,6 +4,7 @@ import planets from './planets/gl'
 import goals from './goals/gl'
 import worksheet from './worksheet/gl'
 import avatar from './avatar/gl'
+import offline from './offline/gl'
 
 const gl: MessageSchema = {
   app: {
@@ -972,7 +973,7 @@ const gl: MessageSchema = {
     seeTeam: "O equipo de MathClass le as suxestións que envías.",
     deviceTitle: "Cookies e o teu dispositivo",
     cookie: "Unha soa cookie, mc_session, que mantén a sesión aberta. Ao pechar a sesión bórrase.",
-    local: "O teu navegador lembra ademais o teu idioma (mc_locale, mc_locale_explicit), o tema de cor (mc_theme) e un exame en curso (mathclass.exam.…), para non perdelo ao recargar. Tamén lembra que pechaches a suxestión «Ponte un obxectivo semanal» (mc_goal_prompt.…), para non amosala outra vez.",
+    local: "O teu navegador lembra ademais o teu idioma (mc_locale, mc_locale_explicit), o tema de cor (mc_theme) e un exame en curso (mathclass.exam.…), para non perdelo ao recargar. Tamén lembra que pechaches a suxestión «Ponte un obxectivo semanal» (mc_goal_prompt.…), para non amosala outra vez. Para practicar sen conexión, este dispositivo garda ademais, na súa propia base de datos (IndexedDB «mathclass-offline»), as preguntas gardadas para xogar sen conexión, as túas respostas ata que se corrixen, as leccións gardadas e o teu nome e nivel para que a aplicación se abra sen conexión; todo bórrase ao pechar a sesión. Tamén lembra se a práctica sen conexión está activada (mc_offline_pack) e que lapela está corrixindo as túas respostas (mc_offline_sync_lease), e que pechaches a sesión sen conexión ata que o servidor o saiba (mc_logout_pending).",
     swCache: "Para abrir máis rápido, o teu navegador garda unha copia dos ficheiros da propia app (páxinas, estilos e imaxes). Alí non se garda ningún dato persoal nin nada da túa conta.",
     server: "O noso servidor ve o teu enderezo IP mentres usas a app, para frear abusos como demasiados intentos de entrar. Non se garda na túa conta.",
     controlTitle: "Os teus datos, a túa decisión",
@@ -1143,6 +1144,7 @@ const gl: MessageSchema = {
   goals,
   worksheet,
   avatar,
+  offline,
   common: {
     loading: 'Cargando…',
     retry: 'Tentar de novo',

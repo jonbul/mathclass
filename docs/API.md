@@ -24,6 +24,9 @@ Interactive questions (since cycle 21): `invalid_answer` (400) — a malformed a
 Classroom (since cycle 33): `limit_reached` (409, extra fields `limit`, `max`), `own_class` (409),
 `already_member` (409), `class_archived` (409), `assignment_exists` (409), `assignment_closed`
 (409) — see "Classroom".
+Offline practice (since cycle 41): `POST /api/offline/sync` reports per-result errors inside a 200
+(`already_synced`, `unknown_session`, `bad_signature`, `expired`, `implausible_timing`,
+`invalid_answers`) — see "Offline practice".
 Since cycle 16, a request whose account is deleted while it runs (it passed the session check
 just before the deletion committed) gets 401 `unauthorized`, never 500.
 Framework-generated errors (wrong method, body too large, …) use the same JSON shape. Some errors
@@ -61,6 +64,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | `RATE_LIMIT_CLASS_WRITES` | 30 / 3600 s | teacher (create / rename / new code / archive a class, remove a pupil; every call counts; since cycle 33) |
 | `RATE_LIMIT_ASSIGNMENTS` | 60 / 3600 s | teacher (create / close an assignment; every call counts; since cycle 33) |
 | `RATE_LIMIT_WORKSHEETS` | 60 / 600 s | user (`GET /api/skills/{id}/worksheet`, every call counts; since cycle 38) |
+| `RATE_LIMIT_OFFLINE_PACK` | 30 / 3600 s | user (`POST /api/offline/pack`, every call counts; since cycle 41) |
 
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>"}`
@@ -166,7 +170,7 @@ player without shields sees no change.
   teacher, **every class they own** (active or archived) with its assignments and memberships
   (its pupils simply are no longer in that class). Since cycle 36 also the weekly goal, the
   streak shields and the weekly goal history. Since cycle 40 also the avatar and the recorded
-  cosmetic unlocks. Other users' XP, stars and badges are not
+  cosmetic unlocks. Since cycle 41 also every offline pack with its sessions and questions. Other users' XP, stars and badges are not
   changed. Afterwards the username and the email can be registered again; the old session
   cookie returns 401.
 - `GET /api/me/export` (auth, also admin) → 200 JSON download of the caller's own data, with
@@ -229,8 +233,13 @@ player without shields sees no change.
      "goal": {"kind": "sessions", "target": 3} | null, "reached_at": "RFC3339" | null,
      "bonus_xp": 30}]},
  "avatar": {"avatar": Avatar, "is_default": false,
-   "unlocked": [{"id": "crown", "announced_at": "RFC3339"}]}}
+   "unlocked": [{"id": "crown", "announced_at": "RFC3339"}]},
+ "offline_sessions": [{"skill_key": "add_within_100", "issued_at": "RFC3339",
+   "expires_at": "RFC3339", "synced_at": "RFC3339" | null, "credited_at": "RFC3339" | null}]}
 ```
+  Since cycle 41: `offline_sessions` (every offline session issued to the caller and still stored,
+  oldest first; a credited one also appears in `sessions.list` with `"offline": true`) and
+  `sessions.list[].offline` (`true` for sessions credited from an offline pack).
   Since cycle 40: `avatar` (see "Avatar & cosmetics").
   Since cycle 36: `weekly_goals` (see "Weekly goals & streak shields") and the XP source
   `"weekly_goal"`.
@@ -287,7 +296,8 @@ the `index` of the question the client is showing and the answer was written for
 belongs to a content update (see "Content updates") that is still new for the caller — show a
 "New" badge (text, not colour only). Rules: the update was released after the user registered,
 less than **30 days** ago, and the player has not opened it yet. A **skill** counts as opened
-once the player opens its lesson (`GET /api/skills/{id}/lesson` or `POST …/lesson/seen`) or starts
+once the player opens its lesson (`GET /api/skills/{id}/lesson` or `POST …/lesson/seen`; since
+cycle 41 not `GET …/lesson?prefetch=1`, the app saving the lesson for offline use) or starts
 a practice session on it (`POST /api/skills/{id}/sessions`), or the client reports it with
 `POST /api/content-updates/opened`. A **world** counts as opened when any of its skills is opened
 or the client reports the world opened. Never goes back to `true`. Locked skills can be `is_new`
@@ -570,6 +580,9 @@ Every skill has a hand-written lesson (all five languages).
 
 - `GET /api/skills/{skill_id}/lesson` (auth) → `Lesson`. Allowed for **unlocked** skills only:
   a locked skill → 403 `forbidden`; unknown or non-numeric id → 404 `not_found`.
+  Counts as opening the skill (clears its `is_new`), except with `?prefetch=1` (or `true`; since
+  cycle 41): same answer and access rules, but nothing is recorded. The app uses it to save lessons
+  for offline use; any other value is a normal opening.
 - `POST /api/skills/{skill_id}/lesson/seen` (auth, no body) → `{"skill_id": 5, "lesson_seen": true}`.
   Idempotent (calling it again keeps the first time). Same access rules as the GET (locked → 403,
   unknown → 404).
@@ -2339,6 +2352,157 @@ Endpoints (all auth; `CurrentUser` rules as usual):
   once per topic occurrence (unique), so concurrent answers/finishes never double count XP,
   streak days or fixes.
 - Badge `mistakes_fixed_10` "Bug fixer": 10 distinct topics fixed (see Badges).
+
+## Offline practice (since cycle 41)
+While online, the app downloads an **offline pack**: server-issued practice sessions **without
+answers**. The player plays them with no connection (no feedback per question), and the results
+are **graded by the server when they sync**, with the normal practice rules. Spec:
+`docs/cycles/cycle-41.md`; summary for the clients: `docs/cycles/cycle-41-contract.md`.
+
+**Constants** (server-side, returned where useful):
+
+| name | value | meaning |
+|------|-------|---------|
+| pack validity | 7 days | `expires_at = issued_at + 7 d`; a session must be **finished** by then |
+| sync grace | 7 days | results are accepted until `sync_until = expires_at + 7 d` |
+| backdating window | 7 days | a result is credited at its `finished_at` only if that is ≤ 7 days before the sync |
+| `min_ms_per_answer` | 1000 | the session must last ≥ 1 s per answered question |
+| clock skew | 5 min | allowed difference between the device clock and the server clock |
+| pack size | ≤ 3 skills × 3 sessions × 10 questions, ≤ ~200 KB of JSON | |
+| packs kept | 5 per user | issuing a 6th deletes the oldest (with its unsynced sessions): **sync before fetching a new pack** |
+
+### `POST /api/offline/pack` (auth)
+Query: `skill_id` (optional, the player's current skill). No body.
+- Rate limit: `RATE_LIMIT_OFFLINE_PACK` (default **30 per 3600 s per user**, every call counts) →
+  429 `rate_limited`. Checked first, before anything else.
+- `skill_id` given: an unknown or malformed id → 404 `not_found`; a locked skill → 403 `forbidden`.
+- **Skills in the pack** (at most 3, curriculum order of discovery):
+  1. the current skill: `skill_id`, or by default the **first unlocked skill (curriculum order)
+     with fewer than 3 stars**, or the last unlocked skill when every unlocked skill has 3 stars;
+  2. then the next **2 unlocked skills after it** in curriculum order; when fewer than 2 exist,
+     the unlocked skills just **before** it (nearest first) fill the gap.
+  Locked skills are never in a pack.
+- Each skill gets up to **3 sessions**; each session is a normal practice session (10 questions,
+  difficulty spread, the session rules: no repeats, no two equal answers in a row). Sessions are
+  added round by round (1st session of every skill, then the 2nd, then the 3rd) and a session
+  that would push the pack's JSON over ~200 KB is left out.
+- The questions are **stored server-side** (with their answers) when the pack is issued; grading
+  never uses anything else.
+
+→ 200
+```json
+{"pack_id": "uuid", "issued_at": "RFC3339", "expires_at": "RFC3339", "sync_until": "RFC3339",
+ "min_ms_per_answer": 1000,
+ "sessions": [{"offline_session_id": "uuid", "skill_id": 8, "total": 10,
+   "signature": "64 lowercase hex chars",
+   "questions": [{"id": "uuid", "index": 0, "kind": "numeric", "input": "integer",
+     "prompt": L10n, "expression": "47 + 38 = ?", "choices": null, "figure": Figure | null}]}]}
+```
+`questions[]` have exactly the shape of the practice start response (`POST
+/api/skills/{id}/sessions`), including the interactive fields (`match`, `order`, `number_line`,
+`choice_labels`, `matrix`) — and **never** `answer`, `correct_answer`, `explanation` or a
+diagnosis. `sessions` may be `[]` (e.g. nothing unlocked has a generator — not expected).
+`signature` is an HMAC-SHA256 (server secret, see below) over the session id, pack id, user,
+skill, `expires_at` and the question ids; the client stores it and sends it back unchanged.
+
+### `POST /api/offline/sync` (auth)
+```json
+{"pack_id": "uuid",
+ "results": [{"offline_session_id": "uuid", "signature": "hex from the pack",
+   "started_at": "RFC3339", "finished_at": "RFC3339",
+   "answers": [{"question_id": "uuid", "answer": "85"}]}]}
+```
+- One request per pack. `results`: 1–9 entries, no `offline_session_id` twice (else 400
+  `validation_error`). `answers`: at most one per question; `answer` is a string (numbers are
+  accepted too) exactly like `POST /api/sessions/{id}/answer` sends it (interactive answers in
+  their usual text format); an empty string = not answered; unanswered questions may simply be
+  left out. A malformed body (missing `pack_id`/`results`/`offline_session_id`/`signature`/
+  `started_at`/`finished_at`, non-RFC3339 times, wrong JSON types) → 400 `validation_error` (see
+  "Invalid JSON bodies"); an `answer` that is not a string or number → `invalid_answers` for
+  that result.
+- `pack_id` unknown, malformed, purged, or another user's → **404 `not_found`** for the whole
+  request (the client drops the queued results of that pack).
+- Otherwise → **200** with one entry per result, in request order. Each result is checked and
+  credited in **its own transaction** (with the user row locked), so one bad result never blocks
+  the others:
+```json
+{"results": [{"offline_session_id": "uuid", "status": "credited" | "rejected",
+   "error": null | "already_synced" | "unknown_session" | "bad_signature" | "expired"
+            | "implausible_timing" | "invalid_answers",
+   "session_id": "uuid" | null, "skill_id": 8, "credited_at": "RFC3339" | null,
+   "backdated": true, "result": FinishResult | null}]}
+```
+  - `credited`: `session_id` is a normal, **finished practice session** of the caller: show the
+    review with `GET /api/sessions/{session_id}/review` (every answer, right/wrong, the correct
+    answers, explanations, diagnoses). `result` has exactly the shape of the practice finish
+    response (`POST /api/sessions/{id}/finish`: `kind: "practice"`, `correct_count`, `total`,
+    `stars`, `xp_gained`, `total_xp`, `level`, `level_up`, `streak_days`, `unlocked_skill_ids`,
+    `new_badges`, `duration_ms`, `new_record`, `weekly_progress`, `weekly_goal_reached_now`,
+    `shield_earned`, `weekly_bonus_xp`, `streak_shields`, `shields_spent`, `new_cosmetics`) plus
+    `"credited_on": "YYYY-MM-DD"` (the UTC day credited). Summary toast: "You got
+    `correct_count`/`total` in <skill> — `stars` stars!".
+  - `rejected`: nothing was credited; `result` and `credited_at` are `null`. The client drops the
+    result from its queue (retrying gives the same answer), except that it may keep the review link
+    for `already_synced`.
+  - Error codes, checked in this order:
+    1. `unknown_session` — the id is not a session of this pack (or not the caller's);
+    2. `bad_signature` — `signature` is not the server's signature of that session (tampered);
+    3. `already_synced` — the session was already credited (`session_id` = that practice session,
+       so the client can still show its review); **each offline session is credited exactly
+       once**, even when two syncs race (the second one gets `already_synced`);
+    4. `expired` — the sync comes after `sync_until`, or `finished_at` is after the pack's
+       `expires_at`;
+    5. `implausible_timing` — `finished_at` < `started_at`; `started_at` more than 5 min before
+       `issued_at`; `finished_at` more than 5 min in the future (server clock); or the session
+       lasted less than `min_ms_per_answer` × answered questions;
+    6. `invalid_answers` — an answer for a question that is not in this session, two answers for
+       one question, an answer longer than 64 characters or neither a string nor a number, or more answers than
+       questions.
+- **Grading**: by the questions stored at issue time, with the same answer checker as online.
+  A malformed answer (e.g. letters in a number field, an invalid `match` list) is graded as
+  **wrong** (it never rejects the result). Wrong answers get the usual diagnosis in the review
+  and feed "Fix my mistakes" like online wrong answers.
+- **Rewards**: exactly the normal practice finish (same code path): stars, best stars/score, XP
+  (incl. the 3-star replay rule — no extra XP for playing offline), skill unlocks, the streak,
+  weekly goal and shields, badges, `new_cosmetics`. If the skill changed meanwhile (e.g. played
+  online), the result is still graded normally: a replay is a replay. Exception: offline sessions
+  never set a **best time** (`new_record` is always `false`; the duration comes from the device
+  clock).
+- **When it counts** (`credited_at`, `backdated`): the session is credited **as if it finished at
+  `finished_at`** (`backdated: true`) when the timing is plausible (above) and `finished_at` is
+  at most 7 days before the sync; otherwise (older) it is credited **at the sync time**
+  (`backdated: false`). `finished_at` slightly in the future (within the 5 min skew) is clamped to
+  the sync time. The credited time is the session's `finished_at` (review, history, export), the
+  XP event time (leaderboards) and the time of the answers ("Fix my mistakes" window).
+- **Streak** (UTC days, like online): let D = the UTC date of `credited_at`.
+  - D after the last active day → exactly as if the session had been finished online on day D:
+    D-1 active → streak + 1; a gap that the held shields can bridge spends them (see "Weekly goals &
+    streak shields"); a longer gap restarts it at 1. `last_active_date` becomes D. **So a valid
+    offline day counts for the streak**, e.g. played offline yesterday and synced today keeps the
+    streak going.
+  - D equal to the last active day → no change (the day already counted).
+  - D before the last active day (the player already played online later) → the streak is left
+    unchanged (history is not rewritten); XP, stars and the week of D are still credited.
+  - `streak_days` in the result is the streak as seen **now** (like `User.streak_days`).
+- **Weekly goal**: the session counts for the **week of D** (sessions, and stars risen), so a
+  backdated session can complete last week's goal (bonus XP and shield, once per week, as usual).
+  `weekly_progress` in the result is that week's progress; its `week_start` may be an earlier
+  week than the current one. A past week keeps the goal it had.
+- Empty results (0 answers) are credited like an empty online session: `stars` 0, `xp_gained` 0,
+  nothing counts.
+
+### Signing secret
+`OFFLINE_PACK_SECRET` (env, optional): the HMAC key, at least 32 characters. Unset/empty → a key
+derived from `DATABASE_URL` (SHA-256 with a fixed label; stable across restarts and as secret as
+the database password, fine for development). Set → it is used as is; shorter than 32
+characters → the API refuses to start. Changing it invalidates the signatures of packs already
+issued (their results are rejected with `bad_signature`).
+
+### Data
+Packs, their sessions and questions are stored per user (`offline_packs`, `offline_sessions`,
+`offline_questions`, migration 0019). Packs are purged 1 day after `sync_until` (hourly job),
+and when a user has more than 5. A credited session's practice session stays like any other.
+Account deletion removes all of it; the export lists the offline sessions (see "Your data").
 
 ## Stats
 `GET /api/me/stats` → `{"xp", "level", "streak_days", "stars_total", "skills_completed",

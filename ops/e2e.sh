@@ -88,9 +88,10 @@ RUN_DIR_C=$(pw node seed/plan.mjs | tail -1)          # /e2e/.run/<id>
 RUN_ID=$(basename "$RUN_DIR_C")
 RUN_DIR="$E2E/.run/$RUN_ID"
 echo "== run $RUN_ID: seeding QA ($QA_DB_CONTAINER)"
-"$E2E/seed/apply.sh" "$RUN_DIR/seed.sql" docker "$QA_DB_CONTAINER"
+# cleanup first: it would also delete this run's deliberately backdated users
 pw node seed/plan.mjs --cleanup-sql --hours 24 > "$RUN_DIR/cleanup.sql"
 "$E2E/seed/apply.sh" "$RUN_DIR/cleanup.sql" docker "$QA_DB_CONTAINER" >/dev/null
+"$E2E/seed/apply.sh" "$RUN_DIR/seed.sql" docker "$QA_DB_CONTAINER"
 # keep only the last 10 run directories (they hold passwords/tokens of short-lived test users)
 ls -1dt "$E2E/.run"/*/ 2>/dev/null | tail -n +11 | xargs -r rm -rf
 

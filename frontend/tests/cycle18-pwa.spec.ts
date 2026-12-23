@@ -250,8 +250,12 @@ describe('service worker: strategies', () => {
     expect(match).not.toHaveBeenCalled()
   })
 
-  it('navigation: the offline page when the network fails', async () => {
-    const match = vi.fn(async () => offline)
+  it('navigation: the app shell when the network fails (cycle 41), else the offline page', async () => {
+    const shell = new Response('app shell')
+    const both = vi.fn(async (u: unknown) => (u === '/index.html' ? shell : offline))
+    expect(await sw.networkFirstNavigation('r', () => Promise.reject(new TypeError('offline')), both)).toBe(shell)
+    expect(both).toHaveBeenCalledWith('/index.html')
+    const match = vi.fn(async (u: unknown) => (u === '/offline.html' ? offline : undefined))
     expect(await sw.networkFirstNavigation('r', () => Promise.reject(new TypeError('offline')), match)).toBe(offline)
     expect(match).toHaveBeenCalledWith('/offline.html')
     const none = await sw.networkFirstNavigation('r', () => Promise.reject(new TypeError('offline')), async () => undefined)
@@ -315,7 +319,7 @@ describe('service worker: lifecycle (events on a fake worker scope)', () => {
     expect(self.skipWaiting).toHaveBeenCalledTimes(1)
   })
 
-  it('fetch: never responds to /api; serves the offline page for a failed navigation', async () => {
+  it('fetch: never responds to /api; serves the app shell for a failed navigation (cycle 41)', async () => {
     const self = new FakeScope()
     const caches = fakeCaches()
     const fetchFn = vi.fn(() => Promise.reject(new TypeError('offline')))
@@ -332,7 +336,7 @@ describe('service worker: lifecycle (events on a fake worker scope)', () => {
     let answer: Promise<Response> | null = null
     await self.fire('fetch', { request: req('/learn', { mode: 'navigate' }), respondWith: (p: Promise<Response>) => (answer = p) })
     expect(answer).not.toBeNull()
-    expect(await answer!).toBe(await caches.map.get('mathclass-dev')!.match('/offline.html'))
+    expect(await answer!).toBe(await caches.map.get('mathclass-dev')!.match('/index.html'))
   })
 
   it('the build marker is replaced by the real version and assets', () => {

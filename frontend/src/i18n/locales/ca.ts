@@ -4,6 +4,7 @@ import planets from './planets/ca'
 import goals from './goals/ca'
 import worksheet from './worksheet/ca'
 import avatar from './avatar/ca'
+import offline from './offline/ca'
 
 const ca: MessageSchema = {
   app: {
@@ -972,7 +973,7 @@ const ca: MessageSchema = {
     seeTeam: "Els suggeriments que envies els llegeix l’equip de MathClass.",
     deviceTitle: "Galetes i el teu dispositiu",
     cookie: "Una sola galeta, mc_session, que manté la sessió oberta. Quan tanques la sessió s’esborra.",
-    local: "El teu navegador recorda també el teu idioma (mc_locale, mc_locale_explicit), el tema de color (mc_theme) i un examen en curs (mathclass.exam.…), perquè no es perdi en recarregar. També recorda que vas tancar el suggeriment «Posa’t un objectiu setmanal» (mc_goal_prompt.…), perquè no es torni a mostrar.",
+    local: "El teu navegador recorda també el teu idioma (mc_locale, mc_locale_explicit), el tema de color (mc_theme) i un examen en curs (mathclass.exam.…), perquè no es perdi en recarregar. També recorda que vas tancar el suggeriment «Posa’t un objectiu setmanal» (mc_goal_prompt.…), perquè no es torni a mostrar. Per practicar sense connexió, aquest dispositiu també desa, a la seva pròpia base de dades (IndexedDB «mathclass-offline»), les preguntes desades per jugar sense connexió, les teves respostes fins que es corregeixen, les lliçons desades i el teu nom i nivell perquè l’aplicació s’obri sense connexió; tot s’esborra quan tanques la sessió. També recorda si la pràctica sense connexió està activada (mc_offline_pack) i quina pestanya està corregint les teves respostes (mc_offline_sync_lease), i que vas tancar la sessió sense connexió fins que el servidor ho sàpiga (mc_logout_pending).",
     swCache: "Per obrir-se més ràpid, el navegador desa una còpia dels fitxers de la mateixa app (pàgines, estils i imatges). No s’hi desen dades personals ni res del teu compte.",
     server: "El nostre servidor veu la teva adreça IP mentre fas servir l’app, per aturar abusos com massa intents d’entrar. No es desa al teu compte.",
     controlTitle: "Les teves dades, la teva decisió",
@@ -1143,6 +1144,7 @@ const ca: MessageSchema = {
   goals,
   worksheet,
   avatar,
+  offline,
   common: {
     loading: 'S’està carregant…',
     retry: 'Torna-ho a provar',

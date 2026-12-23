@@ -71,6 +71,13 @@ pub const DELETE_ACCOUNT_SQL: &[&str] = &[
     "DELETE FROM exam_questions WHERE exam_id IN (SELECT id FROM world_exams WHERE user_id = $1)",
     "DELETE FROM world_exams WHERE user_id = $1",
     "DELETE FROM mistake_fixes WHERE user_id = $1",
+    // Cycle 41: offline packs, their sessions and stored questions (before the practice
+    // sessions they were credited to).
+    "DELETE FROM offline_questions WHERE offline_session_id IN \
+     (SELECT id FROM offline_sessions WHERE user_id = $1)",
+    "DELETE FROM offline_sessions WHERE user_id = $1 OR pack_id IN \
+     (SELECT id FROM offline_packs WHERE user_id = $1)",
+    "DELETE FROM offline_packs WHERE user_id = $1",
     "DELETE FROM session_questions WHERE session_id IN \
      (SELECT id FROM practice_sessions WHERE user_id = $1)",
     "DELETE FROM practice_sessions WHERE user_id = $1",
@@ -168,6 +175,8 @@ pub struct Export {
     weekly_goals: crate::weekly::ExportOut,
     /// Since cycle 40: the effective avatar and the recorded unlocks, oldest first.
     avatar: AvatarExport,
+    /// Since cycle 41: every stored offline session, oldest first.
+    offline_sessions: Vec<OfflineSessionExport>,
 }
 
 #[derive(Serialize)]
@@ -340,6 +349,18 @@ struct SessionSummary {
     xp_gained: Option<i32>,
     /// `practice` | `mistakes` (since cycle 16).
     kind: String,
+    /// Credited from an offline pack (since cycle 41).
+    offline: bool,
+}
+
+/// Cycle 41: one offline session issued to the caller (still stored).
+#[derive(Serialize, sqlx::FromRow)]
+struct OfflineSessionExport {
+    skill_key: String,
+    issued_at: DateTime<Utc>,
+    expires_at: DateTime<Utc>,
+    synced_at: Option<DateTime<Utc>>,
+    credited_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -516,7 +537,8 @@ const EXPORT_ANSWER_COUNTS_SQL: &str = "SELECT COUNT(*), COUNT(*) FILTER (WHERE 
      FROM session_questions q JOIN practice_sessions ps ON ps.id = q.session_id
      WHERE ps.user_id = $1 AND q.user_answer IS NOT NULL";
 const EXPORT_SESSIONS_SQL: &str = "SELECT s.key AS skill_key, ps.created_at AS started_at,
-            ps.finished_at, ps.total, ps.correct_count, ps.stars, ps.xp_gained, ps.kind
+            ps.finished_at, ps.total, ps.correct_count, ps.stars, ps.xp_gained, ps.kind,
+            ps.offline
      FROM practice_sessions ps JOIN skills s ON s.id = ps.skill_id
      WHERE ps.user_id = $1 ORDER BY ps.created_at, ps.id";
 const EXPORT_XP_SQL: &str = "SELECT amount,
@@ -588,6 +610,15 @@ const EXPORT_WEEKLY_USER_SQL: &str = "SELECT weekly_goal_kind, weekly_goal_targe
             shield_used_notice
      FROM users WHERE id = $1";
 
+/// Cycle 41: the caller's offline sessions (credited ones carry the credited finish time).
+const EXPORT_OFFLINE_SQL: &str = "SELECT s.key AS skill_key, p.created_at AS issued_at,
+            p.expires_at, os.synced_at, ps.finished_at AS credited_at
+     FROM offline_sessions os
+     JOIN offline_packs p ON p.id = os.pack_id
+     JOIN skills s ON s.id = os.skill_id
+     LEFT JOIN practice_sessions ps ON ps.id = os.practice_session_id AND ps.user_id = $1
+     WHERE os.user_id = $1 ORDER BY p.created_at, os.idx, os.id";
+
 /// Cycle 40: the stored avatar (NULL = default).
 const EXPORT_AVATAR_SQL: &str = "SELECT avatar FROM users WHERE id = $1";
 /// Cycle 40: the announced cosmetic unlocks, oldest first.
@@ -596,6 +627,7 @@ const EXPORT_COSMETICS_SQL: &str = "SELECT part_id AS id, unlocked_at AS announc
 
 #[cfg(test)]
 const EXPORT_SQL: &[&str] = &[
+    EXPORT_OFFLINE_SQL,
     EXPORT_AVATAR_SQL,
     EXPORT_COSMETICS_SQL,
     EXPORT_WEEKLY_USER_SQL,
@@ -739,6 +771,7 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
             is_default: stored_avatar.is_none(),
             unlocked: rows(&mut tx, EXPORT_COSMETICS_SQL, id).await?,
         },
+        offline_sessions: rows(&mut tx, EXPORT_OFFLINE_SQL, id).await?,
     };
     tx.commit().await?;
     Ok(out)
