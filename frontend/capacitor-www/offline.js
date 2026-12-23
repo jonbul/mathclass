@@ -2,7 +2,7 @@
 // Bundled into the APK, so it must work without the network: no imports, no external assets.
 
 /** The live site the app loads (same as `server.url` in capacitor.config.json). */
-export const APP_URL = 'https://jonbul.ddns.net:10000/'
+export const APP_URL = 'https://mathclass.jaes.app/'
 
 export const MESSAGES = {
   en: { title: 'No connection', text: "We can't reach MathClass. Check your internet connection.", retry: 'Try again' },

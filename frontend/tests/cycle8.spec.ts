@@ -514,7 +514,7 @@ describe('Android offline fallback page', () => {
     const cfg = JSON.parse(capConfigRaw)
     expect(cfg.appId).toBe('net.ddns.jonbul.mathclass')
     expect(cfg.appName).toBe('MathClass')
-    expect(cfg.server.url).toBe('https://jonbul.ddns.net:10000')
+    expect(cfg.server.url).toBe('https://mathclass.jaes.app')
     expect(`${cfg.server.url}/`).toBe(APP_URL)
     expect(cfg.server.cleartext).toBe(false)
     // the offline page imported above lives in webDir
