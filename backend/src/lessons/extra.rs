@@ -35,6 +35,7 @@ fn grid_example() -> Figure {
             kind: LineKind::Vertical,
             at: 1,
             label: "x = 1".into(),
+            slope: None,
         }],
         polygons: vec![],
         circles: vec![],

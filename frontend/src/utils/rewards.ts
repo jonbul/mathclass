@@ -25,6 +25,7 @@ export type RewardKind =
   | 'boat'
   | 'shield'
   | 'lamp'
+  | 'glider'
 
 export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   numbers: 'flower', // meadow
@@ -44,6 +45,7 @@ export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   adv_calculus: 'boat', // river delta of change (cycle 29)
   logic_matrices: 'shield', // castle of logic (cycle 30)
   algebra_3: 'lamp', // mine of roots (cycle 46)
+  function_study: 'glider', // glider valley (cycle 48)
 }
 
 /** The reward icon of a world key (stars for unknown worlds or none). */
@@ -119,6 +121,11 @@ const lampHandle = 'M8 7.6a4 4.4 0 0 1 8 0'
 const lampGlass = 'M7.6 10h8.8l1 7.4H6.6z'
 const lampFlame = 'M12 11.2c1.5 1.7 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .5-1.9 2-3.6z'
 const lampMetal = 'M7 7.4h10V10H7zM5.8 17.4h12.4v3.4H5.8z'
+
+/** Paper glider (cycle 48, glider valley): two wings and the fold in the middle. */
+const gliderWings = 'M2.8 11.6L21.2 3.4L14.6 20.4L10.6 14.2z'
+const gliderFold = 'M10.6 14.2L21.2 3.4L9.4 19.6z'
+const gliderTrail = 'M2.6 19.4q2.2-1.6 4.4-.6'
 
 const pips = [circle(8, 8, 1.8), circle(12, 12, 1.8), circle(16, 16, 1.8)].join('')
 
@@ -212,6 +219,11 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
     { d: lampFlame, fill: '#ff8a1f', stroke: '#c4520a', width: 0.8, detail: true },
     { d: lampMetal, fill: '#a8703c', stroke: '#5a3a1c', width: 1.2 },
   ],
+  glider: [
+    { d: gliderWings, fill: '#e6f4f6', stroke: '#1f5f68', width: 1.4 },
+    { d: gliderFold, fill: '#5fb3bd', stroke: '#1f5f68', width: 1.1 },
+    { d: gliderTrail, fill: null, stroke: '#1f5f68', width: 1.2, detail: true },
+  ],
 }
 
 /**
@@ -242,6 +254,7 @@ export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   boat: 'sail',
   shield: 'flip',
   lamp: 'swing',
+  glider: 'sail',
 }
 
 /**

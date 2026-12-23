@@ -136,8 +136,9 @@ export interface GraphShape {
 export interface GraphLine {
   /** Vertical line x = k (exactly one of `x` / `y`). */
   x?: number
-  /** Horizontal line y = k. */
+  /** Horizontal line y = k; with `slope`, the line y = slope·x + k (cycle 48: oblique asymptotes). */
   y?: number
+  slope?: number
   /** Text written at its end (`"x = 2"`); absent = the client writes `x = k` / `y = k`. */
   label?: string
 }
@@ -188,6 +189,12 @@ export interface RuffiniFigure {
   root: number
   rows: string[][]
 }
+/** Two to four small graphs to choose from (cycle 48, world 18, `graphs`), named A, B, C, D in order. */
+export interface GraphsFigure {
+  type: 'graphs'
+  graphs: GraphFigure[]
+}
+export const GRAPH_NAMES = ['A', 'B', 'C', 'D'] as const
 /**
  * Analogue clock (cycle 26, `clock`): a 12-hour face with the numbers 1–12, minute marks, and the
  * hour and minute hands at `hour`:`minute` (the hour hand moves on between the numbers).
@@ -240,7 +247,8 @@ export type Figure =
   | PieChartFigure
   | TableFigure
   | RuffiniFigure
-export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table', 'clock', 'coins', 'venn', 'ruffini'] as const
+  | GraphsFigure
+export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table', 'clock', 'coins', 'venn', 'ruffini', 'graphs'] as const
 
 // ---------------------------------------------------------------- validation
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -356,6 +364,11 @@ export function toFigure(raw: unknown): Figure | null {
       return toVenn(raw)
     case 'ruffini':
       return toRuffini(raw)
+    case 'graphs': {
+      const list = Array.isArray(raw.graphs) ? raw.graphs.map((g) => (isObj(g) && g.type === 'graph' ? toGraph(g) : null)) : []
+      // one broken graph would move the letters of the others: draw all or nothing
+      return list.length >= 2 && list.length <= 4 && list.every((g) => !!g) ? { type: 'graphs', graphs: list as GraphFigure[] } : null
+    }
     default:
       return null
   }
@@ -568,6 +581,10 @@ function toGraph(raw: Record<string, unknown>): GraphFigure | null {
       const l: GraphLine = {}
       if (ln.kind === 'vertical' && inX(ln.at)) l.x = ln.at
       else if (ln.kind === 'horizontal' && inY(ln.at)) l.y = ln.at
+      else if (ln.kind === 'oblique' && fin(ln.slope)) {
+        l.y = ln.at
+        l.slope = ln.slope
+      }
       else continue
       if (typeof ln.label === 'string' && ln.label.trim()) l.label = ln.label.trim()
       ;(f.lines ??= []).push(l)
@@ -640,6 +657,14 @@ export function isStraight(pts: [number, number][]): boolean {
   return pts.every(([x, y]) => Math.abs((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)) / len < 0.02)
 }
 
+/** A curve with one turning point inside the window (cycle 48: a branch beside an oblique asymptote). */
+export function curveTurn(pts: [number, number][], yr: [number, number]): 'min' | 'max' | null {
+  const ys = pts.map((p) => p[1]).filter((y) => y >= yr[0] && y <= yr[1])
+  const signs = ys.slice(1).map((y, i) => Math.sign(y - ys[i])).filter((v) => v !== 0)
+  const turns = signs.filter((v, i) => i > 0 && v !== signs[i - 1])
+  return turns.length === 1 ? (turns[0] > 0 ? 'min' : 'max') : null
+}
+
 /** y = poly(x), ascending coefficients. */
 export function polyAt(poly: number[], x: number): number {
   let y = 0
@@ -688,6 +713,8 @@ export interface FigModel {
   table?: { rows: string[][]; names?: (string | null)[] }
   /** Ruffini's table (cycle 46): the number on the left and the three rows, drawn as an HTML table. */
   ruffini?: { root: string; rows: string[][] }
+  /** Several small graphs (cycle 48): each one is drawn by its own FigureView, under its letter. */
+  graphs?: { name: string; figure: GraphFigure }[]
   /** Bar charts / pictograms (cycle 24): the data as drawn, for a visually hidden table (screen readers). */
   data?: { glyph: string | null; rows: { label: string; name: string | null; value: string; count: string | null }[] }
   /**
@@ -1289,7 +1316,11 @@ function lshapeModel(f: LShapeFigure): FigModel {
 // ---- graph (cycle 13): axes with ticks and numbers, grid, curve, marked points, tangent
 /** Plot area limits (units): the window is drawn to scale when that fits, else stretched. */
 export const GRAPH = { W: 250, MAX_H: 236, MIN_H: 130, SAMPLES: 200 } as const
+/** The small graphs of a `graphs` figure (cycle 48): two fit side by side on a 320px screen with full-size numbers. */
+export const MINI_GRAPH = { W: 104, MAX_H: 104, MIN_H: 90 } as const
 const TICK_FONT_W = 7.4
+/** Axis numbers are printed larger on worksheets (FigureView `.fig-paper .lbl-tick`: 15px, not 12px). */
+const PAPER_TICK = 15 / 12
 
 /** A tick number: whole or up to 2 decimals, U+2212 for negatives. */
 export function tickText(v: number): string {
@@ -1431,17 +1462,22 @@ export function circleRuns(c: { cx: number; cy: number; r: number }, xr: [number
   return runs
 }
 
-function graphModel(f: GraphFigure): FigModel {
+/** A parabola or cubic without its formula or the coordinates of its points (cycle 48). */
+const isCurveToRead = (f: GraphFigure) =>
+  !!f.poly && polyDegree(f.poly) >= 2 && f.tangent_at == null && f.points.length > 0 && f.points.every((p) => !p.label || isPointName(p.label))
+
+function graphModel(f: GraphFigure, mini = false, paper = false): FigModel {
+  const size = mini ? MINI_GRAPH : GRAPH
   const [xmin, xmax] = f.x_range
   const [ymin, ymax] = f.y_range
-  let kx = GRAPH.W / (xmax - xmin)
+  let kx = size.W / (xmax - xmin)
   let ky = kx
-  if ((ymax - ymin) * ky > GRAPH.MAX_H) ky = GRAPH.MAX_H / (ymax - ymin)
-  if ((ymax - ymin) * ky < GRAPH.MIN_H) ky = GRAPH.MIN_H / (ymax - ymin)
+  if ((ymax - ymin) * ky > size.MAX_H) ky = size.MAX_H / (ymax - ymin)
+  if ((ymax - ymin) * ky < size.MIN_H) ky = size.MIN_H / (ymax - ymin)
   // transformations (cycle 26): square cells, so turns and reflections look right
   // circles and vectors (cycle 27) too: a circle must look round and an arrow keep its direction
   if (f.shapes?.length || f.lines?.length || f.circles?.length || f.vectors?.length || f.points.some((p) => p.label && isPointName(p.label))) {
-    kx = ky = Math.min(GRAPH.W / (xmax - xmin), GRAPH.W / (ymax - ymin))
+    kx = ky = Math.min(size.W / (xmax - xmin), size.W / (ymax - ymin))
   }
   const X = (x: number) => (x - xmin) * kx
   const Y = (y: number) => (ymax - y) * ky
@@ -1454,6 +1490,10 @@ function graphModel(f: GraphFigure): FigModel {
   const ay = Y(Math.min(ymax, Math.max(ymin, 0)))
   const paths: FigPath[] = []
   const labels: FigLabel[] = []
+  // a curve to be recognised (cycle 48): its numbers go outside the plot, so that they never hide a
+  // piece of the curve or of an asymptote beside the axes
+  const asymptotes = !!f.lines?.length && !!f.curves?.length
+  const outside = asymptotes || isCurveToRead(f)
 
   const ticks = (lo: number, hi: number, step: number) => {
     const out: number[] = []
@@ -1476,8 +1516,10 @@ function graphModel(f: GraphFigure): FigModel {
   const AR = 12
   paths.push({ d: `${line([0, ay], [W + AR, ay])} ${line([ax, H], [ax, -AR])}`, cls: 'axis' })
   paths.push({ d: `${poly([[W + AR + 1, ay], [W + AR - 7, ay - 4.5], [W + AR - 7, ay + 4.5]])} ${poly([[ax, -AR - 1], [ax - 4.5, -AR + 7], [ax + 4.5, -AR + 7]])}`, cls: 'arrow' })
-  labels.push({ x: W + AR + 4, y: ay - 11, text: 'x', anchor: 'start', cls: 'lbl lbl-axis' })
-  labels.push({ x: ax + 9, y: -AR - 2, text: 'y', anchor: 'start', cls: 'lbl lbl-axis' })
+  if (!mini) {
+    labels.push({ x: W + AR + 4, y: ay - 11, text: 'x', anchor: 'start', cls: 'lbl lbl-axis' })
+    labels.push({ x: ax + 9, y: -AR - 2, text: 'y', anchor: 'start', cls: 'lbl lbl-axis' })
+  }
   // tick marks and numbers; every 2nd / 3rd… number when they would crowd. Numbers go below the
   // x axis and left of the y axis; one that would touch an earlier one (near the origin) is left out.
   const tickMarks: string[] = []
@@ -1487,19 +1529,21 @@ function graphModel(f: GraphFigure): FigModel {
     if (!tickLabels.some((o) => boxesOverlap(b, labelBox(o)))) tickLabels.push(l)
   }
   const r1 = (n: number) => Math.round(n * 10) / 10
-  const widest = Math.max(...xt.map((v) => [...tickText(v)].length)) * TICK_FONT_W + 6
+  const widest = Math.max(...xt.map((v) => [...tickText(v)].length)) * TICK_FONT_W * (paper ? PAPER_TICK : 1) + 6
   const xEvery = Math.max(1, Math.ceil(widest / (f.x_step * kx)))
   const yEvery = Math.max(1, Math.ceil((FONT + 3) / (f.y_step * ky)))
-  if (xmin <= 0 && xmax >= 0 && ymin <= 0 && ymax >= 0) place({ x: r1(ax - 6), y: r1(ay + 12), text: '0', anchor: 'end', cls: 'lbl lbl-tick' })
+  const tx = outside ? 0 : ax
+  const ty = outside ? H : ay
+  if (!outside && xmin <= 0 && xmax >= 0 && ymin <= 0 && ymax >= 0) place({ x: r1(ax - 6), y: r1(ay + 12), text: '0', anchor: 'end', cls: 'lbl lbl-tick' })
   for (const v of xt) {
-    if (Math.abs(v) < 1e-9) continue
-    tickMarks.push(line([X(v), ay - 4], [X(v), ay + 4]))
-    if (Math.round(v / f.x_step) % xEvery === 0) place({ x: r1(X(v)), y: r1(ay + 13), text: tickText(v), anchor: 'middle', cls: 'lbl lbl-tick' })
+    if (Math.abs(v) < 1e-9 && !outside) continue
+    if (Math.abs(v) > 1e-9) tickMarks.push(line([X(v), ay - 4], [X(v), ay + 4]))
+    if (Math.round(v / f.x_step) % xEvery === 0) place({ x: r1(X(v)), y: r1(ty + 13), text: tickText(v), anchor: 'middle', cls: 'lbl lbl-tick' })
   }
   for (const v of yt) {
-    if (Math.abs(v) < 1e-9) continue
-    tickMarks.push(line([ax - 4, Y(v)], [ax + 4, Y(v)]))
-    if (Math.round(v / f.y_step) % yEvery === 0) place({ x: r1(ax - 7), y: r1(Y(v)), text: tickText(v), anchor: 'end', cls: 'lbl lbl-tick' })
+    if (Math.abs(v) < 1e-9 && !outside) continue
+    if (Math.abs(v) > 1e-9) tickMarks.push(line([ax - 4, Y(v)], [ax + 4, Y(v)]))
+    if (Math.round(v / f.y_step) % yEvery === 0) place({ x: r1(tx - 7), y: r1(Y(v)), text: tickText(v), anchor: 'end', cls: 'lbl lbl-tick' })
   }
   if (tickMarks.length) paths.push({ d: tickMarks.join(' '), cls: 'tick' })
   labels.push(...tickLabels)
@@ -1537,12 +1581,30 @@ function graphModel(f: GraphFigure): FigModel {
     sh.labels.forEach((name, i) => corners.push({ at: pts[i], name }))
   }
   const lineLabels: { at: Pt; text: string }[] = []
+  // asymptotes (cycle 48): lines beside sampled curves; the name of a vertical one goes under the plot
+  const under: FigLabel[] = []
   for (const ln of f.lines ?? []) {
-    const a: Pt = ln.x != null ? [X(ln.x), 0] : [0, Y(ln.y!)]
-    const b: Pt = ln.x != null ? [X(ln.x), H] : [W, Y(ln.y!)]
+    let a: Pt = ln.x != null ? [X(ln.x), 0] : [0, Y(ln.y!)]
+    let b: Pt = ln.x != null ? [X(ln.x), H] : [W, Y(ln.y!)]
+    if (ln.slope != null) {
+      const c = clipSegment(S([xmin, ln.y! + ln.slope * xmin]), S([xmax, ln.y! + ln.slope * xmax]), box)
+      if (!c) continue
+      ;[a, b] = c
+    }
     paths.push({ d: line(a, b), cls: 'mirror' })
     segs.push([a, b])
     const text = ln.label ?? (ln.x != null ? `x = ${tickText(ln.x)}` : `y = ${tickText(ln.y!)}`)
+    if (ln.x != null && asymptotes) {
+      under.push({ x: a[0], y: H + 28, text, anchor: 'middle', cls: 'lbl lbl-line' })
+      continue
+    }
+    if (ln.slope != null) {
+      // near the upper end of the line, inside the plot
+      const top = a[1] < b[1] ? a : b
+      const low = top === a ? b : a
+      lineLabels.push({ at: add(top, mul(sub(low, top), 0.12)), text })
+      continue
+    }
     lineLabels.push({ at: ln.x != null ? [a[0], 10] : [W - 10, a[1]], text })
   }
   // circles (cycle 27): drawn to scale (square cells), clipped to the window (docs/API.md); the
@@ -1595,6 +1657,7 @@ function graphModel(f: GraphFigure): FigModel {
   const outlines = (f.shapes ?? []).filter((sh) => sh.points.length > 2).map((sh) => sh.points.map((q) => S(q)))
   for (const c of corners) if (c.name) labels.push(pointLabel(c.at, c.name, segs, labels, dots, box, outlines))
   for (const l of lineLabels) labels.push({ ...pointLabel(l.at, l.text, segs, labels, dots, box), cls: 'lbl lbl-line' })
+  labels.push(...under)
   for (const l of vectorLabels) labels.push({ ...pointLabel(l.at, l.text, segs, labels, dots, box), cls: 'lbl lbl-vec' })
   const outline: Pt[] = [[0, 0], [W, 0], [W, H], [0, H]]
   const extra: Pt[] = [[W + AR + 2, ay], [ax, -AR - 2], ...dots.map((d) => [d[0] - 5, d[1] - 5] as Pt), ...dots.map((d) => [d[0] + 5, d[1] + 5] as Pt)]
@@ -2010,12 +2073,16 @@ function ruffiniModel(f: RuffiniFigure): FigModel {
   }
 }
 
-/** Render model of a figure, labels in the locale's decimal notation; null = draw nothing. */
-export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | null {
+/** Render model of a figure, labels in the locale's decimal notation; null = draw nothing. `mini`: one of several small graphs; `paper`: a printed worksheet. */
+export function figureModel(raw: unknown, locale: Locale = 'en', mini = false, paper = false): FigModel | null {
   const f = toFigure(raw)
   if (!f) return null
   if (f.type === 'table') return tableModel(f, locale)
   if (f.type === 'ruffini') return ruffiniModel(f)
+  if (f.type === 'graphs') {
+    const graphs = f.graphs.map((figure, i) => ({ name: GRAPH_NAMES[i], figure }))
+    return { type: 'graphs', viewBox: '0 0 0 0', width: 0, height: 0, paths: [], labels: [], outline: [], graphs }
+  }
   const m =
     f.type === 'venn'
       ? vennModel(f)
@@ -2038,7 +2105,7 @@ export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | nul
             : f.type === 'cuboid'
               ? cuboidModel(f)
               : f.type === 'graph'
-                ? graphModel(f)
+                ? graphModel(f, mini, paper)
                 : lshapeModel(f)
   for (const l of m.labels) l.text = localizePoint(l.text, locale)
   return m
@@ -2178,12 +2245,27 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
         // either (cycle 20 audit). The question text carries the function when it is given.
         parts.push(t(kind <= 1 ? 'figure.graphLine' : kind === 2 ? 'figure.graphParabola' : 'figure.graphCubic'))
       }
+      // a curve to be recognised (cycle 48): its whole points, read off the grid as a sighted player
+      // does; whether it rises, falls or opens upwards is left to the player
+      if (f.poly && isCurveToRead(f)) {
+        const pts: string[] = []
+        for (let x = f.x_range[0]; x <= f.x_range[1]; x++) {
+          const y = polyAt(f.poly, x)
+          if (y >= f.y_range[0] && y <= f.y_range[1]) pts.push(localizePoint(`(${tickText(x)}, ${tickText(y)})`, locale))
+        }
+        parts.push(t('figure.graphThrough', { list: pts.join(', ') }))
+      }
       // sampled curves (cycle 28): only the shape as drawn, rising or falling (first vs last
       // point) — never a value read off the curve (reading it is the task)
       for (const c of f.curves ?? []) {
         // a straight line (cycle 29: the second graph of an area between two curves) is a line
         if (isStraight(c.points)) {
           parts.push(t('figure.graphLine'))
+          continue
+        }
+        const turn = curveTurn(c.points, f.y_range)
+        if (turn) {
+          parts.push(t(turn === 'min' ? 'figure.graphCurveFallsRises' : 'figure.graphCurveRisesFalls'))
           continue
         }
         const a = c.points[0][1]
@@ -2283,6 +2365,10 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       if (f.shaded.length) parts.push(t('figure.vennShaded', { list: f.shaded.map((k) => vennRegionName(k, f.sets, t)).join(', ') }))
       break
     }
+    case 'graphs':
+      name = t('figure.graphs')
+      f.graphs.forEach((g, i) => parts.push(`${t('figure.graphNamed', { name: GRAPH_NAMES[i] })}: ${figureLabel(g, t, locale)}`))
+      break
     case 'ruffini':
       name = t('figure.ruffini')
       parts.push(t('figure.ruffiniRoot', { v: v(String(f.root).replace('-', '−')) }))

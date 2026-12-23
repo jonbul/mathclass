@@ -258,6 +258,35 @@ pub const UPDATES: &[UpdateDef] = &[
             "Sistemas con tres incógnitas, a regra de Ruffini, ecuacións de grao 3 e 4, bicadradas, racionais e irracionais, e sistemas non lineais: agárdante sete habilidades novas despois do Mundo 16.",
         ],
     },
+    UpdateDef {
+        id: "2026-12-world-18",
+        date: "2026-12-23",
+        kind: "world",
+        world_key: "function_study",
+        skill_keys: &[
+            "function_domain",
+            "limits_infinity",
+            "asymptotes",
+            "growth_intervals",
+            "curvature_inflection",
+            "complete_graph",
+            "area_between_curves",
+        ],
+        title: [
+            "New in MathClass: World 18 — The study of functions",
+            "Novedad en MathClass: Mundo 18 — Estudio de funciones",
+            "Berria MathClassen: 18. mundua — Funtzioen azterketa",
+            "Novetat a MathClass: Món 18 — Estudi de funcions",
+            "Novidade en MathClass: Mundo 18 — Estudo de funcións",
+        ],
+        body: [
+            "Domain, limits at infinity, asymptotes, where a function grows and falls, complete graphs and areas between graphs: seven new skills are waiting for you after World 17. A player asked for them: thank you!",
+            "Dominio, límites en el infinito, asíntotas, dónde crece y decrece una función, gráficas completas y áreas entre gráficas: te esperan siete habilidades nuevas después del Mundo 17. Las pidió un jugador: ¡gracias!",
+            "Definizio-eremua, limiteak infinituan, asintotak, funtzio bat non den gorakorra eta non beherakorra, grafiko osoak eta grafikoen arteko azalerak: zazpi trebetasun berri zure zain 17. munduaren ondoren. Jokalari batek eskatu zituen: eskerrik asko!",
+            "Domini, límits a l’infinit, asímptotes, on creix i decreix una funció, gràfiques completes i àrees entre gràfiques: t’esperen set habilitats noves després del Món 17. Les va demanar un jugador: gràcies!",
+            "Dominio, límites no infinito, asíntotas, onde crece e decrece unha función, gráficas completas e áreas entre gráficas: agárdante sete habilidades novas despois do Mundo 17. Pediunas un xogador: grazas!",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -509,6 +538,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-world-18",
                 "2026-12-world-17",
                 "2026-12-word-problems",
                 "2026-12-triangle-angles",
@@ -578,7 +608,7 @@ mod tests {
     #[test]
     fn world_16_update_entry() {
         let u = find("2026-12-world-16").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "logic_matrices");
         assert!(u.title[0].contains("World 16"));
@@ -612,7 +642,7 @@ mod tests {
     #[test]
     fn world_15_update_entry() {
         let u = find("2026-12-world-15").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 6].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "adv_calculus");
         assert!(u.title[0].contains("World 15"));
@@ -647,7 +677,7 @@ mod tests {
     #[test]
     fn world_14_update_entry() {
         let u = find("2026-12-world-14").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 6].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 7].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "exp_log");
         assert!(u.title[0].contains("World 14"));
@@ -676,7 +706,7 @@ mod tests {
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 7].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 8].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));
@@ -797,10 +827,33 @@ mod tests {
         assert!(s.is_empty());
     }
 
-    /// Cycle 46: the newest entry, a whole new world.
+    /// Cycle 48: the newest entry, a whole new world.
+    #[test]
+    fn world_18_update_entry() {
+        let u = UPDATES.last().unwrap();
+        assert_eq!(
+            (u.id, u.kind, u.world_key),
+            ("2026-12-world-18", "world", "function_study")
+        );
+        assert_eq!(u.skill_keys, crate::diagnosis::functions::KEYS);
+        let title = WORLDS[17].title;
+        for (lang, name) in title.iter().enumerate() {
+            assert!(u.title[lang].contains("18") && u.title[lang].contains(name));
+            assert!(u.body[lang].contains("17"));
+        }
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert_eq!(w, HashSet::from(["function_study"]));
+        assert_eq!(s.len(), 7);
+        let opened = opened_rows(&["function_study".to_string()], &["asymptotes".to_string()]);
+        let (w, s) = new_keys(&active, &opened);
+        assert!(w.is_empty() && s.len() == 6 && !s.contains("asymptotes"));
+    }
+
+    /// Cycle 46: a whole new world (the newest entry until cycle 48).
     #[test]
     fn world_17_update_entry() {
-        let u = UPDATES.last().unwrap();
+        let u = &UPDATES[UPDATES.len() - 2];
         assert_eq!(
             (u.id, u.kind, u.world_key),
             ("2026-12-world-17", "world", "algebra_3")
@@ -828,7 +881,7 @@ mod tests {
     #[test]
     fn word_problems_update_entry() {
         let u = find("2026-12-word-problems").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
         assert_eq!(u.kind, "skills");
         assert_eq!(u.skill_keys, crate::curriculum::STORY_SKILLS);
         let v = serde_json::to_value(u.to_out()).unwrap();

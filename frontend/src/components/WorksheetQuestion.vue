@@ -29,7 +29,7 @@ const desc = computed(() => q.value.order?.direction === 'desc')
 const id = computed(() => `ws-q${q.value.number}`)
 /** Charts and coordinate grids get more room on paper (readable axis numbers, cycle 38 QA). */
 const figType = computed(() => String((q.value.figure as { type?: unknown } | null)?.type ?? ''))
-const isChart = computed(() => ['graph', 'bar_chart', 'table', 'pie_chart', 'ruffini'].includes(figType.value))
+const isChart = computed(() => ['graph', 'bar_chart', 'table', 'pie_chart', 'ruffini', 'graphs'].includes(figType.value))
 /** The expression line, unless it only repeats the figure (a lone "?", the triangle's known angles). */
 const showExpr = computed(() => !!q.value.expression && !expressionOnFigure(q.value))
 /**
@@ -65,8 +65,10 @@ const emojiLegend = computed(() => {
     <div class="ws-q-body">
       <p :id="`${id}-p`" class="ws-prompt"><MathText :text="l(q.prompt)" :locale="locale" /></p>
       <p v-if="q.instruction" class="ws-instr">{{ l(q.instruction) }}</p>
-      <FigureView v-if="q.figure" :figure="q.figure" :locale="locale" paper />
+      <FigureView v-if="q.figure && figType !== 'graphs'" :figure="q.figure" :locale="locale" paper />
       <p v-if="showExpr" class="ws-expr"><MathText :text="q.expression" :locale="locale" display wrap /></p>
+      <!-- graphs to choose from (cycle 48) go after the function -->
+      <FigureView v-if="figType === 'graphs'" :figure="q.figure" :locale="locale" paper />
       <p v-if="emojiLegend.length" class="ws-legend" data-testid="ws-legend">
         <span v-for="e in emojiLegend" :key="e.emoji" class="ws-legend-item"><span class="ws-legend-emoji">{{ e.emoji }}</span> {{ e.name }}</span>
       </p>

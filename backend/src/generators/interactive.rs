@@ -1523,6 +1523,10 @@ mod world17;
 pub(super) use world17::{
     counts as alg3_counts, excluded as alg3_excluded, solutions as alg3_solutions,
 };
+mod world18;
+pub(super) use world18::{
+    asymptotes as fun_asymptotes, domains as fun_domains, limits as fun_limits,
+};
 mod world13;
 pub(super) use world13::{
     line_equations as coord_line_equations, vector_length_dot as coord_vector_length_dot,

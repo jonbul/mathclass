@@ -18,6 +18,7 @@ mod world14;
 mod world15;
 mod world16;
 mod world17;
+mod world18;
 mod world2;
 mod world3;
 mod world4;
@@ -101,6 +102,7 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world15::LESSONS,
         world16::LESSONS,
         world17::LESSONS,
+        world18::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -126,6 +128,14 @@ pub fn related(key: &str) -> &'static [&'static str] {
             &["quadratic_equations"]
         }
         "nonlinear_systems" => &["simultaneous_equations", "quadratic_equations"],
+        // Cycle 48: what world 18 builds on.
+        "function_domain" => &["function_values", "rational_equations"],
+        "limits_infinity" => &["limits_basic", "function_domain"],
+        "asymptotes" => &["limits_infinity", "ruffini_division"],
+        "growth_intervals" => &["derivative_power_rule", "stationary_points"],
+        "curvature_inflection" => &["growth_intervals"],
+        "complete_graph" => &["asymptotes", "growth_intervals", "curvature_inflection"],
+        "area_between_curves" => &["integral_basic", "area_under_curve"],
         _ => &[],
     }
 }
@@ -215,7 +225,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 103);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 110);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -415,6 +425,12 @@ mod tests {
             .all(|c| notation_ok(&c.to_string()) || c.is_ascii_alphabetic() || "′″∫_≤".contains(c))
     }
 
+    /// World 18 (cycle 48): limits, too.
+    fn notation_ok_func(s: &str) -> bool {
+        s.chars()
+            .all(|c| notation_ok_advcalc(&c.to_string()) || "→∞?".contains(c))
+    }
+
     #[test]
     fn examples_are_correct_and_use_the_practice_notation() {
         for ls in all() {
@@ -427,6 +443,7 @@ mod tests {
             let advcalc = crate::diagnosis::advcalc::KEYS.contains(&ls.key);
             let logicmat = crate::diagnosis::logicmat::KEYS.contains(&ls.key);
             let alg3 = crate::diagnosis::algebra3::KEYS.contains(&ls.key);
+            let func = crate::diagnosis::functions::KEYS.contains(&ls.key);
             let tri = crate::diagnosis::triangles::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
@@ -438,6 +455,7 @@ mod tests {
                     || (advcalc && notation_ok_advcalc(ex.expression))
                     || (logicmat && notation_ok_logicmat(ex.expression))
                     || (alg3 && notation_ok_alg3(ex.expression))
+                    || (func && notation_ok_func(ex.expression))
                     || (tri && notation_ok_tri(ex.expression)),
                 "{}: {}",
                 ls.key,
@@ -770,7 +788,8 @@ mod tests {
         assert_eq!(rows[1][1..], text(&b)[1..]);
         assert_eq!((rows[1][0].as_str(), &rows[2]), ("", &text(&c)));
         assert_eq!(rows[2].last().unwrap(), ls.example.answer);
-        for k in crate::diagnosis::algebra3::KEYS {
+        let w18 = crate::diagnosis::functions::KEYS;
+        for k in crate::diagnosis::algebra3::KEYS.iter().chain(w18) {
             assert!(!related(k).is_empty(), "{k}");
             for r in related(k) {
                 assert!(r != k && find(r).is_some(), "{k} -> {r}");
@@ -800,7 +819,8 @@ mod tests {
                 || ls.key == "growth_decay"
                 || ls.key == "area_under_curve"
                 || ls.key == "sets_venn"
-                || ls.key == "ruffini_division";
+                || ls.key == "ruffini_division"
+                || (in_world(17) && !matches!(ls.key, "function_domain" | "limits_infinity"));
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
             if let Some(f) = ls.example.figure {
                 match f() {
@@ -817,6 +837,7 @@ mod tests {
                         in_world(8)
                             || in_world(10)
                             || in_world(12)
+                            || in_world(17)
                             || ls.key == "transformations"
                             || ls.key == "growth_decay"
                             || ls.key == "area_under_curve",

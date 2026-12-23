@@ -29,7 +29,7 @@ export type MathToken =
   | { type: 'pow'; base: string; exp: string }
   | { type: 'sqrt'; arg: string; index?: 3 | 4 }
   | { type: 'bar'; shaded: number; total: number; text: string }
-  | { type: 'lim'; v: string; to: string }
+  | { type: 'lim'; v: string; to: string; side?: '⁺' | '⁻' }
   /** A definite integral ∫ with its limits; both '' for the indefinite `∫ (…) dx` (cycle 29). */
   | { type: 'int'; lo: string; hi: string }
   /** `det` since cycle 30 (spoken "determinant of"). */
@@ -113,8 +113,8 @@ const PARTS: string[] = [
     String.raw`(?<ii>∫)(?![_₀₁₂₃₄₅₆₇₈₉₋])`,
     // Leibniz notation (cycle 29): dy/dx, d²y/dx², d^2y/dx^2, the operator d/dx
     String.raw`(?<![\p{L}\d])d(?<d2>²|\^2)?(?<dy>\p{L})?\/d(?<dv>\p{L})(?:²|\^2)?(?![\p{L}\d])`,
-    // limit: lim x→3, lim x→−1
-    String.raw`lim\s*(?<lv>\p{L})\s?→\s?(?<la>[−-]?${NUM}|∞)`,
+    // limit: lim x→3, lim x→−1; since cycle 48 (world 18) lim x→+∞ and one-sided limits lim x→2⁺
+    String.raw`lim\s*(?<lv>\p{L})\s?→\s?(?<la>[−-]?${NUM}|[+−-]?∞)(?<ls>[⁺⁻])?`,
     // logarithms (cycle 28, world 14): log_2 8, log₂(8), log_b(x), log 100 (base 10), ln e; a
     // bracket right after the name is its argument
     // (docs/API.md "World 14 notation": `log₂ 8`, `log₂ (1/8)`, `log₂ ?`); the argument after one
@@ -230,7 +230,7 @@ export function parseMath(text: string, ctx: { sets?: boolean; logic?: boolean }
     else if (g.lou !== undefined) out.push({ type: 'int', lo: fromSubs(g.lou), hi: fromSupers(g.hiu) })
     else if (g.ii !== undefined) out.push({ type: 'int', lo: '', hi: '' })
     else if (g.dv !== undefined) out.push({ type: 'deriv', f: g.dy ?? '', v: g.dv, order: g.d2 ? 2 : 1 })
-    else if (g.lv !== undefined) out.push({ type: 'lim', v: g.lv, to: g.la.replace('-', '−') })
+    else if (g.lv !== undefined) out.push({ type: 'lim', v: g.lv, to: g.la.replace('-', '−'), ...(g.ls ? { side: g.ls as '⁺' | '⁻' } : {}) })
     else if (g.qn !== undefined) {
       // a bracket alone loses its brackets when stacked; a bracket with a power keeps them
       const pure = (x: string) => /^\(/.test(x) && !/\^/.test(x.slice(x.lastIndexOf(')')))
@@ -369,7 +369,7 @@ export function spokenToken(tk: MathToken, t: Translate, plain: (s: string) => s
     case 'bar':
       return t(tk.shaded === 1 ? 'math.barOne' : 'math.bar', { n: String(tk.total), k: String(tk.shaded) })
     case 'lim':
-      return t('math.limit', { v: tk.v, a: plain(tk.to).trim() })
+      return t(tk.side ? (tk.side === '⁺' ? 'math.limitRight' : 'math.limitLeft') : 'math.limit', { v: tk.v, a: plain(tk.to).trim() })
     case 'int':
       // the indefinite ∫ (cycle 29): "integral of"; limits may be fractions ("from 0 to 1 over 2")
       if (!tk.lo && !tk.hi) return t('math.integralOf', {})
@@ -489,7 +489,8 @@ export function tokensWidth(tokens: MathToken[]): number {
         w += tk.text.length * 1.4
         break
       case 'lim':
-        w += 3
+        // `x→+∞` and `x→−2⁺` (cycle 48) are wider than the word above them
+        w += /∞/.test(tk.to) || tk.side ? 5.2 : 3
         break
       case 'int':
         // the tall sign, and the limits beside it at about 0.6 size (cycle 29: `1/2`, `−3`, `k`)
@@ -555,10 +556,13 @@ export function choicesLayout(choices: string[]): ChoicesLayout {
  * is too wide for half a screen: a set such as `{1, 2, 4, 5, 6, 8, 9, 10}` or a 3-column matrix.
  */
 export const MATCH_STACK_WIDTH = 11
+/** …but a stacked fraction cannot shrink or wrap, so it needs some room to spare (cycle 48 QA). */
+export const MATCH_STACK_FRAC_WIDTH = 6.5
 export function matchLayout(items: string[]): 'pairs' | 'stacked' {
   // a matrix with 3+ columns, or a 2 × 2 with wide entries (−12, 1/2…), does not fit half a 320px screen
   if (items.some((c) => parseMath(c).some((tk) => tk.type === 'matrix' && (tk.rows[0].length >= 3 || matrixWidth(tk.rows) > 9)))) return 'stacked'
-  return Math.max(0, ...items.map((c) => textWidth(c))) > MATCH_STACK_WIDTH ? 'stacked' : 'pairs'
+  const limit = (c: string) => (parseMath(c).some((tk) => tk.type === 'frac') ? MATCH_STACK_FRAC_WIDTH : MATCH_STACK_WIDTH)
+  return items.some((c) => textWidth(c) > limit(c)) ? 'stacked' : 'pairs'
 }
 
 /**

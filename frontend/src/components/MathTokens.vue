@@ -47,7 +47,7 @@ const unwrap = (s: string) => s.replace(/^\((.*)\)$/, '$1')
       ><span aria-hidden="true">{{ tk.text }}</span></span
     >
     <span v-else-if="tk.type === 'lim'" class="m-lim" role="img" :aria-label="label(tk)"
-      ><span class="m-lim-word" aria-hidden="true">lim</span><span class="m-lim-sub" aria-hidden="true">{{ tk.v }}→{{ tk.to }}</span></span
+      ><span class="m-lim-word" aria-hidden="true">lim</span><span class="m-lim-sub" aria-hidden="true">{{ tk.v }}→{{ tk.to }}{{ tk.side }}</span></span
     >
     <span v-else-if="tk.type === 'int'" class="m-int" role="img" :aria-label="label(tk)"
       ><span class="m-int-sign" aria-hidden="true">∫</span><span v-if="tk.lo || tk.hi" class="m-int-lims" aria-hidden="true"

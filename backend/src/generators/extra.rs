@@ -1843,11 +1843,13 @@ pub(crate) fn tf_figure(tf: Tf, pts: &[(i64, i64)], names: &[&str]) -> Figure {
             kind: LineKind::Vertical,
             at: k,
             label: format!("x = {}", int(k)),
+            slope: None,
         }],
         Tf::LineY(k) => vec![GraphLine {
             kind: LineKind::Horizontal,
             at: k,
             label: format!("y = {}", int(k)),
+            slope: None,
         }],
         _ => vec![],
     };

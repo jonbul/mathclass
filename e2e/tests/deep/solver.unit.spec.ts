@@ -15,9 +15,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 103 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+/** All 110 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
  *  world 13 since cycle 27, world 14 since cycle 28, world 15 since cycle 29, world 16 since
- *  cycle 30, six everyday word problem skills since cycle 45, world 17 since cycle 46). */
+ *  cycle 30, six everyday word problem skills since cycle 45, world 17 since cycle 46, world 18 since cycle 48). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -40,6 +40,8 @@ const ALL_SKILLS = [
   'problems_add_sub', 'problems_mul_div', 'problems_fractions', 'problems_percent', 'problems_equations', 'problems_geometry',
   'linear_systems_three', 'ruffini_division', 'higher_degree_equations', 'biquadratic_equations', 'rational_equations',
   'irrational_equations', 'nonlinear_systems',
+  'function_domain', 'limits_infinity', 'asymptotes', 'growth_intervals', 'curvature_inflection', 'complete_graph',
+  'area_between_curves',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()

@@ -1353,10 +1353,15 @@ pub(crate) fn area_graph(
     let curves = g
         .map(|g| {
             vec![GraphCurve {
-                points: vec![
-                    [x0 as f64, r2(evf(g, x0 as f64))],
-                    [x1 as f64, r2(evf(g, x1 as f64))],
-                ],
+                // (Two points draw a line; cycle 48: g may be a parabola.)
+                points: if g.len() <= 2 {
+                    vec![
+                        [x0 as f64, r2(evf(g, x0 as f64))],
+                        [x1 as f64, r2(evf(g, x1 as f64))],
+                    ]
+                } else {
+                    samples(g, x0 as f64, x1 as f64)
+                },
             }]
         })
         .unwrap_or_default();

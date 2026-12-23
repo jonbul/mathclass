@@ -392,6 +392,10 @@ const unitClass = (g: MathGroup) => {
   margin-left: 0.05em;
   padding: 0.05em 0;
 }
+/* the sign leans to the right: its top must not touch the upper limit (cycle 48) */
+.m-int-hi {
+  margin-left: 0.45em;
+}
 .m-int-lo {
   margin-left: -0.3em;
 }

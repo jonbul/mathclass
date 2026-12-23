@@ -212,7 +212,7 @@ mod tests {
         let mut id = 0;
         let mut extra_id = 64;
         let mut story_id = 90;
-        let mut world17_id = 96;
+        let mut later_id = 96;
         for (wi, w) in WORLDS.iter().enumerate() {
             worlds.push(WorldRow {
                 id: wi as i32 + 1,
@@ -230,10 +230,10 @@ mod tests {
                     // Cycle 45: the word problems, ids 91–96.
                     story_id += 1;
                     story_id
-                } else if wi == 16 {
-                    // Cycle 46: world 17, ids 97–103.
-                    world17_id += 1;
-                    world17_id
+                } else if wi >= 16 {
+                    // Cycles 46 and 48: worlds 17 and 18, ids 97–110.
+                    later_id += 1;
+                    later_id
                 } else if crate::curriculum::EXTRA_SKILLS.contains(&s.key) || wi >= 12 {
                     extra_id += 1;
                     extra_id
@@ -276,7 +276,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "104", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "111", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -412,7 +412,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 103);
+        assert_eq!(cur.skills.len(), 110);
     }
 
     #[test]
@@ -566,8 +566,10 @@ mod tests {
                 "distance_midpoint" | "circles_plane" => {
                     serde_json::json!([link(pyth, "pythagoras", 8, true)])
                 }
-                // cycle 46: every world 17 lesson links to what it builds on
-                k if crate::diagnosis::algebra3::KEYS.contains(&k) => {
+                // cycles 46 and 48: every world 17 and 18 lesson links to what it builds on
+                k if crate::diagnosis::algebra3::KEYS.contains(&k)
+                    || crate::diagnosis::functions::KEYS.contains(&k) =>
+                {
                     let of = |k: &&str| {
                         let r = skill(k);
                         link(r.id, k, r.world_id, true)

@@ -737,7 +737,7 @@ fn root(v: Q) -> Option<Q> {
 
 // ------------------------------------------------------------------ heuristics
 
-fn wrong_sign(ans: &str) -> L10n {
+pub(super) fn wrong_sign(ans: &str) -> L10n {
     l5!(
         "Right size, wrong sign: it is {ans}. Check the signs step by step.",
         "El valor es correcto, pero el signo no: es {ans}. Revisa los signos paso a paso.",

@@ -616,7 +616,7 @@ describe('practice session with a match question', () => {
 
 // ---------------------------------------------------------------- rewards
 describe('world-themed rewards', () => {
-  const WORLDS = ['numbers', 'addition_subtraction', 'multiplication_division', 'fractions_decimals', 'percent_ratio', 'integers_powers', 'algebra_1', 'geometry', 'algebra_2', 'trigonometry', 'calculus', 'statistics', 'coordinates', 'exp_log', 'adv_calculus', 'logic_matrices', 'algebra_3']
+  const WORLDS = ['numbers', 'addition_subtraction', 'multiplication_division', 'fractions_decimals', 'percent_ratio', 'integers_powers', 'algebra_1', 'geometry', 'algebra_2', 'trigonometry', 'calculus', 'statistics', 'coordinates', 'exp_log', 'adv_calculus', 'logic_matrices', 'algebra_3', 'function_study']
 
   it('one distinct icon set per world; unknown worlds get stars', () => {
     const kinds = WORLDS.map(rewardFor)

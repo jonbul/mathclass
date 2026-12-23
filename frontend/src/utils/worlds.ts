@@ -20,6 +20,7 @@ export type MapScene =
   | 'delta'
   | 'castle'
   | 'mine'
+  | 'gliders'
   | 'generic'
 export const MAP_SCENES: MapScene[] = [
   'meadow',
@@ -39,6 +40,7 @@ export const MAP_SCENES: MapScene[] = [
   'delta',
   'castle',
   'mine',
+  'gliders',
   'generic',
 ]
 
@@ -68,6 +70,7 @@ export const WORLD_THEMES: WorldTheme[] = [
   { name: 'olive', icon: 'dy/dx' },
   { name: 'slate', icon: 'p∧q' },
   { name: 'umber', icon: 'x⁴' },
+  { name: 'petrol', icon: 'f″' },
 ]
 
 const SCENE_BY_KEY: Record<string, MapScene> = {
@@ -88,6 +91,7 @@ const SCENE_BY_KEY: Record<string, MapScene> = {
   adv_calculus: 'delta', // river delta of change: tangent bridges, a reservoir filling like an integral, a boat on its best route (cycle 29)
   logic_matrices: 'castle', // castle of logic: gates with switches, a courtyard tiled as a matrix, Venn fountains (cycle 30)
   algebra_3: 'mine', // mine of roots: tunnels, carts carrying x, √ crystals, ladders stepping down like Ruffini's table (cycle 46)
+  function_study: 'gliders', // glider valley: a peak ∩ with its flag, a dip ∪ with a ball at the bottom, a cable that never reaches its wall, a field between two curves (cycle 48)
 }
 
 /** Illustrated scene for a world key; unknown (future) worlds get the generic themed map. */
@@ -113,6 +117,7 @@ const BY_KEY: Record<string, number> = {
   adv_calculus: 14,
   logic_matrices: 15,
   algebra_3: 16,
+  function_study: 17,
 }
 
 /** Theme for a world: by its key, or by its position for worlds this build doesn't know yet. */

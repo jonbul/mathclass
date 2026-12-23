@@ -955,6 +955,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-soft: #f3e9de;
   --w-dark: #573a20;
 }
+.theme-petrol {
+  --w-main: #2f7d86;
+  --w-node: #1f5f68;
+  --w-shadow: #0e343a;
+  --w-soft: #e0f0f2;
+  --w-dark: #17505a;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -1074,6 +1081,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-shadow: #2a1a0c;
   --w-soft: #33261a;
   --w-dark: #f0d3b3;
+}
+:root[data-theme='dark'] .theme-petrol {
+  --w-main: #63bcc7;
+  --w-node: #1f5f68;
+  --w-shadow: #08262b;
+  --w-soft: #14313a;
+  --w-dark: #b5e3ea;
 }
 
 /*
@@ -1206,6 +1220,13 @@ function nodeAria(s: Skill, si: number): string {
   --path-dot: #6e4a2a;
   --path-dash: 4 9;
 }
+.scene-gliders {
+  --g1: #eef7f9;
+  --g2: #e2f1ec;
+  --path-bg: #c4dfe2;
+  --path-dot: #1f5f68;
+  --path-dash: 10 6;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -1304,6 +1325,12 @@ function nodeAria(s: Skill, si: number): string {
   --g2: #241a10;
   --path-bg: #45331f;
   --path-dot: #d3a679;
+}
+:root[data-theme='dark'] .scene-gliders {
+  --g1: #0f1a20;
+  --g2: #122420;
+  --path-bg: #234048;
+  --path-dot: #63bcc7;
 }
 :root[data-theme='dark'] .scene-observatory {
   --g1: #0e0f2e;

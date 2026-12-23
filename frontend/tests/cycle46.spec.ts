@@ -45,7 +45,7 @@ describe('world 17: the mine of roots', () => {
     expect(rewardFor('algebra_3')).toBe('lamp')
     expect(REWARD_SHAPES.lamp.length).toBeGreaterThan(2)
     expect(CELEBRATION_STYLE.lamp).toBe('swing')
-    expect(PLANET_WORLDS.at(-1)).toBe('algebra_3')
+    expect(PLANET_WORLDS[16]).toBe('algebra_3')
     // its own colour, not the first world's
     expect(planetBackground('algebra_3').shirt).not.toBe(planetBackground('numbers').shirt)
   })

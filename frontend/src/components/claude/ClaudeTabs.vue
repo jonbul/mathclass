@@ -115,6 +115,23 @@ function onKey(e: KeyboardEvent, index: number) {
   background: var(--c-primary-soft);
   color: var(--c-primary-dark);
 }
+/* phones: the badge sits on the corner, so a long name keeps the whole width (never cut inside a word) */
+@media (max-width: 559px) {
+  .ctab {
+    position: relative;
+    padding-inline: 0.2rem;
+  }
+  .ctab-badge {
+    position: absolute;
+    top: -0.45rem;
+    right: 0;
+  }
+}
+@media (max-width: 380px) {
+  .ctab {
+    font-size: 0.92rem;
+  }
+}
 @media (min-width: 560px) {
   .ctabs {
     grid-template-columns: repeat(5, minmax(0, 1fr));
