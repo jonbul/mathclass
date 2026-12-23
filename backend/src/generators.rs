@@ -25,6 +25,8 @@ mod tests_w14;
 mod tests_w15;
 #[cfg(test)]
 mod tests_w16;
+#[cfg(test)]
+mod tests_w17;
 pub(crate) mod triangles;
 mod world10;
 mod world11;
@@ -33,6 +35,7 @@ pub(crate) mod world13;
 pub(crate) mod world14;
 pub(crate) mod world15;
 pub(crate) mod world16;
+pub(crate) mod world17;
 mod world4;
 mod world5;
 mod world6;
@@ -1331,6 +1334,14 @@ gen_table! {
     "problems_percent" => word_problems::problems_percent,
     "problems_equations" => word_problems::problems_equations,
     "problems_geometry" => word_problems::problems_geometry,
+    // Cycle 46: world 17, algebra III.
+    "linear_systems_three" => world17::linear_systems_three,
+    "ruffini_division" => world17::ruffini_division,
+    "higher_degree_equations" => world17::higher_degree_equations | interactive::alg3_solutions,
+    "biquadratic_equations" => world17::biquadratic_equations | interactive::alg3_counts,
+    "rational_equations" => world17::rational_equations | interactive::alg3_excluded,
+    "irrational_equations" => world17::irrational_equations,
+    "nonlinear_systems" => world17::nonlinear_systems,
 }
 
 /// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
@@ -1480,7 +1491,8 @@ mod tests {
                                     || crate::diagnosis::coords::KEYS.contains(key)
                                     || crate::diagnosis::explog::KEYS.contains(key)
                                     || crate::diagnosis::advcalc::KEYS.contains(key)
-                                    || crate::diagnosis::logicmat::KEYS.contains(key);
+                                    || crate::diagnosis::logicmat::KEYS.contains(key)
+                                    || crate::diagnosis::algebra3::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -1666,13 +1678,19 @@ mod tests {
     #[test]
     fn no_useless_zero_breakdowns() {
         for (key, t) in all_texts() {
-            assert!(!contains_word(&t, "0 × "), "{key}: {t:?}");
+            assert!(
+                key.starts_with("ruffini") || !contains_word(&t, "0 × "),
+                "{key}: {t:?}"
+            );
             // World 13 midpoints write both terms of each sum, even a zero (`(8 + 0) ÷ 2`).
             let midpoint = key.starts_with("distance_midpoint") && t.starts_with("M = ((");
             // World 14 arithmetic sums write first + last, even a last term of 0.
             let series = key.starts_with("series_sums") && t.contains(" × (");
+            // Ruffini's table (world 17) writes every product and sum, zeros too.
+            let table = key.starts_with("ruffini") || key.starts_with("higher_degree");
             let plus_zero = !midpoint
                 && !series
+                && !table
                 && t.match_indices("+ 0")
                     // `+ 0.80 €` (cycle 26 money) is a decimal, not a useless zero.
                     .any(|(i, m)| {
@@ -3086,6 +3104,7 @@ mod tests {
                     Figure::Graph { .. }
                     | Figure::BarChart { .. }
                     | Figure::Table { .. }
+                    | Figure::Ruffini { .. }
                     | Figure::PieChart { .. }
                     | Figure::Clock { .. }
                     | Figure::Coins { .. }

@@ -246,7 +246,7 @@ fn every_skill_yields_printable_sheets() {
         .iter()
         .flat_map(|w| w.skills.iter().map(|s| s.key))
         .collect();
-    assert_eq!(curriculum.len(), 96, "the curriculum has 96 skills");
+    assert_eq!(curriculum.len(), 103, "the curriculum has 103 skills");
     let mut formats = BTreeSet::new();
     for key in &curriculum {
         for seed in ["A", "K7P2QX", "ZZ9", "TEACHER1", "42"] {

@@ -1137,6 +1137,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_logicmat(&p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_alg3(q, &p, given, d.code) {
+        return ok;
+    }
     if let Some(ok) = plausible_tri(&p, given, d.code) {
         return ok;
     }
@@ -6081,5 +6084,282 @@ fn cycle_37_constructed_cases() {
         "x = ?",
     ] {
         assert!(problem::parse_full(key, e, "", None).is_none(), "{e}");
+    }
+}
+
+// ------------------------------------------------------------------ cycle 46: world 17
+
+/// Whole and half values of x that make both sides of an equation equal.
+fn alg3_roots(eq: &str) -> Vec<f64> {
+    use crate::testmath::fval;
+    let (l, r) = eq.split_once(" = ").unwrap();
+    (-90..=90)
+        .map(|k| k as f64 / 2.0)
+        .filter(|x| match (fval(l, Some(*x)), fval(r, Some(*x))) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+            _ => false,
+        })
+        .collect()
+}
+
+/// What each world 17 diagnosis claims, worked out again from the question's text.
+fn plausible_alg3(q: &Question, p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::diagnosis::algebra3::Alg3 as A;
+    use crate::testmath::fval;
+    let Problem::Alg3(c) = p else { return None };
+    let f = |s: &str| {
+        let r = problem::given_value(s)?;
+        Some(r.num as f64 / r.den as f64)
+    };
+    let (g, a) = (f(given), f(&q.answer));
+    let near = |x: f64, y: f64| (x - y).abs() < 1e-6;
+    let is = |v: f64| g.is_some_and(|g| near(g, v));
+    let e = q.expression.as_str();
+    let text = |ok: bool| ok && given != q.answer;
+    Some(match (code, c) {
+        ("wrong_sign", _) => match (g, a) {
+            (Some(g), Some(a)) => near(g, -a) && a != 0.0,
+            // A set, or an equation, with the signs turned round.
+            _ => text(given.replace('−', "").len() == q.answer.replace('−', "").len()),
+        },
+        ("biggest_smallest_swapped", A::TValue { .. }) => {
+            let eq = e.split(" → ").next().unwrap();
+            alg3_roots(&eq.replace("x^2", "x").replace("x^4", "x^2"))
+                .iter()
+                .any(|t| is(*t))
+        }
+        ("biggest_smallest_swapped", _) => alg3_roots(e).iter().any(|x| is(*x)),
+        ("root_sign_flipped", _) if g.is_some() => alg3_roots(e).iter().any(|x| is(-x)),
+        ("root_sign_flipped", _) => text(given.starts_with('{')),
+        ("zero_root_missed", _) => {
+            let r = alg3_roots(e);
+            r.contains(&0.0)
+                && (is(r.len() as f64 - 1.0) || r.iter().any(|x| is(*x)) || g.is_none())
+        }
+        ("degree_as_count", A::Meet { .. }) => is(2.0),
+        ("degree_as_count", _) => is(if e.starts_with("x^4") { 4.0 } else { 3.0 }),
+        ("negative_square_counted", _) => is(4.0) && alg3_roots(e).len() < 4,
+        ("t_instead_of_x", _) if g.is_some() => {
+            let sq = g.unwrap().sqrt();
+            alg3_roots(e).iter().any(|x| near(*x, sq))
+        }
+        ("x_instead_of_t", _) => near(g.unwrap() * g.unwrap(), a.unwrap()),
+        ("forgot_negative_root", _) if g.is_some() => {
+            g.unwrap() > 0.0 && alg3_roots(e).iter().any(|x| is(*x))
+        }
+        ("doubled_sum_given", _) => is(2.0 * a.unwrap()),
+        ("solved_for_other_variable", _) => q.explanation.as_ref().is_some_and(|x| {
+            x.en.contains(&format!("= {}", rs(problem::given_value(given).unwrap())))
+        }),
+        ("ruffini_root_sign", A::LeftNumber { a }) => is(-(*a as f64)),
+        ("ruffini_root_sign", A::Remainder { a, .. }) => {
+            let body = e.split(" ÷ ").next().unwrap();
+            is(fval(body, Some(-(*a as f64))).unwrap())
+        }
+        ("ruffini_root_sign", A::ExactK { a, .. }) => {
+            let k = format!("({})", given.replace('-', "−"));
+            let body = e.split(" ÷ ").next().unwrap();
+            let body = body.replace("kx", &format!("{k}×x")).replace('k', &k);
+            // (a fraction as given reads as a division in brackets)
+            near(fval(&body, Some(-(*a as f64))).unwrap(), 0.0)
+        }
+        ("not_a_root", A::Root { .. }) => {
+            let body = e.strip_prefix("P(x) = ").unwrap();
+            !near(fval(body, g).unwrap(), 0.0)
+        }
+        ("added_instead_of_multiplying" | "ruffini_subtracted", _) => g != a,
+        ("numerator_for_denominator", _) => {
+            near(fval(e.split('/').next().unwrap(), g).unwrap(), 0.0)
+        }
+        ("excluded_value_kept" | "false_solution_kept" | "valid_solution_given", _)
+            if g.is_some() && q.input != Input::Choice =>
+        {
+            let r = alg3_roots(e);
+            r.iter().any(|x| is(*x)) == (code == "valid_solution_given") && g != a
+        }
+        ("false_solution_kept", _) => g > a || g.is_some(),
+        ("inner_value_given", A::Irrational { inner, .. }) => {
+            is(fval(&poly_text(inner), a).unwrap())
+        }
+        ("inner_value_given", A::Rational { dens, .. }) => {
+            is(fval(&poly_text(&dens[0]), a).unwrap())
+        }
+        (
+            "forgot_to_square",
+            A::Irrational {
+                inner, c, right, ..
+            },
+        ) => near(
+            fval(&poly_text(inner), g).unwrap(),
+            fval(&poly_text(right), Some(0.0)).unwrap() - *c as f64,
+        ),
+        (
+            "root_not_isolated",
+            A::Irrational {
+                inner, c, right, ..
+            },
+        ) => {
+            let m = fval(&poly_text(right), Some(0.0)).unwrap();
+            near(fval(&poly_text(inner), g).unwrap(), m * m - (c * c) as f64)
+        }
+        ("forgot_square_root", _) => is(a.unwrap() * a.unwrap()),
+        ("bracket_not_distributed", _) => !alg3_roots(e).iter().any(|x| is(*x)),
+        ("condition_ignored", A::System { conds, .. }) => !conds.is_empty() && g != a,
+        // Choices: never the right one, and only where the mistake makes sense.
+        _ => q.input == Input::Choice && given != q.answer && CODES.contains(&code),
+    })
+}
+
+fn poly_text(p: &crate::diagnosis::poly::Poly) -> String {
+    crate::diagnosis::poly::text(p).unwrap()
+}
+
+/// Every new code of cycle 46 is given on real questions, for the mistake it names; the usual
+/// slips of these topics are always explained.
+#[test]
+fn cycle_46_codes_fire_on_generated_questions() {
+    use crate::diagnosis::algebra3::{Alg3 as A, KEYS};
+    let mut seen: std::collections::BTreeMap<&str, usize> = Default::default();
+    let mut wrong_choices = (0, 0);
+    for key in KEYS {
+        for q in sessions(key, 25) {
+            if q.input.is_interactive() {
+                continue;
+            }
+            let v = view(key, &q);
+            let mut tries: Vec<String> = q.choices.clone().unwrap_or_default();
+            if q.choices.is_none() {
+                tries = (-90..=90).map(|k| k.to_string()).collect();
+                tries.extend((-20..=20).map(|k| format!("{k}/2")));
+                tries.extend((-20..=20).map(|k| format!("{k}/3")));
+            }
+            let p = problem::parse_full(key, &q.expression, &q.prompt.en, q.figure.as_ref());
+            let Some(Problem::Alg3(p)) = &p else {
+                panic!("{key}: {q:?}");
+            };
+            for g in &tries {
+                let Some(d) = diagnose(&v, g) else {
+                    if q.choices.is_some() && *g != q.answer.replace('-', "−") {
+                        wrong_choices.1 += 1;
+                    }
+                    continue;
+                };
+                wrong_choices.0 += usize::from(q.choices.is_some());
+                *seen.entry(d.code).or_default() += 1;
+                assert!(
+                    plausible(key, &q, g, &d),
+                    "{key} {:?} {g} {d:?}",
+                    q.expression
+                );
+                no_repeated_equation(&d.message);
+                comparisons_hold(&d.message);
+            }
+            // The sign of a in Ruffini and the false or excluded solution, always named.
+            let said = |g: String| diagnose(&v, &g).map(|d| d.code);
+            match p {
+                A::LeftNumber { a } => {
+                    assert_eq!(said((-a).to_string()), Some("ruffini_root_sign"))
+                }
+                A::Rational { .. } | A::Irrational { .. }
+                    if q.prompt.en == "Solve the equation" =>
+                {
+                    let x = q.explanation.as_ref().unwrap();
+                    let named =
+                        x.en.split("But x = ")
+                            .nth(1)
+                            .or(x.en.split(". x = ").nth(1));
+                    if let Some(bad) = named {
+                        let bad = bad.split(' ').next().unwrap().replace('−', "-");
+                        let code = said(bad);
+                        assert!(
+                            matches!(code, Some("excluded_value_kept" | "false_solution_kept")),
+                            "{q:?}: {code:?}"
+                        );
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let i = CODES
+        .iter()
+        .position(|c| *c == "doubled_sum_given")
+        .unwrap();
+    assert_eq!(CODES.len() - i, 24);
+    for c in &CODES[i..] {
+        assert!(seen.get(c).is_some_and(|n| *n >= 3), "{c} in {seen:?}");
+    }
+    // Most wrong choices are typical mistakes with their own explanation.
+    let (told, silent) = wrong_choices;
+    assert!(told > silent, "{told} explained, {silent} not");
+}
+
+/// The examples of docs/API.md "World 17 notation", solved by the diagnosis parser.
+#[test]
+fn cycle_46_constructed_cases() {
+    let ans = |key: &str, e: &str, p: &str| {
+        problem::parse(key, e, p); // (world 17 is only known to `parse_full`)
+        problem::parse_full(key, e, p, None)
+            .and_then(|p| p.answer())
+            .map(|a| a.to_answer_string())
+    };
+    let s = |t: &str| Some(t.to_string());
+    let solve = "Solve the equation";
+    let l3 = "linear_systems_three";
+    assert_eq!(
+        ans(l3, "x + y + z = 6, y − z = 1, 2z = 4 → x = ?", ""),
+        s("1")
+    );
+    assert_eq!(
+        ans(l3, "x + y = 5, y + z = 7, x + z = 6 → x + y + z = ?", ""),
+        s("9")
+    );
+    // No single solution: nothing is claimed.
+    assert_eq!(
+        ans(l3, "x + y + z = 6, x + y + z = 6, 2z = 4 → x = ?", ""),
+        None
+    );
+    let hd = "higher_degree_equations";
+    assert_eq!(ans(hd, "x^3 + 4x = 0", "How many different"), s("1"));
+    assert_eq!(
+        ans(hd, "x^4 − 5x^3 + 6x^2 = 0", "all its real solutions"),
+        s("{0, 2, 3}")
+    );
+    let bq = "biquadratic_equations";
+    assert_eq!(ans(bq, "x^4 − 5x^2 − 36 = 0", "Give the smallest"), s("-3"));
+    assert_eq!(ans(bq, "x^4 + 5x^2 + 4 = 0", "How many"), s("0"));
+    assert_eq!(ans(bq, "4x^4 − 37x^2 + 9 = 0", "Give the largest"), s("3"));
+    let ra = "rational_equations";
+    assert_eq!(ans(ra, "(x^2 + x)/(x − 2) = 6/(x − 2)", solve), s("-3"));
+    assert_eq!(
+        ans(ra, "3/x + 2/(x − 1) = 4", "lowest common denominator"),
+        s("x(x − 1)")
+    );
+    assert_eq!(
+        ans(ra, "3/x + 2/(x − 1) = 4", "Which values can x not take"),
+        s("{0, 1}")
+    );
+    let ir = "irrational_equations";
+    assert_eq!(ans(ir, "√(x + 6) = x", solve), s("3"));
+    assert_eq!(ans(ir, "√(x + 5) − 2 = 1", solve), s("4"));
+    assert_eq!(ans(ir, "√(2x + 1) = −3", "How many"), s("0"));
+    let nl = "nonlinear_systems";
+    assert_eq!(ans(nl, "x + y = 5, xy = 6, x > y → x = ?", ""), s("3"));
+    assert_eq!(ans(nl, "y = x + 1, y = x^2 + 5", "How many"), s("0"));
+    // Broken expressions give nothing (and never panic).
+    for key in crate::diagnosis::algebra3::KEYS {
+        for e in [
+            "",
+            "x",
+            "= 0",
+            "√",
+            "a/b = c",
+            "x = 1, → y = ?",
+            "() ÷ ()",
+            "9^9 = 0",
+            "x/0 = 1",
+        ] {
+            let _ = ans(key, e, solve);
+        }
     }
 }

@@ -248,6 +248,8 @@ pub enum Problem {
     ExpLog(super::explog::ExpLog),
     AdvCalc(super::advcalc::AdvCalc),
     LogicMat(super::logicmat::W16),
+    /// World 17 (cycle 46).
+    Alg3(super::algebra3::Alg3),
 }
 
 /// A correct answer.
@@ -635,6 +637,9 @@ pub fn parse_full(
     }
     if super::logicmat::KEYS.contains(&key) {
         return super::logicmat::parse(key, expression, prompt_en, figure).map(Problem::LogicMat);
+    }
+    if super::algebra3::KEYS.contains(&key) {
+        return super::algebra3::parse(key, expression, prompt_en, figure).map(Problem::Alg3);
     }
     if super::explog::KEYS.contains(&key) {
         return super::explog::parse(key, expression, prompt_en).map(Problem::ExpLog);
@@ -1239,6 +1244,7 @@ impl Problem {
             P::ExpLog(x) => x.answer(),
             P::AdvCalc(x) => x.answer(),
             P::LogicMat(x) => x.answer(),
+            P::Alg3(x) => x.answer(),
         }
     }
 
@@ -1265,6 +1271,7 @@ impl Problem {
             Problem::ExpLog(x) => x.tolerance(),
             Problem::AdvCalc(x) => x.tolerance(),
             Problem::LogicMat(x) => x.tolerance(),
+            Problem::Alg3(x) => x.tolerance(),
             _ => None,
         }
     }

@@ -305,8 +305,22 @@ defineExpose({ focus })
 .mt-item.is-wrong {
   border-color: var(--c-red-strong);
 }
+/* on the corner of the item (cycle 46): never over what it says */
 .mt-mark {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.45rem;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--c-card);
+  font-family: var(--font);
+  font-size: 0.85rem;
   font-weight: 900;
+  line-height: 1;
 }
 .m-right {
   color: var(--c-green-ink);

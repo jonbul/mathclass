@@ -46,6 +46,7 @@ import {
   logicMatWrongTyped,
   solveLogicMat,
 } from './solver-logicmat'
+import { ALG3_SKILLS, alg3ItemKey, alg3Matches, alg3Typed, solveAlg3 } from './solver-alg3'
 import { STORY_SKILLS, solveStory, storyMatches, storyTyped } from './solver-stories'
 
 export { SolverError } from './solver-core'
@@ -1185,6 +1186,7 @@ export const SOLVER_SKILLS = [
   ...ADVCALC_SKILLS,
   ...LOGICMAT_SKILLS,
   ...STORY_SKILLS,
+  ...ALG3_SKILLS,
 ]
 
 // ------------------------------------------------------------------ interactive kinds
@@ -1197,6 +1199,7 @@ function matchKey(skill: string, q: Question, item: string, left: boolean): stri
   if (EXPLOG_SKILLS.includes(skill)) return expLogItemKey(skill, item, left)
   if (ADVCALC_SKILLS.includes(skill)) return advCalcItemKey(skill, item, left, q.match?.right ?? [])
   if (LOGICMAT_SKILLS.includes(skill)) return logicMatItemKey(skill, q, item, left)
+  if (ALG3_SKILLS.includes(skill)) return alg3ItemKey(skill, item, left)
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1308,6 +1311,13 @@ export function solve(skill: string, q: Question): string {
     const sol = solveLogicMat(skill, q)
     if (q.kind !== 'choice') return logicMatTyped(sol, q.input)
     const hits = (q.choices ?? fail('choice question without choices')).filter((c) => logicMatMatches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
+  if (ALG3_SKILLS.includes(skill)) {
+    const sol = solveAlg3(skill, q)
+    if (q.kind !== 'choice') return alg3Typed(sol)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => alg3Matches(sol, c))
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }

@@ -1519,6 +1519,10 @@ pub(super) use world16::{
     matrix_multiplication as lm_matrix_multiplication, matrix_operations as lm_matrix_operations,
     sets as lm_sets,
 };
+mod world17;
+pub(super) use world17::{
+    counts as alg3_counts, excluded as alg3_excluded, solutions as alg3_solutions,
+};
 mod world13;
 pub(super) use world13::{
     line_equations as coord_line_equations, vector_length_dot as coord_vector_length_dot,

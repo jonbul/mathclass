@@ -120,6 +120,10 @@ const ring = computed(() => Math.max(0, Math.min(100, Math.round(props.percent))
         <rect v-for="p in [[42, 52], [54, 52], [66, 52], [48, 64], [60, 64], [72, 64], [42, 76], [54, 76], [66, 76]]" :key="`${p[0]}-${p[1]}`" class="pa-soft" :x="p[0]" :y="p[1]" width="9" height="9" rx="1" />
         <path class="pa-dark" d="M 44 46 v -8 h 4 v 4 h 4 v -4 h 4 v 4 h 4 v -4 h 4 v 4 h 4 v -4 h 4 v 8 z" />
       </template>
+      <template v-else-if="scene === 'mine'">
+        <path class="pa-line pa-thick" d="M 38 62 l 6 -3 l 7 17 l 9 -34 h 24" />
+        <path class="pa-soft" d="M 68 60 l 5 -8 l 5 8 l -5 14 z M 79 66 l 3 -5 l 3 5 l -3 9 z" />
+      </template>
       <template v-else>
         <circle class="pa-dark" cx="48" cy="50" r="6" />
         <circle class="pa-dark" cx="70" cy="68" r="7" />

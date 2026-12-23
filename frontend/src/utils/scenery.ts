@@ -85,6 +85,10 @@ export const MOTIFS: Record<MapScene, string[]> = {
   // with its pennant, a row of levers with the lamp of their truth-table row, an archway shaped
   // like matrix brackets, a banner with the set symbol ∩
   castle: ['logicgate', 'matrixyard', 'vennfountain', 'castletower', 'leverrow', 'bracketarch', 'setbanner', 'vennfountain'],
+  // cycle 46: mine of roots (algebra III): a tunnel with its rails, a cart carrying a crate of x,
+  // crystals in the shape of a root sign, a ladder that steps down like Ruffini's table, a hanging
+  // lamp, a pickaxe on its rock, a board with x⁴
+  mine: ['minetunnel', 'minecart', 'rootcrystal', 'mineladder', 'minelamp', 'pickaxe', 'powerboard', 'rootcrystal'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */

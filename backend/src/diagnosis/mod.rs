@@ -10,6 +10,7 @@
 pub mod adv;
 pub mod advcalc;
 pub mod algebra;
+pub mod algebra3;
 pub mod coords;
 pub mod eval;
 pub mod explog;
@@ -456,6 +457,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     explog::candidates(p, given, &mut out);
     advcalc::candidates(p, given, &mut out);
     logicmat::candidates(p, given, &mut out);
+    algebra3::candidates(p, given, &mut out);
     out
 }
 
@@ -766,6 +768,30 @@ pub const CODES: &[&str] = &[
     "stopped_early",
     "extra_number_used",
     "other_part",
+    "doubled_sum_given",
+    "equations_subtracted",
+    "right_side_missed",
+    "ruffini_root_sign",
+    "ruffini_subtracted",
+    "quotient_degree_kept",
+    "not_a_root",
+    "zero_root_missed",
+    "degree_as_count",
+    "negative_square_counted",
+    "t_instead_of_x",
+    "x_instead_of_t",
+    "substitution_wrong_power",
+    "numerator_for_denominator",
+    "one_denominator_only",
+    "denominators_added",
+    "excluded_value_kept",
+    "valid_solution_given",
+    "bracket_not_distributed",
+    "inner_value_given",
+    "false_solution_kept",
+    "forgot_to_square",
+    "root_not_isolated",
+    "condition_ignored",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

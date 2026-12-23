@@ -428,6 +428,33 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
       <path d="M300 58 V42 M300 42 Q295 42 293 48 M300 42 Q305 42 307 48" class="ln foam" stroke-width="1.6" />
     </template>
 
+    <template v-else-if="scene === 'mine'">
+      <!-- mine of roots (cycle 46): a hill with a timbered tunnel, rails with two carts carrying x
+           and x², crystals under a root sign, a lamp on its post -->
+      <path d="M0 58 Q70 30 150 44 T290 40 T400 50 V76 H0z" class="b" />
+      <path d="M0 68 Q120 60 240 66 T400 64 V76 H0z" class="e" />
+      <path d="M60 66 V46 A17 17 0 0 1 94 46 V66z" class="f" />
+      <path d="M60 66 V44 M94 66 V44 M55 43 H99" class="ln c" stroke-width="4.5" />
+      <path d="M62 68 H262" class="ln k" stroke-width="2" />
+      <path d="M80 68 v3 M110 68 v3 M140 68 v3 M170 68 v3 M200 68 v3 M230 68 v3" class="ln k" stroke-width="2" />
+      <rect x="128" y="36" width="16" height="14" rx="2" class="d" />
+      <path d="M118 48 H154 L149 62 H123z" class="c" />
+      <circle cx="128" cy="64" r="4" class="f" />
+      <circle cx="144" cy="64" r="4" class="f" />
+      <rect x="192" y="32" width="18" height="18" rx="2" class="d" />
+      <path d="M183 48 H219 L214 62 H188z" class="c" />
+      <circle cx="193" cy="64" r="4" class="f" />
+      <circle cx="209" cy="64" r="4" class="f" />
+      <path d="M286 64 L281 48 L288 36 L295 48 L292 64z" class="water" />
+      <path d="M300 64 L298 52 L305 42 L312 52 L310 64z" class="water o6" />
+      <path d="M262 50 L268 47 L275 62 L279 22 H322" class="ln k" stroke-width="3" />
+      <path d="M352 64 V24 H368" class="ln c" stroke-width="3" />
+      <path d="M368 24 V30" class="ln k" stroke-width="1.5" />
+      <circle cx="368" cy="38" r="12" class="d o6" />
+      <path d="M363 32 H373 L375 45 H361z" class="d" />
+      <path d="M362 30 H374 V33 H362z M360 45 H376 V48 H360z" class="f" />
+    </template>
+
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
       <path d="M0 66 Q120 50 230 64 T400 62 V76 H0z" class="a" />
@@ -517,6 +544,7 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
 .bn-summit { --bsky: #fdeee4; --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e; }
 .bn-delta { --bsky: #eef7e6; --sa: #3f8f4a; --sb: #e6dcae; --sc: #d0602c; --sd: #ffc94a; --se: #b6ab8a; --sf: #3e4a1a; --water: #8fd2ea; }
 .bn-castle { --bsky: #e8eef6; --sa: #4f9a5a; --sb: #cfd8c4; --sc: #c4473f; --sd: #ffc94a; --se: #b7b0a4; --sf: #3c4658; --water: #8fcdef; --foam: #4aa3d6; }
+.bn-mine { --bsky: #fbeedd; --sa: #6a8f4a; --sb: #ecd3b0; --sc: #a8662f; --sd: #ffc94a; --se: #c9ab88; --sf: #4a3420; --water: #8fd6e6; }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -539,6 +567,7 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
 :root[data-theme='dark'] .bn-fairground { --bsky: #1e0f24; --sa: #2a86c0; --sb: #2f6b50; --sc: #d0305f; --sd: #ffd95a; --se: #8a6a4a; --sf: #c8a8e0; }
 :root[data-theme='dark'] .bn-delta { --bsky: #101a12; --sa: #4f8f3a; --sb: #3d4a26; --sc: #e08a4c; --sd: #e6c14a; --se: #5a6650; --sf: #cfe39a; --water: #1d4f6e; }
 :root[data-theme='dark'] .bn-castle { --bsky: #101626; --sa: #3f8a50; --sb: #2c3a30; --sc: #d0605a; --sd: #ffd95a; --se: #5a5a66; --sf: #b9c6dc; --water: #1f5a86; --foam: rgba(150, 210, 255, 0.6); }
+:root[data-theme='dark'] .bn-mine { --bsky: #1c140e; --sa: #5a7f3e; --sb: #46331f; --sc: #b87a42; --sd: #ffd95a; --se: #5e4a36; --sf: #e6cba8; --water: #2a7f96; }
 :root[data-theme='dark'] .bn-harbour { --bsky: #0c1630; --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #3c4a62; --sf: #a9c2ee; --water: #1b4f80; --grid: rgba(150, 200, 255, 0.18); }
 :root[data-theme='dark'] .bn-summit { --bsky: #1a1226; --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #4a4460; --sf: #c9b8e6; }
 :root[data-theme='dark'] .banner .beam { opacity: 0.7; }

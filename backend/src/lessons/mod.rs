@@ -17,6 +17,7 @@ mod world13;
 mod world14;
 mod world15;
 mod world16;
+mod world17;
 mod world2;
 mod world3;
 mod world4;
@@ -99,6 +100,7 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world14::LESSONS,
         world15::LESSONS,
         world16::LESSONS,
+        world17::LESSONS,
     ]
     .into_iter()
     .flatten()
@@ -116,6 +118,14 @@ pub fn related(key: &str) -> &'static [&'static str] {
     match key {
         "find_angle" => &["triangle_angle_sum"],
         "distance_midpoint" | "circles_plane" => &["pythagoras"],
+        // Cycle 46: what world 17 builds on.
+        "linear_systems_three" => &["simultaneous_equations"],
+        "ruffini_division" => &["expand_factorise"],
+        "higher_degree_equations" => &["ruffini_division", "quadratic_equations"],
+        "biquadratic_equations" | "rational_equations" | "irrational_equations" => {
+            &["quadratic_equations"]
+        }
+        "nonlinear_systems" => &["simultaneous_equations", "quadratic_equations"],
         _ => &[],
     }
 }
@@ -205,7 +215,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 96);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 103);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -394,6 +404,12 @@ mod tests {
             .all(|c| notation_ok(&c.to_string()) || "∠°ABCD".contains(c))
     }
 
+    /// World 17 (cycle 46) adds the letters y, z and k.
+    fn notation_ok_alg3(s: &str) -> bool {
+        s.chars()
+            .all(|c| notation_ok(&c.to_string()) || "yzk".contains(c))
+    }
+
     fn notation_ok_advcalc(s: &str) -> bool {
         s.chars()
             .all(|c| notation_ok(&c.to_string()) || c.is_ascii_alphabetic() || "′″∫_≤".contains(c))
@@ -410,6 +426,7 @@ mod tests {
             let explog = crate::diagnosis::explog::KEYS.contains(&ls.key);
             let advcalc = crate::diagnosis::advcalc::KEYS.contains(&ls.key);
             let logicmat = crate::diagnosis::logicmat::KEYS.contains(&ls.key);
+            let alg3 = crate::diagnosis::algebra3::KEYS.contains(&ls.key);
             let tri = crate::diagnosis::triangles::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
@@ -420,6 +437,7 @@ mod tests {
                     || (explog && notation_ok_explog(ex.expression))
                     || (advcalc && notation_ok_advcalc(ex.expression))
                     || (logicmat && notation_ok_logicmat(ex.expression))
+                    || (alg3 && notation_ok_alg3(ex.expression))
                     || (tri && notation_ok_tri(ex.expression)),
                 "{}: {}",
                 ls.key,
@@ -734,6 +752,32 @@ mod tests {
         assert_eq!(v["example"]["figure"]["labels"]["BC"], "x");
     }
 
+    /// Cycle 46: Ruffini's table in the lesson is the real one of its example, and every world 17
+    /// lesson links to what it builds on (existing lessons, never itself).
+    #[test]
+    fn world_17_lessons() {
+        let ls = find("ruffini_division").unwrap();
+        let Some(Figure::Ruffini { root, rows }) = ls.example.figure.map(|f| f()) else {
+            panic!("no table");
+        };
+        let (a, b, c) = crate::generators::world17::ruffini(&[8, -5, -2, 1], root);
+        let text = |v: &[i64]| {
+            v.iter()
+                .map(|x| crate::diagnosis::n(*x))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rows[0], text(&a));
+        assert_eq!(rows[1][1..], text(&b)[1..]);
+        assert_eq!((rows[1][0].as_str(), &rows[2]), ("", &text(&c)));
+        assert_eq!(rows[2].last().unwrap(), ls.example.answer);
+        for k in crate::diagnosis::algebra3::KEYS {
+            assert!(!related(k).is_empty(), "{k}");
+            for r in related(k) {
+                assert!(r != k && find(r).is_some(), "{k} -> {r}");
+            }
+        }
+    }
+
     /// Every world 8 and 10 lesson has a figure (world 10 triangles with angle labels, except
     /// special angles), plus the two graph lessons and the two world 12 chart lessons; the
     /// others none.
@@ -755,7 +799,8 @@ mod tests {
                 || in_world(12)
                 || ls.key == "growth_decay"
                 || ls.key == "area_under_curve"
-                || ls.key == "sets_venn";
+                || ls.key == "sets_venn"
+                || ls.key == "ruffini_division";
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
             if let Some(f) = ls.example.figure {
                 match f() {
@@ -782,6 +827,7 @@ mod tests {
                     Figure::Coins { .. } => assert_eq!(ls.key, "money_change"),
                     Figure::BarChart { .. } => assert_eq!(ls.key, "read_charts"),
                     Figure::Venn { .. } => assert_eq!(ls.key, "sets_venn"),
+                    Figure::Ruffini { .. } => assert_eq!(ls.key, "ruffini_division"),
                     Figure::PieChart { spinner, .. } => {
                         assert!(!spinner);
                         assert_eq!(ls.key, "pie_charts")

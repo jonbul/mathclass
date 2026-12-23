@@ -992,9 +992,6 @@ onBeforeUnmount(() => {
 .res-title {
   font-size: clamp(2rem, 8vw, 2.8rem);
 }
-.best-time {
-  white-space: nowrap;
-}
 .unlock-hint {
   display: inline-block;
   margin: 0 0 0.5rem;

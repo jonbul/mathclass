@@ -87,9 +87,9 @@ export const SIGNED_ALGEBRA_SKILLS: readonly string[] = ['evaluate_expressions',
  * 14 (cycle 28: negative exponents, logarithms below 1, series with negative terms) and world 15
  * (cycle 29: derivative values f′(a), constants of integration, solutions of differential
  * equations; a negative area is diagnosed) and world 16 (cycle 30: determinants, entries, solutions;
- * docs/API.md "Offer `-` for every typed world 16 answer"): every typed answer may be negative (docs/API.md "Practice sessions").
+ * docs/API.md "Offer `-` for every typed world 16 answer") and world 17 (cycle 46: solutions of equations): every typed answer may be negative (docs/API.md "Practice sessions").
  */
-export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus', 'coordinates', 'exp_log', 'adv_calculus', 'logic_matrices']
+export const SIGNED_WORLDS: readonly string[] = ['algebra_2', 'trigonometry', 'calculus', 'coordinates', 'exp_log', 'adv_calculus', 'logic_matrices', 'algebra_3']
 /**
  * …except world 10's rounded lengths and angles and world 14's amounts that grow or decay. World 15
  * keeps the minus key on every skill, areas and optimal values included (docs/API.md: "Offer `-`

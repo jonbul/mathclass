@@ -19,6 +19,7 @@ export type MapScene =
   | 'summit'
   | 'delta'
   | 'castle'
+  | 'mine'
   | 'generic'
 export const MAP_SCENES: MapScene[] = [
   'meadow',
@@ -37,6 +38,7 @@ export const MAP_SCENES: MapScene[] = [
   'summit',
   'delta',
   'castle',
+  'mine',
   'generic',
 ]
 
@@ -65,6 +67,7 @@ export const WORLD_THEMES: WorldTheme[] = [
   { name: 'copper', icon: 'eˣ' },
   { name: 'olive', icon: 'dy/dx' },
   { name: 'slate', icon: 'p∧q' },
+  { name: 'umber', icon: 'x⁴' },
 ]
 
 const SCENE_BY_KEY: Record<string, MapScene> = {
@@ -84,6 +87,7 @@ const SCENE_BY_KEY: Record<string, MapScene> = {
   exp_log: 'summit', // mountain observatory of growth: exponential trail, doubling tree, halving glacier, star sequences (cycle 28)
   adv_calculus: 'delta', // river delta of change: tangent bridges, a reservoir filling like an integral, a boat on its best route (cycle 29)
   logic_matrices: 'castle', // castle of logic: gates with switches, a courtyard tiled as a matrix, Venn fountains (cycle 30)
+  algebra_3: 'mine', // mine of roots: tunnels, carts carrying x, √ crystals, ladders stepping down like Ruffini's table (cycle 46)
 }
 
 /** Illustrated scene for a world key; unknown (future) worlds get the generic themed map. */
@@ -108,6 +112,7 @@ const BY_KEY: Record<string, number> = {
   exp_log: 13,
   adv_calculus: 14,
   logic_matrices: 15,
+  algebra_3: 16,
 }
 
 /** Theme for a world: by its key, or by its position for worlds this build doesn't know yet. */

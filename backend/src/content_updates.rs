@@ -229,6 +229,35 @@ pub const UPDATES: &[UpdateDef] = &[
             "Le unha historia curta e atopa a resposta: autobuses, compras, receitas, excursións… Hai unha habilidade nova de problemas ao final dos Mundos 2, 3, 4, 5, 7 e 8.",
         ],
     },
+    UpdateDef {
+        id: "2026-12-world-17",
+        date: "2026-12-23",
+        kind: "world",
+        world_key: "algebra_3",
+        skill_keys: &[
+            "linear_systems_three",
+            "ruffini_division",
+            "higher_degree_equations",
+            "biquadratic_equations",
+            "rational_equations",
+            "irrational_equations",
+            "nonlinear_systems",
+        ],
+        title: [
+            "New in MathClass: World 17 — Algebra III",
+            "Novedad en MathClass: Mundo 17 — Álgebra III",
+            "Berria MathClassen: 17. mundua — Aljebra III",
+            "Novetat a MathClass: Món 17 — Àlgebra III",
+            "Novidade en MathClass: Mundo 17 — Álxebra III",
+        ],
+        body: [
+            "Systems with three unknowns, Ruffini’s rule, equations of degree 3 and 4, biquadratic, rational and irrational equations and non-linear systems: seven new skills are waiting for you after World 16.",
+            "Sistemas con tres incógnitas, la regla de Ruffini, ecuaciones de grado 3 y 4, bicuadradas, racionales e irracionales, y sistemas no lineales: te esperan siete habilidades nuevas después del Mundo 16.",
+            "Hiru ezezaguneko sistemak, Ruffiniren erregela, 3. eta 4. mailako ekuazioak, ekuazio birkarratuak, arrazionalak eta irrazionalak, eta sistema ez-linealak: zazpi trebetasun berri zure zain 16. munduaren ondoren.",
+            "Sistemes amb tres incògnites, la regla de Ruffini, equacions de grau 3 i 4, biquadrades, racionals i irracionals, i sistemes no lineals: t’esperen set habilitats noves després del Món 16.",
+            "Sistemas con tres incógnitas, a regra de Ruffini, ecuacións de grao 3 e 4, bicadradas, racionais e irracionais, e sistemas non lineais: agárdante sete habilidades novas despois do Mundo 16.",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -480,6 +509,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-world-17",
                 "2026-12-word-problems",
                 "2026-12-triangle-angles",
                 "2026-12-world-16",
@@ -548,7 +578,7 @@ mod tests {
     #[test]
     fn world_16_update_entry() {
         let u = find("2026-12-world-16").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "logic_matrices");
         assert!(u.title[0].contains("World 16"));
@@ -582,7 +612,7 @@ mod tests {
     #[test]
     fn world_15_update_entry() {
         let u = find("2026-12-world-15").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "adv_calculus");
         assert!(u.title[0].contains("World 15"));
@@ -617,7 +647,7 @@ mod tests {
     #[test]
     fn world_14_update_entry() {
         let u = find("2026-12-world-14").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 6].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "exp_log");
         assert!(u.title[0].contains("World 14"));
@@ -646,7 +676,7 @@ mod tests {
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 6].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 7].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));
@@ -767,12 +797,38 @@ mod tests {
         assert!(s.is_empty());
     }
 
-    /// Cycle 45: the newest entry announces the six word problems skills in five languages, with
+    /// Cycle 46: the newest entry, a whole new world.
+    #[test]
+    fn world_17_update_entry() {
+        let u = UPDATES.last().unwrap();
+        assert_eq!(
+            (u.id, u.kind, u.world_key),
+            ("2026-12-world-17", "world", "algebra_3")
+        );
+        assert_eq!(u.skill_keys, crate::diagnosis::algebra3::KEYS);
+        let title = WORLDS[16].title;
+        for (lang, name) in title.iter().enumerate() {
+            assert!(u.title[lang].contains("17") && u.title[lang].contains(name));
+            assert!(u.body[lang].contains("Ruffini") && u.body[lang].contains("16"));
+        }
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert_eq!(w, HashSet::from(["algebra_3"]));
+        assert_eq!(s.len(), 7);
+        let opened = opened_rows(
+            &["algebra_3".to_string()],
+            &["ruffini_division".to_string()],
+        );
+        let (w, s) = new_keys(&active, &opened);
+        assert!(w.is_empty() && s.len() == 6 && !s.contains("ruffini_division"));
+    }
+
+    /// Cycle 45: this entry (newest until cycle 46) announces the six word problems skills in five languages, with
     /// the numbers of their worlds, and marks only those skills new.
     #[test]
     fn word_problems_update_entry() {
         let u = find("2026-12-word-problems").unwrap();
-        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
         assert_eq!(u.kind, "skills");
         assert_eq!(u.skill_keys, crate::curriculum::STORY_SKILLS);
         let v = serde_json::to_value(u.to_out()).unwrap();

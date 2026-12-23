@@ -15,7 +15,7 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['leverrow', 'setbanner', 'reservoir', 'riemannfield', 'growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
+const NO_FLIP = new Set(['rootcrystal', 'minecart', 'powerboard', 'leverrow', 'setbanner', 'reservoir', 'riemannfield', 'growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
@@ -26,6 +26,7 @@ const SCALE: Record<string, number> = {
   growthtrail: 1.15, doublingtree: 1.2, glacier: 1.15, halvingsquare: 1.15, summithut: 1.2, starseq: 1.15, logsign: 1.15,
   tangentbridge: 1.15, riemannfield: 1.15, routeboat: 1.15, reservoir: 1.15, lilypads: 1.15, openbox: 1.15, deltafan: 1.15,
   logicgate: 1.15, matrixyard: 1.15, vennfountain: 1.15, castletower: 1.15, leverrow: 1.15, bracketarch: 1.15, setbanner: 1.15,
+  minetunnel: 1.15, minecart: 1.15, rootcrystal: 1.15, mineladder: 1.15, minelamp: 1.15, pickaxe: 1.15, powerboard: 1.15,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -929,6 +930,63 @@ const waveLine = computed(() => {
         <text x="1" y="-6" class="txt t-mid t-light">∩</text>
         <circle cx="-14" cy="-27" r="2.4" class="c-d" />
       </template>
+      <!-- mine of roots (algebra III, cycle 46) -->
+      <template v-else-if="d.kind === 'minetunnel'">
+        <!-- a tunnel in the rock with its timber frame and rails coming out -->
+        <path d="M-28 20 Q-28 -8 -12 -20 Q4 -28 18 -16 Q28 -6 28 20z" class="c-e" />
+        <path d="M-13 20 V-2 A13 13 0 0 1 13 -2 V20z" class="c-f" />
+        <path d="M-13 20 V-4 M13 20 V-4 M-17 -5 H17" class="ln k-c" stroke-width="4" />
+        <path d="M-4 6 L-8 20 M4 6 L8 20 M-5 11 H5 M-7 16 H7" class="ln k-b" stroke-width="1.6" />
+      </template>
+      <template v-else-if="d.kind === 'minecart'">
+        <!-- a cart on the rails; what it carries is x -->
+        <path d="M-28 21 H28" class="ln k-f" stroke-width="2" />
+        <rect x="-10" y="-16" width="20" height="16" rx="2" class="c-d" />
+        <text x="0" y="-8" class="txt t-mid">x</text>
+        <path d="M-22 -2 H22 L16 14 H-16z" class="c-c" />
+        <path d="M-22 -2 H22" class="ln k-f" stroke-width="2.4" />
+        <circle cx="-10" cy="16" r="4.6" class="c-f" />
+        <circle cx="10" cy="16" r="4.6" class="c-f" />
+        <circle cx="-10" cy="16" r="1.6" class="c-b" />
+        <circle cx="10" cy="16" r="1.6" class="c-b" />
+      </template>
+      <template v-else-if="d.kind === 'rootcrystal'">
+        <!-- crystals growing under a root sign -->
+        <path d="M-6 20 L-10 4 L-4 -6 L2 4 L0 20z" class="c-water" />
+        <path d="M4 20 L3 8 L9 -2 L15 8 L13 20z" class="c-water o6" />
+        <path d="M-10 4 L-4 8 L2 4 M-4 8 V20 M3 8 L9 12 L15 8 M9 12 V20" class="ln k-foam" stroke-width="1.2" />
+        <path d="M-27 4 L-22 1 L-16 18 L-13 -18 H22" class="ln k-f" stroke-width="2.6" />
+        <circle cx="19" cy="-8" r="1.8" class="c-d drip" />
+      </template>
+      <template v-else-if="d.kind === 'mineladder'">
+        <!-- steps cut in the rock, each one lower (Ruffini lowers the degree), and a ladder -->
+        <path d="M-28 22 V-14 H-10 V-2 H8 V10 H26 V22z" class="c-e" />
+        <path d="M-28 -14 H-10 V-2 H8 V10 H26" class="ln k-f" stroke-width="2" />
+        <path d="M-22 -28 L-12 22 M-14 -30 L-4 20" class="ln k-c" stroke-width="2.4" />
+        <path d="M-20 -20 L-12.5 -21.5 M-18 -10 L-10.5 -11.5 M-16 0 L-8.5 -1.5 M-14 10 L-6.5 8.5" class="ln k-c" stroke-width="2" />
+      </template>
+      <template v-else-if="d.kind === 'minelamp'">
+        <!-- a lamp hanging from a post -->
+        <path d="M-14 22 V-24 H8 M-14 -12 L-4 -24" class="ln k-c" stroke-width="3" />
+        <path d="M8 -24 V-14" class="ln k-f" stroke-width="1.6" />
+        <circle cx="8" cy="-3" r="13" class="c-d o5 lamp-on" />
+        <path d="M2 -12 H14 V-9 H2z M1 6 H15 V9 H1z" class="c-f" />
+        <path d="M3 -9 H13 L15 6 H1z" class="c-d lamp-on" />
+      </template>
+      <template v-else-if="d.kind === 'pickaxe'">
+        <!-- a pickaxe leaning on a rock with veins -->
+        <path d="M-24 20 Q-26 4 -10 2 Q6 -4 16 8 Q24 12 22 20z" class="c-e" />
+        <path d="M-14 14 l5 -5 4 4 5 -6" class="ln k-d" stroke-width="2" />
+        <path d="M-4 18 L14 -20" class="ln k-c" stroke-width="3.4" />
+        <path d="M-2 -20 Q14 -30 26 -10 Q14 -20 -2 -20z" class="c-f" />
+      </template>
+      <template v-else-if="d.kind === 'powerboard'">
+        <!-- a wooden board with a power of x -->
+        <path d="M0 22 V2" class="ln k-c" stroke-width="3.4" />
+        <rect x="-19" y="-22" width="38" height="24" rx="3" class="c-b" />
+        <rect x="-19" y="-22" width="38" height="24" rx="3" class="ln k-c" stroke-width="2.4" />
+        <text x="0" y="-9" class="txt t-mid">x⁴</text>
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -1135,6 +1193,10 @@ const waveLine = computed(() => {
   --sa: #4f9a5a; --sb: #d6dde8; --sc: #c4473f; --sd: #ffc94a; --se: #b7b0a4; --sf: #3c4658;
   --water: #8fcdef; --foam: #4aa3d6; --pad: #ffffff; --pad-line: #a9b8cc;
 }
+.sc-mine {
+  --sa: #6a8f4a; --sb: #ecd9bd; --sc: #a8662f; --sd: #ffc94a; --se: #c3ab90; --sf: #4a3420;
+  --water: #8fd6e6; --foam: #4a9fb8; --pad: #ffffff; --pad-line: #cfae88;
+}
 .sc-summit {
   --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e;
   --water: #8fcdef; --foam: #6fb6e0; --pad: #ffffff; --pad-line: #e6b59c;
@@ -1214,6 +1276,10 @@ const waveLine = computed(() => {
 :root[data-theme='dark'] .sc-castle {
   --sa: #3f8a50; --sb: #2c3648; --sc: #d0605a; --sd: #ffd95a; --se: #5a5a66; --sf: #b9c6dc;
   --water: #1f5a86; --foam: rgba(150, 210, 255, 0.6); --pad: #1e2636; --pad-line: #4a5a78;
+}
+:root[data-theme='dark'] .sc-mine {
+  --sa: #5a7f3e; --sb: #4a3826; --sc: #b87a42; --sd: #ffd95a; --se: #5e4c3a; --sf: #e6cba8;
+  --water: #2a7f96; --foam: rgba(170, 230, 245, 0.7); --pad: #2c2118; --pad-line: #7a5c3e;
 }
 :root[data-theme='dark'] .sc-summit {
   --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #5a5470; --sf: #c9b8e6;
