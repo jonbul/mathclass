@@ -56,6 +56,9 @@ const STORY_SKILLS = { problems_add_sub: 0 }
 const WORLD17_SKILLS = { ruffini_division: 0 }
 /** World 18 (cycle 48): complete_graph questions show four small graphs, asymptotes and statements (@i18n, @a11y). */
 const WORLD18_SKILLS = { complete_graph: 0 }
+/** Linear programming (cycle 49): feasible_region questions show shaded regions with borders (@i18n, @a11y). */
+const LINPROG_ROLE_SKILLS = { feasible_region: 0 }
+const LINPROG = ['linear_inequalities_plane', 'feasible_region', 'linear_programming']
 const WORD_PROBLEMS = ['problems_add_sub', 'problems_mul_div', 'problems_fractions', 'problems_percent', 'problems_equations', 'problems_geometry']
 
 /** @param {{ loadUsers?: number }} [opts] */
@@ -98,7 +101,7 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     pwa: {},
     worlds: { worldsDone: 3, lessonsSeen: true },
     // cycle 31: small-phone layout, the time_clock match flow and the slider value bubble
-    layout: { worldsDone: 3, skills: { sequences: 3, fraction_of_shape: 3, money_change: 3, sets_venn: 0, matrix_operations: 0, ruffini_division: 0, complete_graph: 0, triangle_angle_sum: 0, problems_fractions: 0, problems_geometry: 0 }, lessonsSeen: true },
+    layout: { worldsDone: 3, skills: { sequences: 3, fraction_of_shape: 3, money_change: 3, sets_venn: 0, matrix_operations: 0, ruffini_division: 0, complete_graph: 0, feasible_region: 0, triangle_angle_sum: 0, problems_fractions: 0, problems_geometry: 0 }, lessonsSeen: true },
     // cycle 24: an old account (before the world 12 release) that has world 12 unlocked
     newcontent: { registeredAt: '2026-01-01', worldsDone: 11, lessonsSeen: true },
     // cycle 26: an old account (before the extra-skills release) for the "skills" notice (no lesson
@@ -128,6 +131,10 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     newworld18: { registeredAt: '2026-01-01', worldsDone: 17, lessonsSeen: true },
     // cycle 48: every world 18 skill, at phone widths (graphs, asymptotes, statements)
     functions: { worldsDone: 18, lessonsSeen: true },
+    // cycle 49: an old account that had finished the 17 worlds before linear programming came
+    newlinprog: { registeredAt: '2026-01-01', worldsDone: 17, exceptSkills: LINPROG, lessonsSeen: true },
+    // cycle 49: the three linear programming skills, at phone widths
+    linprog: { worldsDone: 17, lessonsSeen: true },
     // cycle 45: everyday word problem practices (a whole story as the question)
     stories: { skills: { problems_add_sub: 0, problems_equations: 0 }, lessonsSeen: true },
     // cycle 30: a matrix_operations practice answered through the grid input
@@ -153,18 +160,18 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     offline: { skills: { count_to_20: 0 }, lessonsSeen: true },
     offline_axe: { skills: { count_to_20: 0 }, lessonsSeen: true },
     // cycle 34: an old account on the overview: "Take me there" opens the newest world's own map
-    // (world 18 since cycle 48)
+    // (world 17 since cycle 49, for its three new skills)
     newplanets: { registeredAt: '2026-01-01', worldsDone: 17, lessonsSeen: true },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
     // world 12 chart skills unlocked (cycle 24): the map and a chart question are checked too
-    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS, ...WORLD17_SKILLS, ...WORLD18_SKILLS }, lessonsSeen: true }
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS, ...WORLD17_SKILLS, ...WORLD18_SKILLS, ...LINPROG_ROLE_SKILLS }, lessonsSeen: true }
   }
   // @a11y
   for (const c of A11Y_COMBOS) {
     roles[`a11y_${c}`] = {
-      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS, ...WORLD17_SKILLS, ...WORLD18_SKILLS },
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS, ...WORLD17_SKILLS, ...WORLD18_SKILLS, ...LINPROG_ROLE_SKILLS },
       lessonsSeen: true,
       theme: c.endsWith('d') ? 'dark' : 'light',
       friendsWith: [],

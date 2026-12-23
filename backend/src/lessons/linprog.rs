@@ -1,0 +1,227 @@
+//! Linear programming lessons (cycle 49): the last three skills of world 17.
+
+use super::{ExampleDef, LessonDef, StepDef};
+use crate::answer::Input;
+use crate::generators::linprog::{lesson_best, lesson_feasible, lesson_half_plane};
+
+pub(super) const LESSONS: &[LessonDef] = &[
+LessonDef { key: "linear_inequalities_plane", intro: [
+"An equation such as 2x + 3y = 6 is a line. Change = for ≤, ≥, < or > and it is an inequality: its solutions are all the points on one side of that line, half of the plane. The line is called the border.",
+"Una ecuación como 2x + 3y = 6 es una recta. Si se cambia = por ≤, ≥, < o >, es una inecuación: sus soluciones son todos los puntos de un lado de esa recta, medio plano. La recta se llama frontera.",
+"2x + 3y = 6 bezalako ekuazio bat zuzen bat da. = ikurraren ordez ≤, ≥, < edo > jarrita, inekuazio bat da: haren soluzioak zuzen horren alde bateko puntu guztiak dira, planoerdi bat. Zuzen horri muga deitzen zaio.",
+"Una equació com 2x + 3y = 6 és una recta. Si es canvia = per ≤, ≥, < o >, és una inequació: les seves solucions són tots els punts d’un costat d’aquesta recta, mig pla. La recta s’anomena frontera.",
+"Unha ecuación como 2x + 3y = 6 é unha recta. Se se cambia = por ≤, ≥, < ou >, é unha inecuación: as súas solucións son todos os puntos dun lado desa recta, medio plano. A recta chámase fronteira.",
+], steps: &[[
+"Draw the border: change the sign for = and find where it cuts the axes. With y = 0 you get one point, and with x = 0 the other.",
+"Dibuja la frontera: cambia el signo por = y busca dónde corta los ejes. Con y = 0 sale un punto, y con x = 0 el otro.",
+"Marraztu muga: jarri = zeinuaren ordez eta bilatu non ebakitzen dituen ardatzak. y = 0 eginda puntu bat lortzen da, eta x = 0 eginda bestea.",
+"Dibuixa la frontera: canvia el signe per = i busca on talla els eixos. Amb y = 0 surt un punt, i amb x = 0 l’altre.",
+"Debuxa a fronteira: cambia o signo por = e busca onde corta os eixes. Con y = 0 sae un punto, e con x = 0 o outro.",
+],[
+"Solid or dashed: with ≤ and ≥ the points of the border are solutions, so the line is solid. With < and > they are not, so it is dashed.",
+"Continua o discontinua: con ≤ y ≥ los puntos de la frontera son soluciones, así que la línea es continua. Con < y > no lo son, y es discontinua.",
+"Jarraitua ala etena: ≤ eta ≥ zeinuekin mugako puntuak soluzioak dira; beraz, marra jarraitua da. < eta > zeinuekin ez dira soluzioak, eta marra etena da.",
+"Contínua o discontínua: amb ≤ i ≥ els punts de la frontera són solucions, així que la línia és contínua. Amb < i > no ho són, i és discontínua.",
+"Continua ou descontinua: con ≤ e ≥ os puntos da fronteira son solucións, así que a liña é continua. Con < e > non o son, e é descontinua.",
+],[
+"Choose the side: try an easy point, such as (0, 0) if it is not on the border. If it meets the inequality, shade its side; if not, the other one.",
+"Elige el lado: prueba un punto fácil, como (0, 0) si no está en la frontera. Si cumple la inecuación, sombrea su lado; si no, el otro.",
+"Aukeratu aldea: probatu puntu erraz bat, adibidez (0, 0), mugan ez badago. Inekuazioa betetzen badu, itzaleztatu haren aldea; bestela, bestea.",
+"Tria el costat: prova un punt fàcil, com (0, 0) si no és a la frontera. Si compleix la inequació, ombreja el seu costat; si no, l’altre.",
+"Escolle o lado: proba un punto fácil, como (0, 0) se non está na fronteira. Se cumpre a inecuación, sombrea o seu lado; se non, o outro.",
+]],
+example: ExampleDef { prompt: [
+"Which inequality is drawn?",
+"¿Qué inecuación está dibujada?",
+"Zein inekuazio dago marraztuta?",
+"Quina inequació està dibuixada?",
+"Que inecuación está debuxada?",
+], expression: "?", steps: &[
+StepDef { text: [
+"The border cuts the axes at (3, 0) and (0, 2). Both points are on this line:",
+"La frontera corta los ejes en (3, 0) y (0, 2). Los dos puntos están en esta recta:",
+"Mugak (3, 0) eta (0, 2) puntuetan ebakitzen ditu ardatzak. Bi puntuak zuzen honetan daude:",
+"La frontera talla els eixos en (3, 0) i (0, 2). Els dos punts són en aquesta recta:",
+"A fronteira corta os eixes en (3, 0) e (0, 2). Os dous puntos están nesta recta:",
+], expression: Some("2x + 3y = 6") },
+StepDef { text: [
+"The point (0, 0) is in the shaded part. Put it in and the result is less than 6:",
+"El punto (0, 0) está en la parte sombreada. Al sustituirlo sale menos que 6:",
+"(0, 0) puntua zati itzaleztatuan dago. Ordezkatuta, 6 baino gutxiago ateratzen da:",
+"El punt (0, 0) és a la part ombrejada. En substituir-lo surt menys que 6:",
+"O punto (0, 0) está na parte sombreada. Ao substituílo sae menos ca 6:",
+], expression: Some("2 × 0 + 3 × 0 = 0") },
+StepDef { text: [
+"The border is solid, so it is included, and the sign is ≤:",
+"La frontera es continua, así que está incluida, y el signo es ≤:",
+"Muga jarraitua da; beraz, barne dago, eta zeinua ≤ da:",
+"La frontera és contínua, així que hi està inclosa, i el signe és ≤:",
+"A fronteira é continua, así que está incluída, e o signo é ≤:",
+], expression: Some("2x + 3y ≤ 6") },
+], answer: "2x + 3y ≤ 6", input: Input::Choice, lowest_terms: false, choices: Some(&["2x + 3y ≥ 6", "2x + 3y ≤ 6", "2x + 3y < 6", "3x + 2y ≤ 6"]), figure: Some(lesson_half_plane) },
+tips: &[[
+"To know if a point is a solution there is no need to draw anything: put its coordinates in the inequality and look.",
+"Para saber si un punto es solución no hace falta dibujar nada: sustituye sus coordenadas en la inecuación y mira.",
+"Puntu bat soluzioa den jakiteko ez da ezer marraztu behar: ordezkatu haren koordenatuak inekuazioan eta begiratu.",
+"Per saber si un punt és solució no cal dibuixar res: substitueix-ne les coordenades a la inequació i mira-ho.",
+"Para saber se un punto é solución non hai que debuxar nada: substitúe as súas coordenadas na inecuación e mira.",
+]], mistakes: &[[
+"Thinking that ≤ always means “below the line”. That is only so when y is alone on the left: in x − y ≤ 2 the solutions are above.",
+"Creer que ≤ siempre es «por debajo de la recta». Solo es así cuando la y está sola a la izquierda: en x − y ≤ 2 las soluciones están por encima.",
+"≤ zeinuak beti «zuzenaren azpian» esan nahi duela uste izatea. y ezkerrean bakarrik dagoenean baino ez da hala: x − y ≤ 2 inekuazioaren soluzioak gainean daude.",
+"Creure que ≤ sempre és «per sota de la recta». Només és així quan la y és sola a l’esquerra: a x − y ≤ 2 les solucions són per sobre.",
+"Crer que ≤ sempre é «por debaixo da recta». Só é así cando o y está só á esquerda: en x − y ≤ 2 as solucións están por riba.",
+],[
+"Swapping the two numbers of a point. In (4, 1), x = 4 and y = 1.",
+"Intercambiar los dos números de un punto. En (4, 1), x = 4 e y = 1.",
+"Puntu baten bi zenbakiak trukatzea. (4, 1) puntuan, x = 4 eta y = 1.",
+"Intercanviar els dos nombres d’un punt. En (4, 1), x = 4 i y = 1.",
+"Intercambiar os dous números dun punto. En (4, 1), x = 4 e y = 1.",
+]] },
+LessonDef { key: "feasible_region", intro: [
+"When several inequalities have to be met at the same time, their half-planes overlap. The part that is common to all of them is the feasible region. Its corners are called vertices.",
+"Cuando hay que cumplir varias inecuaciones a la vez, sus semiplanos se superponen. La parte común a todos es la región factible. Sus esquinas se llaman vértices.",
+"Hainbat inekuazio aldi berean bete behar direnean, haien planoerdiak gainjarri egiten dira. Guztien zati komuna eskualde bideragarria da. Haren izkinei erpin deitzen zaie.",
+"Quan cal complir diverses inequacions alhora, els seus semiplans se superposen. La part comuna a tots és la regió factible. Les seves cantonades s’anomenen vèrtexs.",
+"Cando hai que cumprir varias inecuacións á vez, os seus semiplanos superpóñense. A parte común a todos é a rexión factible. As súas esquinas chámanse vértices.",
+], steps: &[[
+"Draw the border of each inequality and mark its side with a small arrow.",
+"Dibuja la frontera de cada inecuación y marca su lado con una flechita.",
+"Marraztu inekuazio bakoitzaren muga eta adierazi haren aldea gezi txiki batekin.",
+"Dibuixa la frontera de cada inequació i marca’n el costat amb una fletxeta.",
+"Debuxa a fronteira de cada inecuación e marca o seu lado cunha frechiña.",
+],[
+"Shade only what is on the right side of all of them. x ≥ 0 and y ≥ 0 leave you above the x-axis and to the right of the y-axis.",
+"Sombrea solo lo que está en el lado correcto de todas. x ≥ 0 e y ≥ 0 te dejan por encima del eje x y a la derecha del eje y.",
+"Itzaleztatu guztien alde egokian dagoena bakarrik. x ≥ 0 eta y ≥ 0 baldintzekin, x ardatzaren gainean eta y ardatzaren eskuinean geratzen zara.",
+"Ombreja només el que és al costat correcte de totes. x ≥ 0 i y ≥ 0 et deixen per sobre de l’eix x i a la dreta de l’eix y.",
+"Sombrea só o que está no lado correcto de todas. x ≥ 0 e y ≥ 0 déixante por riba do eixe x e á dereita do eixe y.",
+],[
+"To find a vertex, solve the system of the two borders that meet there.",
+"Para hallar un vértice, resuelve el sistema de las dos fronteras que se cortan ahí.",
+"Erpin bat aurkitzeko, ebatzi han ebakitzen diren bi mugen sistema.",
+"Per trobar un vèrtex, resol el sistema de les dues fronteres que es tallen allà.",
+"Para achar un vértice, resolve o sistema das dúas fronteiras que se cortan aí.",
+],[
+"Check that the point meets the other inequalities too. If it misses one, it is outside the region and it is no vertex.",
+"Comprueba que el punto cumple también las demás inecuaciones. Si no cumple alguna, está fuera de la región y no es un vértice.",
+"Egiaztatu puntuak gainerako inekuazioak ere betetzen dituela. Baten bat betetzen ez badu, eskualdetik kanpo dago eta ez da erpina.",
+"Comprova que el punt compleix també les altres inequacions. Si no en compleix alguna, és fora de la regió i no és un vèrtex.",
+"Comproba que o punto cumpre tamén as demais inecuacións. Se non cumpre algunha, está fóra da rexión e non é un vértice.",
+]],
+example: ExampleDef { prompt: [
+"The region of the drawing is x ≥ 0, y ≥ 0 and the two inequalities below. At which point do the borders of these two inequalities meet?",
+"La región del dibujo es x ≥ 0, y ≥ 0 y las dos inecuaciones de abajo. ¿En qué punto se cortan las fronteras de estas dos inecuaciones?",
+"Marrazkiko eskualdea x ≥ 0, y ≥ 0 eta beheko bi inekuazioak dira. Zein puntutan ebakitzen dira bi inekuazio horien mugak?",
+"La regió del dibuix és x ≥ 0, y ≥ 0 i les dues inequacions de sota. En quin punt es tallen les fronteres d’aquestes dues inequacions?",
+"A rexión do debuxo é x ≥ 0, y ≥ 0 e as dúas inecuacións de abaixo. En que punto se cortan as fronteiras destas dúas inecuacións?",
+], expression: "x + y ≤ 6, 2x + y ≤ 8", steps: &[
+StepDef { text: [
+"Write the two borders, with = :",
+"Escribe las dos fronteras, con = :",
+"Idatzi bi mugak, = zeinuarekin:",
+"Escriu les dues fronteres, amb = :",
+"Escribe as dúas fronteiras, con = :",
+], expression: Some("x + y = 6; 2x + y = 8") },
+StepDef { text: [
+"Subtract the first from the second, and y disappears:",
+"Resta la primera a la segunda, y la y desaparece:",
+"Kendu lehenengoa bigarrenari, eta y desagertu egiten da:",
+"Resta la primera a la segona, i la y desapareix:",
+"Resta a primeira á segunda, e o y desaparece:",
+], expression: Some("x = 8 − 6 = 2") },
+StepDef { text: [
+"With x = 2 in the first one, y = 6 − 2 = 4. The two borders meet at (2, 4), a vertex of the region.",
+"Con x = 2 en la primera, y = 6 − 2 = 4. Las dos fronteras se cortan en (2, 4), un vértice de la región.",
+"Lehenengoan x = 2 jarrita, y = 6 − 2 = 4. Bi mugak (2, 4) puntuan ebakitzen dira, eskualdearen erpin batean.",
+"Amb x = 2 a la primera, y = 6 − 2 = 4. Les dues fronteres es tallen en (2, 4), un vèrtex de la regió.",
+"Con x = 2 na primeira, y = 6 − 2 = 4. As dúas fronteiras córtanse en (2, 4), un vértice da rexión.",
+], expression: None },
+], answer: "(2, 4)", input: Input::Point, lowest_terms: false, choices: None, figure: Some(lesson_feasible) },
+tips: &[[
+"To see quickly if a point is in the region, try the inequalities one by one: as soon as one is not met, the point is out.",
+"Para ver deprisa si un punto está en la región, prueba las inecuaciones una por una: en cuanto falla una, el punto queda fuera.",
+"Puntu bat eskualdean dagoen azkar ikusteko, probatu inekuazioak banan-banan: batek huts egin bezain laster, puntua kanpoan dago.",
+"Per veure de pressa si un punt és a la regió, prova les inequacions una per una: tan bon punt en falla una, el punt queda fora.",
+"Para ver rápido se un punto está na rexión, proba as inecuacións unha por unha: en canto falla unha, o punto queda fóra.",
+]], mistakes: &[[
+"Taking every crossing of two borders as a vertex. Some of them are outside the region, because they do not meet another inequality.",
+"Tomar por vértice cualquier corte de dos fronteras. Algunos están fuera de la región, porque no cumplen otra inecuación.",
+"Bi mugaren edozein ebaki-puntu erpintzat hartzea. Batzuk eskualdetik kanpo daude, beste inekuazioren bat betetzen ez dutelako.",
+"Prendre per vèrtex qualsevol tall de dues fronteres. Alguns són fora de la regió, perquè no compleixen una altra inequació.",
+"Tomar por vértice calquera corte de dúas fronteiras. Algúns están fóra da rexión, porque non cumpren outra inecuación.",
+]] },
+LessonDef { key: "linear_programming", intro: [
+"Linear programming looks for the best possible value: the greatest profit, the lowest cost… The conditions are inequalities and form a feasible region. What you want to improve is the objective function, such as z = 3x + 2y.",
+"La programación lineal busca el mejor valor posible: el mayor beneficio, el menor coste… Las condiciones son inecuaciones y forman una región factible. Lo que se quiere mejorar es la función objetivo, por ejemplo z = 3x + 2y.",
+"Programazio linealak baliorik onena bilatzen du: irabazirik handiena, kosturik txikiena… Baldintzak inekuazioak dira, eta eskualde bideragarri bat osatzen dute. Hobetu nahi dena helburu-funtzioa da, adibidez z = 3x + 2y.",
+"La programació lineal busca el millor valor possible: el benefici més gran, el cost més baix… Les condicions són inequacions i formen una regió factible. El que es vol millorar és la funció objectiu, per exemple z = 3x + 2y.",
+"A programación lineal busca o mellor valor posible: o maior beneficio, o menor custo… As condicións son inecuacións e forman unha rexión factible. O que se quere mellorar é a función obxectivo, por exemplo z = 3x + 2y.",
+], steps: &[[
+"Name the unknowns, x and y, and write each condition as an inequality: “at most” is ≤ and “at least” is ≥. Amounts are not negative: x ≥ 0 and y ≥ 0.",
+"Pon nombre a las incógnitas, x e y, y escribe cada condición como inecuación: «como máximo» es ≤ y «al menos» es ≥. Las cantidades no son negativas: x ≥ 0 e y ≥ 0.",
+"Izendatu ezezagunak, x eta y, eta idatzi baldintza bakoitza inekuazio gisa: «gehienez» ≤ da, eta «gutxienez» ≥ da. Kantitateak ez dira negatiboak: x ≥ 0 eta y ≥ 0.",
+"Posa nom a les incògnites, x i y, i escriu cada condició com a inequació: «com a màxim» és ≤ i «almenys» és ≥. Les quantitats no són negatives: x ≥ 0 i y ≥ 0.",
+"Ponlles nome ás incógnitas, x e y, e escribe cada condición como inecuación: «como máximo» é ≤ e «polo menos» é ≥. As cantidades non son negativas: x ≥ 0 e y ≥ 0.",
+],[
+"Write the objective function: what each x gives plus what each y gives.",
+"Escribe la función objetivo: lo que da cada x más lo que da cada y.",
+"Idatzi helburu-funtzioa: x bakoitzak ematen duena gehi y bakoitzak ematen duena.",
+"Escriu la funció objectiu: el que dona cada x més el que dona cada y.",
+"Escribe a función obxectivo: o que dá cada x máis o que dá cada y.",
+],[
+"Draw the region and find all its vertices.",
+"Dibuja la región y halla todos sus vértices.",
+"Marraztu eskualdea eta aurkitu haren erpin guztiak.",
+"Dibuixa la regió i troba’n tots els vèrtexs.",
+"Debuxa a rexión e acha todos os seus vértices.",
+],[
+"Work out z at each vertex and compare. In a bounded region the greatest and the least values are always at vertices.",
+"Calcula z en cada vértice y compara. En una región acotada, los valores máximo y mínimo están siempre en vértices.",
+"Kalkulatu z erpin bakoitzean eta alderatu. Eskualde bornatu batean, balio maximoa eta minimoa beti erpinetan daude.",
+"Calcula z a cada vèrtex i compara. En una regió acotada, els valors màxim i mínim són sempre en vèrtexs.",
+"Calcula z en cada vértice e compara. Nunha rexión acoutada, os valores máximo e mínimo están sempre en vértices.",
+]],
+example: ExampleDef { prompt: [
+"What is the greatest value of z in the shaded region?",
+"¿Cuál es el valor máximo de z en la región sombreada?",
+"Zein da z-ren balio maximoa eskualde itzaleztatuan?",
+"Quin és el valor màxim de z a la regió ombrejada?",
+"Cal é o valor máximo de z na rexión sombreada?",
+], expression: "z = 3x + 2y → z = ?", steps: &[
+StepDef { text: [
+"Read the vertices: A(0, 0), B(4, 0), C(2, 4) and D(0, 6). At A, z = 0. At B:",
+"Lee los vértices: A(0, 0), B(4, 0), C(2, 4) y D(0, 6). En A, z = 0. En B:",
+"Irakurri erpinak: A(0, 0), B(4, 0), C(2, 4) eta D(0, 6). A erpinean z = 0. B erpinean:",
+"Llegeix els vèrtexs: A(0, 0), B(4, 0), C(2, 4) i D(0, 6). En A, z = 0. En B:",
+"Le os vértices: A(0, 0), B(4, 0), C(2, 4) e D(0, 6). En A, z = 0. En B:",
+], expression: Some("3 × 4 + 2 × 0 = 12") },
+StepDef { text: ["At D:", "En D:", "D erpinean:", "En D:", "En D:"], expression: Some("3 × 0 + 2 × 6 = 12") },
+StepDef { text: [
+"At C, which is the greatest of the four:",
+"En C, que es el mayor de los cuatro:",
+"C erpinean, lauretan handiena:",
+"En C, que és el més gran dels quatre:",
+"En C, que é o maior dos catro:",
+], expression: Some("3 × 2 + 2 × 4 = 14") },
+], answer: "14", input: Input::Integer, lowest_terms: false, choices: None, figure: Some(lesson_best) },
+tips: &[[
+"Read the question twice: is it the best value (z), or the point where it is reached (x and y)? And is it the greatest or the least?",
+"Lee la pregunta dos veces: ¿pide el mejor valor (z) o el punto donde se alcanza (x e y)? ¿Y es el máximo o el mínimo?",
+"Irakurri galdera bi aldiz: baliorik onena (z) eskatzen du, ala non lortzen den (x eta y)? Eta maximoa da, ala minimoa?",
+"Llegeix la pregunta dues vegades: demana el millor valor (z) o el punt on s’assoleix (x i y)? I és el màxim o el mínim?",
+"Le a pregunta dúas veces: pide o mellor valor (z) ou o punto onde se acada (x e y)? E é o máximo ou o mínimo?",
+]], mistakes: &[[
+"Using a crossing of two borders that is outside the region. Its z may look better, but it does not meet all the conditions.",
+"Usar un corte de dos fronteras que está fuera de la región. Su z puede parecer mejor, pero no cumple todas las condiciones.",
+"Eskualdetik kanpo dagoen bi mugaren ebaki-puntu bat erabiltzea. Haren z hobea dela eman dezake, baina ez ditu baldintza guztiak betetzen.",
+"Fer servir un tall de dues fronteres que és fora de la regió. La seva z pot semblar millor, però no compleix totes les condicions.",
+"Usar un corte de dúas fronteiras que está fóra da rexión. O seu z pode parecer mellor, pero non cumpre todas as condicións.",
+],[
+"Stopping at the first vertex that looks good. All of them have to be compared.",
+"Quedarse con el primer vértice que parece bueno. Hay que compararlos todos.",
+"Ona dirudien lehenengo erpinarekin geratzea. Guztiak alderatu behar dira.",
+"Quedar-se amb el primer vèrtex que sembla bo. Cal comparar-los tots.",
+"Quedar co primeiro vértice que parece bo. Hai que comparalos todos.",
+]] },
+];

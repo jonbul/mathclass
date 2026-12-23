@@ -1086,6 +1086,7 @@ impl Curve {
             vectors: vec![],
             curves,
             areas: vec![],
+            borders: vec![],
         }
     }
 }
@@ -1156,6 +1157,7 @@ fn poly_graph(p: &[i64], xs: &[i64], points: Vec<GraphPoint>) -> Figure {
         vectors: vec![],
         curves: vec![],
         areas: vec![],
+        borders: vec![],
     }
 }
 
@@ -2449,7 +2451,8 @@ fn statement_q<R: Rng + ?Sized>(rng: &mut R, c: Curve, drawn: bool) -> Question 
     // Different kinds of false statements first.
     let kind = |s: &String| s.split(':').next().unwrap_or("").to_string();
     let mut seen = vec![];
-    no.sort_by_key(|s| {
+    // (Cached: the key depends on what came before, so it is worked out once for each.)
+    no.sort_by_cached_key(|s| {
         let k = kind(s);
         let again = seen.contains(&k);
         seen.push(k);

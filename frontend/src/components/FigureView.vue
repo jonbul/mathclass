@@ -498,6 +498,22 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
   fill-opacity: 0.45;
   stroke: none;
 }
+/* half-planes and feasible regions (cycle 49): hatched, so the region is read without its colour;
+   the border solid (included) or clearly dashed (not included) */
+.ghatch {
+  fill: none;
+  stroke: var(--fig-ink);
+  stroke-width: 1;
+  opacity: 0.45;
+}
+.gborder {
+  fill: none;
+  stroke: var(--fig-curve);
+  stroke-width: 4;
+}
+.gborder.gdash {
+  stroke-dasharray: 9 7;
+}
 .pt {
   fill: var(--fig-pt);
   stroke: var(--c-card);
@@ -778,6 +794,15 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 }
 .fig-mini .curve {
   stroke-width: 3;
+}
+.fig-mini .gborder {
+  stroke-width: 3;
+}
+.fig-mini .gborder.gdash {
+  stroke-dasharray: 6 5;
+}
+.fig-mini .ghatch {
+  stroke-width: 0.8;
 }
 .fig-mini .mirror {
   stroke-width: 1.8;

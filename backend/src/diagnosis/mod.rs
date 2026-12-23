@@ -19,6 +19,7 @@ mod fractions;
 pub mod functions;
 pub mod geometry;
 mod integers;
+pub mod linprog;
 pub mod logicmat;
 mod numbers;
 mod percent;
@@ -460,6 +461,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     logicmat::candidates(p, given, &mut out);
     algebra3::candidates(p, given, &mut out);
     functions::candidates(p, given, &mut out);
+    linprog::candidates(p, given, &mut out);
     out
 }
 
@@ -820,6 +822,19 @@ pub const CODES: &[&str] = &[
     "limits_not_crossings",
     "integral_order_reversed",
     "curves_added",
+    // Cycle 49: linear programming.
+    "half_plane_side",
+    "border_forgotten",
+    "border_line_wrong",
+    "border_misplaced",
+    "solution_given",
+    "one_inequality_missed",
+    "vertex_not_checked",
+    "not_a_vertex",
+    "not_best_vertex",
+    "constraint_reversed",
+    "coefficients_swapped",
+    "coefficients_ignored",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

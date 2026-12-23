@@ -299,7 +299,7 @@ mod tests {
         let before = real_curriculum(false);
         let after = real_curriculum(true);
         assert_eq!(before.skills.len(), 98);
-        assert_eq!(after.skills.len(), 110);
+        assert_eq!(after.skills.len(), 113);
         // Cycle 37: the inserted skill sits between `angles` and `pythagoras` and is marked
         // extra too (it gates neither `pythagoras` nor world 9).
         for k in crate::curriculum::INSERTED_SKILLS {
@@ -314,7 +314,8 @@ mod tests {
         // marked in the structure; the word problems are the last.
         let appended = crate::curriculum::EXTRA_SKILLS
             .iter()
-            .chain(crate::curriculum::STORY_SKILLS);
+            .chain(crate::curriculum::STORY_SKILLS)
+            .chain(crate::curriculum::LINPROG_SKILLS);
         for k in appended {
             let s = after.skills.iter().find(|s| s.key == *k).unwrap();
             let ids = after.world_skill_ids(s.world_id);
@@ -473,6 +474,60 @@ mod tests {
             assert_eq!(s.world_id, w);
             assert!(u.contains(&s.id) && u.contains(&cur.world_skill_ids(w + 1)[0]));
         }
+    }
+
+    /// Cycle 49: a player who had finished world 17 (with or without world 18) before linear
+    /// programming keeps world 17 completed and world 18 open with the three skills unplayed, failed
+    /// or passed; they are open at once. Who skipped world 17 by its exam gets them open too.
+    #[test]
+    fn linear_programming_keeps_world_17_finished() {
+        let cur = real_curriculum(true);
+        let id = |k: &str| cur.skills.iter().find(|s| s.key == k).unwrap().id;
+        let new: Vec<i32> = crate::curriculum::LINPROG_SKILLS
+            .iter()
+            .map(|k| id(k))
+            .collect();
+        assert_eq!(cur.world_skill_ids(17)[7..], new[..]);
+        let p = |stars: i16| SkillProgress {
+            stars,
+            ..Default::default()
+        };
+        let w18 = cur.world_skill_ids(18);
+        for last_world in [17, 18] {
+            let old = cur
+                .skills
+                .iter()
+                .filter(|s| s.world_id <= last_world && !new.contains(&s.id));
+            let mut prog = UserProgress {
+                skills: old.map(|s| (s.id, p(2))).collect(),
+                exam_worlds: HashSet::new(),
+            };
+            for stars in [None, Some(0), Some(1), Some(3)] {
+                for n in &new {
+                    match stars {
+                        Some(k) => prog.skills.insert(*n, p(k)),
+                        None => prog.skills.remove(n),
+                    };
+                }
+                let done = cur.completed_worlds(&prog);
+                assert!((1..=last_world).all(|w| done.contains(&w)), "{stars:?}");
+                let open = cur.unlocked(&prog);
+                assert!(new.iter().all(|n| open.contains(n)));
+                assert!(open.contains(&w18[0]));
+                assert_eq!(open.contains(&w18[1]), last_world == 18);
+            }
+            // The last old skill at one star: nothing new opens and world 17 is not finished, as before.
+            prog.skills.insert(id("nonlinear_systems"), p(1));
+            prog.skills.retain(|k, _| !new.contains(k));
+            assert!(!cur.completed_worlds(&prog).contains(&17));
+            assert!(new.iter().all(|n| !cur.unlocked(&prog).contains(n)));
+        }
+        let skipped = UserProgress {
+            skills: HashMap::new(),
+            exam_worlds: HashSet::from([17]),
+        };
+        let open = cur.unlocked(&skipped);
+        assert!(new.iter().all(|n| open.contains(n)) && open.contains(&w18[0]));
     }
 
     #[test]

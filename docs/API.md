@@ -361,6 +361,10 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%; exam rule since cycle 11):
   last non-extra skill of their world (≥2 stars; not from `money_change` & co.) or by its exam, and
   gate nothing. A finished world stays completed, its exam state does not change, and the next world
   stays open. World exams ask about them like any other skill.
+- **linear programming** (since cycle 49): `linear_inequalities_plane`, `feasible_region` and
+  `linear_programming`, the last three skills of world 17. Extra skills too: the three open together when
+  `nonlinear_systems` has ≥2 stars (or by the world 17 exam) and gate nothing, not even each other. World 17
+  stays completed and world 18 open for whoever had them. The world 17 exam asks about them too.
 - a world's `unlocked` = its first skill is unlocked.
 
 World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multiplication_division`,
@@ -382,7 +386,7 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 factors, i.e. proportions), world 7 `algebra_1` + `sequences` (6th), world 8 `geometry` +
 `transformations` (7th; since cycle 37 the 8th, after the inserted `triangle_angle_sum`, see
 "inserted skills" above; since cycle 45 with the six everyday word problem skills at the
-end of worlds 2, 3, 4, 5, 7 and 8; since cycle 48 the curriculum has 18 worlds and 110 skills). World 7 opens when every skill of world 6 has ≥2 stars,
+end of worlds 2, 3, 4, 5, 7 and 8; since cycle 49 the curriculum has 18 worlds and 113 skills). World 7 opens when every skill of world 6 has ≥2 stars,
 world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 → 13 (same 2-star rule;
 every world from 2 on also has a skip exam). Since cycle 27: `coordinates` (world 13, "Coordinate
 geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `vectors_basic`,
@@ -398,7 +402,8 @@ has ≥2 stars (or by its own skip exam). Since cycle 30: `logic_matrices` (worl
 `determinants_systems`), appended after world 15; it opens when every skill of world 15 has ≥2
 stars (or by its own skip exam). Since cycle 46: `algebra_3` (world 17, "Algebra III":
 `linear_systems_three`, `ruffini_division`, `higher_degree_equations`, `biquadratic_equations`,
-`rational_equations`, `irrational_equations`, `nonlinear_systems`), appended after world 16 with the
+`rational_equations`, `irrational_equations`, `nonlinear_systems`; since cycle 49 also `linear_inequalities_plane`, `feasible_region`,
+`linear_programming` at its end), appended after world 16 with the
 same rule: a player who had finished the 16 worlds finds it open. Since cycle 48: `function_study` (world 18, "The
 study of functions": `function_domain`, `limits_infinity`, `asymptotes`, `growth_intervals`,
 `curvature_inflection`, `complete_graph`, `area_between_curves`), appended after world 17 with the same
@@ -456,9 +461,11 @@ Exponentials, logarithms & series"). Since cycle 29: `2026-12-world-15` (`kind: 
 "matrix_multiplication", "determinants_systems"]`, `skill_worlds` five times
 `"logic_matrices"`; title "New in MathClass: World 16 — Logic, sets & matrices"). Later:
 `2026-12-triangle-angles` (cycle 37), `2026-12-word-problems` (cycle 45) `2026-12-world-17` (`kind: "world"`, `date` `2026-12-23`, `world_key` `algebra_3`, its
-seven skills; title "New in MathClass: World 17 — Algebra III") and, since cycle 48, the newest entry `2026-12-world-18`
+seven skills; title "New in MathClass: World 17 — Algebra III") since cycle 48, `2026-12-world-18`
 (`kind: "world"`, `date` `2026-12-23`, `world_key` `function_study`, its seven skills; title "New in
-MathClass: World 18 — The study of functions"). A player who has not seen any notice
+MathClass: World 18 — The study of functions") and, since cycle 49, the newest entry `2026-12-linear-programming`
+(`kind: "skills"`, `date` `2026-12-23`, `world_key` `algebra_3`, its three skills; title "New in MathClass: Linear
+programming"). A player who has not seen any notice
 gets them all, newest first (one notice is shown at a time, the newest).
 
 - `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
@@ -700,6 +707,7 @@ Every skill has a hand-written lesson (all five languages).
   world 17 examples have `null`.
   Since cycle 48 (world 18) the examples of `asymptotes`, `growth_intervals`, `curvature_inflection`,
   `complete_graph` and `area_between_curves` have a `graph`; the other two have `null`.
+  Since cycle 49 the three linear programming examples have a `graph` with `borders`.
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - `real_life` (since cycle 39, always present, every lesson): "In real life", 1 or 2 short,
   concrete situations where the topic is actually used. Each item:
@@ -1017,7 +1025,8 @@ question). All keys are always present (`null` when not used):
   (set lists, counting problems, logic, matrices) has `null`; since cycle 46, world 17:
   `ruffini_division` "which number goes in place of “?”" questions have a `ruffini` table, the others
   `null`; since cycle 48, world 18: the questions that are read from a drawing (see its notation) have a
-  `graph` or a `graphs`, integral and area questions a `graph` with the shaded region, the others `null`).
+  `graph` or a `graphs`, integral and area questions a `graph` with the shaded region, the others `null`; since cycle 49 the linear
+  programming questions read from a drawing have a `graph` with `borders`, or a `graphs`, the others `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -1299,6 +1308,28 @@ question). All keys are always present (`null` when not used):
   `kind:value` — `max:2`, `min:2`, `inflection:1`, `vertical:3`, `horizontal:−1`, `cuts_x:2`, `cuts_y:4`,
   `grows:x > 1`, `falls:−1 < x < 3`, `up:x > 1`, `down:x < 1` ("It has a maximum at x = 2" …). As always, every
   choice then has a label (plain ones their own text).
+  **Linear programming notation** (since cycle 49, the last three skills of world 17). Inequalities are
+  `2x + 3y ≤ 12`, `x > −2` or `y ≥ 2x − 1` (signs `≤ ≥ < >`, U+2212 minus, never `1x`); a system is a list
+  `x ≥ 0, y ≥ 0, x + y ≤ 6, 2x + y ≤ 8` (show one per line; `x ≥ 0, y ≥ 0` may share one); points are
+  `(4, −1)`; the function is `z = 3x + 2y`. Every region that is drawn or searched is bounded, its vertices are
+  whole points and every inequality is one of its sides; the best value is at only one vertex. Typed answers:
+  `integer` (may be negative) and `point`. A `?` alone means that the inequality is only given by its drawing.
+  - `linear_inequalities_plane`: which of four points is (is not) a solution (never one on the border); "Is the
+    point (3, 2) a solution…?" with its reason (choice keys below); which inequality is drawn (`graph`); which
+    `graphs` drawing shows it; "How is this inequality drawn?" (keys below); `2x + 3y ≤ 12 → x = ?` where the border
+    cuts an axis.
+  - `feasible_region`: which point belongs to the region; which inequality a point does not meet; which
+    `graphs` drawing is the region; `x ≥ 0, y ≥ 0, ?` which two inequalities complete the drawn region; the point
+    where two borders meet (typed `point` or choices); which point is a vertex.
+  - `linear_programming`: `z = 3x + 2y, (4, 1) → z = ?`; at which vertex (`A`, `B`… of the `graph`) z is greatest or
+    least; the greatest or least value from the drawing (`z = 3x + 2y → z = ?`) or from the vertices
+    (`(0, 0), (4, 0), (2, 4), z = 3x + 2y → z = ?`); the best point of `x ≥ 0, …, z = …` (choices); short
+    problems: which inequality says a condition (`x ≥ 0, y ≥ 0, ?`), which is the objective function (`z = ?`),
+    how many of each (choices `x = 4, y = 6`) and the best profit or cost in euros (typed). In the problems x, y ≥ 0.
+  Match questions: `linear_programming` (point ↔ value of z).
+  **Choice labels of linear programming**: `yes_inside` `yes_border` `no_border` `no_outside` ("Yes: it is on the
+  border, and the border is included"…); `solid_with` `solid_without` `dashed_with` `dashed_without` ("Dashed border,
+  and the side of (0, 0) is shaded"…); `graph_a` … `graph_d` as in world 18.
   **World 8 triangle angle sum notation** (since cycle 37, `triangle_angle_sum`). Angles are
   written with the angle sign U+2220 and the vertex letter of the figure, values in whole degrees
   with `°`; parts are separated by `, `; U+2212 minus. Shapes (the prompt in brackets):
@@ -2031,12 +2062,26 @@ question). All keys are always present (`null` when not used):
   | `limits_not_crossings` | (since cycle 48) region or integral with other limits than the crossings |
   | `integral_order_reversed` | (since cycle 48) bottom graph minus top graph |
   | `curves_added` | (since cycle 48) the graphs added instead of subtracted |
+  | `half_plane_side` | (since cycle 49) the wrong side of the border |
+  | `border_forgotten` | (since cycle 49) ≤ or < (solid or dashed): whether the border is included |
+  | `border_line_wrong` | (since cycle 49) the border is another line |
+  | `border_misplaced` | (since cycle 49) a point taken as on the border when it is not, or the other way round |
+  | `solution_given` | (since cycle 49) a point or inequality that is met, when the one that is not was asked |
+  | `one_inequality_missed` | (since cycle 49) a point that misses one of the inequalities, or is on only one of the two borders |
+  | `vertex_not_checked` | (since cycle 49) a crossing of borders outside the region |
+  | `not_a_vertex` | (since cycle 49) a point of the region that is no corner |
+  | `not_best_vertex` | (since cycle 49) a vertex, or its value, that is not the best |
+  | `constraint_reversed` | (since cycle 49) “at most” and “at least” mixed up |
+  | `coefficients_swapped` | (since cycle 49) the numbers of x and y exchanged |
+  | `coefficients_ignored` | (since cycle 49) x + y instead of ax + by |
   Also used by world 17 (since cycle 46): `wrong_sign`, `solved_for_other_variable`,
   `biggest_smallest_swapped`, `root_sign_flipped`, `forgot_negative_root`, `forgot_middle_term`,
   `forgot_square_root`, `moved_without_sign_change`, `added_instead_of_multiplying`.
   Also used by world 18 (since cycle 48): `wrong_sign`, `numerator_for_denominator`, `fraction_inverted`,
   `max_min_swapped`, `optimum_x_value_confused`, `function_not_derivative`, `signed_area_net`,
   `negative_area`, `only_one_curve`.
+  Also used by linear programming (since cycle 49): `coordinates_swapped`, `max_min_swapped`, `axes_confused`,
+  `divided_one_side`, `divided_one_term`, `wrong_sign`, `wrong_operation`.
   Also used by the word problems (since cycle 45): `wrong_operation`, `off_by_one`, `off_by_ten`,
   `percent_as_number`, `wrong_base`, `added_instead_of_multiplying`,
   `added_numerators_and_denominators`, `unit_confusion`, `perimeter_area_confused`,
@@ -2194,6 +2239,11 @@ question). All keys are always present (`null` when not used):
     y = `slope`·x + `at`. With `curves` (one per branch, never joined across a vertical line) the lines are
     asymptotes; unlabelled `points` mark the turning points of a `poly`, and the text alternative then says
     the whole points of the curve, never which way it opens.
+    `"borders": [{"from": [-1, 7], "to": [7, -1], "dashed": false}]` (since cycle 49) — the borders of half-planes,
+    from edge to edge of the window: solid when the border is included (≤, ≥), dashed when it is not (<, >). `areas`
+    then holds the solutions inside the window (fill it with a pattern too, it must be read without colour) and
+    `points` the named vertices `A`, `B`… Axis numbers go outside the plot. The text alternative gives two points of
+    each border, solid or dashed, and the corners of the shaded part, never the inequality.
     `"polygons": [{"points": [{"x": 1, "y": 1, "label": "A"}, {"x": 4, "y": 1, "label": "B"},
     {"x": 1, "y": 3, "label": "C"}]}]` — a closed outline through the points in order (a
     triangle), each vertex a dot with its `label` written next to it (outside the shape).
@@ -2365,6 +2415,7 @@ question). All keys are always present (`null` when not used):
     fractions (inverse entries, solutions of systems) are compared by value (lowest terms not
     required; `correct_answer` in lowest terms); matrices cell by cell by value; sets,
     statements, sizes and matrix choices are compared as text (U+2212 and `-` are the same).
+  - Linear programming (since cycle 49): exact whole numbers, points coordinate by coordinate, choices as text.
   - World 18 (since cycle 48): exact numbers (fractions by value); everything else is compared as text.
   - World 17 (since cycle 46): exact whole numbers; equations, polynomials and sets are compared as text.
   - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =

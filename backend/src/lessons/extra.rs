@@ -42,6 +42,7 @@ fn grid_example() -> Figure {
         vectors: vec![],
         curves: vec![],
         areas: vec![],
+        borders: vec![],
     }
 }
 

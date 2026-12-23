@@ -1523,6 +1523,8 @@ mod world17;
 pub(super) use world17::{
     counts as alg3_counts, excluded as alg3_excluded, solutions as alg3_solutions,
 };
+mod linprog;
+pub(super) use linprog::values as lp_values;
 mod world18;
 pub(super) use world18::{
     asymptotes as fun_asymptotes, domains as fun_domains, limits as fun_limits,

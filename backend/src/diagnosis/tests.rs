@@ -1143,6 +1143,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     if let Some(ok) = plausible_func(q, &p, given, d.code) {
         return ok;
     }
+    if let Some(ok) = plausible_lp(q, &p, given, d.code) {
+        return ok;
+    }
     if let Some(ok) = plausible_tri(&p, given, d.code) {
         return ok;
     }
@@ -6461,8 +6464,8 @@ fn cycle_48_codes_fire_on_generated_questions() {
         .iter()
         .position(|c| *c == "domain_denominator")
         .unwrap();
-    assert_eq!(CODES.len() - i, 25);
-    for c in &CODES[i..] {
+    assert_eq!(CODES[i + 25], "half_plane_side");
+    for c in &CODES[i..i + 25] {
         assert!(seen.get(c).is_some_and(|n| *n >= 3), "{c} in {seen:?}");
     }
     assert!(told > 4 * silent, "{told} explained, {silent} not");
@@ -6576,6 +6579,202 @@ fn cycle_48_constructed_cases() {
                 "Which function has this graph?",
             ] {
                 let _ = ans(key, e, p);
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ cycle 49: linear programming
+
+/// What each linear programming diagnosis claims, worked out again from the question's text.
+fn plausible_lp(q: &Question, p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::answer::parse_point;
+    use crate::diagnosis::linprog::{Ineq, Lp};
+    let Problem::Lp(p) = p else { return None };
+    if given == q.answer {
+        return Some(false);
+    }
+    let point = parse_point(&given.replace('−', "-"));
+    let value = problem::given_value(given).map(|v| v.num as i64);
+    let wrong = |v: &[Ineq]| point.map(|p| v.iter().any(|i| !i.holds(p)));
+    Some(match (p, code) {
+        (Lp::Points { v, .. }, "solution_given") => wrong(v) == Some(false),
+        (Lp::Points { v, .. }, "one_inequality_missed" | "half_plane_side") => {
+            wrong(v) == Some(true)
+        }
+        (Lp::Points { v, .. }, "coordinates_swapped") => {
+            let (x, y) = point.unwrap();
+            wrong(v) == Some(true) && v.iter().all(|i| i.holds((y, x)))
+        }
+        (Lp::Vertex(v), "vertex_not_checked") => wrong(v) == Some(true),
+        (Lp::Vertex(v), "not_a_vertex") => wrong(v) == Some(false),
+        (Lp::BestPoint { v, amounts, .. }, "vertex_not_checked") => {
+            *amounts || wrong(v) == Some(true)
+        }
+        (Lp::BestPoint { v, amounts, .. }, "max_min_swapped" | "not_best_vertex") => {
+            *amounts || wrong(v) == Some(false)
+        }
+        (Lp::Which(i), "border_forgotten") => {
+            let j = Ineq::parse(given).unwrap();
+            i.op.strict() != j.op.strict() && i.canon().2 == j.canon().2
+        }
+        (Lp::Which(i), "half_plane_side") => {
+            let j = Ineq::parse(given).unwrap();
+            i.holds((0, 0)) != j.holds((0, 0)) && i.canon().2 == -j.canon().2
+        }
+        (Lp::Status(..), "border_forgotten") => {
+            given.ends_with("border") && q.answer.ends_with("border")
+        }
+        (Lp::Status(..), "border_misplaced") => {
+            given.ends_with("border") != q.answer.ends_with("border")
+        }
+        (Lp::HowDrawn(_), "half_plane_side") => given[..5] == q.answer[..5],
+        (Lp::HowDrawn(_), "border_forgotten") => given[..5] != q.answer[..5],
+        (Lp::Cut(i, x), "axes_confused") => {
+            let v = value.unwrap();
+            i.on_border(if *x { (0, v) } else { (v, 0) })
+        }
+        (Lp::Cut(i, _), "divided_one_side") => value == Some(i.c),
+        (_, "wrong_sign") if value.is_some() => match p {
+            Lp::Cut(..) => value.map(|v| -v) == q.answer.parse().ok(),
+            _ => true,
+        },
+        // Values of z, and choices that are texts, are compared with the messages below.
+        _ => CODES.contains(&code),
+    })
+}
+
+/// Every new code of cycle 49 is given on real questions, and most wrong choices are explained.
+#[test]
+fn cycle_49_codes_fire_on_generated_questions() {
+    let mut seen: std::collections::BTreeMap<&str, usize> = Default::default();
+    let (mut told, mut silent) = (0, 0);
+    for key in crate::diagnosis::linprog::KEYS {
+        for q in sessions(key, 60) {
+            let v = view(key, &q);
+            let tries: Vec<String> = match (&q.choices, q.input) {
+                (Some(ch), _) => ch.clone(),
+                (_, Input::Point) => (0..=8)
+                    .flat_map(|x| (0..=8).map(move |y| format!("({x}, {y})")))
+                    .collect(),
+                _ => (-60..=700).map(|k| k.to_string()).collect(),
+            };
+            for g in &tries {
+                let Some(d) = diagnose(&v, g) else {
+                    silent += usize::from(q.choices.is_some() && *g != q.answer);
+                    continue;
+                };
+                told += usize::from(q.choices.is_some());
+                *seen.entry(d.code).or_default() += 1;
+                assert!(CODES.contains(&d.code), "{}", d.code);
+                assert!(
+                    plausible(key, &q, g, &d),
+                    "{key} {:?} {} {g} {d:?}",
+                    q.expression,
+                    q.prompt.en
+                );
+                for t in d.message.all() {
+                    assert!(
+                        !t.contains('{') && !t.contains("  ") && !t.contains("+ −"),
+                        "{t}"
+                    );
+                    assert!(t.ends_with('.') && !t.contains(".."), "{t}");
+                }
+                assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
+                comparisons_hold(&d.message);
+                no_repeated_equation(&d.message);
+            }
+        }
+    }
+    let i = CODES.iter().position(|c| *c == "half_plane_side").unwrap();
+    assert_eq!(CODES.len() - i, 12);
+    for c in &CODES[i..] {
+        assert!(seen.get(c).is_some_and(|n| *n >= 3), "{c} in {seen:?}");
+    }
+    for c in ["max_min_swapped", "coordinates_swapped", "axes_confused"] {
+        assert!(seen.get(c).is_some_and(|n| *n >= 3), "{c} in {seen:?}");
+    }
+    assert!(told > 10 * silent, "{told} explained, {silent} not");
+}
+
+/// The examples of docs/API.md "Linear programming notation", solved by the diagnosis parser.
+#[test]
+fn cycle_49_constructed_cases() {
+    let among = |key: &str, e: &str, p: &str, ch: &[&str]| {
+        let ch: Vec<String> = ch.iter().map(|c| c.to_string()).collect();
+        problem::parse_full(key, e, p, None)
+            .and_then(|p| p.answer_among(Some(&ch)))
+            .map(|a| a.to_answer_string())
+    };
+    let s = |t: &str| Some(t.to_string());
+    let (h, r, l) = (
+        "linear_inequalities_plane",
+        "feasible_region",
+        "linear_programming",
+    );
+    let sol = "Which of these points is a solution of the inequality?";
+    assert_eq!(
+        among(h, "2x + 3y < 12", sol, &["(3, 2)", "(4, 1)"]),
+        s("(4, 1)")
+    );
+    assert_eq!(among(h, "2x + 3y ≤ 12", sol, &["(3, 2)", "(4, 1)"]), None);
+    let is = "Is the point (3, 2) a solution of the inequality?";
+    assert_eq!(among(h, "2x + 3y ≤ 12", is, &[]), s("yes_border"));
+    assert_eq!(among(h, "2x + 3y < 12", is, &[]), s("no_border"));
+    assert_eq!(among(h, "y > 2x − 1", is, &[]), s("no_outside"));
+    let how = "How is this inequality drawn?";
+    assert_eq!(among(h, "x − 2y > 4", how, &[]), s("dashed_without"));
+    assert_eq!(among(h, "x − 2y ≤ 0", how, &[]), None);
+    let cut = "At which value of x does the border of the inequality cut the x-axis?";
+    assert_eq!(among(h, "2x − 3y ≥ −6 → x = ?", cut, &[]), s("-3"));
+    let sys = "x ≥ 0, y ≥ 0, x + y ≤ 6, 2x + y ≤ 8";
+    let vertex = "Which of these points is a vertex of the region?";
+    assert_eq!(
+        among(r, sys, vertex, &["(6, 0)", "(0, 8)", "(2, 4)", "(1, 1)"]),
+        s("(2, 4)")
+    );
+    let fails = "The point (4, 1) is not in the region. Which inequality does it not meet?";
+    assert_eq!(among(r, sys, fails, &[]), s("2x + y ≤ 8"));
+    let z = "At which point of the feasible region is z greatest?";
+    assert_eq!(
+        among(l, &format!("{sys}, z = 3x + 2y"), z, &[]),
+        s("(2, 4)")
+    );
+    // A tie has no answer.
+    assert_eq!(among(l, &format!("{sys}, z = x + y"), z, &[]), None);
+    let value = "What is the greatest possible profit, in euros?";
+    let e = format!("{sys}, z = 30x + 20y → z = ?");
+    assert_eq!(among(l, &e, value, &[]), s("140"));
+    // The same inequality twice is not a system of two sides.
+    let v = |t: &str| crate::diagnosis::linprog::parse_system(t).unwrap();
+    let same = crate::diagnosis::linprog::same_system;
+    assert!(!same(&v("x ≤ 4, x ≤ 4"), &v("y ≤ 4, x ≤ 4")));
+    assert!(same(&v("x ≤ 4, 2x + 2y ≥ 6"), &v("x + y ≥ 3, x ≤ 4")));
+    // Broken expressions give nothing (and never panic).
+    for key in crate::diagnosis::linprog::KEYS {
+        for e in [
+            "",
+            "?",
+            "x",
+            "x ≤",
+            "≤ 3",
+            "0x + 0y ≤ 1",
+            "z = ",
+            "z = x, (",
+            "x ≥ 0, ?",
+        ] {
+            for p in [
+                sol,
+                is,
+                how,
+                cut,
+                vertex,
+                fails,
+                z,
+                value,
+                "Which graph shows it?",
+            ] {
+                let _ = among(key, e, p, &[]);
             }
         }
     }

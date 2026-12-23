@@ -45,10 +45,16 @@ pub const INSERTED_SKILLS: &[&str] = &["triangle_angle_sum"];
 /// skills too: they unlock from the last non-extra skill of their world and gate nothing.
 pub const STORY_SKILLS: &[&str] = crate::word_problems::KEYS;
 
-/// Whether a skill is an extra skill (appended in cycles 26 and 45 or inserted in cycle 37): it
+/// Linear programming (cycle 49), the last three skills of world 17. Extra skills too: they
+/// unlock from `nonlinear_systems` and gate nothing, not even each other.
+pub const LINPROG_SKILLS: &[&str] = crate::diagnosis::linprog::KEYS;
+
+/// Whether a skill is an extra skill (appended in cycles 26, 45 and 49 or inserted in cycle 37): it
 /// never gates another skill or world.
 pub fn is_extra_skill(key: &str) -> bool {
-    EXTRA_SKILLS.contains(&key) || INSERTED_SKILLS.contains(&key) || STORY_SKILLS.contains(&key)
+    [EXTRA_SKILLS, INSERTED_SKILLS, STORY_SKILLS, LINPROG_SKILLS]
+        .iter()
+        .any(|l| l.contains(&key))
 }
 
 /// All worlds in order. Text arrays are `[en, es, eu, ca, gl]`.
@@ -2131,6 +2137,58 @@ pub const WORLDS: &[WorldDef] = &[
                     "Sistemas con x^2, y^2 ou xy: unha recta e unha parábola, sumas, produtos e cadrados.",
                 ],
             },
+            // Linear programming (cycle 49): extra skills, see `LINPROG_SKILLS`.
+            SkillDef {
+                key: "linear_inequalities_plane",
+                title: [
+                    "Inequalities with two unknowns",
+                    "Inecuaciones con dos incógnitas",
+                    "Bi ezezaguneko inekuazioak",
+                    "Inequacions amb dues incògnites",
+                    "Inecuacións con dúas incógnitas",
+                ],
+                description: [
+                    "The solutions of 2x + 3y ≤ 12 fill half of the plane: which half, and whether its border is included.",
+                    "Las soluciones de 2x + 3y ≤ 12 llenan medio plano: cuál de los dos y si la frontera está incluida.",
+                    "2x + 3y ≤ 12 inekuazioaren soluzioek planoaren erdia betetzen dute: bietako zein, eta muga barne dagoen ala ez.",
+                    "Les solucions de 2x + 3y ≤ 12 omplen mig pla: quin dels dos i si la frontera hi està inclosa.",
+                    "As solucións de 2x + 3y ≤ 12 enchen medio plano: cal dos dous e se a fronteira está incluída.",
+                ],
+            },
+            SkillDef {
+                key: "feasible_region",
+                title: [
+                    "The feasible region",
+                    "La región factible",
+                    "Eskualde bideragarria",
+                    "La regió factible",
+                    "A rexión factible",
+                ],
+                description: [
+                    "The points that meet several inequalities at once: the region they form and its vertices.",
+                    "Los puntos que cumplen varias inecuaciones a la vez: la región que forman y sus vértices.",
+                    "Hainbat inekuazio aldi berean betetzen dituzten puntuak: osatzen duten eskualdea eta haren erpinak.",
+                    "Els punts que compleixen diverses inequacions alhora: la regió que formen i els seus vèrtexs.",
+                    "Os puntos que cumpren varias inecuacións á vez: a rexión que forman e os seus vértices.",
+                ],
+            },
+            SkillDef {
+                key: "linear_programming",
+                title: [
+                    "Linear programming",
+                    "Programación lineal",
+                    "Programazio lineala",
+                    "Programació lineal",
+                    "Programación lineal",
+                ],
+                description: [
+                    "The greatest profit or the lowest cost: the best value of a function is at a vertex of the region.",
+                    "El mayor beneficio o el menor coste: el mejor valor de una función está en un vértice de la región.",
+                    "Irabazirik handiena edo kosturik txikiena: funtzio baten baliorik onena eskualdearen erpin batean dago.",
+                    "El benefici més gran o el cost més baix: el millor valor d’una funció és en un vèrtex de la regió.",
+                    "O maior beneficio ou o menor custo: o mellor valor dunha función está nun vértice da rexión.",
+                ],
+            },
         ],
     },
     WorldDef {
@@ -2321,7 +2379,7 @@ mod tests {
         let mut keys = HashSet::new();
         for w in WORLDS {
             assert!(keys.insert(w.key), "duplicate world key {}", w.key);
-            assert!((4..=9).contains(&w.skills.len()));
+            assert!((4..=10).contains(&w.skills.len()));
             for t in w.title.iter().chain(w.description.iter()) {
                 assert!(!t.is_empty());
             }
@@ -2357,7 +2415,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 18 + 2 * 110);
+        assert_eq!(n, 2 * 18 + 2 * 113);
     }
 
     #[test]
@@ -3222,7 +3280,9 @@ mod tests {
         let w = &WORLDS[16];
         assert_eq!(w.key, "algebra_3");
         let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
-        assert_eq!(keys, crate::diagnosis::algebra3::KEYS);
+        // (since cycle 49 the linear programming skills come after the first seven)
+        assert_eq!(keys[..7], *crate::diagnosis::algebra3::KEYS);
+        assert_eq!(keys[7..], *LINPROG_SKILLS);
         assert_eq!(
             w.title,
             [
@@ -3285,6 +3345,47 @@ mod tests {
         worlds[16].exam_unlocked = true;
         let u = unlocked_skills(&worlds, &stars, &none);
         assert!(w17.iter().all(|id| u.contains(id)));
+    }
+
+    /// Cycle 49: linear programming closes world 17 with three extra skills. They open from
+    /// `nonlinear_systems` and gate nothing: world 18 opens as before, whatever their stars.
+    #[test]
+    fn linear_programming_closes_world_17_and_gates_nothing() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let all: Vec<&str> = WORLDS
+            .iter()
+            .flat_map(|w| w.skills.iter().map(|s| s.key))
+            .collect();
+        for k in LINPROG_SKILLS {
+            assert_eq!(all.iter().filter(|s| *s == k).count(), 1);
+            assert!(is_extra_skill(k));
+            for other in [EXTRA_SKILLS, INSERTED_SKILLS, STORY_SKILLS] {
+                assert!(!other.contains(k), "{k} is in one list only");
+            }
+        }
+        let worlds: Vec<WorldSkills> = WORLDS[16..]
+            .iter()
+            .enumerate()
+            .map(|(w, def)| {
+                let id = |k: usize| (100 * w + k) as i32;
+                let extra = |k: &usize| is_extra_skill(def.skills[*k].key);
+                WorldSkills {
+                    skill_ids: (0..def.skills.len()).map(id).collect(),
+                    extra_ids: (0..def.skills.len()).filter(extra).map(id).collect(),
+                    ..Default::default()
+                }
+            })
+            .collect();
+        let none = HashSet::new();
+        let mut stars: HashMap<i32, i16> = (0..7).map(|k| (k, 2)).collect();
+        let open = unlocked_skills(&worlds, &stars, &none);
+        assert!(open.contains(&7) && open.contains(&8) && open.contains(&9));
+        assert!(open.contains(&100) && !open.contains(&101));
+        // One star less in the last old skill closes them, and world 18, as before.
+        stars.insert(6, 1);
+        let open = unlocked_skills(&worlds, &stars, &none);
+        assert!(!open.contains(&7) && !open.contains(&100));
     }
 
     #[test]

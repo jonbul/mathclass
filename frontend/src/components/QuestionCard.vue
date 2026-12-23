@@ -82,7 +82,8 @@ const choicesClass = computed(() => [
   `choices-${choicesLayout(choices.value.filter((c) => !labelOf(c)))}`,
   // an equation or a polynomial (cycle 46) is too small to read in half of a 320px screen
   // statements about a graph (cycle 48) are whole sentences: a row each
-  { 'choices-long': choices.value.some((c) => /[=<>]/.test(labelOf(c) ?? '')) },
+  // (so are the reasons of a half-plane question, cycle 49)
+  { 'choices-long': choices.value.some((c) => /[=<>]/.test(labelOf(c) ?? '') || (labelOf(c) ?? '').length > 36) },
   { 'choices-row': choices.value.some((c) => !labelOf(c) && textWidth(c) > (c.includes(' = ') ? 8 : 11)) },
 ])
 const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
