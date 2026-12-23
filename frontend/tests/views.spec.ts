@@ -325,7 +325,7 @@ describe('PracticeView — question input types (cycle 4)', () => {
   it.each<[string, string, string[], string[], string]>([
     ['fraction', 'fractions_decimals', ['/'], [':', '-', '.'], 'fraction'],
     ['ratio', 'percent_ratio', [':'], ['/', '-', '.'], 'ratio'],
-    ['decimal', 'fractions_decimals', ['.'], ['/', ':', '-'], 'Write decimals like 3.5'],
+    ['decimal', 'fractions_decimals', ['.'], ['/', ':', '-'], 'Write decimals like 3.5. Give all the decimals: only round if the question says so.'],
     ['integer', 'integers_powers', ['-'], ['/', ':', '.'], 'negatives'],
     ['integer', 'numbers', [], ['/', ':', '.', '-'], 'whole number'],
   ])('%s keypad (%s) shows the right keys and hint', async (input, world, has, hasNot, hint) => {

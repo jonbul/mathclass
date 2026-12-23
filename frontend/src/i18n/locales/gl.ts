@@ -141,7 +141,7 @@ const gl: MessageSchema = {
     inputHint: 'Números enteiros, decimais ({decimal}) ou fraccións (3/4)',
     hintInteger: 'Escribe un número enteiro',
     hintNegative: 'Escribe un número enteiro; usa − para os negativos',
-    hintDecimal: 'Escribe os decimais así: {example}',
+    hintDecimal: 'Escribe os decimais así: {example}. Pon todos os decimais: arredonda só se a pregunta o pide.',
     hintFraction: 'Escríbeo como fracción, por exemplo 3/4',
     hintFractionSigned: 'Un número enteiro ou unha fracción, por exemplo 3/4 ou −3/2; usa − para os negativos',
     hintRatio: 'Escribe a razón con :, por exemplo 3:4',
