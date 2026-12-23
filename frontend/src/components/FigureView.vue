@@ -30,7 +30,7 @@ const props = withDefaults(
 )
 const { locale: uiLocale, t } = useI18n()
 const loc = computed(() => props.locale ?? (uiLocale.value as Locale))
-const model = computed(() => figureModel(props.figure, loc.value, !!props.mini))
+const model = computed(() => figureModel(props.figure, loc.value, !!props.mini, props.paper))
 /** Text alternative in the figure's language (cycle 20: utils/speech `describeFigure`). */
 const label = computed(() => {
   if (!model.value) return ''

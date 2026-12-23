@@ -189,6 +189,23 @@ describe('world 18 notation', () => {
   it('limits to match are stacked on a phone when half a screen is too narrow', () => {
     expect(matchLayout(['lim x→+∞ (−6x^2 − 1)/(3x^2 + 5)', '−2'])).toBe('stacked')
     expect(matchLayout(['√(x + 7)', 'x ≥ −7'])).toBe('pairs')
+    // QA: these spilled out of their card at 390 and 412 px
+    expect(matchLayout(['(x^2 + 8x + 14)/(x + 5)', 'y = x + 3'])).toBe('stacked')
+    expect(matchLayout(['lim x→+∞ (2x + 5)/(x^2 + 4)', '0'])).toBe('stacked')
+    expect(matchLayout(['(−3x − 1)/(x − 1)', 'y = −3'])).toBe('pairs')
+    expect(matchLayout(['3/4', '0.75'])).toBe('pairs')
+  })
+
+  it('axis numbers leave room for the larger font of a worksheet', () => {
+    const g = { type: 'graph', x_range: [-6, 6], y_range: [-6, 6], x_step: 1, y_step: 1, poly: [-10, -6, -1], points: [{ x: -3, y: -1 }] }
+    const xs = (paper: boolean) => {
+      const l = figureModel(g, 'en', false, paper)!.labels.filter((l) => l.cls.includes('lbl-tick') && l.anchor === 'middle')
+      return l.map((l) => l.x).sort((a, b) => a - b)
+    }
+    const gap = (v: number[]) => Math.min(...v.slice(1).map((x, i) => x - v[i]))
+    expect(xs(false).length).toBeGreaterThan(xs(true).length)
+    // "−6" is about 23 units wide at 15px in the widest fallback font
+    expect(gap(xs(true))).toBeGreaterThan(24)
   })
 
   it('statements about a graph get a row each', () => {

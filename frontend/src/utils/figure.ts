@@ -1319,6 +1319,8 @@ export const GRAPH = { W: 250, MAX_H: 236, MIN_H: 130, SAMPLES: 200 } as const
 /** The small graphs of a `graphs` figure (cycle 48): two fit side by side on a 320px screen with full-size numbers. */
 export const MINI_GRAPH = { W: 104, MAX_H: 104, MIN_H: 90 } as const
 const TICK_FONT_W = 7.4
+/** Axis numbers are printed larger on worksheets (FigureView `.fig-paper .lbl-tick`: 15px, not 12px). */
+const PAPER_TICK = 15 / 12
 
 /** A tick number: whole or up to 2 decimals, U+2212 for negatives. */
 export function tickText(v: number): string {
@@ -1464,7 +1466,7 @@ export function circleRuns(c: { cx: number; cy: number; r: number }, xr: [number
 const isCurveToRead = (f: GraphFigure) =>
   !!f.poly && polyDegree(f.poly) >= 2 && f.tangent_at == null && f.points.length > 0 && f.points.every((p) => !p.label || isPointName(p.label))
 
-function graphModel(f: GraphFigure, mini = false): FigModel {
+function graphModel(f: GraphFigure, mini = false, paper = false): FigModel {
   const size = mini ? MINI_GRAPH : GRAPH
   const [xmin, xmax] = f.x_range
   const [ymin, ymax] = f.y_range
@@ -1527,7 +1529,7 @@ function graphModel(f: GraphFigure, mini = false): FigModel {
     if (!tickLabels.some((o) => boxesOverlap(b, labelBox(o)))) tickLabels.push(l)
   }
   const r1 = (n: number) => Math.round(n * 10) / 10
-  const widest = Math.max(...xt.map((v) => [...tickText(v)].length)) * TICK_FONT_W + 6
+  const widest = Math.max(...xt.map((v) => [...tickText(v)].length)) * TICK_FONT_W * (paper ? PAPER_TICK : 1) + 6
   const xEvery = Math.max(1, Math.ceil(widest / (f.x_step * kx)))
   const yEvery = Math.max(1, Math.ceil((FONT + 3) / (f.y_step * ky)))
   const tx = outside ? 0 : ax
@@ -2071,8 +2073,8 @@ function ruffiniModel(f: RuffiniFigure): FigModel {
   }
 }
 
-/** Render model of a figure, labels in the locale's decimal notation; null = draw nothing. `mini`: one of several small graphs. */
-export function figureModel(raw: unknown, locale: Locale = 'en', mini = false): FigModel | null {
+/** Render model of a figure, labels in the locale's decimal notation; null = draw nothing. `mini`: one of several small graphs; `paper`: a printed worksheet. */
+export function figureModel(raw: unknown, locale: Locale = 'en', mini = false, paper = false): FigModel | null {
   const f = toFigure(raw)
   if (!f) return null
   if (f.type === 'table') return tableModel(f, locale)
@@ -2103,7 +2105,7 @@ export function figureModel(raw: unknown, locale: Locale = 'en', mini = false): 
             : f.type === 'cuboid'
               ? cuboidModel(f)
               : f.type === 'graph'
-                ? graphModel(f, mini)
+                ? graphModel(f, mini, paper)
                 : lshapeModel(f)
   for (const l of m.labels) l.text = localizePoint(l.text, locale)
   return m
