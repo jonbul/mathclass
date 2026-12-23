@@ -26,7 +26,7 @@ const skills = computed(() =>
 </script>
 
 <template>
-  <section v-if="visible" class="obanner card" :class="{ off: isOffline }" aria-labelledby="offline-banner-title" data-testid="offline-banner">
+  <section v-if="visible" id="offline-banner" tabindex="-1" class="obanner card" :class="{ off: isOffline }" aria-labelledby="offline-banner-title" data-testid="offline-banner">
     <div class="ob-head">
       <span class="ob-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="28" height="28" focusable="false">

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api } from '@/api/client'
 import type { Lesson, OfflineAnswer, OfflinePackSession, Question, User } from '@/api/types'
 import { keyFor, offlineKv, ownerOf } from '@/offline/db'
@@ -372,6 +372,44 @@ export const useOfflineStore = defineStore('offline', () => {
     }
   }
 
+  /**
+   * Before a logout: send what is waiting, then say how many sessions are still only on this
+   * device (they would be lost by the wipe). 0 at once when nothing waits.
+   */
+  async function unsentAfterSync(): Promise<number> {
+    const id = userId.value
+    if (id == null) return 0
+    await readyPromise
+    const waiting = async () => {
+      try {
+        const q = (await kv.get<QueuedResult[]>(keyFor.queue(id))) ?? queue.value
+        return dropExpired(q, Date.now()).queue.length
+      } catch {
+        return queue.value.length
+      }
+    }
+    if (!(await waiting())) return 0
+    // a sync already on its way may be sending them: let it finish first
+    if (syncing.value) {
+      await new Promise<void>((resolve) => {
+        const stop = watch(syncing, (busy) => {
+          if (busy) return
+          stop()
+          resolve()
+        })
+      })
+    }
+    leaving = true // the sync must not download a new pack now
+    try {
+      await sync({ force: true })
+    } catch {
+      /* counted below */
+    } finally {
+      leaving = false
+    }
+    return waiting()
+  }
+
   /** Logout / account deletion: wipe everything (after a last sync try when online). */
   async function forget(opts: { trySync?: boolean } = {}) {
     leaving = true
@@ -428,6 +466,7 @@ export const useOfflineStore = defineStore('offline', () => {
     hasSkill,
     saveResult,
     sync,
+    unsentAfterSync,
     dismissToast,
     setEnabled,
     forget,

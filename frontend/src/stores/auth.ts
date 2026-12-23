@@ -9,6 +9,29 @@ import { readUserSnapshot } from '@/offline/snapshot'
 import { useOfflineStore } from './offline'
 import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
 
+/**
+ * Cycle 41: a logout the server never heard about (no connection). The session cookie is HttpOnly, so
+ * only the server can end it: until it has, this device must not sign the old player back in.
+ */
+export const LOGOUT_PENDING_KEY = 'mc_logout_pending'
+
+function logoutPending(): boolean {
+  try {
+    return localStorage.getItem(LOGOUT_PENDING_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function setLogoutPending(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LOGOUT_PENDING_KEY, '1')
+    else localStorage.removeItem(LOGOUT_PENDING_KEY)
+  } catch {
+    /* storage blocked: nothing to remember it with */
+  }
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const ready = ref(false)
@@ -32,8 +55,25 @@ export const useAuthStore = defineStore('auth', () => {
     if (u && adoptTheme && isThemePref(u.theme) && u.theme !== themePref.value) applyTheme(u.theme)
   }
 
+  /** End the session on the server; if that fails, remember it so it is finished later. */
+  async function endServerSession() {
+    try {
+      await api.logout()
+      setLogoutPending(false)
+    } catch (e) {
+      // 401: there is no session left to end
+      setLogoutPending(!(e instanceof ApiError && e.status === 401))
+    }
+  }
+
   /** Load the current session once (route guards await this). */
   function init(): Promise<void> {
+    if (!initPromise && logoutPending()) {
+      // finish the offline logout instead of restoring that session
+      initPromise = endServerSession().finally(() => {
+        ready.value = true
+      })
+    }
     if (!initPromise) {
       initPromise = api
         .me()
@@ -52,6 +92,10 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function refresh() {
+    if (logoutPending()) {
+      await endServerSession()
+      return
+    }
     try {
       setUser(await api.me())
       offlineSession.value = false
@@ -84,11 +128,14 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(login: string, password: string) {
-    await syncLocaleAfterLogin(await api.login({ login, password }))
+    const u = await api.login({ login, password })
+    setLogoutPending(false) // the new session replaced the old cookie
+    await syncLocaleAfterLogin(u)
   }
 
   async function register(email: string, username: string, password: string) {
     setUser(await api.register({ email, username, password, locale: currentLocale() }))
+    setLogoutPending(false)
     clearExplicitLocale()
     // A new account starts at `system`: keep the theme already chosen on this device.
     const t = themePref.value
@@ -114,11 +161,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch {
       /* never blocks the logout */
     }
-    try {
-      await api.logout()
-    } catch {
-      /* clear locally anyway */
-    }
+    await endServerSession() // cleared locally either way
     setUser(null)
   }
 

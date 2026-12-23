@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, ApiError } from '@/api/client'
 import type { DailyStatus } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { onReconnect } from '@/offline/connectivity'
 import { countdownParts, formatCountdown, msUntil } from '@/utils/exam'
 import { DAILY_BONUS_AT, DAILY_BONUS_XP, DAILY_MINUTES, DAILY_TOTAL, DAILY_XP, dailyCardState, nextChallengeAt, nextMilestone, streakAtRisk } from '@/utils/daily'
 import StreakFlame from '@/components/StreakFlame.vue'
@@ -72,6 +73,12 @@ onMounted(() => {
   timer = setInterval(tick, 1000)
 })
 onBeforeUnmount(() => clearInterval(timer))
+// loaded with no connection: try again when it is back
+onBeforeUnmount(
+  onReconnect(() => {
+    if (failed.value) load()
+  }),
+)
 defineExpose({ load })
 </script>
 

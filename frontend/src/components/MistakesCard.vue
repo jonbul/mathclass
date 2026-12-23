@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
+import { onReconnect } from '@/offline/connectivity'
 import type { MistakesOverview } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import { dotsText, hiddenCount, showMistakesCard, topicKey, topicName, topTopics } from '@/utils/mistakes'
@@ -20,14 +21,23 @@ const top = computed(() => topTopics(data.value?.topics ?? []))
 const open = computed(() => Math.max(data.value?.open_count ?? 0, data.value?.topics.length ?? 0))
 const more = computed(() => hiddenCount(open.value, top.value.length))
 
+let failed = false
 async function load() {
+  failed = false
   try {
     data.value = await api.mistakes()
   } catch {
+    failed = true
     data.value = null
   }
 }
 onMounted(load)
+// loaded with no connection: try again when it is back
+onBeforeUnmount(
+  onReconnect(() => {
+    if (failed) load()
+  }),
+)
 defineExpose({ load })
 </script>
 

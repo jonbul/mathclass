@@ -34,6 +34,7 @@ import AssignedStrip from '@/components/AssignedStrip.vue'
 import WeeklyGoalCard from '@/components/WeeklyGoalCard.vue'
 import ShieldNotice from '@/components/ShieldNotice.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
+import OfflinePill from '@/components/OfflinePill.vue'
 import { isOffline } from '@/offline/connectivity'
 import { pickNotice, updateTarget, type NoticeKind, type NoticeState } from '@/utils/contentUpdates'
 import { durationParts, formatDuration } from '@/utils/format'
@@ -486,6 +487,8 @@ function nodeAria(s: Skill, si: number): string {
 
 <template>
   <div class="learn" :class="{ 'learn-one': view === 'world' }" :data-view="view ?? undefined">
+    <!-- the banner is at the top and the page is usually scrolled far below it -->
+    <OfflinePill />
     <template v-if="view !== 'world'">
       <header class="learn-head">
         <h1>{{ auth.user ? t('learn.greeting', { name: auth.user.username }) : t('learn.title') }}</h1>
