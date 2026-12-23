@@ -787,10 +787,14 @@ mod tests {
         let r = reasons(&cur, &p, &[]);
         assert_eq!(r[0], Some(Reason::AlreadyUnlocked));
         assert_eq!(r[1], None, "world 2 reached → its exam is available");
+        // (cycle 45) without the word problems, world 2 stays completed: its exam is not offered.
+        let old: Vec<i32> = w2[..w2.len() - 1].to_vec();
+        let r = reasons(&cur, &progress(&two(&[w1.clone(), old].concat()), &[]), &[]);
+        assert_eq!(r[1], Some(Reason::AlreadyUnlocked));
         // Unlocked but with a skill under 2 stars (grandfathered / chain): still skippable.
         let stars: Vec<(i32, i16)> = w1
             .iter()
-            .chain(w2.iter().take(w2.len() - 2))
+            .chain(w2.iter().take(w2.len() - 3))
             .map(|id| (*id, 2))
             .collect();
         let r = reasons(&cur, &progress(&stars, &[]), &[]);

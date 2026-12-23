@@ -299,7 +299,7 @@ mod tests {
         let before = real_curriculum(false);
         let after = real_curriculum(true);
         assert_eq!(before.skills.len(), 84);
-        assert_eq!(after.skills.len(), 90);
+        assert_eq!(after.skills.len(), 96);
         // Cycle 37: the inserted skill sits between `angles` and `pythagoras` and is marked
         // extra too (it gates neither `pythagoras` nor world 9).
         for k in crate::curriculum::INSERTED_SKILLS {
@@ -310,11 +310,22 @@ mod tests {
             let st = after.structure(&HashSet::new());
             assert!(st[s.world_id as usize - 1].extra_ids.contains(&s.id), "{k}");
         }
-        // Every extra skill is the last of its world and is marked in the structure.
-        for k in crate::curriculum::EXTRA_SKILLS {
+        // Every appended skill (cycles 26 and 45) comes after all the old ones of its world and is
+        // marked in the structure; the word problems are the last.
+        let appended = crate::curriculum::EXTRA_SKILLS
+            .iter()
+            .chain(crate::curriculum::STORY_SKILLS);
+        for k in appended {
             let s = after.skills.iter().find(|s| s.key == *k).unwrap();
             let ids = after.world_skill_ids(s.world_id);
-            assert_eq!(ids.last(), Some(&s.id), "{k} is not last");
+            let at = ids.iter().position(|i| *i == s.id).unwrap();
+            assert!(
+                ids[at..].iter().all(|i| *i >= 1000),
+                "{k} is not at the end"
+            );
+            if crate::curriculum::STORY_SKILLS.contains(k) {
+                assert_eq!(ids.last(), Some(&s.id), "{k} is not last");
+            }
             let st = after.structure(&HashSet::new());
             assert!(st[s.world_id as usize - 1].extra_ids.contains(&s.id), "{k}");
         }
@@ -408,7 +419,60 @@ mod tests {
             .find(|s| s.key == "money_change")
             .unwrap();
         assert!(u.contains(&money.id));
+        let id = |k: &str| after.skills.iter().find(|s| s.key == k).unwrap().id;
+        // Cycle 45: the word problems open from the same skill, not from money_change.
+        assert!(u.contains(&id("problems_add_sub")) && !u.contains(&id("problems_mul_div")));
         assert!(u.contains(&after.world_skill_ids(3)[0]));
+    }
+
+    /// Cycle 45: a player who had every skill of the 90 (and one who had only what opens the
+    /// next world) keeps every world completed and open with the word problems still unplayed;
+    /// passing or failing them changes neither.
+    #[test]
+    fn word_problems_keep_finished_worlds_finished() {
+        let cur = real_curriculum(true);
+        let is_story = |k: &str| crate::curriculum::STORY_SKILLS.contains(&k);
+        let p = |stars: i16| SkillProgress {
+            stars,
+            ..Default::default()
+        };
+        let with = |story: Option<i16>, extras: bool| UserProgress {
+            skills: cur
+                .skills
+                .iter()
+                .filter(|s| extras || !is_extra_skill(&s.key) || is_story(&s.key))
+                .filter_map(|s| match (is_story(&s.key), story) {
+                    (false, _) => Some((s.id, p(2))),
+                    (true, Some(n)) => Some((s.id, p(n))),
+                    (true, None) => None,
+                })
+                .collect(),
+            exam_worlds: HashSet::new(),
+        };
+        let every_world: HashSet<i32> = cur.worlds.iter().map(|w| w.id).collect();
+        let every_skill: HashSet<i32> = cur.skills.iter().map(|s| s.id).collect();
+        for extras in [true, false] {
+            for story in [None, Some(0), Some(1), Some(3)] {
+                let prog = with(story, extras);
+                assert_eq!(cur.completed_worlds(&prog), every_world);
+                assert_eq!(
+                    cur.unlocked(&prog),
+                    every_skill,
+                    "the new ones are open too"
+                );
+            }
+        }
+        // A world skipped by its exam opens its word problems, and the next world, as before.
+        for (k, w) in [("problems_add_sub", 2), ("problems_fractions", 4)] {
+            let prog = UserProgress {
+                skills: HashMap::new(),
+                exam_worlds: HashSet::from([w]),
+            };
+            let u = cur.unlocked(&prog);
+            let s = cur.skills.iter().find(|s| s.key == k).unwrap();
+            assert_eq!(s.world_id, w);
+            assert!(u.contains(&s.id) && u.contains(&cur.world_skill_ids(w + 1)[0]));
+        }
     }
 
     #[test]

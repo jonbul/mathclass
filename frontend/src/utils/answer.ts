@@ -75,7 +75,7 @@ export function keyLabel(k: string): string {
   return k === '-' ? '−' : k
 }
 
-const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'one_step_equations', 'two_step_equations', 'equations_negatives_fractions', 'sequences']
+const KNOWN_ALGEBRA_SKILLS = ['evaluate_expressions', 'simplify_like_terms', 'one_step_equations', 'two_step_equations', 'equations_negatives_fractions', 'sequences', 'problems_equations']
 /**
  * World 7 skills whose typed answers can be negative (docs/API.md, cycle 10). The other algebra
  * skills (one- and two-step equations) have positive whole solutions.

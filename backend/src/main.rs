@@ -36,6 +36,7 @@ mod suggestions;
 #[cfg(test)]
 mod testmath;
 mod weekly;
+mod word_problems;
 mod worksheet;
 
 use std::{net::SocketAddr, time::Duration};

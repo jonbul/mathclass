@@ -318,6 +318,36 @@ pub const ENTRIES: &[RealLifeDef] = &[
             "0.80",
         )],
     },
+    // Cycle 45: everyday word problems.
+    RealLifeDef {
+        key: "problems_add_sub",
+        icon: "jobs",
+        items: &[ex(
+            [
+                "Hotel receptionists, librarians and museum staff solve little problems like these all day long: how many came in, how many went out and how many are left.",
+                "Recepcionistas de hotel, bibliotecarios y personal de museos resuelven problemas así todo el día: cuántos han entrado, cuántos han salido y cuántos quedan.",
+                "Hoteletako harreragileek, liburuzainek eta museoetako langileek horrelako buruketak ebazten dituzte egun osoan: zenbat sartu diren, zenbat atera diren eta zenbat geratzen diren.",
+                "Recepcionistes d’hotel, bibliotecaris i personal de museus resolen problemes així tot el dia: quants n’han entrat, quants n’han sortit i quants en queden.",
+                "Recepcionistas de hotel, bibliotecarios e persoal de museos resolven problemas así todo o día: cantos entraron, cantos saíron e cantos quedan.",
+            ],
+            [
+                "A library has 64 free seats. 27 people sit down and then 9 get up and leave. How many free seats are there now?",
+                "En una biblioteca hay 64 asientos libres. Se sientan 27 personas y luego se levantan y se van 9. ¿Cuántos asientos libres hay ahora?",
+                "Liburutegi batean 64 eserleku libre daude. 27 pertsona eseri dira, eta gero 9 altxatu eta joan egin dira. Zenbat eserleku libre daude orain?",
+                "En una biblioteca hi ha 64 seients lliures. S’hi asseuen 27 persones i després se n’aixequen i se’n van 9. Quants seients lliures hi ha ara?",
+                "Nunha biblioteca hai 64 asentos libres. Sentan 27 persoas e despois érguense e marchan 9. Cantos asentos libres hai agora?",
+            ],
+            [
+                "46 seats: 64 − 27 = 37 and 37 + 9 = 46.",
+                "46 asientos: 64 − 27 = 37 y 37 + 9 = 46.",
+                "46 eserleku: 64 − 27 = 37 eta 37 + 9 = 46.",
+                "46 seients: 64 − 27 = 37 i 37 + 9 = 46.",
+                "46 asentos: 64 − 27 = 37 e 37 + 9 = 46.",
+            ],
+            "64 − 27 + 9",
+            "46",
+        )],
+    },
     // ── World 3 ──
     RealLifeDef {
         key: "times_tables_2_5_10",
@@ -491,6 +521,36 @@ pub const ENTRIES: &[RealLifeDef] = &[
             ],
             "20 + 15",
             "35",
+        )],
+    },
+    // Cycle 45: everyday word problems.
+    RealLifeDef {
+        key: "problems_mul_div",
+        icon: "music",
+        items: &[ex(
+            [
+                "Organising a concert means multiplying and dividing: rows of chairs, boxes of programmes, songs and minutes. If the sums are wrong, somebody ends up standing.",
+                "Organizar un concierto es multiplicar y dividir: filas de sillas, cajas de programas, canciones y minutos. Si las cuentas fallan, alguien se queda de pie.",
+                "Kontzertu bat antolatzea biderkatzea eta zatitzea da: aulki-ilarak, programa-kaxak, abestiak eta minutuak. Kontuak gaizki badaude, norbait zutik geratzen da.",
+                "Organitzar un concert és multiplicar i dividir: files de cadires, capses de programes, cançons i minuts. Si els comptes fallen, algú es queda dret.",
+                "Organizar un concerto é multiplicar e dividir: filas de cadeiras, caixas de programas, cancións e minutos. Se as contas fallan, alguén queda de pé.",
+            ],
+            [
+                "A concert has 8 songs of 4 minutes each and a break of 15 minutes. How many minutes does it last?",
+                "Un concierto tiene 8 canciones de 4 minutos cada una y un descanso de 15 minutos. ¿Cuántos minutos dura?",
+                "Kontzertu batek 4 minutuko 8 abesti eta 15 minutuko atsedenaldi bat ditu. Zenbat minutu irauten du?",
+                "Un concert té 8 cançons de 4 minuts cadascuna i un descans de 15 minuts. Quants minuts dura?",
+                "Un concerto ten 8 cancións de 4 minutos cada unha e un descanso de 15 minutos. Cantos minutos dura?",
+            ],
+            [
+                "47 minutes: 8 × 4 = 32 and 32 + 15 = 47.",
+                "47 minutos: 8 × 4 = 32 y 32 + 15 = 47.",
+                "47 minutu: 8 × 4 = 32 eta 32 + 15 = 47.",
+                "47 minuts: 8 × 4 = 32 i 32 + 15 = 47.",
+                "47 minutos: 8 × 4 = 32 e 32 + 15 = 47.",
+            ],
+            "8 × 4 + 15",
+            "47",
         )],
     },
     // ── World 4 ──
@@ -668,6 +728,36 @@ pub const ENTRIES: &[RealLifeDef] = &[
             "0.75",
         )],
     },
+    // Cycle 45: everyday word problems.
+    RealLifeDef {
+        key: "problems_fractions",
+        icon: "nature",
+        items: &[ex(
+            [
+                "Gardeners think in fractions: a third of the land for beans, half a tank of water, a quarter of the seeds for later.",
+                "En el huerto se piensa con fracciones: un tercio de la tierra para judías, medio depósito de agua, un cuarto de las semillas para más adelante.",
+                "Baratzean zatikiekin pentsatzen da: lurraren herena babarrunetarako, ur-tangaren erdia, hazien laurdena geroko.",
+                "A l’hort es pensa amb fraccions: un terç de la terra per a mongetes, mig dipòsit d’aigua, un quart de les llavors per a més endavant.",
+                "Na horta pénsase con fraccións: un terzo da terra para fabas, medio depósito de auga, un cuarto das sementes para máis adiante.",
+            ],
+            [
+                "A 30-litre water tank is 2/3 full. How many litres of water are in it?",
+                "Un depósito de 30 litros está lleno hasta los 2/3. ¿Cuántos litros de agua tiene?",
+                "30 litroko ur-tanga baten 2/3 beteta dago. Zenbat litro ur ditu?",
+                "Un dipòsit de 30 litres és ple fins als 2/3. Quants litres d’aigua té?",
+                "Un depósito de 30 litros está cheo ata os 2/3. Cantos litros de auga ten?",
+            ],
+            [
+                "20 litres: 30 ÷ 3 = 10 and 10 × 2 = 20.",
+                "20 litros: 30 ÷ 3 = 10 y 10 × 2 = 20.",
+                "20 litro: 30 ÷ 3 = 10 eta 10 × 2 = 20.",
+                "20 litres: 30 ÷ 3 = 10 i 10 × 2 = 20.",
+                "20 litros: 30 ÷ 3 = 10 e 10 × 2 = 20.",
+            ],
+            "30 ÷ 3 × 2",
+            "20",
+        )],
+    },
     // ── World 5 ──
     RealLifeDef {
         key: "percent_to_fraction_decimal",
@@ -841,6 +931,36 @@ pub const ENTRIES: &[RealLifeDef] = &[
             ],
             "5000 ÷ 400",
             "12.5",
+        )],
+    },
+    // Cycle 45: everyday word problems.
+    RealLifeDef {
+        key: "problems_percent",
+        icon: "health",
+        items: &[ex(
+            [
+                "Food labels give the sugar, salt and protein in every 100 g. With a proportion you can work out how much there is in what you really eat.",
+                "Las etiquetas de los alimentos dicen cuánto azúcar, sal y proteína hay en cada 100 g. Con una proporción puedes saber cuánto hay en lo que comes de verdad.",
+                "Elikagaien etiketek 100 g bakoitzean zenbat azukre, gatz eta proteina dagoen esaten dute. Proportzio batekin jakin dezakezu zenbat dagoen benetan jaten duzunean.",
+                "Les etiquetes dels aliments diuen quant sucre, sal i proteïna hi ha en cada 100 g. Amb una proporció pots saber quant n’hi ha en el que menges de debò.",
+                "As etiquetas dos alimentos din canto azucre, sal e proteína hai en cada 100 g. Cunha proporción podes saber canto hai no que comes de verdade.",
+            ],
+            [
+                "A 125 g yoghurt is 4% protein. How many grams of protein does it have?",
+                "Un yogur de 125 g tiene un 4 % de proteína. ¿Cuántos gramos de proteína tiene?",
+                "125 g-ko jogurt batek % 4 proteina du. Zenbat gramo proteina ditu?",
+                "Un iogurt de 125 g té un 4 % de proteïna. Quants grams de proteïna té?",
+                "Un iogur de 125 g ten un 4 % de proteína. Cantos gramos de proteína ten?",
+            ],
+            [
+                "5 grams: 125 × 4 ÷ 100 = 5.",
+                "5 gramos: 125 × 4 ÷ 100 = 5.",
+                "5 gramo: 125 × 4 ÷ 100 = 5.",
+                "5 grams: 125 × 4 ÷ 100 = 5.",
+                "5 gramos: 125 × 4 ÷ 100 = 5.",
+            ],
+            "125 × 4 ÷ 100",
+            "5",
         )],
     },
     // ── World 6 ──
@@ -1211,6 +1331,36 @@ pub const ENTRIES: &[RealLifeDef] = &[
             ]),
         ],
     },
+    // Cycle 45: everyday word problems.
+    RealLifeDef {
+        key: "problems_equations",
+        icon: "science",
+        items: &[ex(
+            [
+                "Scientists often can’t measure something directly, so they measure what they can and work backwards. The weight of a truck’s load, for example, is the full truck minus the empty truck.",
+                "En la ciencia muchas veces no se puede medir algo directamente: se mide lo que se puede y se calcula hacia atrás. El peso de la carga de un camión, por ejemplo, es el del camión lleno menos el del vacío.",
+                "Zientzian, askotan ezin da zerbait zuzenean neurtu: neur daitekeena neurtzen da, eta atzeraka kalkulatzen da. Kamioi baten zamaren pisua, adibidez, kamioi betearen pisua ken hutsarena da.",
+                "En ciència, sovint no es pot mesurar una cosa directament: es mesura el que es pot i es calcula cap enrere. El pes de la càrrega d’un camió, per exemple, és el del camió ple menys el del buit.",
+                "Na ciencia moitas veces non se pode medir algo directamente: mídese o que se pode e calcúlase cara atrás. O peso da carga dun camión, por exemplo, é o do camión cheo menos o do baleiro.",
+            ],
+            [
+                "On a scale, 2 identical books and a 100 g notebook weigh 900 g together. How many grams does each book weigh?",
+                "En una balanza, 2 libros iguales y un cuaderno de 100 g pesan juntos 900 g. ¿Cuántos gramos pesa cada libro?",
+                "Balantza batean, 2 liburu berdinek eta 100 g-ko koaderno batek 900 g pisatzen dute guztira. Zenbat gramo pisatzen ditu liburu bakoitzak?",
+                "En una balança, 2 llibres iguals i una llibreta de 100 g pesen junts 900 g. Quants grams pesa cada llibre?",
+                "Nunha balanza, 2 libros iguais e un caderno de 100 g pesan xuntos 900 g. Cantos gramos pesa cada libro?",
+            ],
+            [
+                "400 g: 2x + 100 = 900, so 2x = 800 and x = 400.",
+                "400 g: 2x + 100 = 900, así que 2x = 800 y x = 400.",
+                "400 g: 2x + 100 = 900; beraz, 2x = 800 eta x = 400.",
+                "400 g: 2x + 100 = 900, així que 2x = 800 i x = 400.",
+                "400 g: 2x + 100 = 900, así que 2x = 800 e x = 400.",
+            ],
+            "(900 − 100) ÷ 2",
+            "400",
+        )],
+    },
     // ── World 8 ──
     RealLifeDef {
         key: "perimeter",
@@ -1451,6 +1601,36 @@ pub const ENTRIES: &[RealLifeDef] = &[
             ],
             "360 ÷ 90",
             "4",
+        )],
+    },
+    // Cycle 45: everyday word problems.
+    RealLifeDef {
+        key: "problems_geometry",
+        icon: "nature",
+        items: &[ex(
+            [
+                "Farmers and gardeners use geometry before they plant anything: the edge tells them how much fence they need, and the surface tells them how many plants fit.",
+                "En el campo se usa la geometría antes de plantar: el borde dice cuánta valla hace falta y la superficie dice cuántas plantas caben.",
+                "Landa-lanetan, landatu aurretik geometria erabiltzen da: ertzak esaten du zenbat hesi behar den, eta azalerak, zenbat landare sartzen diren.",
+                "Al camp es fa servir la geometria abans de plantar: la vora diu quanta tanca cal i la superfície diu quantes plantes hi caben.",
+                "No campo úsase a xeometría antes de plantar: o bordo di canto valado fai falta e a superficie di cantas plantas caben.",
+            ],
+            [
+                "A rectangular vegetable patch is 6 m long and 4 m wide. Each pumpkin plant needs 2 m². How many plants fit?",
+                "Un huerto rectangular mide 6 m de largo y 4 m de ancho. Cada planta de calabaza necesita 2 m². ¿Cuántas plantas caben?",
+                "Baratze laukizuzen batek 6 m-ko luzera eta 4 m-ko zabalera ditu. Kuia-landare bakoitzak 2 m² behar ditu. Zenbat landare sartzen dira?",
+                "Un hort rectangular fa 6 m de llarg i 4 m d’ample. Cada carbassera necessita 2 m². Quantes plantes hi caben?",
+                "Unha horta rectangular mide 6 m de longo e 4 m de ancho. Cada planta de cabaza necesita 2 m². Cantas plantas caben?",
+            ],
+            [
+                "12 plants: 6 × 4 = 24 and 24 ÷ 2 = 12.",
+                "12 plantas: 6 × 4 = 24 y 24 ÷ 2 = 12.",
+                "12 landare: 6 × 4 = 24 eta 24 ÷ 2 = 12.",
+                "12 plantes: 6 × 4 = 24 i 24 ÷ 2 = 12.",
+                "12 plantas: 6 × 4 = 24 e 24 ÷ 2 = 12.",
+            ],
+            "6 × 4 ÷ 2",
+            "12",
         )],
     },
 ];

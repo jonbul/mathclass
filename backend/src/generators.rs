@@ -5,6 +5,7 @@ pub use crate::answer::Input;
 use crate::figure::Figure;
 use crate::l10n::L10n;
 use crate::session_rules::SessionRules;
+use crate::word_problems;
 use rand::seq::SliceRandom;
 use rand::Rng;
 
@@ -249,7 +250,7 @@ mod prompts {
 }
 
 /// Difficulty tier 0..=2 for question `index` of `count`.
-fn tier(index: usize, count: usize) -> usize {
+pub(crate) fn tier(index: usize, count: usize) -> usize {
     (index * 3).checked_div(count).unwrap_or(0).min(2)
 }
 
@@ -321,7 +322,7 @@ fn numeric<R: Rng + ?Sized>(
 }
 
 /// A typed (non-choice) question expecting `input`.
-fn typed(
+pub(crate) fn typed(
     input: Input,
     prompt: L10n,
     expression: String,
@@ -342,7 +343,7 @@ fn typed(
     }
 }
 
-fn choice_q(
+pub(crate) fn choice_q(
     prompt: L10n,
     expression: String,
     choices: Vec<String>,
@@ -386,7 +387,7 @@ fn join(a: &L10n, sep: &str, b: &L10n) -> L10n {
     )
 }
 
-fn gcd(a: i64, b: i64) -> i64 {
+pub(crate) fn gcd(a: i64, b: i64) -> i64 {
     let (mut a, mut b) = (a.abs(), b.abs());
     while b != 0 {
         (a, b) = (b, a % b);
@@ -394,7 +395,7 @@ fn gcd(a: i64, b: i64) -> i64 {
     a
 }
 
-fn lcm(a: i64, b: i64) -> i64 {
+pub(crate) fn lcm(a: i64, b: i64) -> i64 {
     a / gcd(a, b) * b
 }
 
@@ -1323,6 +1324,13 @@ gen_table! {
     "matrix_multiplication" => world16::matrix_multiplication
         | interactive::lm_matrix_multiplication,
     "determinants_systems" => world16::determinants_systems | interactive::lm_determinants,
+    // Cycle 45: everyday word problems at the end of worlds 2, 3, 4, 5, 7 and 8.
+    "problems_add_sub" => word_problems::problems_add_sub,
+    "problems_mul_div" => word_problems::problems_mul_div,
+    "problems_fractions" => word_problems::problems_fractions,
+    "problems_percent" => word_problems::problems_percent,
+    "problems_equations" => word_problems::problems_equations,
+    "problems_geometry" => word_problems::problems_geometry,
 }
 
 /// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
@@ -1387,8 +1395,11 @@ mod tests {
                 let qs = generate(key, &mut rng, QUESTIONS_PER_SESSION).unwrap();
                 assert_eq!(qs.len(), QUESTIONS_PER_SESSION);
                 for q in &qs {
+                    // Cycle 45: a word problem is all prompt.
                     assert!(
-                        !q.expression.is_empty() || matches!(q.kind, Kind::Match | Kind::Order),
+                        !q.expression.is_empty()
+                            || matches!(q.kind, Kind::Match | Kind::Order)
+                            || word_problems::KEYS.contains(key),
                         "{key}: {q:?}"
                     );
                     if NEW_KEYS.contains(key) {

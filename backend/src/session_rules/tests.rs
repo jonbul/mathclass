@@ -36,6 +36,7 @@ fn pick_best_returns_first_perfect_else_first_best() {
             Some(i)
         },
         |i| [1, 2, 3, 3][*i.min(&3)],
+        |_| true,
     );
     assert_eq!((got, drawn), (Some(2), 3));
     // Never perfect: the first with the highest score, after exactly `tries` draws.
@@ -48,11 +49,12 @@ fn pick_best_returns_first_perfect_else_first_best() {
             Some(i)
         },
         |i| [0, 2, 1, 2, 0][*i],
+        |_| true,
     );
     assert_eq!((got, drawn), (Some(1), 5));
     // No generator → None; zero tries still draws once.
-    assert_eq!(pick_best(5, 3, |_| None::<u32>, |_| 0), None);
-    assert_eq!(pick_best(0, 3, Some, |_| 0), Some(0));
+    assert_eq!(pick_best(5, 3, |_| None::<u32>, |_| 0, |_| true), None);
+    assert_eq!(pick_best(0, 3, Some, |_| 0, |_| true), Some(0));
 }
 
 fn q(prompt: &str, expression: &str, answer: &str) -> Question {
@@ -167,7 +169,7 @@ fn raw_generation_breaks_the_rules() {
 /// Practice and duel sessions of every skill (positions 0..=9, easy to hard).
 #[test]
 fn practice_and_duel_sessions_keep_the_rules_for_every_skill() {
-    assert_eq!(GENERATOR_KEYS.len(), 90);
+    assert_eq!(GENERATOR_KEYS.len(), 96);
     for key in GENERATOR_KEYS.iter().filter(|k| possible(k)) {
         for (count, kind) in [
             (QUESTIONS_PER_SESSION, "practice"),

@@ -70,13 +70,13 @@ function showAll() {
       </ol>
     </section>
 
-    <section v-if="lesson.example.expression" class="lc-section lc-example" :aria-labelledby="id('ex')">
+    <section v-if="lesson.example.expression || exSteps.length" class="lc-section lc-example" :aria-labelledby="id('ex')">
       <component :is="sectionTag" :id="id('ex')" class="lc-h">{{ t('lesson.example') }}</component>
-      <p v-if="lesson.example.prompt && l(lesson.example.prompt)" class="lc-ex-prompt">
+      <p v-if="lesson.example.prompt && l(lesson.example.prompt)" class="lc-ex-prompt" :class="{ story: !lesson.example.expression }">
         <MathText :text="l(lesson.example.prompt)" />
       </p>
       <FigureView v-if="lesson.example.figure" :figure="lesson.example.figure" :locale="locale" />
-      <p class="lc-ex-expr"><MathText :text="lesson.example.expression" :locale="locale" display /></p>
+      <p v-if="lesson.example.expression" class="lc-ex-expr"><MathText :text="lesson.example.expression" :locale="locale" display /></p>
 
       <ol class="lc-ex-steps" aria-live="polite">
         <li v-for="(s, i) in exSteps.slice(0, revealed)" :key="i" class="lc-ex-step">
@@ -239,6 +239,14 @@ function showAll() {
   text-align: center;
   font-weight: 800;
   color: var(--c-ink-soft);
+}
+/* an everyday word problem (cycle 45): the story is the example, there is no expression line */
+.lc-ex-prompt.story {
+  margin-bottom: 1rem;
+  text-align: start;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--c-ink);
 }
 .lc-ex-expr {
   margin: 0 0 1rem;

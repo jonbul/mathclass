@@ -412,7 +412,11 @@ mod tests {
                 }
                 for (_, q) in &qs {
                     // Match/order questions (cycle 21) may have no expression.
-                    assert!(!q.expression.is_empty() || q.input.is_interactive());
+                    assert!(
+                        !q.expression.is_empty()
+                            || q.input.is_interactive()
+                            || crate::word_problems::situation_id(&q.prompt.en).is_some()
+                    );
                     assert!(!q.answer.is_empty());
                 }
             }

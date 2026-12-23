@@ -41,10 +41,14 @@ pub const EXTRA_SKILLS: &[&str] = &[
 /// a world a player had opened (docs/API.md "Unlock rules").
 pub const INSERTED_SKILLS: &[&str] = &["triangle_angle_sum"];
 
-/// Whether a skill is an extra skill (appended in cycle 26 or inserted since cycle 37): it
+/// Everyday word problems (cycle 45), the last skill of worlds 2, 3, 4, 5, 7 and 8. Extra
+/// skills too: they unlock from the last non-extra skill of their world and gate nothing.
+pub const STORY_SKILLS: &[&str] = crate::word_problems::KEYS;
+
+/// Whether a skill is an extra skill (appended in cycles 26 and 45 or inserted in cycle 37): it
 /// never gates another skill or world.
 pub fn is_extra_skill(key: &str) -> bool {
-    EXTRA_SKILLS.contains(&key) || INSERTED_SKILLS.contains(&key)
+    EXTRA_SKILLS.contains(&key) || INSERTED_SKILLS.contains(&key) || STORY_SKILLS.contains(&key)
 }
 
 /// All worlds in order. Text arrays are `[en, es, eu, ca, gl]`.
@@ -267,6 +271,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Conta moedas, suma prezos e calcula o cambio en euros.",
                 ],
             },
+            // Everyday word problems (cycle 45): last, an extra skill, see `STORY_SKILLS`.
+            SkillDef {
+                key: "problems_add_sub",
+                title: [
+                    "Everyday problems: adding and subtracting",
+                    "Problemas: sumas y restas",
+                    "Buruketak: batuketak eta kenketak",
+                    "Problemes: sumes i restes",
+                    "Problemas: sumas e restas",
+                ],
+                description: [
+                    "Read a short story and decide whether to add or subtract.",
+                    "Lee una historia corta y decide si hay que sumar o restar.",
+                    "Irakurri istorio labur bat eta erabaki batu ala kendu egin behar den.",
+                    "Llegeix una història curta i decideix si cal sumar o restar.",
+                    "Le unha historia curta e decide se hai que sumar ou restar.",
+                ],
+            },
         ],
     },
     WorldDef {
@@ -387,6 +409,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Irakurri erlojua, kalkulatu lehenagoko eta geroagoko orduak eta iraupenak.",
                     "Llegeix el rellotge, calcula hores abans i després, i durades.",
                     "Le o reloxo, calcula horas antes e despois, e duracións.",
+                ],
+            },
+            // Everyday word problems (cycle 45): last, an extra skill, see `STORY_SKILLS`.
+            SkillDef {
+                key: "problems_mul_div",
+                title: [
+                    "Everyday problems: multiplying and dividing",
+                    "Problemas: multiplicar y dividir",
+                    "Buruketak: biderketak eta zatiketak",
+                    "Problemes: multiplicar i dividir",
+                    "Problemas: multiplicar e dividir",
+                ],
+                description: [
+                    "Boxes, teams, tickets and shared costs, in one or two steps.",
+                    "Cajas, equipos, entradas y gastos compartidos, en uno o dos pasos.",
+                    "Kaxak, taldeak, sarrerak eta partekatutako gastuak, urrats batean edo bitan.",
+                    "Capses, equips, entrades i despeses compartides, en un o dos passos.",
+                    "Caixas, equipos, entradas e gastos compartidos, nun ou dous pasos.",
                 ],
             },
         ],
@@ -510,6 +550,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Converte decimais en fraccións e fraccións en decimais.",
                 ],
             },
+            // Everyday word problems (cycle 45): last, an extra skill, see `STORY_SKILLS`.
+            SkillDef {
+                key: "problems_fractions",
+                title: [
+                    "Everyday problems: fractions",
+                    "Problemas: fracciones",
+                    "Buruketak: zatikiak",
+                    "Problemes: fraccions",
+                    "Problemas: fraccións",
+                ],
+                description: [
+                    "Pizzas, recipes, money and walks with fractions.",
+                    "Pizzas, recetas, dinero y rutas con fracciones.",
+                    "Pizzak, errezetak, dirua eta ibilbideak, zatikiekin.",
+                    "Pizzes, receptes, diners i rutes amb fraccions.",
+                    "Pizzas, receitas, diñeiro e rutas con fraccións.",
+                ],
+            },
         ],
     },
     WorldDef {
@@ -630,6 +688,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Bihurtu mm, cm, m eta km, g eta kg, ml eta l, minutuak eta orduak.",
                     "Converteix mm, cm, m i km, g i kg, ml i l, minuts i hores.",
                     "Converte mm, cm, m e km, g e kg, ml e l, minutos e horas.",
+                ],
+            },
+            // Everyday word problems (cycle 45): last, an extra skill, see `STORY_SKILLS`.
+            SkillDef {
+                key: "problems_percent",
+                title: [
+                    "Everyday problems: percentages and proportions",
+                    "Problemas: porcentajes y proporciones",
+                    "Buruketak: ehunekoak eta proportzioak",
+                    "Problemes: percentatges i proporcions",
+                    "Problemas: porcentaxes e proporcións",
+                ],
+                description: [
+                    "Discounts, recipes, mixtures and units in real situations.",
+                    "Descuentos, recetas, mezclas y unidades en situaciones reales.",
+                    "Beherapenak, errezetak, nahasketak eta unitateak, benetako egoeretan.",
+                    "Descomptes, receptes, barreges i unitats en situacions reals.",
+                    "Descontos, receitas, mesturas e unidades en situacións reais.",
                 ],
             },
         ],
@@ -875,6 +951,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Atopa o termo seguinte, un termo que falta e o termo n-ésimo dunha sucesión.",
                 ],
             },
+            // Everyday word problems (cycle 45): last, an extra skill, see `STORY_SKILLS`.
+            SkillDef {
+                key: "problems_equations",
+                title: [
+                    "Everyday problems: find the unknown",
+                    "Problemas: encuentra la incógnita",
+                    "Buruketak: aurkitu ezezaguna",
+                    "Problemes: troba la incògnita",
+                    "Problemas: acha a incógnita",
+                ],
+                description: [
+                    "Read the story, call what you don’t know x and find it.",
+                    "Lee la historia, llama x a lo que no sabes y encuéntralo.",
+                    "Irakurri istorioa, deitu x ez dakizunari eta aurkitu.",
+                    "Llegeix la història, anomena x el que no saps i troba-ho.",
+                    "Le a historia, chama x ao que non sabes e áchao.",
+                ],
+            },
         ],
     },
     WorldDef {
@@ -1030,6 +1124,24 @@ pub const WORLDS: &[WorldDef] = &[
                     "Lekualdatu, islatu eta biratu puntuak eta irudiak sare batean.",
                     "Trasllada, reflecteix i gira punts i figures en una quadrícula.",
                     "Traslada, reflicte e xira puntos e figuras nunha cuadrícula.",
+                ],
+            },
+            // Everyday word problems (cycle 45): last, an extra skill, see `STORY_SKILLS`.
+            SkillDef {
+                key: "problems_geometry",
+                title: [
+                    "Everyday problems: geometry",
+                    "Problemas: geometría",
+                    "Buruketak: geometria",
+                    "Problemes: geometria",
+                    "Problemas: xeometría",
+                ],
+                description: [
+                    "Fences, floors, boxes, wheels and shortcuts around you.",
+                    "Vallas, suelos, cajas, ruedas y atajos a tu alrededor.",
+                    "Hesiak, zoruak, kaxak, gurpilak eta lasterbideak zure inguruan.",
+                    "Tanques, terres, capses, rodes i dreceres al teu voltant.",
+                    "Valados, chans, caixas, rodas e atallos ao teu arredor.",
                 ],
             },
         ],
@@ -1933,7 +2045,7 @@ mod tests {
         let mut keys = HashSet::new();
         for w in WORLDS {
             assert!(keys.insert(w.key), "duplicate world key {}", w.key);
-            assert!((4..=8).contains(&w.skills.len()));
+            assert!((4..=9).contains(&w.skills.len()));
             for t in w.title.iter().chain(w.description.iter()) {
                 assert!(!t.is_empty());
             }
@@ -1969,7 +2081,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 16 + 2 * 90);
+        assert_eq!(n, 2 * 16 + 2 * 96);
     }
 
     #[test]
@@ -2042,8 +2154,9 @@ mod tests {
                 "skip_counting"
             ]
         );
-        assert_eq!(skill_keys(3).len(), 6);
-        assert_eq!(skill_keys(4).len(), 6);
+        // (cycle 45 adds the word problems to worlds 4 and 5)
+        assert_eq!(skill_keys(3).len(), 7);
+        assert_eq!(skill_keys(4).len(), 7);
         assert_eq!(skill_keys(5).len(), 6);
         assert_eq!(WORLDS[5].skills[5].title[2], "Erro karratuak");
         assert_eq!(
@@ -2070,7 +2183,8 @@ mod tests {
                 "one_step_equations",
                 "two_step_equations",
                 "equations_negatives_fractions",
-                "sequences"
+                "sequences",
+                "problems_equations"
             ]
         );
         assert_eq!(WORLDS[7].key, "geometry");
@@ -2084,7 +2198,8 @@ mod tests {
                 "triangle_angle_sum",
                 "pythagoras",
                 "volume_cuboid",
-                "transformations"
+                "transformations",
+                "problems_geometry"
             ]
         );
         assert_eq!(WORLDS[6].title[3], "Àlgebra I");
@@ -2300,9 +2415,11 @@ mod tests {
         );
         for w in WORLDS {
             let n = w.skills.len();
+            // (since cycle 45 only a word problems skill comes after one)
             for (i, s) in w.skills.iter().enumerate() {
                 if EXTRA_SKILLS.contains(&s.key) {
-                    assert_eq!(i + 1, n, "{} is not the last skill of {}", s.key, w.key);
+                    assert_eq!(i + 2, n, "{} is misplaced in {}", s.key, w.key);
+                    assert!(STORY_SKILLS.contains(&w.skills[i + 1].key));
                 }
             }
         }
@@ -2316,7 +2433,8 @@ mod tests {
                 "add_within_100",
                 "sub_within_100",
                 "missing_number",
-                "money_change"
+                "money_change",
+                "problems_add_sub"
             ]
         );
         assert_eq!(
@@ -2327,7 +2445,8 @@ mod tests {
                 "division_facts",
                 "multiply_one_digit",
                 "division_remainder",
-                "time_clock"
+                "time_clock",
+                "problems_mul_div"
             ]
         );
         assert_eq!(
@@ -2338,7 +2457,8 @@ mod tests {
                 "percent_change",
                 "ratios",
                 "proportions",
-                "measurement_units"
+                "measurement_units",
+                "problems_percent"
             ]
         );
         let t = |k: &str| {
@@ -2368,14 +2488,14 @@ mod tests {
                 for s in w.skills {
                     next += 1;
                     ws.skill_ids.push(next);
-                    if EXTRA_SKILLS.contains(&s.key) {
+                    if EXTRA_SKILLS.contains(&s.key) || STORY_SKILLS.contains(&s.key) {
                         ws.extra_ids.insert(next);
                     }
                 }
                 ws
             })
             .collect();
-        assert_eq!(worlds.iter().map(|w| w.extra_ids.len()).sum::<usize>(), 5);
+        assert_eq!(worlds.iter().map(|w| w.extra_ids.len()).sum::<usize>(), 11);
         let none = HashSet::new();
         // Every non-extra skill at 2 stars, every extra at 0: the whole map is open.
         let stars: HashMap<i32, i16> = worlds
@@ -2385,14 +2505,16 @@ mod tests {
             .collect();
         let u = unlocked_skills(&worlds, &stars, &none);
         assert_eq!(u.len(), next as usize, "every skill, extras included");
-        // An extra skill waits for the skill before it.
+        // An extra skill waits for the last non-extra skill before it (cycle 45: the word
+        // problems too, not for the extra skill in between).
         let w2 = &worlds[1];
-        let money = *w2.skill_ids.last().unwrap();
-        let before = w2.skill_ids[w2.skill_ids.len() - 2];
+        let [.., before, money, stories] = w2.skill_ids[..] else {
+            panic!("world 2")
+        };
         let mut s = stars.clone();
         s.insert(before, 1);
         let u = unlocked_skills(&worlds, &s, &none);
-        assert!(!u.contains(&money));
+        assert!(!u.contains(&money) && !u.contains(&stories));
         assert!(
             !u.contains(&worlds[2].skill_ids[0]),
             "world 3 needs missing_number"
@@ -2406,7 +2528,7 @@ mod tests {
         assert_eq!(INSERTED_SKILLS, ["triangle_angle_sum"]);
         let w = &WORLDS[7];
         assert_eq!(w.key, "geometry");
-        assert_eq!(w.skills.len(), 8);
+        assert_eq!(w.skills.len(), 9);
         let i = w
             .skills
             .iter()
@@ -2414,9 +2536,8 @@ mod tests {
             .unwrap();
         assert_eq!(w.skills[i - 1].key, "angles");
         assert_eq!(w.skills[i + 1].key, "pythagoras");
-        // Exactly one skill more than before, in all of the curriculum.
         let total: usize = WORLDS.iter().map(|w| w.skills.len()).sum();
-        assert_eq!(total, 90);
+        assert_eq!(total, 90 + STORY_SKILLS.len());
         assert!(is_extra_skill("triangle_angle_sum") && is_extra_skill("transformations"));
         assert!(!is_extra_skill("angles") && !is_extra_skill("pythagoras"));
         for k in INSERTED_SKILLS {
@@ -2462,7 +2583,7 @@ mod tests {
                 ws
             })
             .collect();
-        assert_eq!(worlds[7].extra_ids.len(), 2);
+        assert_eq!(worlds[7].extra_ids.len(), 3);
         let none = HashSet::new();
         let tri = ids["triangle_angle_sum"];
         let stars: HashMap<i32, i16> = ids
@@ -2486,6 +2607,46 @@ mod tests {
         let u = unlocked_skills(&worlds, &upto, &none);
         assert!(u.contains(&tri) && u.contains(&ids["pythagoras"]));
         assert!(!u.contains(&ids["volume_cuboid"]));
+    }
+
+    /// Cycle 45: one everyday word problems skill, the last of worlds 2, 3, 4, 5, 7 and 8, each an
+    /// extra skill titled in the player's words.
+    #[test]
+    fn word_problems_close_their_worlds() {
+        let last: Vec<(usize, &str)> = WORLDS
+            .iter()
+            .enumerate()
+            .filter_map(|(i, w)| w.skills.last().map(|s| (i + 1, s.key)))
+            .filter(|(_, k)| STORY_SKILLS.contains(k))
+            .collect();
+        assert_eq!(
+            last,
+            [
+                (2, "problems_add_sub"),
+                (3, "problems_mul_div"),
+                (4, "problems_fractions"),
+                (5, "problems_percent"),
+                (7, "problems_equations"),
+                (8, "problems_geometry"),
+            ]
+        );
+        let all = WORLDS.iter().flat_map(|w| w.skills);
+        let stories: Vec<_> = all.filter(|s| STORY_SKILLS.contains(&s.key)).collect();
+        assert_eq!(stories.len(), 6, "nowhere else");
+        for s in stories {
+            assert!(is_extra_skill(s.key));
+            assert!(!EXTRA_SKILLS.contains(&s.key) && !INSERTED_SKILLS.contains(&s.key));
+            let starts = [
+                "Everyday problems: ",
+                "Problemas: ",
+                "Buruketak: ",
+                "Problemes: ",
+                "Problemas: ",
+            ];
+            for (t, start) in s.title.iter().zip(starts) {
+                assert!(t.starts_with(start), "{t}");
+            }
+        }
     }
 
     #[test]

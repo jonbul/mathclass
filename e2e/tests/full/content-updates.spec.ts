@@ -19,15 +19,17 @@ const WORLD14_ID = '2026-12-world-14'
 const WORLD15_ID = '2026-12-world-15'
 /** Cycle 30: world 16 (logic, sets & matrices). */
 const WORLD16_ID = '2026-12-world-16'
-/** Cycle 37: the triangle_angle_sum skill in world 8 (a `skills` entry), the newest entry. */
+/** Cycle 37: the triangle_angle_sum skill in world 8 (a `skills` entry). */
 const TRIANGLE_ID = '2026-12-triangle-angles'
+/** Cycle 45: six everyday word problem skills (a `skills` entry over six worlds), the newest entry. */
+const STORIES_ID = '2026-12-word-problems'
 
 test('content update: one-time notice, "Take me there", New badges until opened @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newcontent')
   const api = await apiAs('newcontent')
   await useLearnView(api, 'map')
   // the newer cycle 26–30 notices would be shown first (newest first): this test is about world 12
-  await api.post('/content-updates/seen', { ids: [TRIANGLE_ID, WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID] })
+  await api.post('/content-updates/seen', { ids: [STORIES_ID, TRIANGLE_ID, WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const entry = unseen.find((u) => u.id === UPDATE_ID)
   expect(entry, 'the backdated account has the world 12 notice').toBeTruthy()
@@ -89,7 +91,7 @@ test('content update (skills): notice, "Take me there" focuses the first new ski
   await useLearnView(api, 'map')
   // the newer world 13–16 notices (cycles 27–30) would be shown first: this test is about the
   // skills one
-  await api.post('/content-updates/seen', { ids: [TRIANGLE_ID, WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID] })
+  await api.post('/content-updates/seen', { ids: [STORIES_ID, TRIANGLE_ID, WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const entry = unseen.find((u) => u.id === SKILLS_ID)
   expect(entry, 'the backdated account has the extra-skills notice').toBeTruthy()
@@ -124,7 +126,7 @@ test('content update (world 13): newest first, notice, "Take me there" opens the
   const api = await apiAs('newworld13')
   await useLearnView(api, 'map')
   // the newer world 14, 15 and 16 notices would be shown first: this test is about world 13
-  await api.post('/content-updates/seen', { ids: [TRIANGLE_ID, WORLD16_ID, WORLD15_ID, WORLD14_ID] })
+  await api.post('/content-updates/seen', { ids: [STORIES_ID, TRIANGLE_ID, WORLD16_ID, WORLD15_ID, WORLD14_ID] })
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => [WORLD13_ID, SKILLS_ID, UPDATE_ID].includes(id))
   expect(ids).toEqual([WORLD13_ID, SKILLS_ID, UPDATE_ID])
@@ -166,7 +168,7 @@ test('content update (world 14): newest first, one notice for the rest, "Take me
   const api = await apiAs('newworld14')
   await useLearnView(api, 'map')
   // the newer world 15 and 16 notices would be shown first: this test is about world 14
-  await api.post('/content-updates/seen', { ids: [TRIANGLE_ID, WORLD16_ID, WORLD15_ID] })
+  await api.post('/content-updates/seen', { ids: [STORIES_ID, TRIANGLE_ID, WORLD16_ID, WORLD15_ID] })
   const ALL = [WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => ALL.includes(id))
@@ -211,7 +213,7 @@ test('content update (world 15): newest first, one notice for the rest, "Take me
   const api = await apiAs('newworld15')
   await useLearnView(api, 'map')
   // the newer world 16 notice would be shown first: this test is about world 15
-  await api.post('/content-updates/seen', { ids: [TRIANGLE_ID, WORLD16_ID] })
+  await api.post('/content-updates/seen', { ids: [STORIES_ID, TRIANGLE_ID, WORLD16_ID] })
   const ALL = [WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => ALL.includes(id))
@@ -255,7 +257,7 @@ test('content update (world 16): newest first, one notice for all, "Take me ther
   const api = await apiAs('newworld16')
   await useLearnView(api, 'map')
   // the newer triangle notice (cycle 37) would be shown first: this test is about world 16
-  await api.post('/content-updates/seen', { ids: [TRIANGLE_ID] })
+  await api.post('/content-updates/seen', { ids: [STORIES_ID, TRIANGLE_ID] })
   const ALL = [WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
   const unseen: any[] = await api.get('/content-updates/unseen')
   const ids = unseen.map((u) => u.id).filter((id) => ALL.includes(id))
@@ -292,14 +294,15 @@ test('content update (world 16): newest first, one notice for all, "Take me ther
   await expect(notice).toHaveCount(0)
 })
 
-// Cycle 37: the triangle_angle_sum skill is the newest entry (a `skills` update in world 8). An account
-// older than every release gets seven unseen updates, newest first; the notice shows the triangle skill
+// Cycle 37: the triangle_angle_sum skill (a `skills` update in world 8). An account that has already
+// closed the word problems notice (cycle 45) gets seven unseen updates, newest first; the notice shows the triangle skill
 // ("…and 6 more new things"), its node carries the "New" badge, and "Take me there" focuses it and marks
 // all seven seen.
 test('content update (triangle angles): newest first, "Take me there" focuses the new skill in world 8 @full', async ({ page, loginAs, apiAs }) => {
   await loginAs('newtriangle')
   const api = await apiAs('newtriangle')
   await useLearnView(api, 'map')
+  await api.post('/content-updates/seen', { ids: [STORIES_ID] })
   const ALL = [TRIANGLE_ID, WORLD16_ID, WORLD15_ID, WORLD14_ID, WORLD13_ID, SKILLS_ID, UPDATE_ID]
   const unseen: any[] = await api.get('/content-updates/unseen')
   expect(unseen.map((u) => u.id).filter((id) => ALL.includes(id))).toEqual(ALL)
@@ -333,4 +336,37 @@ test('content update (triangle angles): newest first, "Take me there" focuses th
   await page.reload()
   await expect(page.locator('#main h1').first()).toBeVisible()
   await expect(notice).toHaveCount(0)
+})
+
+// Cycle 45: the everyday word problems are the newest entry: one notice for six skills in six worlds.
+// "Take me there" goes to the first one (world 2). World 3 stays open and world 2 stays completed for a
+// player who had finished them: the new skills are open and lock nothing.
+test('content update (word problems): six open skills, "Take me there" goes to the first, nothing is locked @full', async ({ page, loginAs, apiAs }) => {
+  await loginAs('newstories')
+  const api = await apiAs('newstories')
+  await useLearnView(api, 'map')
+  const unseen: any[] = await api.get('/content-updates/unseen')
+  expect(unseen[0].id).toBe(STORIES_ID)
+  const entry = unseen[0]
+  expect(entry.kind).toBe('skills')
+  expect(entry.skill_worlds).toEqual(['addition_subtraction', 'multiplication_division', 'fractions_decimals', 'percent_ratio', 'algebra_1', 'geometry'])
+  const cur = await api.get('/curriculum')
+  for (const [i, key] of entry.skill_keys.entries()) {
+    const world = cur.worlds.find((w: any) => w.key === entry.skill_worlds[i])
+    expect(world.skills.at(-1).key).toBe(key)
+    expect(world.skills.at(-1)).toMatchObject({ unlocked: true, stars: 0 })
+    expect(world.exam.reason).toBe('already_unlocked')
+  }
+  // the role has worlds 1–8 done: world 9 is open
+  expect(cur.worlds[8].unlocked).toBe(true)
+  const skill = cur.worlds[1].skills.at(-1)
+
+  await page.goto('/learn')
+  const notice = page.getByTestId('content-update-notice')
+  await expect(notice).toHaveAttribute('data-id', STORIES_ID)
+  await expect(notice.locator('h2')).toHaveText(entry.title.en)
+  if (skill.is_new) await expect(page.locator(`.node-wrap:has(.node[data-skill-id="${skill.id}"]) [data-testid="new-skill"]`)).toBeVisible()
+  await notice.getByTestId('content-update-go').click()
+  await expect(notice).toHaveCount(0)
+  await expect(page.locator(`.node[data-skill-id="${skill.id}"]`)).toBeFocused()
 })
