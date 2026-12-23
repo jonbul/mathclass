@@ -3,7 +3,7 @@
 // all share it. Unit tests: tests/unit/guard.spec.ts.
 
 /** Public release hostnames: only allowed with the QA port (:10010) spelled out. */
-export const RELEASE_HOSTS = ['jonbul.ddns.net']
+export const RELEASE_HOSTS = ['jonbul.ddns.net', 'jaes.app']
 export const RELEASE_PORTS = ['10000']
 export const QA_PORT = '10010'
 
