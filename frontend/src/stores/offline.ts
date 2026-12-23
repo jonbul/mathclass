@@ -67,6 +67,11 @@ export const useOfflineStore = defineStore('offline', () => {
   /** The last sync's result: the toast shows it, the review page reads it. */
   const summary = ref<SyncSummary | null>(null)
   const toastOpen = ref(false)
+  /**
+   * Sessions refused by the last sync that credited nothing (a toast says so). `already_synced` ones
+   * are left out: they were counted by an earlier sync whose answer got lost.
+   */
+  const rejectedNotice = ref(0)
   const now = ref(Date.now())
   let lastPackAttempt = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -114,6 +119,7 @@ export const useOfflineStore = defineStore('offline', () => {
     pack.value = null
     queue.value = []
     summary.value = null
+    rejectedNotice.value = 0
     if (!channel && typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel(CHANNEL)
       channel.onmessage = (ev) => {
@@ -192,7 +198,8 @@ export const useOfflineStore = defineStore('offline', () => {
     const out: Record<number, Lesson> = {}
     for (const sid of skillIds) {
       try {
-        out[sid] = await api.lesson(sid)
+        // prefetch: saving a lesson must not count as opening it (the skill keeps its New badge)
+        out[sid] = await api.lessonPrefetch(sid)
       } catch {
         /* that lesson is just not available offline */
       }
@@ -260,6 +267,7 @@ export const useOfflineStore = defineStore('offline', () => {
     syncing.value = true
     const synced: SyncedSession[] = []
     let rejected = 0
+    let alreadyCounted = 0
     try {
       const done = await withSyncLock(
         { locks: typeof navigator !== 'undefined' ? ((navigator as unknown as { locks?: LockEnv['locks'] }).locks ?? null) : null, storage: localStorage, now: () => Date.now(), tabId: TAB_ID },
@@ -278,6 +286,7 @@ export const useOfflineStore = defineStore('offline', () => {
               const out = applySyncResult(b.items, r, titleOf)
               synced.push(...out.synced)
               rejected += out.rejected.length
+              alreadyCounted += out.rejected.filter((x) => x.error === 'already_synced').length
               replace = postpone(out.keep, Date.now())
             } catch (e) {
               if (failureAction(e) === 'drop') rejected += b.items.length
@@ -307,6 +316,9 @@ export const useOfflineStore = defineStore('offline', () => {
         toastOpen.value = true
         await kv.set(keyFor.meta(id), { summary: s })
         await afterCredit(synced)
+      } else if (rejected > alreadyCounted) {
+        // nothing credited: still tell the player why the waiting sessions are gone
+        rejectedNotice.value = rejected - alreadyCounted
       }
       broadcast()
       return s
@@ -333,6 +345,7 @@ export const useOfflineStore = defineStore('offline', () => {
 
   function dismissToast() {
     toastOpen.value = false
+    rejectedNotice.value = 0
   }
 
   /** The Profile switch (per device). Off: the pack and lessons are deleted; unsynced results stay. */
@@ -375,6 +388,7 @@ export const useOfflineStore = defineStore('offline', () => {
     queue.value = []
     summary.value = null
     toastOpen.value = false
+    rejectedNotice.value = 0
     loaded.value = false
     readyPromise = Promise.resolve()
     try {
@@ -400,6 +414,7 @@ export const useOfflineStore = defineStore('offline', () => {
     syncing,
     summary,
     toastOpen,
+    rejectedNotice,
     sessionsLeft,
     skills,
     pending,

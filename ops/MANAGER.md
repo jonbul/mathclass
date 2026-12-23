@@ -68,3 +68,5 @@ and `ops/status.py state <state> --cycle N` (state takes only the enum; extra te
 cycles on its own. Each heartbeat (~30–60 min) the Manager only runs cheap checks itself (no agents): the stop flag,
 new `pending` suggestions in the release DB, and repeated 4xx/5xx in the release logs. A new cycle starts only when a
 new suggestion arrives (answer it in the player's language, then plan it as usual) or a real bug shows up in the logs.
+
+**Models (owner, 2026-12-23, until 2027-01-02):** use Opus 5.6 and Sonnet 5.6 for the Manager and all agents (promotion).

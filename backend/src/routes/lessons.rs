@@ -10,10 +10,10 @@ use crate::{
     state::AppState,
 };
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     Json,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 /// Marks a lesson as seen; the first time is kept.
@@ -105,16 +105,35 @@ fn lesson_for(skill: &SkillRow) -> AppResult<LessonOut> {
     Ok(def.to_out(skill.id, skill.title.0.clone()))
 }
 
+/// `GET /skills/{id}/lesson?prefetch=1` (cycle 41): the app saving the lesson for offline use in
+/// the background. The player did not open anything, so the skill keeps its "New" badge.
+#[derive(Debug, Default, Deserialize)]
+pub struct LessonQuery {
+    #[serde(default)]
+    prefetch: Option<String>,
+}
+
+impl LessonQuery {
+    /// Does this request count as the player opening the lesson (clears the skill's `is_new`)?
+    pub(crate) fn counts_as_opened(&self) -> bool {
+        !matches!(self.prefetch.as_deref(), Some("1") | Some("true"))
+    }
+}
+
 pub async fn get_lesson(
     State(st): State<AppState>,
     CurrentUser(user): CurrentUser,
     Path(skill_id): Path<String>,
+    Query(q): Query<LessonQuery>,
 ) -> AppResult<Json<LessonResponse>> {
     let cur = load_curriculum(&st.pool).await?;
     let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     let skill = accessible_skill(&cur, &progress, &skill_id)?;
-    // Cycle 24: opening the lesson opens the skill (clears its `is_new`).
-    crate::content_updates::mark_skill_opened(&st.pool, user.id, &skill.key).await?;
+    // Cycle 24: opening the lesson opens the skill (clears its `is_new`) — but not a background
+    // prefetch for offline practice (cycle 41).
+    if q.counts_as_opened() {
+        crate::content_updates::mark_skill_opened(&st.pool, user.id, &skill.key).await?;
+    }
     Ok(Json(lesson_response(&cur, &progress, skill)?))
 }
 
@@ -170,6 +189,19 @@ mod tests {
     use axum::{http::StatusCode, response::IntoResponse};
     use sqlx::types::Json as SqlJson;
     use std::collections::HashMap;
+
+    #[test]
+    fn a_prefetch_does_not_open_the_skill() {
+        let q = |p: Option<&str>| LessonQuery {
+            prefetch: p.map(str::to_string),
+        };
+        assert!(LessonQuery::default().counts_as_opened());
+        assert!(q(None).counts_as_opened());
+        assert!(q(Some("0")).counts_as_opened());
+        assert!(q(Some("")).counts_as_opened());
+        assert!(!q(Some("1")).counts_as_opened());
+        assert!(!q(Some("true")).counts_as_opened());
+    }
 
     /// The real curriculum, with ids 1.. in order.
     /// The curriculum as an existing database has it: the 64 original skills keep ids 1..=64

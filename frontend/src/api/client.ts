@@ -377,6 +377,8 @@ export const api = {
       questions: list<SessionReview['questions'][number]>(r, 'questions'),
     })),
   lesson: (skillId: number) => get<unknown>(`/skills/${skillId}/lesson`).then((r) => one<Lesson>(r, 'lesson')),
+  /** Cycle 41: the same lesson saved for offline use in the background (does not "open" the skill: its New badge stays). */
+  lessonPrefetch: (skillId: number) => get<unknown>(`/skills/${skillId}/lesson?prefetch=1`).then((r) => one<Lesson>(r, 'lesson')),
   // offline practice (cycle 41)
   offlinePack: (skillId?: number | null) => post<OfflinePack>(skillId ? `/offline/pack?skill_id=${skillId}` : '/offline/pack'),
   offlineSync: (b: OfflineSyncBody) => post<OfflineSyncResult>('/offline/sync', b, { timeoutMs: OFFLINE_SYNC_TIMEOUT_MS }),

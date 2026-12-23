@@ -47,7 +47,7 @@ async function downloadPack(page: Page): Promise<Pack> {
 
 test.describe('Offline practice', () => {
   test('download the pack, play offline, sync: summary, stars, XP and review @full', async ({ page, context, loginAs, apiAs }) => {
-    test.setTimeout(120_000)
+    test.setTimeout(180_000)
     await loginAs('offline')
     const api = await apiAs('offline')
     const before = (await api.get<{ user: { xp: number } }>('/auth/me')).user.xp
@@ -64,7 +64,10 @@ test.describe('Offline practice', () => {
     await expect(page.getByTestId('offline-pill')).toBeVisible()
 
     // every answer right (the finder works from the question only), but nothing says so yet
+    // the server refuses sessions faster than 1 s per answer (implausible_timing, anti-farming):
+    // answer at a realistic pace, like a player reading the question
     for (let i = 0; i < questions.length; i++) {
+      await page.waitForTimeout(1300)
       const r = await answerQuestion(page, questions[i])
       expect(r.correct, 'no right/wrong while offline').toBe(false)
       await expect(page.getByTestId('offline-saved')).toContainText('Answer saved')
@@ -81,7 +84,7 @@ test.describe('Offline practice', () => {
     await context.setOffline(false)
     const sync = await (await syncResp).json()
     expect(sync.results).toHaveLength(1)
-    expect(sync.results[0]).toMatchObject({ offline_session_id: first.offline_session_id, status: 'credited' })
+    expect(sync.results[0], `sync result: ${JSON.stringify(sync.results[0])}`).toMatchObject({ offline_session_id: first.offline_session_id, status: 'credited' })
     const res = sync.results[0].result
     const toast = page.getByTestId('offline-sync-toast')
     await expect(toast).toBeVisible()

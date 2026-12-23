@@ -895,3 +895,40 @@ async fn export_and_delete_cover_the_offline_data() {
         .unwrap();
     assert_eq!(left, 0);
 }
+
+/// Regression (cycle 41 CI): saving a lesson for offline use (`?prefetch=1`) must not count as
+/// opening it — the skill keeps its "New" badge; a real visit still opens it.
+#[tokio::test]
+async fn lesson_prefetch_does_not_open_the_skill() {
+    let pool = pool_or_skip!();
+    let p = Player::new(&pool).await;
+    // a skill of a content update (only those are recorded as opened), unlocked by a progress row
+    let skill: i32 = sqlx::query_scalar("SELECT id FROM skills WHERE key = 'read_charts'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO skill_progress (user_id, skill_id, stars, best_score) VALUES ($1, $2, 0, 0)",
+    )
+    .bind(p.id)
+    .bind(skill)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let opened = "SELECT count(*) FROM content_opened WHERE user_id = $1 AND kind = 'skill' AND key = 'read_charts'";
+    let (s, v) = p
+        .call(
+            "GET",
+            &format!("/api/skills/{skill}/lesson?prefetch=1"),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["title"].is_object(), "{v}");
+    assert_eq!(p.scalar(opened).await, 0, "a prefetch opened the skill");
+    let (s, v) = p
+        .call("GET", &format!("/api/skills/{skill}/lesson"), None)
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(p.scalar(opened).await, 1, "a real visit opens the skill");
+}

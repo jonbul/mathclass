@@ -28,7 +28,8 @@ test('triangle_angle_sum: a session solved by the independent solver, with its t
       expect(names.slice(0, 3).sort(), 'vertex letters').toEqual(['A', 'B', 'C'])
       // the unknown is drawn: a "?" (angles, exterior) or the letter x is in the expression
       if (!/x = \?/.test(q.expression)) await expect(fig.locator('svg text.lbl-x', { hasText: '?' }).first()).toBeVisible()
-      if (q.expression.startsWith('BC = CA')) await expect(fig.locator('svg path.mark')).toHaveCount(2)
+      // two equal-side ticks, plus the right-angle square when a 90° angle is given
+      if (q.expression.startsWith('BC = CA')) await expect(fig.locator('svg path.mark')).toHaveCount(/= 90°/.test(q.expression) ? 3 : 2)
       if (/∠CBD/.test(q.expression)) expect(names).toContain('D')
       // the screen-reader text describes the drawing without giving the answer away
       await expect(fig.locator('svg')).toHaveAttribute('aria-label', /.+/)

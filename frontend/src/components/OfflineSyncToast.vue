@@ -26,13 +26,18 @@ const name = (title: L10n | null, id: number) => {
   const tt = title ?? curriculum.findSkill(id)?.skill.title ?? null
   return tt ? l(tt) : t('offline.unknownSkill', { n: id })
 }
-const show = computed(() => offline.toastOpen && !!offline.summary?.sessions.length && auth.isLoggedIn)
+const credited = computed(() => offline.toastOpen && !!offline.summary?.sessions.length)
+/** Only refused sessions (e.g. answered too fast): say so, no review. */
+const onlyRejected = computed(() => !credited.value && offline.rejectedNotice > 0)
+const show = computed(() => (credited.value || onlyRejected.value) && auth.isLoggedIn)
 const lines = computed(() => summaryLines(offline.summary, (k, p, n) => (n === undefined ? t(k, p ?? {}) : t(k, p ?? {}, n)), name))
 const xp = computed(() => summaryXp(offline.summary))
-const rejected = computed(() => offline.summary?.rejected ?? 0)
+const rejected = computed(() => (credited.value ? (offline.summary?.rejected ?? 0) : offline.rejectedNotice))
 
 watch(show, (v) => {
-  if (v) announce(`${t('offline.syncedTitle')} ${lines.value.join(' ')}`)
+  if (!v) return
+  if (onlyRejected.value) announce(`${t('offline.rejectedTitle')}. ${t('offline.rejected', { n: rejected.value }, rejected.value)}`)
+  else announce(`${t('offline.syncedTitle')} ${lines.value.join(' ')}`)
 })
 
 function review() {
@@ -46,15 +51,16 @@ function review() {
     <Transition name="sync">
       <section v-if="show" class="sync-toast" aria-labelledby="sync-title" data-testid="offline-sync-toast">
         <div class="sync-text">
-          <h2 id="sync-title" class="sync-title"><span aria-hidden="true">✅</span> {{ t('offline.syncedTitle') }}</h2>
-          <ul class="sync-lines">
+          <h2 v-if="onlyRejected" id="sync-title" class="sync-title"><span aria-hidden="true">⚠️</span> {{ t('offline.rejectedTitle') }}</h2>
+          <h2 v-else id="sync-title" class="sync-title"><span aria-hidden="true">✅</span> {{ t('offline.syncedTitle') }}</h2>
+          <ul v-if="!onlyRejected" class="sync-lines">
             <li v-for="(line, i) in lines" :key="i" data-testid="offline-sync-line">{{ line }}</li>
           </ul>
           <p v-if="xp > 0" class="sync-xp">{{ t('offline.syncedXp', { xp }) }}</p>
           <p v-if="rejected" class="sync-rej">{{ t('offline.rejected', { n: rejected }, rejected) }}</p>
         </div>
         <div class="sync-actions">
-          <button type="button" class="btn btn-yellow sync-btn" data-testid="offline-see-review" @click="review">{{ t('offline.seeReview') }}</button>
+          <button v-if="!onlyRejected" type="button" class="btn btn-yellow sync-btn" data-testid="offline-see-review" @click="review">{{ t('offline.seeReview') }}</button>
           <button type="button" class="sync-close" :aria-label="t('common.close')" :title="t('common.close')" data-testid="offline-sync-close" @click="offline.dismissToast()">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />

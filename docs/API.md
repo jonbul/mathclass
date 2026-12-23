@@ -296,7 +296,8 @@ the `index` of the question the client is showing and the answer was written for
 belongs to a content update (see "Content updates") that is still new for the caller — show a
 "New" badge (text, not colour only). Rules: the update was released after the user registered,
 less than **30 days** ago, and the player has not opened it yet. A **skill** counts as opened
-once the player opens its lesson (`GET /api/skills/{id}/lesson` or `POST …/lesson/seen`) or starts
+once the player opens its lesson (`GET /api/skills/{id}/lesson` or `POST …/lesson/seen`; since
+cycle 41 not `GET …/lesson?prefetch=1`, the app saving the lesson for offline use) or starts
 a practice session on it (`POST /api/skills/{id}/sessions`), or the client reports it with
 `POST /api/content-updates/opened`. A **world** counts as opened when any of its skills is opened
 or the client reports the world opened. Never goes back to `true`. Locked skills can be `is_new`
@@ -579,6 +580,9 @@ Every skill has a hand-written lesson (all five languages).
 
 - `GET /api/skills/{skill_id}/lesson` (auth) → `Lesson`. Allowed for **unlocked** skills only:
   a locked skill → 403 `forbidden`; unknown or non-numeric id → 404 `not_found`.
+  Counts as opening the skill (clears its `is_new`), except with `?prefetch=1` (or `true`; since
+  cycle 41): same answer and access rules, but nothing is recorded. The app uses it to save lessons
+  for offline use; any other value is a normal opening.
 - `POST /api/skills/{skill_id}/lesson/seen` (auth, no body) → `{"skill_id": 5, "lesson_seen": true}`.
   Idempotent (calling it again keeps the first time). Same access rules as the GET (locked → 403,
   unknown → 404).

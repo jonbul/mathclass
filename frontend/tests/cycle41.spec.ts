@@ -559,6 +559,10 @@ describe('offline store (pack, queue, sync)', () => {
     ])
     expect((await kv.get<StoredPack>(keyFor.pack(1)))!.pack_id).toBe('p1')
     expect(await off.cachedLesson(8)).toMatchObject({ skill_id: 8 })
+    // saving lessons for offline is a prefetch: it never "opens" the skill (New badge stays)
+    const lessonCalls = calls.filter((c) => /\/skills\/\d+\/lesson/.test(c.path))
+    expect(lessonCalls.length).toBeGreaterThan(0)
+    for (const c of lessonCalls) expect(c.path).toMatch(/\/lesson\?prefetch=1$/)
     // fresh: not asked again
     await off.refreshPack()
     expect(calls.filter((c) => c.path === pathPack)).toHaveLength(1)
@@ -654,6 +658,26 @@ describe('offline store (pack, queue, sync)', () => {
     expect(s).toMatchObject({ sessions: [], rejected: 2 })
     expect(off.queue).toEqual([])
     expect(off.toastOpen).toBe(false)
+    // nothing credited: the player is still told why the waiting sessions are gone
+    expect(off.rejectedNotice).toBe(2)
+    // another account signing in on this device never sees it
+    await off.start(user({ id: 2 }) as never)
+    expect(off.rejectedNotice).toBe(0)
+  })
+  it('already_synced (the first answer got lost): the session was counted, so no "not counted" notice', async () => {
+    const { off } = await withPack({ queue: [queued('a'), queued('b')] })
+    const refused = (id: string, error: string) => ({ offline_session_id: id, status: 'rejected', error })
+    routeFetch([{ method: 'POST', path: '/offline/sync', body: { results: [refused('a', 'already_synced'), refused('b', 'already_synced')] } }])
+    await off.sync()
+    expect(off.queue).toEqual([])
+    expect(off.rejectedNotice).toBe(0)
+  })
+  it('already_synced next to a refused one: only the refused one is in the notice', async () => {
+    const { off } = await withPack({ queue: [queued('a'), queued('b')] })
+    const refused = (id: string, error: string) => ({ offline_session_id: id, status: 'rejected', error })
+    routeFetch([{ method: 'POST', path: '/offline/sync', body: { results: [refused('a', 'already_synced'), refused('b', 'implausible_timing')] } }])
+    await off.sync()
+    expect(off.rejectedNotice).toBe(1)
   })
   it('another tab holding the sync lock: this tab sends nothing', async () => {
     const { off } = await withPack({ queue: [queued('s1')] })
@@ -863,6 +887,17 @@ describe('sync summary and review', () => {
     expect(router.currentRoute.value.name).toBe('offline-review')
     expect(off.toastOpen).toBe(false)
     expect(w.find('[data-testid="offline-sync-toast"]').exists()).toBe(false)
+  })
+  it('only refused sessions (e.g. answered too fast): a toast says why, no review link', async () => {
+    const { off } = await withPack()
+    off.rejectedNotice = 1
+    const { w } = await mountIt(OfflineSyncToast, [])
+    const t = w.find('[data-testid="offline-sync-toast"]')
+    expect(t.find('h2').text()).toContain('Offline practice not counted')
+    expect(t.text()).toContain('1 offline session could not be counted (too old, answered too fast or already checked).')
+    expect(t.find('[data-testid="offline-see-review"]').exists()).toBe(false)
+    await t.find('[data-testid="offline-sync-close"]').trigger('click')
+    expect(off.rejectedNotice).toBe(0)
   })
   it('the review shows every question right or wrong with the correct answer (GET /sessions/{id}/review)', async () => {
     const { off } = await withPack()
