@@ -1,0 +1,9 @@
+# Grafana loads every dashboard in this folder and picks up changes by itself (cycle 44).
+apiVersion: 1
+providers:
+  - name: files
+    type: file
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

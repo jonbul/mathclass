@@ -24,6 +24,11 @@ use std::{
 /// Upper bounds (seconds) of the response time histogram.
 const BUCKETS: [f64; 10] = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0];
 
+const CLASSES: [&str; 4] = ["2xx", "3xx", "4xx", "5xx"];
+
+/// The containers' own health check, twice a minute: not traffic.
+const HEALTH: &str = "/api/health";
+
 #[derive(Default)]
 struct Times {
     /// Requests per bucket (not cumulative), the last one is "slower than all".
@@ -35,6 +40,9 @@ struct Times {
 struct Http {
     /// (method, route pattern, status) → requests.
     requests: BTreeMap<(&'static str, String, u16), u64>,
+    /// Answers by class. Always written, from 0: Prometheus only sees a counter grow once it has
+    /// seen it, so the first error of a route that never failed would be missed in `requests`.
+    classes: [u64; CLASSES.len()],
     /// Route pattern → response times.
     times: BTreeMap<String, Times>,
 }
@@ -86,6 +94,12 @@ impl Metrics {
         *h.requests
             .entry((method_label(method), route.to_string(), status))
             .or_default() += 1;
+        if let Some(n) = usize::from(status / 100)
+            .checked_sub(2)
+            .and_then(|i| h.classes.get_mut(i))
+        {
+            *n += 1;
+        }
         let t = h.times.entry(route.to_string()).or_default();
         let i = BUCKETS
             .iter()
@@ -105,6 +119,11 @@ impl Metrics {
                 out,
                 "{name}{{method=\"{method}\",route=\"{route}\",status=\"{status}\"}} {n}"
             );
+        }
+        let name = "mathclass_http_responses_total";
+        head(out, name, "counter", "API requests answered, by result.");
+        for (class, n) in CLASSES.iter().zip(h.classes) {
+            let _ = writeln!(out, "{name}{{class=\"{class}\"}} {n}");
         }
         let name = "mathclass_http_request_duration_seconds";
         head(out, name, "histogram", "Time to answer an API request.");
@@ -155,6 +174,9 @@ pub async fn track(State(m): State<Arc<Metrics>>, req: Request, next: Next) -> R
         .extensions()
         .get::<MatchedPath>()
         .map_or("unmatched".to_string(), |p| p.as_str().to_string());
+    if route == HEALTH {
+        return next.run(req).await;
+    }
     let start = Instant::now();
     let res = next.run(req).await;
     m.record(
@@ -306,11 +328,38 @@ mod tests {
         assert!(out.contains("{method=\"GET\",route=\"/api/x\",status=\"200\"} 4\n"));
     }
 
+    /// Every class is there before the first request, so the first error counts as growth.
+    #[test]
+    fn answer_classes_start_at_zero() {
+        let m = Metrics::new("v");
+        let mut out = String::new();
+        m.render_http(&mut out);
+        for c in CLASSES {
+            assert!(
+                out.contains(&format!("responses_total{{class=\"{c}\"}} 0\n")),
+                "{out}"
+            );
+        }
+        for status in [200, 204, 404, 503] {
+            m.record(&Method::GET, "/api/x", status, 0.1);
+        }
+        let mut out = String::new();
+        m.render_http(&mut out);
+        for (c, n) in [("2xx", 2), ("3xx", 0), ("4xx", 1), ("5xx", 1)] {
+            assert!(
+                out.contains(&format!("responses_total{{class=\"{c}\"}} {n}\n")),
+                "{out}"
+            );
+        }
+    }
+
     /// Neither ids, unknown addresses nor invented methods become labels.
     #[tokio::test]
     async fn labels_are_patterns_never_what_the_client_sent() {
         let m = Metrics::new("v");
-        let api = Router::new().route("/users/{name}", get(|| async { "ok" }));
+        let api = Router::new()
+            .route("/users/{name}", get(|| async { "ok" }))
+            .route("/health", get(|| async { "ok" }));
         let app = Router::new()
             .nest("/api", api)
             .fallback(|| async { StatusCode::NOT_FOUND })
@@ -318,6 +367,7 @@ mod tests {
         for (method, path) in [
             ("GET", "/api/users/maria"),
             ("GET", "/wp-admin/secret"),
+            ("GET", "/api/health"),
             ("HACK", "/api/users/maria"),
         ] {
             let req = Request::builder()
@@ -338,7 +388,7 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("method=\"OTHER\""), "{out}");
-        for leaked in ["maria", "wp-admin", "HACK"] {
+        for leaked in ["maria", "wp-admin", "HACK", "health"] {
             assert!(!out.contains(leaked), "{leaked}: {out}");
         }
     }
