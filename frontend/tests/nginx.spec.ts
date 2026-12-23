@@ -28,4 +28,12 @@ describe('nginx.conf', () => {
     expect(lines.filter((l) => /^expires\b/.test(l))).toEqual([])
     expect(lines).toContain('add_header Cache-Control "no-cache" always;')
   })
+
+  it('believes the visitor address only on the port of the host nginx', () => {
+    expect(conf).toMatch(/map \$server_port \$client_ip \{\s+8081\s+\$http_x_forwarded_for;\s+default\s+\$remote_addr;\s+\}/)
+    const lines = directives(locationBlock('/api/'))
+    expect(lines).toContain('proxy_set_header X-Forwarded-For $client_ip;')
+    expect(lines).toContain('proxy_set_header X-Real-IP $client_ip;')
+    expect(conf).not.toContain('$proxy_add_x_forwarded_for')
+  })
 })
