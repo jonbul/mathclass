@@ -155,7 +155,7 @@ mod tests {
             keys, skills,
             "real-life entries must follow curriculum order"
         );
-        assert_eq!(keys.len(), 90);
+        assert_eq!(keys.len(), 96);
         for d in all() {
             assert!((1..=2).contains(&d.items.len()), "{}: items", d.key);
             assert!(ICONS.contains(&d.icon), "{}: icon {}", d.key, d.icon);
@@ -501,7 +501,7 @@ mod tests {
             assert!(en(key).contains(must), "{key}: {must:?} missing");
         }
         let unique: HashSet<&str> = all().map(|d| d.key).collect();
-        assert_eq!(unique.len(), 90);
+        assert_eq!(unique.len(), 96);
     }
 
     #[test]

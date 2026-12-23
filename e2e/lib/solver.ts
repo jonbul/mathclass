@@ -46,6 +46,7 @@ import {
   logicMatWrongTyped,
   solveLogicMat,
 } from './solver-logicmat'
+import { STORY_SKILLS, solveStory, storyMatches, storyTyped } from './solver-stories'
 
 export { SolverError } from './solver-core'
 
@@ -1175,6 +1176,7 @@ const HANDLERS: Record<string, Handler> = {
 // World 14 (cycle 28): lib/solver-explog.ts (powers, logarithms, growth and series).
 // World 15 (cycle 29): lib/solver-advcalc.ts (derivatives, optima, areas, differential equations).
 // World 16 (cycle 30): lib/solver-logicmat.ts (sets, truth tables, matrices, determinants).
+// Everyday word problems (cycle 45): lib/solver-stories.ts (the English story, no expression).
 export const SOLVER_SKILLS = [
   ...Object.keys(HANDLERS),
   ...EXTRA_SKILLS,
@@ -1182,6 +1184,7 @@ export const SOLVER_SKILLS = [
   ...EXPLOG_SKILLS,
   ...ADVCALC_SKILLS,
   ...LOGICMAT_SKILLS,
+  ...STORY_SKILLS,
 ]
 
 // ------------------------------------------------------------------ interactive kinds
@@ -1306,6 +1309,13 @@ export function solve(skill: string, q: Question): string {
     if (q.kind !== 'choice') return logicMatTyped(sol, q.input)
     const hits = (q.choices ?? fail('choice question without choices')).filter((c) => logicMatMatches(sol, c))
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
+  if (STORY_SKILLS.includes(skill)) {
+    const want = solveStory(skill, q)
+    if (q.kind !== 'choice') return storyTyped(want, q.input)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => storyMatches(want, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.prompt.en)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }
   if (skill === 'ratios') {

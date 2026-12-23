@@ -368,6 +368,7 @@ pub fn pick_question<R: rand::RngCore>(
             let code_ok = code.is_none_or(|c| mistake_possible(skill_key, q, c));
             4 * u32::from(fresh) + 2 * u32::from(new_answer) + u32::from(code_ok)
         },
+        |(q, _)| rules.new_situation(q),
     )
 }
 

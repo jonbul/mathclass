@@ -352,6 +352,12 @@ Unlock rules (since cycle 6 — 2 stars = ≥80%; exam rule since cycle 11):
   on `triangle_angle_sum`; it does not count for opening world 9 either. In general: the next
   skill after an extra skill unlocks from the last non-extra skill before it. So no player loses
   a skill or a world, and the client needs no rule of its own (read `unlocked`).
+- **everyday word problems** (since cycle 45): `problems_add_sub` (world 2), `problems_mul_div`
+  (3), `problems_fractions` (4), `problems_percent` (5), `problems_equations` (7) and
+  `problems_geometry` (8), each the last skill of its world. Extra skills too: they unlock from the
+  last non-extra skill of their world (≥2 stars; not from `money_change` & co.) or by its exam, and
+  gate nothing. A finished world stays completed, its exam state does not change, and the next world
+  stays open. World exams ask about them like any other skill.
 - a world's `unlocked` = its first skill is unlocked.
 
 World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multiplication_division`,
@@ -372,7 +378,8 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `time_clock` (6th), world 5 `percent_ratio` + `measurement_units` (6th; conversions are scale
 factors, i.e. proportions), world 7 `algebra_1` + `sequences` (6th), world 8 `geometry` +
 `transformations` (7th; since cycle 37 the 8th, after the inserted `triangle_angle_sum`, see
-"inserted skills" above; the curriculum has 90 skills). World 7 opens when every skill of world 6 has ≥2 stars,
+"inserted skills" above; since cycle 45 the curriculum has 96 skills, with the six
+everyday word problem skills at the end of worlds 2, 3, 4, 5, 7 and 8). World 7 opens when every skill of world 6 has ≥2 stars,
 world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 → 13 (same 2-star rule;
 every world from 2 on also has a skip exam). Since cycle 27: `coordinates` (world 13, "Coordinate
 geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `vectors_basic`,
@@ -411,7 +418,10 @@ the world of its **first** skill (`skill_worlds[0]`). `title` e.g. "New in MathC
 Statistics & probability", `body` one or two sentences. "Take me there": for `world`, the world
 `world_key`; for `skills`, focus the node of `skill_keys[0]` in world `skill_worlds[0]` (the
 first new skill in curriculum order).
-Since cycle 37 the newest entry is `2026-12-triangle-angles` (`kind: "skills"`, `date`
+Since cycle 45 the newest entry is `2026-12-word-problems` (`kind: "skills"`, `date` `2026-12-23`,
+`world_key` `addition_subtraction`, `skill_keys` the six `problems_*` skills, `skill_worlds` their six
+worlds; title "New in MathClass: Everyday problems").
+Since cycle 37: `2026-12-triangle-angles` (`kind: "skills"`, `date`
 `2026-12-17`, `world_key` `geometry`, `skill_keys` `["triangle_angle_sum"]`, `skill_worlds`
 `["geometry"]`; title "New in MathClass: Angles of a triangle", the body says it is a new skill
 in World 8 right after Angles). As for every `skills` entry, only the skill gets `is_new`; the
@@ -627,7 +637,8 @@ Every skill has a hand-written lesson (all five languages).
 - `title` = the skill title (same as in the curriculum). `intro`: one or two short sentences.
 - `steps`: the method, in order (2–5 items; the UI numbers them).
 - `example`: one fully worked example. `prompt` is the question as it would be asked in practice
-  (same wording style as session prompts); `expression` uses exactly the practice notation (see
+  (same wording style as session prompts). `expression` is `""` for the everyday word problems
+  (since cycle 45: the prompt is a whole story, show the example without that line); otherwise it uses exactly the practice notation (see
   "Expression notation" below: fractions `3/4`, powers `2^3`, `√49`, U+2212 minus `−5`, `25%`,
   ratios `12:8`, `220 €`, shaded bars `■■□`, stars `★`). `steps` are meant to be revealed one by
   one; each has a `text` and an optional `expression` (a line of maths in the same notation, or
@@ -846,6 +857,9 @@ question). All keys are always present (`null` when not used):
   rather than repeat). Skills where the rules are mathematically impossible: **none** (every
   skill has ≥ 13 distinct questions and ≥ 3 distinct answers over all levels; tests check 200+
   sessions per skill and kind).
+  Since cycle 45 a session also avoids telling the same everyday word problem again with other
+  numbers while its difficulty level has another one (10 questions: 10 different situations); this
+  never breaks a rule nor changes the difficulty.
   `input` (optional for clients; always sent since cycle 4) tells the UI which keys to offer:
   `integer` (digits, and `-` in worlds 6–7 where answers can be negative), `decimal` (digits + `.`/`,`),
   `fraction` (digits + `/`; in world 7 also `-`, answers can be negative fractions), `ratio`
@@ -872,6 +886,9 @@ question). All keys are always present (`null` when not used):
   `transformations` → `point` (coordinates may be negative). All five also send `choice`.
   `triangle_angle_sum` (since cycle 37) → `integer` (degrees, or x), plus `choice` (numbers, or
   the true/false keys `T`/`F`).
+  Everyday word problems (since cycle 45, see "Everyday word problems" below) → `integer`;
+  `problems_fractions` also `fraction` (any equal value is right, lowest terms not required);
+  `problems_geometry` also `decimal`; all of them `choice` (calculations or equations).
   World 12 (since cycle 24): `mean_median_mode` → `decimal` (mean, median: digits, `.`/`,`; the
   median of an even count may end in `.5`, a mean has at most 1 decimal place) or `integer` (mode,
   a missing value); `range_spread`, `read_charts` → `integer` (`range_spread` lists may contain
@@ -1195,6 +1212,15 @@ question). All keys are always present (`null` when not used):
     x = k / y = k (k ≠ 0), that line in `lines`; never the image. Answer: the image coordinates,
     `input: "point"`, `correct_answer` `(x, y)` in ASCII (`(3, -2)`). Choice questions have
     coordinate choices `(3, −2)` (U+2212, compared as text).
+  **Everyday word problems** (since cycle 45, `problems_*`). The `prompt` is the whole question: a
+  story of 2–3 sentences (about 200 characters at most) and what is asked, with its unit.
+  `expression` is `""` and `figure` is `null`: show the prompt as a paragraph and no expression
+  line. Numbers are written in the text (`3/4`, `25%` / `25 %` / `% 25`, `3.14` / `3,14`). `choice`
+  questions ask which calculation (`24 − 9 − 3`, `400 − (400 × 25 ÷ 100)`, `2 × (60 + 30)`) or, in
+  `problems_equations`, which equation (`3x + 5 = 26`) fits; exactly one is right. In the last third
+  of a session a story may carry one number that is not needed. `explanation` gives a reason per step
+  ("What is left: 45 − 18 = 27. In total: 27 + 12 = 39."; `problems_equations` writes the equation).
+  The stories are a table in `backend/src/word_problems/` (how to add one: its module comment).
   **World 8 triangle angle sum notation** (since cycle 37, `triangle_angle_sum`). Angles are
   written with the angle sign U+2220 and the vertex letter of the figure, values in whole degrees
   with `°`; parts are separated by `, `; U+2212 minus. Shapes (the prompt in brackets):
@@ -1875,6 +1901,14 @@ question). All keys are always present (`null` when not used):
   | `interior_for_exterior` | (since cycle 37) the interior angle at B given instead of the exterior angle ∠CBD |
   | `angle_instead_of_x` | (since cycle 37) angles with x: the size of an angle (2x, x + 20, …) given instead of x |
   | `angle_sum_check` | (since cycle 37) true/false "can a triangle have these angles?": answered without checking that they add up to exactly 180° |
+  | `stopped_early` | (since cycle 45) word problems: the result of a middle step given as the answer |
+  | `extra_number_used` | (since cycle 45) word problems: used the number of the story that is not needed |
+  | `other_part` | (since cycle 45) word problems: the other amount (what was eaten instead of what is left, the discount instead of the price) |
+  Also used by the word problems (since cycle 45): `wrong_operation`, `off_by_one`, `off_by_ten`,
+  `percent_as_number`, `wrong_base`, `added_instead_of_multiplying`,
+  `added_numerators_and_denominators`, `unit_confusion`, `perimeter_area_confused`,
+  `forgot_dimension`, `wrong_angle_total`, `added_legs`, `radius_for_diameter`,
+  `area_circumference_confused`, `forgot_pi`.
   Also used by `triangle_angle_sum` (since cycle 37): `wrong_angle_total` (360° instead of 180°),
   `forgot_to_halve` (isosceles: 180° − apex not halved), `off_by_ten`.
 

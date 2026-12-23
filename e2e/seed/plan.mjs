@@ -82,8 +82,9 @@ export async function plan({ runId = newRunId(), admin = false, loadUsers = 0 } 
       )
     }
     if (def.worldsDone) {
+      const except = def.exceptSkills?.length ? ` AND s.key NOT IN (${def.exceptSkills.map(q).join(', ')})` : ''
       sql.push(
-        `INSERT INTO skill_progress (user_id, skill_id, stars, best_score) SELECT ${uid(role)}, s.id, 3, 100 FROM skills s JOIN worlds w ON w.id = s.world_id WHERE w.ord <= ${Number(def.worldsDone)} ON CONFLICT DO NOTHING;`,
+        `INSERT INTO skill_progress (user_id, skill_id, stars, best_score) SELECT ${uid(role)}, s.id, 3, 100 FROM skills s JOIN worlds w ON w.id = s.world_id WHERE w.ord <= ${Number(def.worldsDone)}${except} ON CONFLICT DO NOTHING;`,
       )
     }
     for (const [key, stars] of Object.entries(def.skills ?? {})) {

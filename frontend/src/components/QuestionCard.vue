@@ -82,6 +82,8 @@ const choicesClass = computed(() => `choices-${choicesLayout(choices.value.filte
 const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
 /** match / order / number_line (cycle 21). */
 const iKind = computed(() => interactiveKind(props.question))
+/** An everyday word problem (cycle 45): the prompt is the whole question, there is no expression. */
+const isStory = computed(() => !props.question.expression && !iKind.value && !props.question.figure)
 /** `input: "matrix"` (cycle 30): the grid of boxes instead of the answer box. */
 const mShape = computed(() => (isChoice.value || iKind.value ? null : matrixShape(props.question)))
 const matrixEl = ref<{ focus: () => void } | null>(null)
@@ -120,7 +122,21 @@ function focus() {
     if (isChoice.value || iKind.value) questionEl.value?.focus({ preventScroll: !props.practice })
     else if (mShape.value) matrixEl.value?.focus()
     else inputEl.value?.focus({ preventScroll: true })
+    if (isStory.value) showStory()
   })
+}
+/**
+ * After "Next" a small screen stays scrolled down at the button, past the start of a long story: bring
+ * its first line back below the (sticky) header. Does nothing when it already shows. Measured from the
+ * layout (offsetTop), not from the box on screen: the card is still bouncing in.
+ */
+function showStory() {
+  const el = questionEl.value
+  if (!el?.offsetHeight) return
+  let y = -window.scrollY
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop
+  const header = Math.max(0, document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0)
+  if (y < header + 12 || y > window.innerHeight / 2) window.scrollBy({ top: y - header - 20 })
 }
 defineExpose({ focus })
 
@@ -194,9 +210,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <section class="qcard card" :class="{ 'is-practice': practice, ok: feedback?.correct, bad: feedback && !feedback.correct }">
-    <h1 :id="`${id}-prompt`" ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
+    <h1 :id="`${id}-prompt`" ref="questionEl" class="prompt" :class="{ story: isStory }" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
     <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
-    <p :id="`${id}-expr`" v-if="question.expression || !iKind" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
+    <p :id="`${id}-expr`" v-if="question.expression" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
 
     <div v-if="isChoice" class="choices" :class="choicesClass" role="group" :aria-label="t('practice.chooseAnswer')">
       <button
@@ -254,7 +270,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         maxlength="24"
         placeholder="?"
         :readonly="!!feedback || submitting"
-        :aria-describedby="`${id}-prompt ${id}-expr ${id}-hint`"
+        :aria-describedby="isStory ? `${id}-prompt ${id}-hint` : `${id}-prompt ${id}-expr ${id}-hint`"
         @input="onInput"
       />
       <button v-if="!feedback && !saved" type="submit" class="btn btn-lg btn-green check" :disabled="submitting">
@@ -312,6 +328,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .prompt:focus-visible {
   box-shadow: var(--focus);
+}
+/* an everyday word problem (cycle 45): the story is the question, so it reads as a paragraph */
+.prompt.story {
+  margin: 0 auto 1rem;
+  max-width: 34rem;
+  text-align: start;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--c-ink);
+  overflow-wrap: break-word;
 }
 .expression {
   font-family: var(--font-num);
@@ -482,8 +509,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   .qcard {
     padding: 1rem 0.75rem;
   }
-  .prompt {
+  .prompt,
+  .prompt.story {
     font-size: 1.05rem;
+  }
+  .prompt.story {
+    line-height: 1.4;
   }
   .expression {
     font-size: clamp(1.7rem, 9vw, 2.4rem);
@@ -514,6 +545,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   }
   .prompt {
     margin-bottom: 0.25rem;
+  }
+  .prompt.story {
+    margin-bottom: 0.6rem;
+    line-height: 1.35;
   }
   .expression {
     font-size: clamp(1.7rem, 8vw, 2.4rem);

@@ -211,6 +211,7 @@ mod tests {
         let mut skills = vec![];
         let mut id = 0;
         let mut extra_id = 64;
+        let mut story_id = 90;
         for (wi, w) in WORLDS.iter().enumerate() {
             worlds.push(WorldRow {
                 id: wi as i32 + 1,
@@ -224,6 +225,10 @@ mod tests {
                 // 70–89; the cycle 37 inserted skill (world 8) came last: id 90.
                 let id = if crate::curriculum::INSERTED_SKILLS.contains(&s.key) {
                     90
+                } else if crate::curriculum::STORY_SKILLS.contains(&s.key) {
+                    // Cycle 45: the word problems, ids 91–96.
+                    story_id += 1;
+                    story_id
                 } else if crate::curriculum::EXTRA_SKILLS.contains(&s.key) || wi >= 12 {
                     extra_id += 1;
                     extra_id
@@ -266,7 +271,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "91", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "97", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -402,7 +407,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 90);
+        assert_eq!(cur.skills.len(), 96);
     }
 
     #[test]
@@ -462,6 +467,11 @@ mod tests {
         assert_eq!(v["next"]["unlocked"], true);
         let v = links(&cur, &ex, 65);
         assert_eq!(v["prev"]["skill_id"], 10);
+        // Since cycle 45 the word problems (id 91) come after it, open by the exam too.
+        assert_eq!(v["next"]["skill_id"], 91);
+        assert_eq!(v["next"]["unlocked"], true);
+        let v = links(&cur, &ex, 91);
+        assert_eq!(v["prev"]["skill_id"], 65);
         assert_eq!(v["next"]["skill_id"], 11);
         // Cycle 31: the exam skips world 2, so world 3's first skill is open.
         assert_eq!(v["next"]["unlocked"], true);

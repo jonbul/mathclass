@@ -22,6 +22,7 @@ mod numbers;
 mod percent;
 pub mod poly;
 pub mod problem;
+pub mod problems;
 pub mod stats;
 pub mod triangles;
 mod world10;
@@ -450,6 +451,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     stats::candidates(p, given, &mut out);
     extra::candidates(p, given, &mut out);
     triangles::candidates(p, given, &mut out);
+    problems::candidates(p, given, &mut out);
     coords::candidates(p, given, &mut out);
     explog::candidates(p, given, &mut out);
     advcalc::candidates(p, given, &mut out);
@@ -760,6 +762,10 @@ pub const CODES: &[&str] = &[
     "interior_for_exterior",
     "angle_instead_of_x",
     "angle_sum_check",
+    // Cycle 45: everyday word problems.
+    "stopped_early",
+    "extra_number_used",
+    "other_part",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

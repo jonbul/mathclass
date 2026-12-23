@@ -45,6 +45,8 @@ export const APP_PAGES: PageDef[] = [
   // cycle 37: world 8 — triangle_angle_sum questions draw a triangle with vertex letters A, B, C,
   // the given angles and the asked "?" (the true / false ones have no figure). Wait for the card only.
   { name: 'practice-triangle', path: (ids) => `/practice/${ids.triangle_angle_sum}`, ready: '.qcard' },
+  // cycle 45: an everyday word problem — the prompt is a story of two or three sentences
+  { name: 'practice-story', path: (ids) => `/practice/${ids.problems_add_sub}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

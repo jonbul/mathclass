@@ -1443,6 +1443,28 @@ fn known(code: &str) -> Option<[&'static str; 5]> {
             "Regla de Cramer al revés",
             "Regra de Cramer ao revés",
         ],
+        // Cycle 45: everyday word problems.
+        "stopped_early" => [
+            "Stopped before the last step",
+            "Parar antes del último paso",
+            "Azken urratsa egin gabe geratu",
+            "Aturar-se abans de l’últim pas",
+            "Parar antes do último paso",
+        ],
+        "extra_number_used" => [
+            "Used a number that is not needed",
+            "Usar un número que no hace falta",
+            "Behar ez den zenbaki bat erabili",
+            "Fer servir un nombre que no cal",
+            "Usar un número que non fai falta",
+        ],
+        "other_part" => [
+            "Answered about the other part",
+            "Responder con la otra parte",
+            "Beste zatiarekin erantzun",
+            "Respondre amb l’altra part",
+            "Responder coa outra parte",
+        ],
         _ => return None,
     })
 }

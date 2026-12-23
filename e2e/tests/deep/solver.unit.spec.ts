@@ -15,9 +15,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 90 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+/** All 96 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
  *  world 13 since cycle 27, world 14 since cycle 28, world 15 since cycle 29, world 16 since
- *  cycle 30). */
+ *  cycle 30, six everyday word problem skills since cycle 45). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -37,6 +37,7 @@ const ALL_SKILLS = [
   'powers_exponent_rules', 'log_basics', 'exponential_equations', 'growth_decay', 'series_sums',
   'product_quotient_rule', 'chain_rule', 'optimisation', 'area_under_curve', 'differential_equations_intro',
   'sets_venn', 'logic_truth_tables', 'matrix_operations', 'matrix_multiplication', 'determinants_systems',
+  'problems_add_sub', 'problems_mul_div', 'problems_fractions', 'problems_percent', 'problems_equations', 'problems_geometry',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()
@@ -394,6 +395,21 @@ test.describe('solver formats @deep @unit', () => {
     // Wrong typed matrices keep the size.
     const wq = q({ kind: 'numeric', input: 'matrix', expression: `${ab} → A + B = ?` })
     expect(wrongAnswer(mo, wq)).toBe('[[10, 4], [1, 7]]')
+  })
+
+  test('everyday word problems (cycle 45): read from the story alone', () => {
+    const w = (skill: string, en: string, input = 'integer', choices?: string[]) =>
+      solve(skill, q({ kind: choices ? 'choice' : 'numeric', input: choices ? 'choice' : input, prompt: { en }, expression: '', choices: choices ?? null }))
+    expect(w('problems_add_sub', 'There are 45 people in a train carriage. At the station, 18 get off and 12 get on. How many people are in the carriage now?')).toBe('39')
+    const cars = (n: number) => `${n} people are going on a trip by car, and 5 fit in each car. What is the smallest number of cars they need so that everyone can go?`
+    expect(w('problems_mul_div', cars(23))).toBe('5')
+    expect(w('problems_mul_div', cars(25))).toBe('5')
+    expect(w('problems_mul_div', 'You put 19 biscuits in bags of 4 and fill as many bags as you can. How many biscuits are left over?')).toBe('3')
+    expect(w('problems_fractions', 'You eat 1/6 of a cake and your friend eats 2/6. What fraction of the cake do you eat altogether?', 'fraction')).toBe('1/2')
+    expect(w('problems_geometry', 'The radius of a wheel is 20 cm. How many centimetres does the wheel roll forward in one full turn? Use 3.14 for π.', 'decimal')).toBe('125.6')
+    const pens = 'You buy 3 notebooks at the same price and a pen for 5 euros. You pay 11 euros in total. If x is the price of one notebook, which equation fits?'
+    expect(w('problems_equations', pens, '', ['3x − 5 = 11', '5x + 3 = 11', '3x + 5 = 11', 'x + 3 + 5 = 11'])).toBe('3x + 5 = 11')
+    expect(() => w('problems_add_sub', 'How many?')).toThrow(/0 situations/)
   })
 
   test('sine rule picks the drawn triangle when two fit', () => {

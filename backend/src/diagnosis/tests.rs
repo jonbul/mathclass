@@ -1074,6 +1074,37 @@ fn no_diagnosis_for_correct_or_unexplained_answers() {
 }
 
 /// Independent checks that a code really describes the answer (not just "some code").
+/// Cycle 45: the given answer is what the story's numbers give with that mistake (or a middle
+/// step, or an arithmetic slip of 1 or 10), and the right answer never is.
+fn plausible_story(
+    key: &str,
+    q: &Question,
+    given: &str,
+    code: &str,
+    diff: Option<i128>,
+) -> Option<bool> {
+    let (s, slots) = crate::word_problems::read(key, &q.prompt.en)?;
+    let sol = s.solve(&slots).unwrap();
+    if q.input == Input::Choice {
+        return Some(given != q.answer && sol.wrong.iter().any(|(c, w)| *c == code && w == given));
+    }
+    let gv = problem::given_value(given)?;
+    Some(
+        gv != sol.value()
+            && match code {
+                "off_by_one" => diff.map(i128::abs) == Some(1),
+                "off_by_ten" => diff.map(i128::abs) == Some(10),
+                _ => {
+                    let slip = s
+                        .slips
+                        .iter()
+                        .any(|(c, calc)| *c == code && s.slip_value(calc, &slots) == Some(gv));
+                    slip || (code == "stopped_early" && sol.values.contains(&gv))
+                }
+            },
+    )
+}
+
 fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
     let gv = problem::given_value(given);
     let av = problem::given_value(&q.answer);
@@ -1107,6 +1138,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
         return ok;
     }
     if let Some(ok) = plausible_tri(&p, given, d.code) {
+        return ok;
+    }
+    if let Some(ok) = plausible_story(key, q, given, d.code, diff) {
         return ok;
     }
     match d.code {

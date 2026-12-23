@@ -240,6 +240,8 @@ pub enum Problem {
     Extra(super::extra::Extra),
     /// Cycle 37, `triangle_angle_sum`.
     Tri(super::triangles::Tri),
+    /// Cycle 45, everyday word problems (read back from the English prompt).
+    Story(super::problems::Story),
     /// World 13 (cycle 27).
     Coords(super::coords::Coord),
     /// World 14 (cycle 28).
@@ -645,6 +647,9 @@ pub fn parse_full(
     }
     if super::triangles::KEYS.contains(&key) {
         return super::triangles::parse(expression).map(Problem::Tri);
+    }
+    if super::problems::KEYS.contains(&key) {
+        return super::problems::parse(key, prompt_en).map(Problem::Story);
     }
     match figure {
         Some(f) => parse_geometry(key, expression.trim(), prompt_en, f),
@@ -1229,6 +1234,7 @@ impl Problem {
             P::Stats(st) => st.answer(),
             P::Extra(x) => x.answer(),
             P::Tri(t) => t.answer(),
+            P::Story(s) => s.answer(),
             P::Coords(c) => c.answer(),
             P::ExpLog(x) => x.answer(),
             P::AdvCalc(x) => x.answer(),

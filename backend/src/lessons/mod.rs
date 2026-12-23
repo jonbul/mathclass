@@ -8,6 +8,7 @@
 
 mod extra;
 pub mod real_life;
+mod stories;
 mod world1;
 mod world10;
 mod world11;
@@ -74,16 +75,22 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world1::LESSONS,
         world2::LESSONS,
         extra::WORLD2,
+        stories::WORLD2,
         world3::LESSONS,
         extra::WORLD3,
+        stories::WORLD3,
         world4::LESSONS,
+        stories::WORLD4,
         world5::LESSONS,
         extra::WORLD5,
+        stories::WORLD5,
         world6::LESSONS,
         world7::LESSONS,
         extra::WORLD7,
+        stories::WORLD7,
         world8::LESSONS,
         extra::WORLD8,
+        stories::WORLD8,
         world9::LESSONS,
         world10::LESSONS,
         world11::LESSONS,
@@ -198,7 +205,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 90);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 96);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -449,6 +456,13 @@ mod tests {
                 "{}: last step does not show {shown}",
                 ls.key
             );
+            // Cycle 45: only a story, whose prompt is the whole question, has no expression.
+            assert_eq!(
+                ex.expression.is_empty(),
+                crate::curriculum::STORY_SKILLS.contains(&ls.key),
+                "{}",
+                ls.key
+            );
         }
     }
 
@@ -472,8 +486,8 @@ mod tests {
                 // Worlds 9–11: checked by `worlds_9_to_11_step_expressions_are_true`.
                 continue;
             }
-            if new.contains(&ls.key) {
-                // Worlds 7–8: x is the example's answer (equations, angles, Pythagoras), or
+            if new.contains(&ls.key) || crate::curriculum::STORY_SKILLS.contains(&ls.key) {
+                // Worlds 7–8 (and the cycle 45 stories): x is the example's answer (equations, angles, Pythagoras), or
                 // any value for identities (like terms are checked at x = 2 and x = 5).
                 let ans = crate::answer::parse_number(ls.example.answer)
                     .filter(|r| r.den == 1)
@@ -727,7 +741,7 @@ mod tests {
     fn world_8_lessons_have_figures() {
         for ls in all() {
             let in_world = |i: usize| WORLDS[i].skills.iter().any(|s| s.key == ls.key);
-            let expected = in_world(7)
+            let expected = (in_world(7) && ls.key != "problems_geometry")
                 || (in_world(9) && ls.key != "special_angles")
                 || [
                     "linear_functions",

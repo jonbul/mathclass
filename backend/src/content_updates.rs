@@ -207,6 +207,28 @@ pub const UPDATES: &[UpdateDef] = &[
             "Unha habilidade nova no Mundo 8, xusto despois de Ángulos: os tres ángulos dun triángulo suman 180°. Ángulos que faltan, triángulos isósceles e rectángulos, ángulos con x e ángulos exteriores.",
         ],
     },
+    // Cycle 45 (suggestion 20): everyday word problems, one skill in each of six worlds.
+    UpdateDef {
+        id: "2026-12-word-problems",
+        date: "2026-12-23",
+        kind: "skills",
+        world_key: "addition_subtraction",
+        skill_keys: crate::word_problems::KEYS,
+        title: [
+            "New in MathClass: Everyday problems",
+            "Novedad en MathClass: Problemas de la vida diaria",
+            "Berria MathClassen: Eguneroko buruketak",
+            "Novetat a MathClass: Problemes de la vida diària",
+            "Novidade en MathClass: Problemas da vida diaria",
+        ],
+        body: [
+            "Read a short story and work out the answer: buses, shopping, recipes, trips… There is a new problems skill at the end of Worlds 2, 3, 4, 5, 7 and 8.",
+            "Lee una historia corta y encuentra la respuesta: autobuses, compras, recetas, excursiones… Hay una habilidad nueva de problemas al final de los Mundos 2, 3, 4, 5, 7 y 8.",
+            "Irakurri istorio labur bat eta aurkitu erantzuna: autobusak, erosketak, errezetak, txangoak… Buruketen trebetasun berri bat dago 2., 3., 4., 5., 7. eta 8. munduen amaieran.",
+            "Llegeix una història curta i troba la resposta: autobusos, compres, receptes, excursions… Hi ha una habilitat nova de problemes al final dels Mons 2, 3, 4, 5, 7 i 8.",
+            "Le unha historia curta e atopa a resposta: autobuses, compras, receitas, excursións… Hai unha habilidade nova de problemas ao final dos Mundos 2, 3, 4, 5, 7 e 8.",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -458,6 +480,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-word-problems",
                 "2026-12-triangle-angles",
                 "2026-12-world-16",
                 "2026-12-world-15",
@@ -525,7 +548,7 @@ mod tests {
     #[test]
     fn world_16_update_entry() {
         let u = find("2026-12-world-16").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 2].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "logic_matrices");
         assert!(u.title[0].contains("World 16"));
@@ -559,7 +582,7 @@ mod tests {
     #[test]
     fn world_15_update_entry() {
         let u = find("2026-12-world-15").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "adv_calculus");
         assert!(u.title[0].contains("World 15"));
@@ -594,7 +617,7 @@ mod tests {
     #[test]
     fn world_14_update_entry() {
         let u = find("2026-12-world-14").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "exp_log");
         assert!(u.title[0].contains("World 14"));
@@ -623,7 +646,7 @@ mod tests {
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 6].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));
@@ -697,12 +720,11 @@ mod tests {
         assert_eq!(s.len(), 11);
     }
 
-    /// Cycle 37: the newest entry announces the inserted World 8 skill (5 languages); it makes
+    /// Cycle 37: this entry announces the inserted World 8 skill (5 languages); it makes
     /// only that skill new, never World 8 itself, and opening it clears it.
     #[test]
     fn triangle_angles_update_entry() {
         let u = find("2026-12-triangle-angles").unwrap();
-        assert_eq!(UPDATES.last().unwrap().id, u.id);
         assert_eq!(u.kind, "skills");
         assert_eq!(u.world_key, "geometry");
         assert_eq!(u.skill_keys, crate::curriculum::INSERTED_SKILLS);
@@ -743,6 +765,41 @@ mod tests {
         );
         let (_, s) = new_keys(&active, &opened);
         assert!(s.is_empty());
+    }
+
+    /// Cycle 45: the newest entry announces the six word problems skills in five languages, with
+    /// the numbers of their worlds, and marks only those skills new.
+    #[test]
+    fn word_problems_update_entry() {
+        let u = find("2026-12-word-problems").unwrap();
+        assert_eq!(UPDATES.last().unwrap().id, u.id);
+        assert_eq!(u.kind, "skills");
+        assert_eq!(u.skill_keys, crate::curriculum::STORY_SKILLS);
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(
+            v["skill_worlds"],
+            serde_json::json!([
+                "addition_subtraction",
+                "multiplication_division",
+                "fractions_decimals",
+                "percent_ratio",
+                "algebra_1",
+                "geometry"
+            ])
+        );
+        assert_eq!(v["world_key"], v["skill_worlds"][0]);
+        for (lang, body) in u.body.iter().enumerate() {
+            for n in ["2", "3", "4", "5", "7", "8"] {
+                assert!(body.contains(n), "[{lang}] world {n}");
+            }
+        }
+        assert!(!u.body[3].contains('\'') && !u.title[3].contains('\''));
+        let (w, s) = new_keys(&[u.id.to_string()], &[]);
+        assert!(w.is_empty(), "their worlds are not new");
+        assert_eq!(
+            s,
+            HashSet::from_iter(crate::curriculum::STORY_SKILLS.iter().copied())
+        );
     }
 
     #[test]
