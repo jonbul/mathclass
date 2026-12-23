@@ -152,6 +152,16 @@ describe('LangToast', () => {
     expect(localeFailed.value).toBe(false)
     expect(w.find('[data-testid="lang-toast"]').exists()).toBe(false)
   })
+
+  it('stays under the header, so it never covers the open language menu', () => {
+    const z = (p: string, sel: string) => {
+      const css = readFileSync(new URL(p, import.meta.url), 'utf8')
+      return Number(new RegExp(`\\${sel} \\{[^}]*z-index: (\\d+)`).exec(css)?.[1])
+    }
+    const header = z('../src/components/AppHeader.vue', '.header')
+    expect(header).toBeGreaterThan(0)
+    expect(z('../src/components/LangToast.vue', '.lang-wrap')).toBeLessThan(header)
+  })
 })
 
 describe('build and offline', () => {

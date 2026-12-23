@@ -20,7 +20,8 @@ const { t } = useI18n()
 .lang-wrap {
   position: fixed;
   inset: calc(5rem + env(safe-area-inset-top)) 0.75rem auto;
-  z-index: 42;
+  /* under the header (20): its open language menu must stay reachable to try again */
+  z-index: 19;
   display: flex;
   justify-content: center;
   pointer-events: none;
