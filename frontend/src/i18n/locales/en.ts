@@ -29,6 +29,7 @@ const en = {
   },
   lang: {
     label: 'Language',
+    failed: "The language couldn't be downloaded. Check your connection and try again.",
   },
   theme: {
     label: "Appearance",

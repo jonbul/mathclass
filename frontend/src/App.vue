@@ -6,6 +6,7 @@ import AppFooter from '@/components/AppFooter.vue'
 import UpdateToast from '@/components/UpdateToast.vue'
 import CosmeticToast from '@/components/CosmeticToast.vue'
 import OfflineSyncToast from '@/components/OfflineSyncToast.vue'
+import LangToast from '@/components/LangToast.vue'
 import LiveAnnouncer from '@/components/LiveAnnouncer.vue'
 
 const auth = useAuthStore()
@@ -27,5 +28,6 @@ const tabbar = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
   <UpdateToast />
   <CosmeticToast />
   <OfflineSyncToast />
+  <LangToast />
   <LiveAnnouncer />
 </template>

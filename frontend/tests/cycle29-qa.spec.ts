@@ -37,8 +37,8 @@ describe('Cycle 29 QA: long expressions break at top-level commas', () => {
     expect(w.text()).toContain('0 < x < 10')
     expect(read('../src/components/MathText.vue')).toMatch(/\.m-expr-box \{[^}]*local[^}]*scroll/s)
   })
-  it('both question copies show the expression through MathText display', () => {
-    for (const f of ['../src/components/QuestionCard.vue', '../src/views/PracticeView.vue']) expect(read(f), f).toMatch(/<MathText[^>]*display/)
+  it('the question card shows the expression through MathText display', () => {
+    for (const f of ['../src/components/QuestionCard.vue']) expect(read(f), f).toMatch(/<MathText[^>]*display/)
   })
 })
 

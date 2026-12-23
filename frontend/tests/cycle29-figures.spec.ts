@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { i18n } from '@/i18n'
 import { LOCALES } from '@/api/types'
 import { figureModel, isStraight, labelBox, toFigure, type FigModel, type GraphFigure, type Pt } from '@/utils/figure'
-import { describeFigure } from '@/utils/speech'
+import { describeFigure } from '@/utils/figureSpeech'
 import FigureView from '@/components/FigureView.vue'
 
 // a variable path: Vite rewrites `new URL('<literal>', import.meta.url)` into an asset URL

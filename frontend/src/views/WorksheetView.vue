@@ -6,6 +6,7 @@ import { api, ApiError } from '@/api/client'
 import { LOCALES, type Locale, type Worksheet, type WorksheetCount, type WorksheetQuestion as WQ } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useL10n } from '@/composables/useL10n'
+import { isLocaleLoaded, loadLocale, localeFailed } from '@/i18n'
 import { announce } from '@/composables/useAnnouncer'
 import { pickL10n } from '@/utils/l10n'
 import { paperForm, parseCount, parseLang, parseSeed, WORKSHEET_COUNTS, worksheetQuery } from '@/utils/worksheet'
@@ -40,7 +41,24 @@ const count = computed<WorksheetCount>(() => parseCount(route.query.count))
 const seed = computed(() => parseSeed(route.query.seed))
 /** Teachers may print in another language; everybody else gets the app's. */
 const pickedLang = computed(() => (auth.isTeacher ? parseLang(route.query.lang) : null))
-const sheetLocale = computed<Locale>(() => pickedLang.value ?? uiLocale.value)
+/** The picked language's texts may have to be downloaded first (cycle 42); if that fails the sheet stays in the app's language. */
+const sheetLocale = computed<Locale>(() => (pickedLang.value && isLocaleLoaded(pickedLang.value) ? pickedLang.value : uiLocale.value))
+const langLoading = ref(false)
+watch(
+  pickedLang,
+  async (lang) => {
+    if (!lang || isLocaleLoaded(lang)) return
+    langLoading.value = true
+    try {
+      await loadLocale(lang)
+    } catch {
+      localeFailed.value = true
+    } finally {
+      langLoading.value = false
+    }
+  },
+  { immediate: true },
+)
 const sl = (v: Parameters<typeof pickL10n>[0]) => pickL10n(v, sheetLocale.value)
 const st = (k: string, p: Record<string, unknown> = {}) => t(k, p, { locale: sheetLocale.value })
 
@@ -175,14 +193,14 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <div v-if="loading" class="loading ws-no-print" role="status"><span class="spinner" />{{ t('worksheet.loading') }}</div>
+    <div v-if="loading || langLoading" class="loading ws-no-print" role="status"><span class="spinner" />{{ t('worksheet.loading') }}</div>
     <div v-else-if="isLocked" class="card ws-no-print" role="alert" data-testid="ws-locked">
       <p class="ws-locked"><span aria-hidden="true">🔒</span> {{ t('worksheet.locked') }}</p>
       <RouterLink to="/learn" class="btn btn-ghost">{{ t('results.backToMap') }}</RouterLink>
     </div>
     <ErrorAlert v-else-if="error" class="ws-no-print" :error="error" retry @retry="load" />
 
-    <article v-if="sheet && !loading" class="ws-paper" :lang="sheetLocale" :aria-label="t('worksheet.preview')" data-testid="ws-paper">
+    <article v-if="sheet && !loading && !langLoading" class="ws-paper" :lang="sheetLocale" :aria-label="t('worksheet.preview')" data-testid="ws-paper">
       <section class="ws-sheet" aria-labelledby="ws-title">
         <header class="ws-head">
           <p class="ws-world">{{ sl(sheet.world.title) }}</p>

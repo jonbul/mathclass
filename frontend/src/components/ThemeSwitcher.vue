@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useHeaderMenu } from '@/composables/useHeaderMenu'
 import { useAuthStore } from '@/stores/auth'
 import { THEME_PREFS, resolvedTheme, themePref, type ThemePref } from '@/utils/theme'
 
@@ -15,70 +16,16 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const uid = useId()
 const menuId = `theme-menu-${uid}`
-const open = ref(false)
-const root = ref<HTMLElement | null>(null)
-const toggleBtn = ref<HTMLButtonElement | null>(null)
 
 const current = computed(() => themePref.value)
 /** Icon of the toggle: what is shown now (sun / moon), with an "A" badge when following the device. */
 const shown = computed(() => resolvedTheme.value)
+const { open, closeMenu, toggle, onMenuKey, onToggleKey } = useHeaderMenu(() => THEME_PREFS.indexOf(current.value))
 
 function choose(p: ThemePref, refocus = true) {
   if (props.variant === 'menu') closeMenu(refocus)
   if (p !== current.value) auth.setTheme(p)
 }
-
-function items(): HTMLButtonElement[] {
-  return Array.from(root.value?.querySelectorAll<HTMLButtonElement>('.theme-item') ?? [])
-}
-function focusItem(i: number) {
-  const list = items()
-  const n = list.length
-  if (n) list[((i % n) + n) % n]?.focus()
-}
-async function openMenu(focus: 'current' | 'last' = 'current') {
-  open.value = true
-  await nextTick()
-  focusItem(focus === 'last' ? THEME_PREFS.length - 1 : Math.max(0, THEME_PREFS.indexOf(current.value)))
-}
-function closeMenu(refocus = false) {
-  if (!open.value) return
-  open.value = false
-  if (refocus) toggleBtn.value?.focus()
-}
-function toggle() {
-  if (open.value) closeMenu()
-  else openMenu()
-}
-function onMenuKey(e: KeyboardEvent) {
-  const i = items().indexOf(document.activeElement as HTMLButtonElement)
-  const keys: Record<string, () => void> = {
-    ArrowDown: () => focusItem(i + 1),
-    ArrowUp: () => focusItem(i - 1),
-    Home: () => focusItem(0),
-    End: () => focusItem(THEME_PREFS.length - 1),
-    Escape: () => closeMenu(true),
-  }
-  if (e.key === 'Tab') closeMenu()
-  else if (keys[e.key]) {
-    e.preventDefault()
-    keys[e.key]()
-  }
-}
-function onToggleKey(e: KeyboardEvent) {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault()
-    openMenu(e.key === 'ArrowDown' ? 'current' : 'last')
-  } else if (e.key === 'Escape') closeMenu()
-}
-function onDocPointer(e: Event) {
-  if (root.value && !root.value.contains(e.target as Node)) closeMenu()
-}
-watch(open, (isOpen) => {
-  if (isOpen) document.addEventListener('pointerdown', onDocPointer)
-  else document.removeEventListener('pointerdown', onDocPointer)
-})
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
 
 function onRadio(e: Event) {
   const v = (e.target as HTMLInputElement).value as ThemePref
@@ -87,9 +34,9 @@ function onRadio(e: Event) {
 </script>
 
 <template>
-  <div v-if="variant === 'menu'" ref="root" class="theme">
+  <div v-if="variant === 'menu'" ref="menuRoot" class="theme">
     <button
-      ref="toggleBtn"
+      ref="menuButton"
       type="button"
       class="theme-toggle"
       aria-haspopup="menu"
@@ -144,32 +91,15 @@ function onRadio(e: Event) {
   </fieldset>
 </template>
 
+<style scoped src="@/styles/header-menu.css"></style>
 <style scoped>
-.theme {
-  position: relative;
-  display: inline-flex;
-}
 .theme-toggle {
   position: relative;
   display: inline-grid;
   place-items: center;
   width: 44px;
-  min-height: 44px;
   padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
   color: var(--c-on-header);
-  font: inherit;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.theme-toggle:hover,
-.theme-toggle[aria-expanded='true'] {
-  background: rgba(255, 255, 255, 0.3);
-}
-.theme-toggle:focus-visible {
-  box-shadow: 0 0 0 3px var(--c-yellow);
 }
 .auto-dot {
   position: absolute;
@@ -187,60 +117,7 @@ function onRadio(e: Event) {
   line-height: 1;
 }
 .theme-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 40;
-  min-width: 11.5rem;
-  margin: 0;
-  padding: 0.35rem;
-  list-style: none;
-  background: var(--c-card);
-  color: var(--c-ink);
   border: 1px solid var(--c-line);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 10px 30px rgba(var(--shadow-rgb), 0.22), 0 2px 0 rgba(var(--shadow-rgb), 0.08);
-  animation: menu-in 0.12s ease-out;
-}
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-.theme-item {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 0.7rem;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-.theme-item:hover,
-.theme-item:focus-visible {
-  background: var(--c-primary-soft);
-  outline: none;
-}
-.theme-item:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--c-primary);
-}
-.theme-item.active {
-  color: var(--c-primary-dark);
-  font-weight: 900;
-}
-.item-name {
-  flex: 1;
-}
-.check {
-  color: var(--c-primary-dark);
 }
 
 /* Little previews: a sun-lit page, a night page, and half of each. */
@@ -307,10 +184,5 @@ function onRadio(e: Event) {
 .radio-name {
   font-size: 0.95rem;
   overflow-wrap: anywhere;
-}
-@media (prefers-reduced-motion: reduce) {
-  .theme-menu {
-    animation: none;
-  }
 }
 </style>

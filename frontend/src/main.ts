@@ -2,7 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import { router } from './router'
-import { i18n, currentLocale } from './i18n'
+import { i18n, currentLocale, loadStartLocale } from './i18n'
 import { onApiError } from './api/client'
 import { useAuthStore } from './stores/auth'
 import { initTheme } from './utils/theme'
@@ -12,6 +12,9 @@ import { installRecovery, recoveryWanted } from './pwa/recovery'
 import { listenForInstall } from './pwa/install'
 import { installOffline } from './offline/boot'
 import './styles/main.css'
+
+// Only the language in use is downloaded (cycle 42); it is asked for first and mounting waits for it.
+const texts = loadStartLocale()
 
 initTheme()
 watchReducedMotion()
@@ -23,8 +26,6 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(i18n)
 app.use(router)
-
-document.documentElement.lang = currentLocale()
 
 // Global reactions to session problems reported by any API call.
 onApiError((err, path) => {
@@ -41,7 +42,14 @@ onApiError((err, path) => {
   }
 })
 
-app.mount('#app')
+texts.then(
+  () => {
+    document.documentElement.lang = currentLocale()
+    app.mount('#app')
+  },
+  // No language file at all (connection lost, or a deploy, right after the page): get the page again.
+  () => setTimeout(() => window.location.reload(), 5000),
+)
 
 // Offline practice (cycle 41): the pack, offline detection and the sync queue.
 installOffline(pinia)

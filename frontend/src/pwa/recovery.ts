@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import type { Router } from 'vue-router'
 import { api } from '@/api/client'
 import { isNativeApp } from '@/utils/native'
+import { isLoadingLocale } from '@/i18n'
 import { applyUpdate, hasWaitingWorker, updateReady } from '@/pwa/register'
 
 /**
@@ -122,6 +123,8 @@ export function installRecovery(router: Router, env: RecoveryEnv = defaultEnv(),
     return true
   }
   env.win.addEventListener('vite:preloadError', ((ev: Event) => {
+    // a language that cannot be downloaded (cycle 42): the current one stays and the player is told
+    if (isLoadingLocale()) return
     const payload = (ev as Event & { payload?: unknown }).payload
     if (onChunkProblem(payload ?? new Error('Failed to fetch dynamically imported module'))) ev.preventDefault()
   }) as EventListener)

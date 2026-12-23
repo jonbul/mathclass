@@ -1,0 +1,33 @@
+/* Screens that play questions (practice, exam, daily, duel, offline practice): the simple parts they
+   share. Imported with <style scoped src>, before each screen's own rules. */
+.center {
+  text-align: center;
+}
+.big-emoji {
+  font-size: 3rem;
+  margin: 0;
+}
+.err-text {
+  font-weight: 700;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.mt {
+  margin-top: 0.75rem;
+}
+.muted {
+  color: var(--c-muted);
+  font-weight: 600;
+}
+.res-title:focus {
+  outline: none;
+}
+.res-title:focus-visible {
+  box-shadow: var(--focus);
+  border-radius: 12px;
+}

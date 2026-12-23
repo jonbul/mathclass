@@ -1,0 +1,93 @@
+/* The menus of LangSwitcher.vue and ThemeSwitcher.vue (behaviour: composables/useHeaderMenu.ts). */
+.lang,
+.theme {
+  position: relative;
+  display: inline-flex;
+}
+.lang-toggle,
+.theme-toggle {
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.lang-toggle:hover,
+.lang-toggle[aria-expanded='true'],
+.theme-toggle:hover,
+.theme-toggle[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.3);
+}
+.lang-toggle:focus-visible,
+.theme-toggle:focus-visible {
+  box-shadow: 0 0 0 3px var(--c-yellow);
+}
+.lang-menu,
+.theme-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 11.5rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: var(--c-card);
+  color: var(--c-ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 30px rgba(var(--shadow-rgb), 0.22), 0 2px 0 rgba(var(--shadow-rgb), 0.08);
+  animation: menu-in 0.12s ease-out;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.lang-item,
+.theme-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.lang-item:hover,
+.lang-item:focus-visible,
+.theme-item:hover,
+.theme-item:focus-visible {
+  background: var(--c-primary-soft);
+  outline: none;
+}
+.lang-item:focus-visible,
+.theme-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--c-primary);
+}
+.lang-item.active,
+.theme-item.active {
+  color: var(--c-primary-dark);
+  font-weight: 900;
+}
+.item-name {
+  flex: 1;
+}
+.check {
+  color: var(--c-primary-dark);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lang-menu,
+  .theme-menu {
+    animation: none;
+  }
+}

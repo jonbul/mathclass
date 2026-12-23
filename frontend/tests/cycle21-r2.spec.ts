@@ -35,7 +35,9 @@ describe('feedbackAnnouncement hideAnswer', () => {
   })
   it('exam, daily and duel all pass hideAnswer', () => {
     for (const v of ['Exam', 'Daily', 'Duel']) {
-      const s = src(`views/${v}View.vue`)
+      // cycle 42: all three answer through useTimedPlay
+      expect(src(`views/${v}View.vue`)).toMatch(/useTimedPlay</)
+      const s = src(`views/${v}View.vue`) + src('composables/useTimedPlay.ts')
       expect(s).toMatch(/hideAnswer: true/)
       expect(s).not.toMatch(/speakInteractiveAnswer\(/)
     }

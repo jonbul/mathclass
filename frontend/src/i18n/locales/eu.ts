@@ -31,6 +31,7 @@ const eu: MessageSchema = {
   },
   lang: {
     label: 'Hizkuntza',
+    failed: "Ezin izan da hizkuntza deskargatu. Egiaztatu zure konexioa eta saiatu berriro.",
   },
   theme: {
     label: "Itxura",

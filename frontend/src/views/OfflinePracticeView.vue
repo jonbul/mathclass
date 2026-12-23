@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router'
+import { useRouter } from 'vue-router'
 import type { OfflineAnswer, OfflinePackSession } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import { announce } from '@/composables/useAnnouncer'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import { useOfflineStore } from '@/stores/offline'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { isOffline } from '@/offline/connectivity'
 import { negativesPossible } from '@/utils/answer'
-import ProgressBar from '@/components/ProgressBar.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LessonDialog from '@/components/LessonDialog.vue'
+import LessonButton from '@/components/play/LessonButton.vue'
+import PlayTop from '@/components/play/PlayTop.vue'
 
 /**
  * An offline practice session (cycle 41): a session of the pack on this device, played with the
@@ -37,7 +39,6 @@ const answers = ref<OfflineAnswer[]>([])
 /** The current question's answer is saved: "Answer saved" + Next. */
 const saved = ref(false)
 const saveError = ref(false)
-const quitOpen = ref(false)
 const lessonOpen = ref(false)
 const hasLesson = ref(false)
 let startedAt = 0
@@ -45,7 +46,7 @@ let startedAt = 0
 const cardEl = ref<InstanceType<typeof QuestionCard> | null>(null)
 const nextBtn = ref<HTMLButtonElement | null>(null)
 const doneTitle = ref<HTMLElement | null>(null)
-const lessonBtn = ref<HTMLButtonElement | null>(null)
+const lessonBtn = ref<InstanceType<typeof LessonButton> | null>(null)
 
 const question = computed(() => session.value?.questions[idx.value] ?? null)
 const total = computed(() => session.value?.questions.length ?? 0)
@@ -125,31 +126,11 @@ async function finish() {
 }
 
 // leaving midway asks first (the answers of this session would be lost)
-let leaveConfirmed = false
-let pendingLeave: RouteLocationRaw | null = null
-function guardLeave(to: RouteLocationNormalized) {
-  if (leaveConfirmed || phase.value !== 'question' || (!answers.value.length && !saved.value)) return true
-  pendingLeave = to.fullPath
-  quitOpen.value = true
-  return false
-}
-onBeforeRouteLeave(guardLeave)
-onBeforeRouteUpdate((to, from) => (to.path === from.path ? true : guardLeave(to)))
-function requestQuit() {
-  router.push({ name: 'learn' })
-}
-function confirmQuit() {
-  quitOpen.value = false
-  leaveConfirmed = true
-  router.push(pendingLeave ?? { name: 'learn' }).finally(() => {
-    leaveConfirmed = false
-  })
-  pendingLeave = null
-}
-function cancelQuit() {
-  quitOpen.value = false
-  pendingLeave = null
-}
+const { quitOpen, confirmQuit, cancelQuit } = useLeaveGuard({
+  ask: () => phase.value === 'question' && (answers.value.length > 0 || saved.value),
+  home: () => ({ name: 'learn' }),
+  sameScreen: true,
+})
 function again() {
   void start()
 }
@@ -170,36 +151,25 @@ onMounted(start)
     </div>
 
     <template v-else-if="(phase === 'question' || phase === 'saving') && session && question">
-      <div class="top">
-        <button type="button" class="quit" :aria-label="t('practice.quit')" @click="requestQuit">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-          </svg>
-        </button>
-        <ProgressBar class="grow" :value="answers.length" :max="total" :label="t('practice.progress', { n: idx + 1, total })" />
+      <PlayTop
+        :quit-label="t('practice.quit')"
+        :value="answers.length"
+        :max="total"
+        :label="t('practice.progress', { n: idx + 1, total })"
+        @quit="router.push({ name: 'learn' })"
+      >
         <span class="pill offline-pill" data-testid="offline-pill">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
             <path d="M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
           </svg>
           {{ t('offline.pill') }}
         </span>
-      </div>
+      </PlayTop>
       <div class="skill-row">
         <p class="skill-name">
           {{ skillName }} <span class="muted">· {{ t('practice.progress', { n: idx + 1, total }) }}</span>
         </p>
-        <button v-if="hasLesson" ref="lessonBtn" type="button" class="lesson-btn" aria-haspopup="dialog" @click="lessonOpen = true">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path
-              d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-          </svg>
-          {{ t('practice.lesson') }}
-        </button>
+        <LessonButton v-if="hasLesson" ref="lessonBtn" @click="lessonOpen = true" />
       </div>
 
       <QuestionCard
@@ -256,60 +226,16 @@ onMounted(start)
       </div>
     </section>
 
-    <LessonDialog v-if="hasLesson" :skill-id="skillId" :open="lessonOpen" :fallback-focus="lessonBtn" @close="lessonOpen = false" />
+    <LessonDialog v-if="hasLesson" :skill-id="skillId" :open="lessonOpen" :fallback-focus="lessonBtn?.$el" @close="lessonOpen = false" />
   </div>
 </template>
 
+<style scoped src="@/styles/play.css"></style>
+<style scoped src="@/styles/play-feedback.css"></style>
 <style scoped>
 .practice {
   max-width: 640px;
   margin: 0 auto;
-}
-.center {
-  text-align: center;
-}
-.big-emoji {
-  font-size: 3rem;
-  margin: 0;
-}
-.err-text {
-  font-weight: 700;
-}
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-.muted {
-  color: var(--c-muted);
-  font-weight: 600;
-}
-.top {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.grow {
-  flex: 1;
-  min-width: 0;
-}
-.quit {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  border: 0;
-  background: transparent;
-  color: var(--c-muted);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-.quit:hover {
-  background: var(--c-card);
-  color: var(--c-ink);
 }
 .offline-pill {
   flex: none;
@@ -335,25 +261,6 @@ onMounted(start)
   color: var(--c-ink-soft);
   overflow-wrap: anywhere;
 }
-.lesson-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 44px;
-  padding: 0 0.85rem;
-  border-radius: 999px;
-  border: 2px solid var(--c-primary-soft);
-  background: var(--c-card);
-  color: var(--c-primary-dark);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 3px 0 var(--c-primary-soft);
-}
-.lesson-btn:hover {
-  background: var(--c-primary-soft);
-}
 .save-error {
   margin: 0.75rem 0 0;
   color: var(--c-danger);
@@ -362,48 +269,17 @@ onMounted(start)
 .feedback-slot {
   min-height: 1px;
 }
-.feedback {
-  margin-top: 1rem;
-  border-radius: var(--radius);
-  padding: 1rem 1.1rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
 /* neutral: the answer is not judged yet */
+.fb-saved .fb-icon {
+  background: var(--c-teal-ink);
+}
 .fb-saved {
   background: var(--c-teal-soft);
   border: 3px solid var(--c-teal);
   color: var(--c-teal-ink);
 }
-.fb-text {
-  flex: 1;
-  min-width: 12rem;
-}
 .fb-title {
-  font-size: 1.35rem;
-  font-weight: 900;
-  margin: 0;
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-.fb-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--c-teal-ink);
-  color: #fff;
-  font-size: 1.2rem;
-}
-.fb-detail {
-  margin: 0.35rem 0 0;
-  font-weight: 700;
 }
 .fb-saved .btn {
   max-width: 100%;
@@ -412,9 +288,6 @@ onMounted(start)
   .fb-saved .btn {
     width: 100%;
   }
-}
-.fb-enter-active {
-  animation: bounce-in 0.25s ease both;
 }
 .results {
   text-align: center;
@@ -430,13 +303,6 @@ onMounted(start)
 .res-title {
   font-size: clamp(2rem, 8vw, 2.8rem);
   margin: 0.25rem 0;
-}
-.res-title:focus {
-  outline: none;
-}
-.res-title:focus-visible {
-  box-shadow: var(--focus);
-  border-radius: 12px;
 }
 .res-text {
   font-weight: 700;

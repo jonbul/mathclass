@@ -93,18 +93,10 @@ const ICON = { applied: '🎉', accepted: '👍', rejected: '💬' } as const
   </section>
 </template>
 
+<style scoped src="@/styles/notice.css"></style>
 <style scoped>
 .snotice {
-  position: relative;
-  display: flex;
-  gap: 0.9rem;
-  align-items: flex-start;
-  margin: 0 auto 1.5rem;
-  max-width: 640px;
-  padding: 1rem 2.8rem 1rem 1.1rem;
-  border: 3px solid var(--c-line-strong);
-  animation: bounce-in 0.3s ease both;
-  overflow: hidden;
+  border-color: var(--c-line-strong);
 }
 .sn-applied {
   border-color: var(--c-teal-ink);
@@ -119,86 +111,12 @@ const ICON = { applied: '🎉', accepted: '👍', rejected: '💬' } as const
     var(--c-card);
 }
 .sn-icon {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  display: grid;
-  place-items: center;
   font-size: 1.7rem;
-  border-radius: 50%;
-  background: var(--c-surface-2);
 }
 .sn-applied .sn-icon {
   background: var(--c-teal-soft);
 }
 .sn-accepted .sn-icon {
   background: var(--c-green-soft);
-}
-.sn-body {
-  min-width: 0;
-  flex: 1;
-}
-.sn-kicker {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--c-muted);
-}
-.sn-title {
-  margin: 0.1rem 0 0.3rem;
-  font-size: 1.15rem;
-  line-height: 1.25;
-}
-.sn-text {
-  margin: 0;
-  color: var(--c-ink-soft);
-  overflow-wrap: anywhere;
-}
-.sn-more {
-  margin: 0.25rem 0 0;
-  color: var(--c-muted);
-  font-size: 0.9rem;
-}
-.sn-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.7rem;
-}
-.btn-sm {
-  min-height: 44px;
-  padding: 0.4rem 0.9rem;
-  font-size: 0.95rem;
-}
-.sn-close {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  width: 2.25rem;
-  height: 2.25rem;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--c-muted);
-  font-size: 1.5rem;
-  line-height: 1;
-  cursor: pointer;
-}
-.sn-close:hover {
-  background: var(--c-surface-2);
-  color: var(--c-ink);
-}
-.sn-close:focus-visible {
-  outline: 3px solid var(--c-primary);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .snotice {
-    animation: none;
-  }
 }
 </style>
