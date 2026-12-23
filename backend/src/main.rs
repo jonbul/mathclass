@@ -24,6 +24,7 @@ mod interactive;
 mod l10n;
 mod leaderboard;
 mod lessons;
+mod metrics;
 mod mistakes;
 mod models;
 mod offline;
@@ -104,7 +105,28 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!(limits = ?config.rate_limits, "rate limits differ from the defaults");
     }
     let state = state::AppState::new(pool, config.clone());
-    let app = routes::router(state).layer(TraceLayer::new_for_http());
+    let metrics = metrics::Metrics::new(&config.app_version);
+    let metrics_app = metrics::router(metrics.clone(), state.pool.clone());
+    let app = routes::router(state)
+        .layer(axum::middleware::from_fn_with_state(
+            metrics,
+            metrics::track,
+        ))
+        .layer(TraceLayer::new_for_http());
+
+    // Metrics (cycle 44): its own port, off unless METRICS_ADDR is set; a problem here never
+    // stops the app.
+    if let Some(addr) = std::env::var("METRICS_ADDR").ok().filter(|a| !a.is_empty()) {
+        tokio::spawn(async move {
+            let res = match tokio::net::TcpListener::bind(&addr).await {
+                Ok(l) => axum::serve(l, metrics_app).await,
+                Err(e) => Err(e),
+            };
+            if let Err(e) = res {
+                tracing::warn!(error = %e, "metrics server failed");
+            }
+        });
+    }
 
     let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;
     axum::serve(
