@@ -853,6 +853,8 @@ export function layoutExpression(text: string): ExprLayout {
   const given = arrow[0]
   const asked = arrow.length > 1 ? arrow.slice(1).join(' → ') : null
   const parts = splitTop(given, ', ')
+  // the two conditions of every region with amounts (cycle 49) share a line
+  if (parts.length > 2 && parts[0] === 'x ≥ 0' && parts[1] === 'y ≥ 0') parts.splice(0, 2, 'x ≥ 0, y ≥ 0')
   const equations = parts.filter((p) => p.includes(' = ')).length
   if (parts.length >= 2 && equations >= 2) {
     const lines: ExprLine[] = [...parts, ...(asked !== null ? [`→ ${asked}`] : [])].map((t) => {

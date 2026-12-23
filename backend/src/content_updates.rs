@@ -287,6 +287,28 @@ pub const UPDATES: &[UpdateDef] = &[
             "Dominio, límites no infinito, asíntotas, onde crece e decrece unha función, gráficas completas e áreas entre gráficas: agárdante sete habilidades novas despois do Mundo 17. Pediunas un xogador: grazas!",
         ],
     },
+    // Cycle 49 (suggestion 19): three skills at the end of World 17.
+    UpdateDef {
+        id: "2026-12-linear-programming",
+        date: "2026-12-23",
+        kind: "skills",
+        world_key: "algebra_3",
+        skill_keys: crate::curriculum::LINPROG_SKILLS,
+        title: [
+            "New in MathClass: Linear programming",
+            "Novedad en MathClass: Programación lineal",
+            "Berria MathClassen: Programazio lineala",
+            "Novetat a MathClass: Programació lineal",
+            "Novidade en MathClass: Programación lineal",
+        ],
+        body: [
+            "Inequalities with two unknowns, the feasible region and the greatest profit or the lowest cost: three new skills at the end of World 17. A player asked for them: thank you!",
+            "Inecuaciones con dos incógnitas, la región factible y el mayor beneficio o el menor coste: tres habilidades nuevas al final del Mundo 17. Las pidió un jugador: ¡gracias!",
+            "Bi ezezaguneko inekuazioak, eskualde bideragarria eta irabazirik handiena edo kosturik txikiena: hiru trebetasun berri 17. munduaren amaieran. Jokalari batek eskatu zituen: eskerrik asko!",
+            "Inequacions amb dues incògnites, la regió factible i el benefici més gran o el cost més baix: tres habilitats noves al final del Món 17. Les va demanar un jugador: gràcies!",
+            "Inecuacións con dúas incógnitas, a rexión factible e o maior beneficio ou o menor custo: tres habilidades novas ao final do Mundo 17. Pediunas un xogador: grazas!",
+        ],
+    },
 ];
 
 /// How long a released update keeps its worlds/skills `is_new`.
@@ -538,6 +560,7 @@ mod tests {
         assert_eq!(
             got,
             [
+                "2026-12-linear-programming",
                 "2026-12-world-18",
                 "2026-12-world-17",
                 "2026-12-word-problems",
@@ -565,7 +588,17 @@ mod tests {
                 .unwrap_or_else(|| panic!("{}", u.world_key));
             let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
             match u.kind {
-                "world" => assert_eq!(keys, u.skill_keys, "{}", u.id),
+                // (Skills added to the world later have their own entry.)
+                "world" => {
+                    let n = u.skill_keys.len();
+                    assert_eq!(keys[..n], *u.skill_keys, "{}", u.id);
+                    let later = |k: &&str| {
+                        UPDATES
+                            .iter()
+                            .any(|o| o.kind == "skills" && o.skill_keys.contains(k))
+                    };
+                    assert!(keys[n..].iter().all(later), "{}", u.id);
+                }
                 "skills" => {
                     // Every skill exists; `world_key` is the world of the first one; the skills
                     // are listed in curriculum order.
@@ -608,7 +641,7 @@ mod tests {
     #[test]
     fn world_16_update_entry() {
         let u = find("2026-12-world-16").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 5].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 6].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "logic_matrices");
         assert!(u.title[0].contains("World 16"));
@@ -642,7 +675,7 @@ mod tests {
     #[test]
     fn world_15_update_entry() {
         let u = find("2026-12-world-15").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 6].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 7].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "adv_calculus");
         assert!(u.title[0].contains("World 15"));
@@ -677,7 +710,7 @@ mod tests {
     #[test]
     fn world_14_update_entry() {
         let u = find("2026-12-world-14").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 7].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 8].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "exp_log");
         assert!(u.title[0].contains("World 14"));
@@ -706,7 +739,7 @@ mod tests {
     #[test]
     fn world_13_update_entry() {
         let u = find("2026-12-world-13").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 8].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 9].id, u.id);
         assert_eq!(u.kind, "world");
         assert_eq!(u.world_key, "coordinates");
         assert!(u.title[0].contains("World 13"));
@@ -827,10 +860,36 @@ mod tests {
         assert!(s.is_empty());
     }
 
-    /// Cycle 48: the newest entry, a whole new world.
+    /// Cycle 49: the newest entry, three skills at the end of world 17. It marks only them new, never
+    /// their world.
+    #[test]
+    fn linear_programming_update_entry() {
+        let u = UPDATES.last().unwrap();
+        assert_eq!(
+            (u.id, u.kind, u.world_key),
+            ("2026-12-linear-programming", "skills", "algebra_3")
+        );
+        assert_eq!(u.skill_keys, crate::curriculum::LINPROG_SKILLS);
+        let title = WORLDS[16].skills.last().unwrap().title;
+        for (lang, name) in title.iter().enumerate() {
+            assert!(u.title[lang].contains(name) && u.body[lang].contains("17"));
+        }
+        assert!(!u.body[3].contains('\'') && !u.title[3].contains('\''));
+        let v = serde_json::to_value(u.to_out()).unwrap();
+        assert_eq!(v["skill_worlds"], serde_json::json!(vec!["algebra_3"; 3]));
+        let active = vec![u.id.to_string()];
+        let (w, s) = new_keys(&active, &[]);
+        assert!(w.is_empty());
+        assert_eq!(s, HashSet::from_iter(u.skill_keys.iter().copied()));
+        let opened = opened_rows(&[], &["feasible_region".to_string()]);
+        let (_, s) = new_keys(&active, &opened);
+        assert!(s.len() == 2 && !s.contains("feasible_region"));
+    }
+
+    /// Cycle 48: a whole new world (the newest entry until cycle 49).
     #[test]
     fn world_18_update_entry() {
-        let u = UPDATES.last().unwrap();
+        let u = &UPDATES[UPDATES.len() - 2];
         assert_eq!(
             (u.id, u.kind, u.world_key),
             ("2026-12-world-18", "world", "function_study")
@@ -853,7 +912,7 @@ mod tests {
     /// Cycle 46: a whole new world (the newest entry until cycle 48).
     #[test]
     fn world_17_update_entry() {
-        let u = &UPDATES[UPDATES.len() - 2];
+        let u = &UPDATES[UPDATES.len() - 3];
         assert_eq!(
             (u.id, u.kind, u.world_key),
             ("2026-12-world-17", "world", "algebra_3")
@@ -881,7 +940,7 @@ mod tests {
     #[test]
     fn word_problems_update_entry() {
         let u = find("2026-12-word-problems").unwrap();
-        assert_eq!(UPDATES[UPDATES.len() - 3].id, u.id);
+        assert_eq!(UPDATES[UPDATES.len() - 4].id, u.id);
         assert_eq!(u.kind, "skills");
         assert_eq!(u.skill_keys, crate::curriculum::STORY_SKILLS);
         let v = serde_json::to_value(u.to_out()).unwrap();

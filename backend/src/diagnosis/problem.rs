@@ -252,6 +252,8 @@ pub enum Problem {
     Alg3(super::algebra3::Alg3),
     /// World 18 (cycle 48).
     Func(super::functions::Func),
+    /// Linear programming (cycle 49).
+    Lp(super::linprog::Lp),
 }
 
 /// A correct answer.
@@ -645,6 +647,9 @@ pub fn parse_full(
     }
     if super::functions::KEYS.contains(&key) {
         return super::functions::parse(key, expression, prompt_en, figure).map(Problem::Func);
+    }
+    if super::linprog::KEYS.contains(&key) {
+        return super::linprog::parse(expression, prompt_en, figure).map(Problem::Lp);
     }
     if super::explog::KEYS.contains(&key) {
         return super::explog::parse(key, expression, prompt_en).map(Problem::ExpLog);
@@ -1251,6 +1256,7 @@ impl Problem {
             P::LogicMat(x) => x.answer(),
             P::Alg3(x) => x.answer(),
             P::Func(x) => x.answer(),
+            P::Lp(x) => x.answer(),
         }
     }
 
@@ -1259,6 +1265,7 @@ impl Problem {
     pub fn answer_among(&self, choices: Option<&[String]>) -> Option<Ans> {
         match self {
             Problem::Func(x) => x.answer_among(choices),
+            Problem::Lp(x) => x.answer_among(choices),
             _ => self.answer(),
         }
     }

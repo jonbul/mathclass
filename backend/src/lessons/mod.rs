@@ -7,6 +7,7 @@
 //! arithmetic) for correctness.
 
 mod extra;
+mod linprog;
 pub mod real_life;
 mod stories;
 mod world1;
@@ -102,6 +103,7 @@ pub fn all() -> impl Iterator<Item = &'static LessonDef> {
         world15::LESSONS,
         world16::LESSONS,
         world17::LESSONS,
+        linprog::LESSONS,
         world18::LESSONS,
     ]
     .into_iter()
@@ -128,6 +130,10 @@ pub fn related(key: &str) -> &'static [&'static str] {
             &["quadratic_equations"]
         }
         "nonlinear_systems" => &["simultaneous_equations", "quadratic_equations"],
+        // Cycle 49: what linear programming builds on.
+        "linear_inequalities_plane" => &["line_equations", "linear_functions"],
+        "feasible_region" => &["linear_inequalities_plane", "simultaneous_equations"],
+        "linear_programming" => &["feasible_region", "linear_inequalities_plane"],
         // Cycle 48: what world 18 builds on.
         "function_domain" => &["function_values", "rational_equations"],
         "limits_infinity" => &["limits_basic", "function_domain"],
@@ -225,7 +231,7 @@ mod tests {
             .collect();
         let lessons: Vec<&str> = all().map(|l| l.key).collect();
         assert_eq!(skills, lessons, "lessons must follow curriculum order");
-        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 110);
+        assert_eq!(lessons.iter().collect::<HashSet<_>>().len(), 113);
         for k in skills {
             assert!(find(k).is_some(), "{k}");
         }
@@ -431,6 +437,12 @@ mod tests {
             .all(|c| notation_ok_advcalc(&c.to_string()) || "→∞?".contains(c))
     }
 
+    /// Linear programming (cycle 49): inequalities.
+    fn notation_ok_linprog(s: &str) -> bool {
+        s.chars()
+            .all(|c| notation_ok_alg3(&c.to_string()) || "≤≥<>→?".contains(c))
+    }
+
     #[test]
     fn examples_are_correct_and_use_the_practice_notation() {
         for ls in all() {
@@ -444,6 +456,7 @@ mod tests {
             let logicmat = crate::diagnosis::logicmat::KEYS.contains(&ls.key);
             let alg3 = crate::diagnosis::algebra3::KEYS.contains(&ls.key);
             let func = crate::diagnosis::functions::KEYS.contains(&ls.key);
+            let lp = crate::diagnosis::linprog::KEYS.contains(&ls.key);
             let tri = crate::diagnosis::triangles::KEYS.contains(&ls.key);
             assert!(
                 notation_ok(ex.expression)
@@ -456,6 +469,7 @@ mod tests {
                     || (logicmat && notation_ok_logicmat(ex.expression))
                     || (alg3 && notation_ok_alg3(ex.expression))
                     || (func && notation_ok_func(ex.expression))
+                    || (lp && notation_ok_linprog(ex.expression))
                     || (tri && notation_ok_tri(ex.expression)),
                 "{}: {}",
                 ls.key,
@@ -464,11 +478,12 @@ mod tests {
             let fig = ex.figure.map(|f| f());
             let p = problem::parse_full(ls.key, ex.expression, ex.prompt[0], fig.as_ref())
                 .unwrap_or_else(|| panic!("{}: example does not parse: {}", ls.key, ex.expression));
-            let solved = p.answer().unwrap().to_answer_string();
             let tol = p.tolerance().map(crate::diagnosis::ds);
             let choices: Option<Vec<String>> = ex
                 .choices
                 .map(|c| c.iter().map(|s| s.to_string()).collect());
+            let solved = p.answer_among(choices.as_deref()).unwrap();
+            let solved = solved.to_answer_string();
             assert_eq!(
                 check_answer_tol(
                     ex.input,
@@ -789,7 +804,8 @@ mod tests {
         assert_eq!((rows[1][0].as_str(), &rows[2]), ("", &text(&c)));
         assert_eq!(rows[2].last().unwrap(), ls.example.answer);
         let w18 = crate::diagnosis::functions::KEYS;
-        for k in crate::diagnosis::algebra3::KEYS.iter().chain(w18) {
+        let lp = crate::diagnosis::linprog::KEYS;
+        for k in crate::diagnosis::algebra3::KEYS.iter().chain(w18).chain(lp) {
             assert!(!related(k).is_empty(), "{k}");
             for r in related(k) {
                 assert!(r != k && find(r).is_some(), "{k} -> {r}");
@@ -820,6 +836,7 @@ mod tests {
                 || ls.key == "area_under_curve"
                 || ls.key == "sets_venn"
                 || ls.key == "ruffini_division"
+                || crate::curriculum::LINPROG_SKILLS.contains(&ls.key)
                 || (in_world(17) && !matches!(ls.key, "function_domain" | "limits_infinity"));
             assert_eq!(ls.example.figure.is_some(), expected, "{}", ls.key);
             if let Some(f) = ls.example.figure {
@@ -838,6 +855,7 @@ mod tests {
                             || in_world(10)
                             || in_world(12)
                             || in_world(17)
+                            || crate::curriculum::LINPROG_SKILLS.contains(&ls.key)
                             || ls.key == "transformations"
                             || ls.key == "growth_decay"
                             || ls.key == "area_under_curve",

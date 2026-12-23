@@ -1379,6 +1379,7 @@ pub(crate) fn area_graph(
         vectors: vec![],
         curves,
         areas,
+        borders: vec![],
     }
 }
 

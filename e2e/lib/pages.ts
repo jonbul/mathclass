@@ -51,6 +51,8 @@ export const APP_PAGES: PageDef[] = [
   { name: 'practice-ruffini', path: (ids) => `/practice/${ids.ruffini_division}`, ready: '.qcard' },
   // cycle 48: world 18 — graphs with asymptotes, four small graphs, statements about a graph
   { name: 'practice-graphs', path: (ids) => `/practice/${ids.complete_graph}`, ready: '.qcard' },
+  // cycle 49: shaded regions with solid and dashed borders, systems of inequalities
+  { name: 'practice-region', path: (ids) => `/practice/${ids.feasible_region}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

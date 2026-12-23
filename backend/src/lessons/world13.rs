@@ -26,6 +26,7 @@ fn grid(
         vectors,
         curves: vec![],
         areas: vec![],
+        borders: vec![],
     }
 }
 

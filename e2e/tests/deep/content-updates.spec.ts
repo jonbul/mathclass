@@ -29,9 +29,12 @@ const W45 = ['problems_add_sub', 'problems_mul_div', 'problems_fractions', 'prob
 // Cycle 46: World 17.
 const ID46 = '2026-12-world-17'
 const W17 = ['linear_systems_three', 'ruffini_division', 'higher_degree_equations', 'biquadratic_equations', 'rational_equations', 'irrational_equations', 'nonlinear_systems']
-// Cycle 48: World 18, the newest.
+// Cycle 48: World 18.
 const ID48 = '2026-12-world-18'
 const W18 = ['function_domain', 'limits_infinity', 'asymptotes', 'growth_intervals', 'curvature_inflection', 'complete_graph', 'area_between_curves']
+// Cycle 49: linear programming, three skills at the end of World 17, the newest.
+const ID49 = '2026-12-linear-programming'
+const W49 = ['linear_inequalities_plane', 'feasible_region', 'linear_programming']
 const sorted = (xs: string[]) => [...xs].sort()
 
 type Cur = { worlds: { key: string; is_new: boolean; skills: { key: string; is_new: boolean }[] }[] }
@@ -117,15 +120,20 @@ test.describe('content updates @deep', () => {
       expect(n48).toMatchObject({ kind: 'world', world_key: 'function_study', skill_keys: W18 })
       expect(n48.title.en).toContain('World 18')
       for (const l of ['en', 'es', 'eu', 'ca', 'gl']) expect(n48.title[l] && n48.body[l]).toBeTruthy()
+      const n49 = unseen.find((u: any) => u.id === ID49)
+      expect(n49, JSON.stringify(unseen)).toBeTruthy()
+      expect(n49).toMatchObject({ kind: 'skills', world_key: 'algebra_3', skill_keys: W49 })
+      expect(n49.skill_worlds).toEqual(W49.map(() => 'algebra_3'))
+      for (const l of ['en', 'es', 'eu', 'ca', 'gl']) expect(n49.title[l] && n49.body[l]).toBeTruthy()
       // Newest first.
-      expect(unseen.map((u: any) => u.id).slice(0, 10)).toEqual([ID48, ID46, ID45, ID37, ID30, ID29, ID28, ID27, ID26, ID])
+      expect(unseen.map((u: any) => u.id).slice(0, 11)).toEqual([ID49, ID48, ID46, ID45, ID37, ID30, ID29, ID28, ID27, ID26, ID])
       let now = newOf(await old.get('/curriculum'))
       // A `skills` update never makes a world new.
       expect(sorted(now.worlds)).toEqual(['adv_calculus', 'algebra_3', 'coordinates', 'exp_log', 'function_study', 'logic_matrices', 'statistics'])
-      expect(sorted(now.skills)).toEqual(sorted([...W12, ...EXTRA, ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18]))
+      expect(sorted(now.skills)).toEqual(sorted([...W12, ...EXTRA, ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18, ...W49]))
 
       // A new account: no notice, nothing new.
-      expect((await fresh.get('/content-updates/unseen')).some((u: any) => [ID, ID26, ID27, ID28, ID29, ID30, ID37, ID45, ID46, ID48].includes(u.id))).toBe(false)
+      expect((await fresh.get('/content-updates/unseen')).some((u: any) => [ID, ID26, ID27, ID28, ID29, ID30, ID37, ID45, ID46, ID48, ID49].includes(u.id))).toBe(false)
       expect(newOf(await fresh.get('/curriculum'))).toEqual({ worlds: [], skills: [] })
 
       // Validation.
@@ -149,20 +157,20 @@ test.describe('content updates @deep', () => {
       expect(await old.post('/content-updates/opened', { skill_keys: ['read_charts'] })).toEqual({ marked: 0 })
       now = newOf(await old.get('/curriculum'))
       expect(sorted(now.worlds)).toEqual(['adv_calculus', 'algebra_3', 'coordinates', 'exp_log', 'function_study', 'logic_matrices'])
-      expect(sorted(now.skills)).toEqual(sorted([...W12.filter((k) => k !== 'read_charts'), ...EXTRA, ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18]))
+      expect(sorted(now.skills)).toEqual(sorted([...W12.filter((k) => k !== 'read_charts'), ...EXTRA, ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18, ...W49]))
 
       // Opening a lesson or starting a session opens the skill by itself.
       const ids = (await skills(old)).byKey
       await old.get(`/skills/${ids.pie_charts}/lesson`)
       await old.post(`/skills/${ids.combined_events}/sessions`)
       now = newOf(await old.get('/curriculum'))
-      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA, ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18]))
+      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA, ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18, ...W49]))
 
       // Cycle 26: opening an extra skill clears only that skill (its world was never new).
       expect(await old.post('/content-updates/opened', { skill_keys: ['sequences'] })).toEqual({ marked: 1 })
       expect(await old.post('/content-updates/opened', { world_keys: ['algebra_1'] })).toEqual({ marked: 0 })
       now = newOf(await old.get('/curriculum'))
-      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA.filter((k) => k !== 'sequences'), ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18]))
+      expect(sorted(now.skills)).toEqual(sorted(['mean_median_mode', 'probability_basic', 'range_spread', ...EXTRA.filter((k) => k !== 'sequences'), ...W13, ...W14, ...W15, ...W16, ...W37, ...W45, ...W17, ...W18, ...W49]))
       expect(await old.post('/content-updates/seen', { ids: [ID26] })).toEqual({ marked: 1 })
       expect((await old.get('/content-updates/unseen')).some((u: any) => u.id === ID26)).toBe(false)
 
@@ -223,6 +231,7 @@ test.describe('content updates @deep', () => {
       expect(await old.post('/content-updates/opened', { world_keys: ['function_study'] })).toEqual({ marked: 1 })
       expect(newOf(await old.get('/curriculum')).worlds).toEqual([])
       expect(await old.post('/content-updates/seen', { ids: [ID48] })).toEqual({ marked: 1 })
+      expect(await old.post('/content-updates/seen', { ids: [ID49] })).toEqual({ marked: 1 })
 
       // The fresh account's state is untouched by the old one's calls, and its own calls are no-ops.
       expect(await fresh.post('/content-updates/opened', { world_keys: ['statistics'] })).toEqual({ marked: 1 })
@@ -230,7 +239,7 @@ test.describe('content updates @deep', () => {
 
       // Export.
       const ex = await old.get('/me/export')
-      expect(sorted(ex.content_updates.seen.map((s: any) => s.id))).toEqual(sorted([ID, ID26, ID27, ID28, ID29, ID30, ID37, ID45, ID46, ID48]))
+      expect(sorted(ex.content_updates.seen.map((s: any) => s.id))).toEqual(sorted([ID, ID26, ID27, ID28, ID29, ID30, ID37, ID45, ID46, ID48, ID49]))
       const opened = ex.content_updates.opened.map((o: any) => `${o.kind}:${o.key}`).sort()
       expect(opened).toEqual(['skill:chain_rule', 'skill:combined_events', 'skill:log_basics', 'skill:matrix_operations', 'skill:pie_charts', 'skill:read_charts', 'skill:sequences', 'skill:triangle_angle_sum', 'skill:vectors_basic', 'world:adv_calculus', 'world:algebra_3', 'world:coordinates', 'world:exp_log', 'world:function_study', 'world:logic_matrices'])
       for (const o of ex.content_updates.opened) expect(Date.parse(o.opened_at)).toBeGreaterThan(0)

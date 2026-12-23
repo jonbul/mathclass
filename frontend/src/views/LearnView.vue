@@ -1768,6 +1768,16 @@ function nodeAria(s: Skill, si: number): string {
   color: var(--c-ink-soft);
   white-space: nowrap;
 }
+/* the right-hand nodes of a 320px phone: their label stays inside the map (cycle 49) */
+@media (max-width: 340px) {
+  .node-label {
+    max-width: 132px;
+  }
+  /* long words need that width, so the card moves instead of getting narrower */
+  .col-1 .node-label {
+    transform: translateX(-10px);
+  }
+}
 .world.locked .node-title {
   color: var(--c-muted);
 }

@@ -132,6 +132,7 @@ fn graph(points: &[(&str, P)], circles: &[(P, i64)], vectors: &[(P, P, Option<&s
             .collect(),
         curves: vec![],
         areas: vec![],
+        borders: vec![],
     }
 }
 

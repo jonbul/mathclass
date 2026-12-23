@@ -213,6 +213,7 @@ mod tests {
         let mut extra_id = 64;
         let mut story_id = 90;
         let mut later_id = 96;
+        let mut linprog_id = 110;
         for (wi, w) in WORLDS.iter().enumerate() {
             worlds.push(WorldRow {
                 id: wi as i32 + 1,
@@ -230,6 +231,10 @@ mod tests {
                     // Cycle 45: the word problems, ids 91–96.
                     story_id += 1;
                     story_id
+                } else if crate::curriculum::LINPROG_SKILLS.contains(&s.key) {
+                    // Cycle 49: linear programming, ids 111–113.
+                    linprog_id += 1;
+                    linprog_id
                 } else if wi >= 16 {
                     // Cycles 46 and 48: worlds 17 and 18, ids 97–110.
                     later_id += 1;
@@ -276,7 +281,7 @@ mod tests {
             status(accessible_skill(&cur, &none, "32")),
             StatusCode::FORBIDDEN
         );
-        for bad in ["0", "111", "999", "abc", "", "1.5", "-1"] {
+        for bad in ["0", "114", "999", "abc", "", "1.5", "-1"] {
             assert_eq!(
                 status(accessible_skill(&cur, &none, bad)),
                 StatusCode::NOT_FOUND,
@@ -412,7 +417,7 @@ mod tests {
             v["prev"],
             link(before.id, &before.key, before.world_id, true)
         );
-        assert_eq!(cur.skills.len(), 110);
+        assert_eq!(cur.skills.len(), 113);
     }
 
     #[test]
@@ -568,7 +573,8 @@ mod tests {
                 }
                 // cycles 46 and 48: every world 17 and 18 lesson links to what it builds on
                 k if crate::diagnosis::algebra3::KEYS.contains(&k)
-                    || crate::diagnosis::functions::KEYS.contains(&k) =>
+                    || crate::diagnosis::functions::KEYS.contains(&k)
+                    || crate::diagnosis::linprog::KEYS.contains(&k) =>
                 {
                     let of = |k: &&str| {
                         let r = skill(k);

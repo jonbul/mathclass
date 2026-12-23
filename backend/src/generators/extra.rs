@@ -1877,6 +1877,7 @@ pub(crate) fn tf_figure(tf: Tf, pts: &[(i64, i64)], names: &[&str]) -> Figure {
         vectors: vec![],
         curves: vec![],
         areas: vec![],
+        borders: vec![],
     }
 }
 

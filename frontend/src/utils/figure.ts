@@ -109,6 +109,17 @@ export interface GraphFigure {
    * polygon each, filled translucently under the curves; `from`/`to` are its x-limits.
    */
   areas?: GraphArea[]
+  /**
+   * Borders of half-planes (cycle 49, `borders`: linear programming), from edge to edge of the
+   * window: solid when the border belongs to the solutions, dashed when it does not. The shaded
+   * area is then hatched too, so that it is read without its colour.
+   */
+  borders?: GraphBorder[]
+}
+export interface GraphBorder {
+  from: [number, number]
+  to: [number, number]
+  dashed: boolean
 }
 export interface GraphCurve {
   points: [number, number][]
@@ -644,7 +655,26 @@ function toGraph(raw: Record<string, unknown>): GraphFigure | null {
       ;(f.areas ??= []).push({ from: a.from, to: a.to, points: q as [number, number][] })
     }
   }
+  // cycle 49 (linear programming): borders of half-planes
+  if (Array.isArray(raw.borders)) {
+    for (const b of raw.borders.slice(0, 6)) {
+      const from = isObj(b) ? ptOf(b.from) : null
+      const to = isObj(b) ? ptOf(b.to) : null
+      if (!isObj(b) || !from || !to || (from[0] === to[0] && from[1] === to[1])) continue
+      ;(f.borders ??= []).push({ from, to, dashed: b.dashed === true })
+    }
+  }
   return f
+}
+
+/** The first and the last whole points of a border inside the window (cycle 49): what a player reads on it. */
+export function borderPoints(b: GraphBorder, xr: [number, number], yr: [number, number]): [number, number][] {
+  const [dx, dy] = [b.to[0] - b.from[0], b.to[1] - b.from[1]]
+  const len = Math.hypot(dx, dy)
+  const on: [number, number][] = []
+  for (let x = Math.ceil(xr[0]); x <= xr[1]; x++)
+    for (let y = Math.ceil(yr[0]); y <= yr[1]; y++) if (Math.abs(dx * (y - b.from[1]) - dy * (x - b.from[0])) / len < 1e-3) on.push([x, y])
+  return on.length > 1 ? [on[0], on[on.length - 1]] : [b.from, b.to]
 }
 
 /** Do the points lie on one straight line (a sampled line, cycle 29)? */
@@ -1466,6 +1496,25 @@ export function circleRuns(c: { cx: number; cy: number; r: number }, xr: [number
 const isCurveToRead = (f: GraphFigure) =>
   !!f.poly && polyDegree(f.poly) >= 2 && f.tangent_at == null && f.points.length > 0 && f.points.every((p) => !p.label || isPointName(p.label))
 
+/** Parallel lines inside a convex polygon, `gap` px apart, in a direction that no border has. */
+function hatch(pts: Pt[], gap: number): string {
+  const u = unit([1, 0.42])
+  const nrm: Pt = [-u[1], u[0]]
+  const at = (p: Pt) => p[0] * nrm[0] + p[1] * nrm[1]
+  const all = pts.map(at)
+  const out: string[] = []
+  for (let k = Math.ceil(Math.min(...all) / gap) * gap; k < Math.max(...all); k += gap) {
+    const cut: Pt[] = []
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length]
+      const [a, b] = [at(p) - k, at(q) - k]
+      if (a * b < 0) cut.push(add(p, mul(sub(q, p), a / (a - b))))
+    })
+    if (cut.length === 2 && len(sub(cut[1], cut[0])) > 3) out.push(line(cut[0], cut[1]))
+  }
+  return out.join(' ')
+}
+
 function graphModel(f: GraphFigure, mini = false, paper = false): FigModel {
   const size = mini ? MINI_GRAPH : GRAPH
   const [xmin, xmax] = f.x_range
@@ -1476,7 +1525,7 @@ function graphModel(f: GraphFigure, mini = false, paper = false): FigModel {
   if ((ymax - ymin) * ky < size.MIN_H) ky = size.MIN_H / (ymax - ymin)
   // transformations (cycle 26): square cells, so turns and reflections look right
   // circles and vectors (cycle 27) too: a circle must look round and an arrow keep its direction
-  if (f.shapes?.length || f.lines?.length || f.circles?.length || f.vectors?.length || f.points.some((p) => p.label && isPointName(p.label))) {
+  if (f.shapes?.length || f.lines?.length || f.circles?.length || f.vectors?.length || f.borders?.length || f.points.some((p) => p.label && isPointName(p.label))) {
     kx = ky = Math.min(size.W / (xmax - xmin), size.W / (ymax - ymin))
   }
   const X = (x: number) => (x - xmin) * kx
@@ -1493,7 +1542,7 @@ function graphModel(f: GraphFigure, mini = false, paper = false): FigModel {
   // a curve to be recognised (cycle 48): its numbers go outside the plot, so that they never hide a
   // piece of the curve or of an asymptote beside the axes
   const asymptotes = !!f.lines?.length && !!f.curves?.length
-  const outside = asymptotes || isCurveToRead(f)
+  const outside = asymptotes || isCurveToRead(f) || !!f.borders?.length
 
   const ticks = (lo: number, hi: number, step: number) => {
     const out: number[] = []
@@ -1511,6 +1560,10 @@ function graphModel(f: GraphFigure, mini = false, paper = false): FigModel {
   for (const a of f.areas ?? []) {
     const pts = a.points.map(([x, y]) => S([Math.min(xmax, Math.max(xmin, x)), Math.min(ymax, Math.max(ymin, y))]))
     paths.push({ d: poly(pts), cls: 'garea' })
+    if (f.borders?.length) {
+      const h = hatch(pts, mini ? 6 : 9)
+      if (h) paths.push({ d: h, cls: 'ghatch' })
+    }
   }
   // axes with arrowheads at the positive ends (just past the window)
   const AR = 12
@@ -1571,6 +1624,13 @@ function graphModel(f: GraphFigure, mini = false, paper = false): FigModel {
     const runs = polylineRuns(c.points, [xmin, ymin, xmax, ymax]).map((r) => r.map(S))
     if (runs.length) paths.push({ d: runs.map((r) => poly(r, false)).join(' '), cls: 'curve' })
     for (const r of runs) for (let i = 1; i < r.length; i++) segs.push([r[i - 1], r[i]])
+  }
+  // borders of half-planes (cycle 49)
+  for (const b of f.borders ?? []) {
+    const c = clipSegment(S(b.from), S(b.to), [-0.5, -0.5, W + 0.5, H + 0.5])
+    if (!c) continue
+    paths.push({ d: line(c[0], c[1]), cls: b.dashed ? 'gborder gdash' : 'gborder' })
+    segs.push(c)
   }
   // polygons and mirror lines (cycle 26, transformations)
   const corners: { at: Pt; name: string }[] = []
@@ -2273,10 +2333,20 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
         parts.push(t(b > a ? 'figure.graphCurveRising' : b < a ? 'figure.graphCurveFalling' : 'figure.graphCurveFlat'))
       }
       // shaded regions (cycle 29): where they are, as drawn — never the area (it is the answer)
-      for (const a of f.areas ?? []) parts.push(t('figure.graphArea', { a: n(a.from), b: n(a.to) }))
+      if (!f.borders?.length) for (const a of f.areas ?? []) parts.push(t('figure.graphArea', { a: n(a.from), b: n(a.to) }))
       // a point named by a letter (A, A′; cycle 26) also gets its coordinates: a sighted player
       // reads them off the numbered grid
       const xy = (x: number, y: number) => localizePoint(`(${tickText(x)}, ${tickText(y)})`, locale)
+      // half-planes (cycle 49): two points of each border, whether it is solid or dashed, and the corners
+      // of the shaded part as drawn — never the inequality
+      for (const b of f.borders ?? []) {
+        const [p, q] = borderPoints(b, f.x_range, f.y_range)
+        parts.push(t(b.dashed ? 'figure.graphBorderDashed' : 'figure.graphBorderSolid', { a: xy(p[0], p[1]), b: xy(q[0], q[1]) }))
+      }
+      if (f.borders?.length) {
+        const r1 = (v: number) => Math.round(v * 10) / 10
+        for (const a of f.areas ?? []) parts.push(t('figure.graphShaded', { list: a.points.map((p) => xy(r1(p[0]), r1(p[1]))).join(', ') }))
+      }
       const named = (name: string, x: number, y: number) => (isPointName(name) ? `${name} ${xy(x, y)}` : localizePoint(name, locale))
       if (f.points.length) parts.push(t('figure.graphPoints', { list: f.points.map((p) => (p.label ? named(p.label, p.x, p.y) : xy(p.x, p.y))).join(', ') }))
       for (const sh of f.shapes ?? []) {

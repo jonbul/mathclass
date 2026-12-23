@@ -48,6 +48,7 @@ import {
 } from './solver-logicmat'
 import { ALG3_SKILLS, alg3ItemKey, alg3Matches, alg3Typed, solveAlg3 } from './solver-alg3'
 import { FUNCTION_SKILLS, functionItemKey, functionMatches, functionTyped, solveFunction } from './solver-functions'
+import { LINPROG_SKILLS, linprogItemKey, linprogMatches, linprogTyped, solveLinprog } from './solver-linprog'
 import { STORY_SKILLS, solveStory, storyMatches, storyTyped } from './solver-stories'
 
 export { SolverError } from './solver-core'
@@ -1189,6 +1190,7 @@ export const SOLVER_SKILLS = [
   ...STORY_SKILLS,
   ...ALG3_SKILLS,
   ...FUNCTION_SKILLS,
+  ...LINPROG_SKILLS,
 ]
 
 // ------------------------------------------------------------------ interactive kinds
@@ -1203,6 +1205,7 @@ function matchKey(skill: string, q: Question, item: string, left: boolean): stri
   if (LOGICMAT_SKILLS.includes(skill)) return logicMatItemKey(skill, q, item, left)
   if (ALG3_SKILLS.includes(skill)) return alg3ItemKey(skill, item, left)
   if (FUNCTION_SKILLS.includes(skill)) return functionItemKey(skill, item, left)
+  if (LINPROG_SKILLS.includes(skill)) return linprogItemKey(ctx, item, left)
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1328,6 +1331,13 @@ export function solve(skill: string, q: Question): string {
     const sol = solveFunction(skill, q)
     if (q.kind !== 'choice') return functionTyped(sol, q)
     const hits = (q.choices ?? fail('choice question without choices')).filter((c) => functionMatches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
+  if (LINPROG_SKILLS.includes(skill)) {
+    const sol = solveLinprog(q)
+    if (q.kind !== 'choice') return linprogTyped(sol)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => linprogMatches(sol, c))
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }

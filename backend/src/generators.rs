@@ -11,8 +11,11 @@ use rand::Rng;
 
 pub(crate) mod extra;
 mod interactive;
+pub(crate) mod linprog;
 #[cfg(test)]
 mod tests_extra;
+#[cfg(test)]
+mod tests_linprog;
 #[cfg(test)]
 mod tests_triangles;
 #[cfg(test)]
@@ -1345,6 +1348,10 @@ gen_table! {
     "rational_equations" => world17::rational_equations | interactive::alg3_excluded,
     "irrational_equations" => world17::irrational_equations,
     "nonlinear_systems" => world17::nonlinear_systems,
+    // Cycle 49: linear programming, three extra skills of world 17.
+    "linear_inequalities_plane" => linprog::linear_inequalities_plane,
+    "feasible_region" => linprog::feasible_region,
+    "linear_programming" => linprog::linear_programming | interactive::lp_values,
     // Cycle 48: world 18, the study of functions.
     "function_domain" => world18::function_domain | interactive::fun_domains,
     "limits_infinity" => world18::limits_infinity | interactive::fun_limits,
@@ -1504,7 +1511,8 @@ mod tests {
                                     || crate::diagnosis::advcalc::KEYS.contains(key)
                                     || crate::diagnosis::logicmat::KEYS.contains(key)
                                     || crate::diagnosis::algebra3::KEYS.contains(key)
-                                    || crate::diagnosis::functions::KEYS.contains(key);
+                                    || crate::diagnosis::functions::KEYS.contains(key)
+                                    || crate::diagnosis::linprog::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -1700,7 +1708,12 @@ mod tests {
             let series = key.starts_with("series_sums") && t.contains(" × (");
             // Ruffini's table (world 17) writes every product and sum, zeros too.
             let table = key.starts_with("ruffini") || key.starts_with("higher_degree");
+            // Linear programming (cycle 49) puts both coordinates of a point in, zeros too.
+            let coordinates = crate::diagnosis::linprog::KEYS
+                .iter()
+                .any(|k| key.starts_with(k));
             let plus_zero = !midpoint
+                && !coordinates
                 && !series
                 && !table
                 && t.match_indices("+ 0")

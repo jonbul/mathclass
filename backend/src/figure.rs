@@ -127,6 +127,9 @@ pub enum Figure {
         /// Shaded regions (cycle 29, additive).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         areas: Vec<GraphArea>,
+        /// Borders of half-planes, solid or dashed (cycle 49, additive).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        borders: Vec<GraphBorder>,
     },
     /// Two to four small `graph`s named A, B, C, D in order (cycle 48).
     Graphs { graphs: Vec<Figure> },
@@ -272,6 +275,15 @@ pub struct GraphArea {
     pub from: f64,
     pub to: f64,
     pub points: Vec<[f64; 2]>,
+}
+
+/// The straight border of a half-plane on a graph (cycle 49), from edge to edge of the window;
+/// `dashed` = the border is not part of the solutions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphBorder {
+    pub from: [f64; 2],
+    pub to: [f64; 2],
+    pub dashed: bool,
 }
 
 /// One pie-chart sector: its label, its angle in whole degrees and an optional printed text
@@ -474,6 +486,7 @@ mod tests {
             vectors: vec![],
             curves: vec![],
             areas: vec![],
+            borders: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -499,6 +512,7 @@ mod tests {
             vectors: vec![],
             curves: vec![],
             areas: vec![],
+            borders: vec![],
         };
         let bv = serde_json::to_value(&bare).unwrap();
         assert!(bv.get("poly").is_none() && bv.get("tangent_at").is_none());
@@ -608,6 +622,7 @@ mod tests {
             vectors: vec![],
             curves: vec![],
             areas: vec![],
+            borders: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),
@@ -664,6 +679,7 @@ mod tests {
             ],
             curves: vec![],
             areas: vec![],
+            borders: vec![],
         };
         assert_eq!(
             serde_json::to_value(&g).unwrap(),

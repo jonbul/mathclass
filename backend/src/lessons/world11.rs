@@ -462,5 +462,6 @@ fn tangent_figure() -> Figure {
         vectors: vec![],
         curves: vec![],
         areas: vec![],
+        borders: vec![],
     }
 }

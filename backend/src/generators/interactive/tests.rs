@@ -67,6 +67,7 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("function_domain", &["match"]),
     ("limits_infinity", &["match"]),
     ("asymptotes", &["match"]),
+    ("linear_programming", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -120,6 +121,7 @@ fn variant(key: &str) -> Variant {
         "function_domain" => fun_domains,
         "limits_infinity" => fun_limits,
         "asymptotes" => fun_asymptotes,
+        "linear_programming" => lp_values,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -394,6 +396,23 @@ fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>
     if crate::diagnosis::functions::KEYS.contains(&key) {
         let f = |v: &Vec<String>| v.iter().map(|s| function_item(key, s)).collect();
         return (f(&m.left), f(&m.right), 1e-3);
+    }
+    if key == "linear_programming" {
+        // z = px + qy at each point.
+        let z = q.expression.strip_prefix("z = ").unwrap();
+        let at = |s: &String| {
+            let (x, y) = crate::answer::parse_point(s).unwrap();
+            let e = z
+                .replace('x', &format!(" × {x}"))
+                .replace('y', &format!(" × {y}"));
+            let e: Vec<String> = e
+                .split(" + ")
+                .map(|t| t.trim_start_matches(" × ").to_string())
+                .collect();
+            crate::testmath::fval(&e.join(" + "), None).unwrap()
+        };
+        let right = m.right.iter().map(|s| s.parse().unwrap()).collect();
+        return (m.left.iter().map(at).collect(), right, 1e-9);
     }
     if crate::diagnosis::logicmat::KEYS.contains(&key) {
         return w16_keys(key, q, m);
