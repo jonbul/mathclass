@@ -1,0 +1,81 @@
+/* Exam and daily challenge around the questions: "the rules first", countdowns, results.
+   Imported with <style scoped src>, before each screen's own rules. */
+.kicker {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0;
+  text-align: center;
+}
+.intro {
+  padding: 1.5rem 1.25rem;
+  animation: bounce-in 0.3s ease both;
+}
+.intro-title {
+  text-align: center;
+  font-size: clamp(1.5rem, 6vw, 2.1rem);
+  margin: 0.25rem 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+.intro-lead {
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--c-ink-soft);
+  margin: 0 auto 0.75rem;
+  max-width: 32rem;
+}
+.rules-title {
+  font-size: 1.1rem;
+  margin: 1rem 0 0.5rem;
+}
+.rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.rules li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-2);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.rule-icon {
+  flex: none;
+  width: 1.6rem;
+  text-align: center;
+}
+.countdown {
+  font-family: var(--font-num);
+  font-weight: 900;
+  white-space: nowrap;
+  color: var(--c-primary-dark);
+}
+.encourage {
+  font-weight: 700;
+  max-width: 32rem;
+  margin: 0.75rem auto;
+  text-align: center;
+}
+.results {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  animation: bounce-in 0.35s ease both;
+}
+.res-title {
+  overflow-wrap: anywhere;
+}
+.res-score {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.expired-note {
+  font-weight: 700;
+}

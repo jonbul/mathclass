@@ -3,7 +3,8 @@ import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
 import { figureModel } from '@/utils/figure'
-import { describeFigure, PRIME_CHARS } from '@/utils/speech'
+import { describeFigure } from '@/utils/figureSpeech'
+import { PRIME_CHARS } from '@/utils/speech'
 
 /**
  * A question's figure (cycle 10): rectangle, triangle, circle, angles, cuboid, L-shape, (cycle 13)

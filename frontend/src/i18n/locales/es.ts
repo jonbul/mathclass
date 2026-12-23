@@ -31,6 +31,7 @@ const es: MessageSchema = {
   },
   lang: {
     label: 'Idioma',
+    failed: "No se ha podido descargar el idioma. Revisa tu conexión y vuelve a intentarlo.",
   },
   theme: {
     label: "Apariencia",

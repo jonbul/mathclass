@@ -162,8 +162,8 @@ describe('world 15 choices: width estimate', () => {
     expect(choicesLayout(['16/3', '8', '4/3', '32/3'])).toBe('short')
   })
 
-  it('QuestionCard and PracticeView (two copies of the question markup) both size choices with choicesLayout and draw them with MathText', () => {
-    for (const f of ['../src/components/QuestionCard.vue', '../src/views/PracticeView.vue']) {
+  it('QuestionCard sizes choices with choicesLayout and draws them with MathText', () => {
+    for (const f of ['../src/components/QuestionCard.vue']) {
       const src = read(f)
       expect(src, f).toContain('choicesLayout(choices.value')
       expect(src, f).toMatch(/<MathText v-else :text="c"/)

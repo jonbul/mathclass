@@ -8,7 +8,7 @@ import { mount } from '@vue/test-utils'
 import { i18n } from '@/i18n'
 import { LOCALES } from '@/api/types'
 import { figureModel, polylineRuns, toFigure, type FigModel, type GraphFigure, type Pt } from '@/utils/figure'
-import { describeFigure } from '@/utils/speech'
+import { describeFigure } from '@/utils/figureSpeech'
 import FigureView from '@/components/FigureView.vue'
 
 const samples = (f: (x: number) => number, x1: number, n: number) =>

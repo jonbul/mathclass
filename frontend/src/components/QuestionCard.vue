@@ -26,9 +26,9 @@ import { matrixShape } from '@/utils/matrix'
 import { interactiveKind } from '@/utils/interactive'
 
 /**
- * One question of an exam-style screen (world exams, cycle 11; friend duels, cycle 12): prompt,
- * figure, expression, choices or the answer box with the practice keypad, and the physical
- * keyboard. No lesson, hint, "Why?" or XP here: the parent shows right/wrong and moves on.
+ * One question of every screen that asks questions (practice, mistakes, exam, daily, duel, offline):
+ * prompt, figure, expression, choices or the answer box with the on-screen keypad, and the physical
+ * keyboard. No lesson, hint, "Why?" or XP here: the parent shows the feedback and moves on.
  * Mount it with a `:key` per question so its state starts fresh.
  */
 const props = defineProps<{
@@ -47,8 +47,19 @@ const props = defineProps<{
   given?: string | null
   /** Cycle 41 (offline): the answer is saved but not judged — locked like after feedback, no colours. */
   saved?: boolean
+  /**
+   * Practice: a wrong answer shows the right one (the exam-style screens never do), the choices
+   * react to a press, and focus scrolls the question into view (the others start each question at
+   * the top of the page).
+   */
+  practice?: boolean
 }>()
-const emit = defineEmits<{ submit: [answer: string]; next: [] }>()
+const emit = defineEmits<{
+  submit: [answer: string]
+  next: []
+  /** Check with nothing in the box. */
+  empty: []
+}>()
 
 const { t } = useI18n()
 const { l, locale } = useL10n()
@@ -95,17 +106,18 @@ function submit(answer: string) {
   const value = answer.trim()
   if (!isChoice.value && !iKind.value && !mShape.value && !isSubmittable(value)) {
     inputHint.value = t('practice.empty')
-    inputEl.value?.focus({ preventScroll: true })
+    emit('empty')
+    inputEl.value?.focus({ preventScroll: !props.practice })
     return
   }
   chosen.value = isChoice.value ? answer : null
   emit('submit', value)
 }
 
-/** Focus the question (choices) or the answer box, never scrolling the page. */
+/** Focus the question (choices) or the answer box; only practice may scroll the page to the question. */
 function focus() {
   nextTick(() => {
-    if (isChoice.value || iKind.value) questionEl.value?.focus({ preventScroll: true })
+    if (isChoice.value || iKind.value) questionEl.value?.focus({ preventScroll: !props.practice })
     else if (mShape.value) matrixEl.value?.focus()
     else inputEl.value?.focus({ preventScroll: true })
   })
@@ -163,7 +175,7 @@ function onKey(e: KeyboardEvent) {
   } else if (!isChoice.value && TYPED_KEY.test(e.key)) {
     e.preventDefault()
     keypad(e.key)
-    inputEl.value?.focus({ preventScroll: true })
+    inputEl.value?.focus({ preventScroll: !props.practice })
   } else if (!isChoice.value && e.key === 'Backspace') {
     e.preventDefault()
     keypad('back')
@@ -171,7 +183,8 @@ function onKey(e: KeyboardEvent) {
 }
 function choiceState(c: string): string {
   if (!props.feedback) return chosen.value === c ? 'pending' : ''
-  if (c === chosen.value) return props.feedback.correct ? 'right' : 'wrong'
+  if (props.practice && c === props.feedback.correct_answer) return 'right'
+  if (c === chosen.value) return props.feedback.correct && !props.practice ? 'right' : 'wrong'
   return 'dim'
 }
 
@@ -180,7 +193,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <section class="qcard card" :class="{ ok: feedback?.correct, bad: feedback && !feedback.correct }">
+  <section class="qcard card" :class="{ 'is-practice': practice, ok: feedback?.correct, bad: feedback && !feedback.correct }">
     <h1 :id="`${id}-prompt`" ref="questionEl" class="prompt" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
     <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
     <p :id="`${id}-expr`" v-if="question.expression || !iKind" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
@@ -207,7 +220,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       :submitting="submitting"
       :given="given"
       :id-base="id"
-      :reveal="false"
+      :reveal="practice"
       @submit="submit"
     />
 
@@ -516,5 +529,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   .keypad {
     gap: 0.35rem;
   }
+}
+/* Practice only */
+.is-practice {
+  transition: border-color 0.2s ease;
+}
+.is-practice .choice {
+  transition:
+    transform 0.08s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.is-practice .choice:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--c-line);
+}
+.is-practice .choice.right {
+  animation: pop 0.4s ease both;
 }
 </style>

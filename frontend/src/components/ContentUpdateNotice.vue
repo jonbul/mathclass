@@ -108,42 +108,15 @@ function close(go: boolean) {
   </section>
 </template>
 
+<style scoped src="@/styles/notice.css"></style>
 <style scoped>
 .cunotice {
-  position: relative;
-  display: flex;
-  gap: 0.9rem;
-  align-items: flex-start;
-  margin: 0 auto 1.5rem;
-  max-width: 640px;
-  padding: 1rem 2.8rem 1rem 1.1rem;
-  border: 3px solid var(--c-primary);
+  border-color: var(--c-primary);
   background:
     radial-gradient(120% 90% at 100% 0%, var(--c-primary-soft) 0%, transparent 60%),
     var(--c-card);
-  animation: bounce-in 0.3s ease both;
-  overflow: hidden;
-}
-.cu-icon {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--c-surface-2);
-}
-.cu-body {
-  min-width: 0;
-  flex: 1;
 }
 .cu-kicker {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--c-muted);
   display: flex;
   gap: 0.4rem;
   align-items: center;
@@ -156,60 +129,5 @@ function close(go: boolean) {
   border-radius: 999px;
   padding: 0.05rem 0.5rem;
   letter-spacing: 0.04em;
-}
-.cu-title {
-  margin: 0.1rem 0 0.3rem;
-  font-size: 1.15rem;
-  line-height: 1.25;
-}
-.cu-text {
-  margin: 0;
-  color: var(--c-ink-soft);
-  overflow-wrap: anywhere;
-}
-.cu-more {
-  margin: 0.25rem 0 0;
-  color: var(--c-muted);
-  font-size: 0.9rem;
-}
-.cu-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.7rem;
-}
-.btn-sm {
-  min-height: 44px;
-  padding: 0.4rem 0.9rem;
-  font-size: 0.95rem;
-}
-.cu-close {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  width: 2.25rem;
-  height: 2.25rem;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--c-muted);
-  font-size: 1.5rem;
-  line-height: 1;
-  cursor: pointer;
-}
-.cu-close:hover {
-  background: var(--c-surface-2);
-  color: var(--c-ink);
-}
-.cu-close:focus-visible {
-  outline: 3px solid var(--c-primary);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cunotice {
-    animation: none;
-  }
 }
 </style>

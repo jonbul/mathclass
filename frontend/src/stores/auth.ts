@@ -7,7 +7,19 @@ import { forgetAllExams } from '@/utils/exam'
 import { applyTheme, isThemePref, themePref, type ThemePref } from '@/utils/theme'
 import { readUserSnapshot } from '@/offline/snapshot'
 import { useOfflineStore } from './offline'
-import { applyLocale, clearExplicitLocale, currentLocale, hasExplicitLocale, isLocale, markExplicitLocale } from '@/i18n'
+import {
+  applyLocale,
+  clearExplicitLocale,
+  currentLocale,
+  hasExplicitLocale,
+  isLocale,
+  isLocaleLoaded,
+  markExplicitLocale,
+  switchLocale,
+} from '@/i18n'
+
+/** A login never waits longer than this for the account's language file (cycle 42); it applies when it arrives. */
+const LANGUAGE_WAIT_MS = 5000
 
 /**
  * Cycle 41: a logout the server never heard about (no connection). The session cookie is HttpOnly, so
@@ -44,15 +56,23 @@ export const useAuthStore = defineStore('auth', () => {
   const isTeacher = computed(() => !!user.value?.is_teacher)
   const mustChangePassword = computed(() => !!user.value?.must_change_password)
 
-  /**
-   * `adopt` (session restore, login): take the account's language and colour theme. The theme
-   * always comes from the account when it has one (account wins on login); the language follows
-   * the cycle-5 rule below (a language picked by hand before logging in is kept).
-   */
-  function setUser(u: User | null, adoptLocale = false, adoptTheme = adoptLocale) {
+  function setUser(u: User | null, adoptTheme = false) {
     user.value = u
-    if (u && adoptLocale && isLocale(u.locale) && u.locale !== currentLocale()) applyLocale(u.locale)
     if (u && adoptTheme && isThemePref(u.theme) && u.theme !== themePref.value) applyTheme(u.theme)
+  }
+
+  /**
+   * Session restore and login: take the account's language and colour theme. The theme always comes
+   * from the account when it has one (account wins on login); the language follows the cycle-5 rule
+   * below (a language picked by hand before logging in is kept). The language comes first (its file
+   * may have to be downloaded), so the next screen opens in it.
+   */
+  async function adoptUser(u: User, adoptTheme = true) {
+    if (isLocale(u.locale) && u.locale !== currentLocale()) {
+      if (isLocaleLoaded(u.locale)) applyLocale(u.locale)
+      else await Promise.race([switchLocale(u.locale), new Promise((r) => setTimeout(r, LANGUAGE_WAIT_MS))])
+    }
+    setUser(u, adoptTheme)
   }
 
   /** End the session on the server; if that fails, remember it so it is finished later. */
@@ -77,7 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!initPromise) {
       initPromise = api
         .me()
-        .then((u) => setUser(u, true))
+        .then((u) => adoptUser(u))
         .catch(async (e) => {
           // no connection at all (not a 401): open with the saved user for offline practice
           const snap = e instanceof ApiError && e.code === 'network' ? await readUserSnapshot() : null
@@ -110,10 +130,10 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function syncLocaleAfterLogin(u: User, adoptTheme = true) {
     if (!hasExplicitLocale()) {
-      setUser(u, true, adoptTheme)
+      await adoptUser(u, adoptTheme)
       return
     }
-    setUser(u, false, adoptTheme)
+    setUser(u, adoptTheme)
     // The API refuses PATCH /me until the password is changed; keep the flag and retry after that.
     if (u.must_change_password) return
     const l = currentLocale()
@@ -175,9 +195,10 @@ export const useAuthStore = defineStore('auth', () => {
     forgetAllExams()
   }
 
-  /** Switch UI language; persist on the server when logged in (best effort). */
+  /** Switch UI language (nothing changes when its file cannot be downloaded); persist on the server when logged in (best effort). */
   async function setLocale(l: Locale) {
-    applyLocale(l)
+    if (isLocaleLoaded(l)) applyLocale(l)
+    else if (!(await switchLocale(l))) return
     if (!user.value || user.value.must_change_password) markExplicitLocale()
     if (user.value && !user.value.must_change_password && user.value.locale !== l) {
       try {

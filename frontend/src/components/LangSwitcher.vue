@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { LOCALES, type Locale } from '@/api/types'
+import { useHeaderMenu } from '@/composables/useHeaderMenu'
 import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
@@ -12,96 +13,18 @@ const NAMES: Record<Locale, string> = { eu: 'Euskara', es: 'Español', ca: 'Cata
 const current = computed(() => locale.value as Locale)
 
 const menuId = `lang-menu-${useId()}`
-const open = ref(false)
-const root = ref<HTMLElement | null>(null)
-const toggleBtn = ref<HTMLButtonElement | null>(null)
-/** Menu items in display order. */
-function menuItems(): HTMLButtonElement[] {
-  return Array.from(root.value?.querySelectorAll<HTMLButtonElement>('.lang-item') ?? [])
-}
-
-function focusItem(i: number) {
-  const items = menuItems()
-  const n = items.length
-  if (n) items[((i % n) + n) % n]?.focus()
-}
-
-async function openMenu(focus: 'current' | 'first' | 'last' = 'current') {
-  open.value = true
-  await nextTick()
-  const idx = focus === 'first' ? 0 : focus === 'last' ? LOCALES.length - 1 : LOCALES.indexOf(current.value)
-  focusItem(Math.max(0, idx))
-}
-
-function closeMenu(refocus = false) {
-  if (!open.value) return
-  open.value = false
-  if (refocus) toggleBtn.value?.focus()
-}
-
-function toggle() {
-  if (open.value) closeMenu()
-  else openMenu()
-}
+const { open, closeMenu, toggle, onMenuKey, onToggleKey } = useHeaderMenu(() => LOCALES.indexOf(current.value))
 
 function choose(l: Locale) {
   closeMenu(true)
   if (l !== current.value) auth.setLocale(l)
 }
-
-function onMenuKey(e: KeyboardEvent) {
-  const i = menuItems().indexOf(document.activeElement as HTMLButtonElement)
-  switch (e.key) {
-    case 'ArrowDown':
-      e.preventDefault()
-      focusItem(i + 1)
-      break
-    case 'ArrowUp':
-      e.preventDefault()
-      focusItem(i - 1)
-      break
-    case 'Home':
-      e.preventDefault()
-      focusItem(0)
-      break
-    case 'End':
-      e.preventDefault()
-      focusItem(LOCALES.length - 1)
-      break
-    case 'Escape':
-      e.preventDefault()
-      closeMenu(true)
-      break
-    case 'Tab':
-      closeMenu()
-      break
-  }
-}
-
-function onToggleKey(e: KeyboardEvent) {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault()
-    openMenu(e.key === 'ArrowDown' ? 'current' : 'last')
-  } else if (e.key === 'Escape') {
-    closeMenu()
-  }
-}
-
-// Close on any pointer press outside the switcher.
-function onDocPointer(e: Event) {
-  if (root.value && !root.value.contains(e.target as Node)) closeMenu()
-}
-watch(open, (isOpen) => {
-  if (isOpen) document.addEventListener('pointerdown', onDocPointer)
-  else document.removeEventListener('pointerdown', onDocPointer)
-})
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
 </script>
 
 <template>
-  <div ref="root" class="lang">
+  <div ref="menuRoot" class="lang">
     <button
-      ref="toggleBtn"
+      ref="menuButton"
       type="button"
       class="lang-toggle"
       aria-haspopup="menu"
@@ -144,33 +67,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
   </div>
 </template>
 
+<style scoped src="@/styles/header-menu.css"></style>
 <style scoped>
-.lang {
-  position: relative;
-  display: inline-flex;
-}
 .lang-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  min-height: 44px;
   padding: 0 0.7rem;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
   color: #fff;
-  font: inherit;
   font-weight: 800;
   font-size: 0.9rem;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.lang-toggle:hover,
-.lang-toggle[aria-expanded='true'] {
-  background: rgba(255, 255, 255, 0.3);
-}
-.lang-toggle:focus-visible {
-  box-shadow: 0 0 0 3px var(--c-yellow);
 }
 .code {
   min-width: 1.6em;
@@ -182,61 +88,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
 .chev.up {
   transform: rotate(180deg);
 }
-.lang-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 40;
-  min-width: 11.5rem;
-  margin: 0;
-  padding: 0.35rem;
-  list-style: none;
-  background: var(--c-card);
-  color: var(--c-ink);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 10px 30px rgba(var(--shadow-rgb), 0.22), 0 2px 0 rgba(var(--shadow-rgb), 0.08);
-  animation: pop 0.12s ease-out;
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .lang-menu,
   .chev {
-    animation: none;
     transition: none;
   }
-}
-.lang-item {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 0.7rem;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-.lang-item:hover,
-.lang-item:focus-visible {
-  background: var(--c-primary-soft);
-  outline: none;
-}
-.lang-item:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--c-primary);
-}
-.lang-item.active {
-  color: var(--c-primary-dark);
-  font-weight: 900;
 }
 .item-code {
   display: inline-flex;
@@ -252,11 +107,5 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
 .lang-item.active .item-code {
   background: var(--c-primary);
   color: #fff;
-}
-.item-name {
-  flex: 1;
-}
-.check {
-  color: var(--c-primary-dark);
 }
 </style>

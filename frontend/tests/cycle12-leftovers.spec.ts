@@ -156,7 +156,7 @@ describe('exam review: "No answer" is readable on the pink box', () => {
       expect(s.classes()).not.toContain('muted')
       expect(s.classes()).toContain('no-answer')
     }
-    const src = read('../src/views/ExamView.vue')
+    const src = read('../src/components/play/ReviewItems.vue')
     expect(src).not.toMatch(/class="muted">\{\{ t\('review\.noAnswer'\) \}\}/)
     const rule = src.match(/\.ri-yours \.no-answer \{([^}]*)\}/)
     expect(rule?.[1]).toMatch(/color:\s*var\(--c-red-ink\)/)

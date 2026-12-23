@@ -51,6 +51,7 @@ async function toggle(e: Event) {
   </section>
 </template>
 
+<style scoped src="@/styles/switch.css"></style>
 <style scoped>
 .offline-card h2 {
   margin: 0;
@@ -69,64 +70,8 @@ async function toggle(e: Event) {
 .count:empty {
   display: none;
 }
-.switch-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-  min-height: 44px;
-  cursor: pointer;
-  font-weight: 800;
-}
 .switch-label {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.switch {
-  appearance: none;
-  flex: none;
-  width: 52px;
-  height: 30px;
-  border-radius: 999px;
-  background: var(--c-locked);
-  position: relative;
-  margin: 0;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-.switch::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.25);
-  transition: transform 0.2s ease;
-}
-.switch:checked {
-  background: var(--c-green);
-}
-.switch:checked::after {
-  transform: translateX(22px);
-}
-.switch:disabled {
-  opacity: 0.6;
-}
-.switch:focus-visible {
-  box-shadow: var(--focus);
-}
-.saved {
-  color: var(--c-success);
-  font-weight: 800;
-  margin: 0.35rem 0 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .switch,
-  .switch::after {
-    transition: none;
-  }
 }
 </style>

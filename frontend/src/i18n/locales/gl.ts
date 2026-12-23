@@ -31,6 +31,7 @@ const gl: MessageSchema = {
   },
   lang: {
     label: 'Idioma',
+    failed: "Non se puido descargar o idioma. Revisa a túa conexión e téntao de novo.",
   },
   theme: {
     label: "Aparencia",

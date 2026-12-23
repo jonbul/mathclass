@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { onBeforeRouteLeave, useRouter, type RouteLocationRaw } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { api, ApiError } from '@/api/client'
-import { isUnknownOutcome, isValidationError, mismatchOf, recoverAnswer, resyncOutcomes, safely } from '@/utils/answerFlow'
-import type { AnswerResult, Badge, Duel, DuelPlay, DuelReaction, DuelReviewQuestion } from '@/api/types'
+import { resumedAnswers } from '@/utils/answerFlow'
+import type { Badge, Duel, DuelPlay, DuelReaction, DuelReviewQuestion, Question } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useBadgesStore } from '@/stores/badges'
 import { useL10n } from '@/composables/useL10n'
-import { announce, feedbackAnnouncement, questionAnnouncement, resultsAnnouncement, useTimeMilestones } from '@/composables/useAnnouncer'
+import { announce, resultsAnnouncement } from '@/composables/useAnnouncer'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
+import { usePlayClock } from '@/composables/usePlayClock'
+import { scrollToTop, useTimedPlay } from '@/composables/useTimedPlay'
 import { negativesPossible } from '@/utils/answer'
 import { formatDuration } from '@/utils/format'
-import { URGENT_MS, countdownParts, formatCountdown, msUntil } from '@/utils/exam'
-import { mistakesOf } from '@/utils/review'
-import { isCoarsePointer } from '@/utils/device'
+import { countdownParts, msUntil } from '@/utils/exam'
+import { enrichReview } from '@/utils/interactive'
+import { leavesFreely } from '@/utils/leave'
+import { missedOf } from '@/utils/review'
 import {
   REACTIONS,
   decidedByTime,
@@ -23,17 +27,18 @@ import {
   resultVisible,
   winnerSide,
 } from '@/utils/duels'
-import ProgressBar from '@/components/ProgressBar.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ConfettiBurst from '@/components/ConfettiBurst.vue'
 import Avatar from '@/components/Avatar.vue'
-import MathText from '@/components/MathText.vue'
-import FigureView from '@/components/FigureView.vue'
 import NewBadgesDialog from '@/components/NewBadgesDialog.vue'
 import QuestionCard from '@/components/QuestionCard.vue'
-import AnswerView from '@/components/AnswerView.vue'
-import { enrichReview, instructionKey, interactiveKind } from '@/utils/interactive'
+import KeyboardHint from '@/components/play/KeyboardHint.vue'
+import OutcomeDots from '@/components/play/OutcomeDots.vue'
+import PlayTop from '@/components/play/PlayTop.vue'
+import ReviewItems from '@/components/play/ReviewItems.vue'
+import TimedFeedback from '@/components/play/TimedFeedback.vue'
+import TimerPill from '@/components/play/TimerPill.vue'
 
 /**
  * One friend duel (cycle 12, docs/API.md "Duels"): the challenge to answer, "your turn" with the
@@ -44,7 +49,7 @@ import { enrichReview, instructionKey, interactiveKind } from '@/utils/interacti
 const props = defineProps<{ id: string }>()
 
 const { t } = useI18n()
-const { l, locale } = useL10n()
+const { l } = useL10n()
 const tt = (k: string, p?: Record<string, unknown>) => t(k, p ?? {})
 const router = useRouter()
 const auth = useAuthStore()
@@ -55,61 +60,56 @@ const phase = ref<Phase>('loading')
 const loadError = ref<unknown>(null)
 const duel = ref<Duel | null>(null)
 const play = ref<DuelPlay | null>(null)
-const idx = ref(0)
-const outcomes = ref<(boolean | null)[]>([])
-const feedback = ref<AnswerResult | null>(null)
-const submitting = ref(false)
 const busy = ref<string | null>(null)
 const actionErrorKey = ref<string | null>(null)
-const actionError = ref<unknown>(null)
 const review = ref<DuelReviewQuestion[] | null>(null)
 const newBadges = ref<Badge[]>([])
 const badgesOpen = ref(false)
-const quitOpen = ref(false)
 const titleEl = ref<HTMLElement | null>(null)
-const nextBtn = ref<HTMLButtonElement | null>(null)
-const cardEl = ref<InstanceType<typeof QuestionCard> | null>(null)
-const now = ref(Date.now())
-let clock: ReturnType<typeof setInterval> | undefined
-const coarse = isCoarsePointer()
 
 const name = computed(() => duel.value?.friend.username ?? '')
 const skillName = computed(() => (duel.value ? l(duel.value.skill.title) : ''))
-const question = computed(() => play.value?.questions[idx.value] ?? null)
 const total = computed(() => play.value?.total ?? play.value?.questions.length ?? duel.value?.total ?? 10)
-const answeredCount = computed(() => outcomes.value.filter((o) => o !== null).length)
-const isLast = computed(() => outcomes.value.every((o, i) => o !== null || i === idx.value))
-const isChoice = computed(() => question.value?.kind === 'choice' && (question.value?.choices?.length ?? 0) > 0)
-/** match / order / number_line (cycle 21). */
-const iKind = computed(() => interactiveKind(question.value))
+
+const { idx, outcomes, feedback, submitting, actionError, question, answeredCount, isLast, placeAt, focusQuestion, submit, next } =
+  useTimedPlay<Question>({
+    questions: () => play.value?.questions ?? [],
+    total,
+    send: (q, answer) => api.duelAnswer(props.id, { question_id: q.id, answer, question_index: q.index }),
+    review: () => api.duelReview(props.id),
+    overCodes: ['duel_expired', 'duel_wrong_state'],
+    finish,
+    nextFocus: { preventScroll: true },
+  })
+const { now, timeLeft } = usePlayClock({
+  deadline: () => play.value?.deadline,
+  asking: () => phase.value === 'question',
+  tick: () => {
+    if (phase.value === 'question' && play.value && timeLeft.value <= 0 && !submitting.value) finish()
+  },
+})
+const { quitOpen, confirmQuit, cancelQuit } = useLeaveGuard({
+  ask: (to) => !leavesFreely(auth.isLoggedIn, to.name) && phase.value === 'question',
+  home: () => ({ name: 'duels' }),
+})
+
 const negatives = computed(() => negativesPossible(duel.value?.skill.world_key, question.value?.expression ?? '', duel.value?.skill.key))
 const questionSkillKey = computed(() => duel.value?.skill.key)
-const timeLeft = computed(() => msUntil(play.value?.deadline, now.value))
-// Screen readers hear the time left only at 5 minutes and 1 minute (cycle 20), never every second.
-useTimeMilestones(timeLeft, computed(() => phase.value === 'question'), (ms) => t(ms >= 5 * 60_000 ? 'a11y.timeLeft5' : 'a11y.timeLeft1'))
-const urgent = computed(() => timeLeft.value <= URGENT_MS)
 const expiresLeft = computed(() => msUntil(duel.value?.expires_at, now.value))
 const kind = computed(() => (duel.value ? resultKind(duel.value) : 'none'))
 const showResult = computed(() => !!duel.value && resultVisible(duel.value))
 const winner = computed(() => (duel.value ? winnerSide(duel.value) : null))
 const byTime = computed(() => (duel.value ? decidedByTime(duel.value) : false))
 const iPlayed = computed(() => duel.value?.me.state === 'finished')
-const mistakes = computed(() => mistakesOf((review.value ?? []).map((q) => (q.correct === true ? q : { ...q, correct: false }))))
+const mistakes = computed(() => missedOf(review.value ?? []))
 const sortedReview = computed(() => [...(review.value ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)))
 
-function spoken(ms: number) {
-  const p = countdownParts(ms)
-  return t('exam.spokenCountdown', { h: p.h, m: p.m })
-}
 /** Whole hours left on the duel (at least 1 while open). */
 const hoursLeft = computed(() => {
   const p = countdownParts(expiresLeft.value)
   return Math.max(1, p.h + (p.m > 0 || p.s > 0 ? 1 : 0))
 })
 
-function scrollToTop() {
-  if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-}
 function focusTitle() {
   nextTick(() => {
     scrollToTop()
@@ -218,13 +218,8 @@ async function resume() {
   let done: (boolean | null)[] = []
   try {
     const r = await api.duelReview(props.id)
-    const byId = new Map(r.questions.map((q) => [q.id, q]))
-    done = [...p.questions]
-      .sort((a, b) => a.index - b.index)
-      .map((q) => {
-        const rq = byId.get(q.id)
-        return rq && rq.your_answer != null && rq.correct != null ? rq.correct : null
-      })
+    const inOrder = [...p.questions].sort((a, b) => a.index - b.index)
+    done = resumedAnswers(inOrder, r.questions).outcomes
   } catch {
     /* start from the first question; answered ones are refused with validation_error */
   }
@@ -234,111 +229,10 @@ async function resume() {
 function begin(p: DuelPlay, done: (boolean | null)[]) {
   p.questions.sort((a, b) => a.index - b.index)
   play.value = p
-  outcomes.value = p.questions.map((_, i) => done[i] ?? null)
-  const first = outcomes.value.findIndex((o) => o === null)
-  idx.value = first < 0 ? 0 : first
-  feedback.value = null
-  actionError.value = null
+  const open = placeAt(done)
   phase.value = 'question'
-  if (first < 0) finish()
+  if (!open) finish()
   else focusQuestion()
-}
-
-function focusQuestion() {
-  nextTick(() => {
-    scrollToTop()
-    cardEl.value?.focus()
-  })
-}
-
-async function submit(value: string) {
-  const q = question.value
-  if (!q || !play.value || feedback.value || submitting.value) return
-  submitting.value = true
-  actionError.value = null
-  try {
-    let r: AnswerResult
-    try {
-      r = await api.duelAnswer(props.id, { question_id: q.id, answer: value, question_index: q.index })
-    } catch (e) {
-      const mm = mismatchOf(e)
-      if (mm) {
-        await resync(mm.current)
-        return
-      }
-      // the reply of an earlier try may have been lost (the server then refuses a second answer
-      // as "already answered"): rebuild the result from the review instead of leaving the player stuck
-      const cid = props.id
-      const recovered = isUnknownOutcome(e) || isValidationError(e) ? await recoverAnswer(() => api.duelReview(cid), q.id) : null
-      if (!recovered) throw e
-      r = { ...recovered, correct_answer: null }
-    }
-    if (question.value?.id !== q.id || feedback.value) return
-    feedback.value = r
-    outcomes.value = outcomes.value.map((o, i) => (i === idx.value ? r.correct : o))
-    safely(() => announce(feedbackAnnouncement(tt, locale.value, r, { hideAnswer: true })), 'announcement')
-    await nextTick()
-    nextBtn.value?.focus({ preventScroll: true })
-  } catch (e) {
-    if (e instanceof ApiError && (e.code === 'duel_expired' || e.code === 'duel_wrong_state')) finish()
-    else actionError.value = e
-  } finally {
-    submitting.value = false
-  }
-}
-
-/**
- * The server says this is not its current question (409 question_mismatch): mark what it already
- * holds as answered and show its current question (nothing left: finish), not an error.
- */
-async function resync(current: number | null) {
-  const qs = play.value?.questions ?? []
-  if (!qs.length) return
-  let rev: { id?: string; correct: boolean | null }[] = []
-  try {
-    rev = (await api.duelReview(props.id)).questions
-  } catch {
-    /* unknown outcomes of the skipped questions count as right */
-  }
-  const r = resyncOutcomes(qs, current, rev, outcomes.value)
-  if (!r) return
-  outcomes.value = r.outcomes
-  if (current == null) {
-    finish()
-    return
-  }
-  idx.value = r.pos
-  feedback.value = null
-  actionError.value = null
-  focusQuestion()
-}
-
-function next() {
-  if (!feedback.value) return
-  const n = outcomes.value.findIndex((o, i) => o === null && i !== idx.value)
-  const after = outcomes.value.findIndex((o, i) => o === null && i > idx.value)
-  if (n < 0) {
-    finish()
-    return
-  }
-  idx.value = after >= 0 ? after : n
-  feedback.value = null
-  actionError.value = null
-  focusQuestion()
-  announce(
-    questionAnnouncement(
-      tt,
-      idx.value + 1,
-      total.value,
-      // typed questions put focus in the answer box: the announcement also reads the question;
-      // interactive ones (focus on the question) add how to answer
-      question.value && iKind.value
-        ? { locale: locale.value, instruction: t(instructionKey(question.value)!) }
-        : question.value && question.value.kind !== 'choice'
-          ? { prompt: l(question.value.prompt), expression: question.value.expression, locale: locale.value }
-          : null,
-    ),
-  )
 }
 
 async function finish() {
@@ -367,15 +261,6 @@ async function finish() {
     actionError.value = e
     phase.value = 'question'
   }
-}
-
-function startClock() {
-  clearInterval(clock)
-  now.value = Date.now()
-  clock = setInterval(() => {
-    now.value = Date.now()
-    if (phase.value === 'question' && play.value && timeLeft.value <= 0 && !submitting.value) finish()
-  }, 1000)
 }
 
 // ---------------------------------------------------------------- after the duel
@@ -426,35 +311,9 @@ const resultEmoji = computed(
     ({ win: '🏆', forfeit_win: '🏆', loss: '💪', forfeit_loss: '⏰', draw: '🤝', expired: '⌛', declined: '🙅', cancelled: '🚫', unfriended: '🚫', none: '⚔️' })[kind.value],
 )
 
-// ---------------------------------------------------------------- leaving mid-play
-let leaveConfirmed = false
-let pendingLeave: RouteLocationRaw | null = null
-onBeforeRouteLeave((to) => {
-  if (leaveConfirmed || !auth.isLoggedIn || to.name === 'login' || to.name === 'change-password') return true
-  if (phase.value !== 'question') return true
-  pendingLeave = to.fullPath
-  quitOpen.value = true
-  return false
-})
-function confirmQuit() {
-  quitOpen.value = false
-  leaveConfirmed = true
-  router.push(pendingLeave ?? { name: 'duels' }).finally(() => {
-    leaveConfirmed = false
-  })
-  pendingLeave = null
-}
-function cancelQuit() {
-  quitOpen.value = false
-  pendingLeave = null
-}
-
 const isGone = computed(() => loadError.value instanceof ApiError && (loadError.value.code === 'not_found' || loadError.value.code === 'forbidden'))
 
-onMounted(() => {
-  startClock()
-  load()
-})
+onMounted(load)
 watch(
   () => props.id,
   (n, o) => {
@@ -465,7 +324,6 @@ watch(
     }
   },
 )
-onBeforeUnmount(() => clearInterval(clock))
 </script>
 
 <template>
@@ -483,25 +341,21 @@ onBeforeUnmount(() => clearInterval(clock))
 
     <!-- Playing: the exam-style screen -->
     <template v-else-if="(phase === 'question' || phase === 'finishing') && play && question">
-      <div class="top">
-        <button type="button" class="quit" :aria-label="t('duels.leave')" @click="router.push({ name: 'duels' })">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-          </svg>
-        </button>
-        <ProgressBar class="grow" :value="answeredCount" :max="total" :label="t('duels.header', { name, n: idx + 1, total })" />
-        <span class="pill timer" :class="{ urgent }" role="timer" :aria-label="t('exam.timeLeft', { time: spoken(timeLeft) })">
-          ⏱ {{ formatCountdown(timeLeft) }}
-        </span>
-      </div>
+      <PlayTop
+        :quit-label="t('duels.leave')"
+        :value="answeredCount"
+        :max="total"
+        :label="t('duels.header', { name, n: idx + 1, total })"
+        @quit="router.push({ name: 'duels' })"
+      >
+        <TimerPill :ms="timeLeft" />
+      </PlayTop>
       <div class="exam-row">
         <h2 class="exam-header" data-testid="duel-header">
           <span class="duel-badge">{{ t('duels.badge') }}</span>
           <span class="hdr-text">{{ t('duels.header', { name, n: idx + 1, total }) }}</span>
         </h2>
-        <ol class="dots" :aria-label="t('exam.dotsLabel', { done: answeredCount, total })">
-          <li v-for="(o, i) in outcomes" :key="i" class="dot" :class="{ ok: o === true, bad: o === false, cur: i === idx }" aria-hidden="true" />
-        </ol>
+        <OutcomeDots :outcomes="outcomes" :current="idx" :label="t('exam.dotsLabel', { done: answeredCount, total })" />
       </div>
       <p class="world-line muted">{{ skillName }}</p>
 
@@ -522,28 +376,18 @@ onBeforeUnmount(() => clearInterval(clock))
       <ErrorAlert :error="actionError" class="mt" />
 
       <!-- Right / wrong only: no correct answer, "Why?" or XP until the end -->
-      <div class="feedback-slot">
-        <div v-if="feedback" class="feedback" :class="feedback.correct ? 'fb-ok' : 'fb-bad'" data-testid="duel-feedback">
-          <p class="fb-title">
-            <span class="fb-icon" aria-hidden="true">{{ feedback.correct ? '✓' : '✗' }}</span>
-            {{ feedback.correct ? t('exam.right') : t('exam.wrong') }}
-          </p>
-          <button
-            ref="nextBtn"
-            type="button"
-            class="btn btn-lg"
-            :class="feedback.correct ? 'btn-green' : 'btn-red'"
-            :disabled="phase === 'finishing'"
-            @click="next"
-          >
-            {{ phase === 'finishing' ? t('common.loading') : isLast ? t('exam.finish') : t('practice.next') }}
-          </button>
-        </div>
-      </div>
+      <TimedFeedback
+        ref="feedbackEl"
+        class="inline"
+        :feedback="feedback"
+        :finishing="phase === 'finishing'"
+        :last="isLast"
+        :finish-label="t('exam.finish')"
+        data-testid="duel-feedback"
+        @next="next"
+      />
 
-      <p v-if="!coarse && !iKind" class="kbd-hint">
-        {{ isChoice ? t('practice.keyboardHintChoice', { n: question.choices?.length ?? 0 }) : t('practice.keyboardHint') }}
-      </p>
+      <KeyboardHint :question="question" />
 
       <ConfirmDialog
         :open="quitOpen"
@@ -772,31 +616,7 @@ onBeforeUnmount(() => clearInterval(clock))
       <!-- Your own answers, with diagnoses, once your play is over -->
       <section v-if="iPlayed && mistakes.length" class="card review" aria-labelledby="review-title">
         <h2 id="review-title" class="review-title">{{ t('review.title') }}</h2>
-        <ol class="review-list">
-          <li v-for="(m, mi) in mistakes" :key="m.id ?? mi" class="review-item">
-            <p v-if="m.prompt && l(m.prompt)" class="ri-prompt"><MathText :text="l(m.prompt)" /></p>
-            <FigureView v-if="m.figure" :figure="m.figure" :locale="locale" size="sm" />
-            <template v-if="m.expression"><p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p></template>
-            <dl class="ri-answers">
-              <div class="ri-yours">
-                <dt>{{ t('review.yourAnswer') }}</dt>
-                <dd :class="{ struck: !!m.your_answer }">
-                  <AnswerView v-if="m.your_answer" :answer="m.your_answer" :question="m" :locale="locale" tone="wrong" />
-                  <span v-else class="no-answer">{{ t('review.noAnswer') }}</span>
-                </dd>
-              </div>
-              <div class="ri-correct">
-                <dt>{{ t('review.correctAnswer') }}</dt>
-                <dd><AnswerView :answer="m.correct_answer ?? '—'" :question="m" :locale="locale" tone="right" /></dd>
-              </div>
-            </dl>
-            <div v-if="m.diagnosis && l(m.diagnosis.message)" class="why-box">
-              <p class="why-title"><span class="why-icon" aria-hidden="true">?</span> {{ t('practice.why') }}</p>
-              <p class="why-text"><MathText :text="l(m.diagnosis.message)" :locale="locale" /></p>
-            </div>
-            <p v-if="m.explanation && l(m.explanation)" class="ri-expl"><MathText :text="l(m.explanation)" :locale="locale" /></p>
-          </li>
-        </ol>
+        <ReviewItems :items="mistakes" />
       </section>
       <section v-else-if="iPlayed && review && !mistakes.length" class="card center perfect" data-testid="perfect">
         🌟 {{ t('duels.allRight') }}
@@ -807,6 +627,8 @@ onBeforeUnmount(() => clearInterval(clock))
   </div>
 </template>
 
+<style scoped src="@/styles/play.css"></style>
+<style scoped src="@/styles/play-timed.css"></style>
 <style scoped>
 .duel {
   max-width: 640px;
@@ -814,9 +636,6 @@ onBeforeUnmount(() => clearInterval(clock))
   display: grid;
   gap: 1rem;
   min-width: 0;
-}
-.center {
-  text-align: center;
 }
 .center-block {
   display: block;
@@ -836,31 +655,10 @@ onBeforeUnmount(() => clearInterval(clock))
 .side-avatar {
   margin: 0 auto 0.25rem;
 }
-.big-emoji {
-  font-size: 3rem;
-  margin: 0;
-}
 .hourglass {
   /* only as wide as the emoji, so the pop's overshoot never widens the page */
   display: inline-block;
   animation: pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-}
-.err-text {
-  font-weight: 700;
-}
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-.mt {
-  margin-top: 0.75rem;
-}
-.muted {
-  color: var(--c-muted);
-  font-weight: 600;
 }
 .small {
   font-size: 0.88rem;
@@ -971,56 +769,11 @@ onBeforeUnmount(() => clearInterval(clock))
 .ms-time {
   font-weight: 800;
 }
-
-/* play screen (exam style) */
-.top {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.grow {
-  flex: 1;
-}
-.quit {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  border: 0;
-  background: transparent;
-  color: var(--c-muted);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-.quit:hover {
-  background: var(--c-card);
-  color: var(--c-ink);
-}
-.timer {
-  font-family: var(--font-num);
-  font-size: 1rem;
-  background: var(--c-primary-soft);
-  color: var(--c-primary-dark);
-  white-space: nowrap;
-}
-.timer.urgent {
-  background: var(--c-red-soft);
-  color: var(--c-red-ink);
-}
 .exam-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  margin: 0;
 }
 .exam-header {
-  margin: 0;
-  font-size: 1.2rem;
-  display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
   min-width: 0;
 }
 .hdr-text {
@@ -1028,96 +781,15 @@ onBeforeUnmount(() => clearInterval(clock))
   min-width: 0;
 }
 .duel-badge {
-  font-size: 0.78rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
   background: #d81b60;
   color: #fff;
 }
-.dots {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--c-line);
-}
-.dot.cur {
-  box-shadow: 0 0 0 2px var(--c-primary);
-}
-.dot.ok {
-  background: var(--c-green);
-}
-.dot.bad {
-  background: var(--c-red);
-}
 .world-line {
   margin: -0.5rem 0 0;
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
 }
-.feedback {
-  border-radius: var(--radius);
-  padding: 1rem 1.1rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  animation: bounce-in 0.25s ease both;
-}
-.fb-ok {
-  background: var(--c-green-soft);
-  border: 3px solid var(--c-green-line);
-  color: var(--c-green-ink);
-}
-.fb-bad {
-  background: var(--c-red-soft);
-  border: 3px solid var(--c-red-line);
-  color: var(--c-red-ink);
-}
-.fb-title {
-  font-size: 1.35rem;
-  font-weight: 900;
+/* the grid gap spaces it */
+.duel .kbd-hint {
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.fb-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 1.2rem;
-}
-.fb-ok .fb-icon {
-  background: var(--c-green);
-}
-.fb-bad .fb-icon {
-  background: var(--c-red);
-}
-.kbd-hint {
-  text-align: center;
-  color: var(--c-muted);
-  font-size: 0.85rem;
-  margin: 0;
-}
-@media (pointer: coarse) {
-  .kbd-hint {
-    display: none;
-  }
 }
 
 /* result */
@@ -1318,115 +990,5 @@ onBeforeUnmount(() => clearInterval(clock))
   text-align: center;
   font-size: 1.3rem;
   margin: 0 0 0.75rem;
-}
-.review-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-.review-item {
-  border: 2px solid var(--c-line);
-  border-left: 6px solid var(--c-red);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem 0.85rem;
-  background: var(--c-card);
-  min-width: 0;
-}
-.ri-prompt {
-  margin: 0;
-  font-weight: 700;
-  color: var(--c-ink-soft);
-  font-size: 0.95rem;
-}
-.ri-expr {
-  margin: 0.2rem 0 0.5rem;
-  font-family: var(--font-num);
-  font-weight: 900;
-  font-size: 1.5rem;
-  min-width: 0;
-}
-.ri-answers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-}
-.ri-answers > div {
-  flex: 1 1 8rem;
-  border-radius: 10px;
-  padding: 0.35rem 0.6rem;
-}
-.ri-answers dt {
-  font-size: 0.8rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.ri-answers dd {
-  margin: 0;
-  font-family: var(--font-num);
-  font-weight: 900;
-  font-size: 1.25rem;
-  overflow-wrap: anywhere;
-}
-.ri-yours {
-  background: var(--c-red-soft);
-  color: var(--c-red-ink);
-}
-.ri-yours .no-answer {
-  color: var(--c-red-ink);
-  font-style: italic;
-  font-family: var(--font);
-  font-size: 1.05rem;
-}
-.ri-yours dd.struck {
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-}
-.ri-correct {
-  background: var(--c-green-soft);
-  color: var(--c-green-ink);
-}
-.ri-expl {
-  margin: 0.5rem 0 0;
-  font-weight: 600;
-  color: var(--c-ink-soft);
-  overflow-wrap: anywhere;
-}
-.why-box {
-  margin: 0.6rem 0 0.2rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: var(--radius-sm);
-  background: var(--c-yellow-soft);
-  border: 2px solid var(--c-yellow-line);
-  color: var(--c-yellow-ink);
-}
-.why-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.9rem;
-}
-.why-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: var(--c-yellow);
-  color: var(--c-on-yellow);
-  font-weight: 900;
-}
-.why-text {
-  margin: 0.3rem 0 0;
-  font-weight: 700;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
 }
 </style>

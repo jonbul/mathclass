@@ -444,10 +444,12 @@ describe('MathText display: expressions as units, two equations stacked', () => 
   })
 
   it('review / exam / duel / daily screens use display mode for the expression', () => {
-    for (const f of ['PracticeView', 'ExamView', 'DuelView', 'DailyView']) {
-      const src = read(`../src/views/${f}.vue`)
+    // cycle 42: one review list for all of them
+    for (const f of ['PracticeView', 'ExamView', 'DuelView', 'DailyView']) expect(read(`../src/views/${f}.vue`)).toMatch(/<Review(Section|Items) /)
+    for (const f of ['ReviewItems']) {
+      const src = read(`../src/components/play/${f}.vue`)
       expect(src).toContain('<p class="ri-expr"><MathText :text="m.expression" :locale="locale" display /></p>')
     }
-    expect(read('../src/views/PracticeView.vue')).toContain('<MathText :text="question.expression" :locale="locale" display />')
+    expect(read('../src/components/QuestionCard.vue')).toContain('<MathText :text="question.expression" :locale="locale" display />')
   })
 })

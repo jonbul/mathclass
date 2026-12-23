@@ -1,0 +1,55 @@
+/* The feedback panel under a question: practice, offline practice and TimedFeedback.vue. */
+.feedback {
+  margin-top: 1rem;
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.fb-ok {
+  background: var(--c-green-soft);
+  border: 3px solid var(--c-green-line);
+  color: var(--c-green-ink);
+}
+.fb-bad {
+  background: var(--c-red-soft);
+  border: 3px solid var(--c-red-line);
+  color: var(--c-red-ink);
+}
+.fb-text {
+  flex: 1;
+  min-width: 12rem;
+}
+.fb-title {
+  font-size: 1.35rem;
+  font-weight: 900;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fb-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 1.2rem;
+}
+.fb-ok .fb-icon {
+  background: var(--c-green);
+}
+.fb-bad .fb-icon {
+  background: var(--c-red);
+}
+.fb-detail {
+  margin: 0.35rem 0 0;
+  font-weight: 700;
+}
+.fb-enter-active {
+  animation: bounce-in 0.25s ease both;
+}

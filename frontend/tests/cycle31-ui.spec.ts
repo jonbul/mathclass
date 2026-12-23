@@ -86,7 +86,7 @@ describe('units stay with their number (item 3)', () => {
 })
 
 describe('low-resolution layout rules (item 3)', () => {
-  const files = ['views/PracticeView.vue', 'components/QuestionCard.vue']
+  const files = ['components/QuestionCard.vue']
   it.each(files)('%s shrinks at <=380px and on short screens', (f) => {
     const css = src(f)
     expect(css).toMatch(/@media \(max-width: 380px\)/)
@@ -219,7 +219,7 @@ describe('an expression never needs sideways scrolling (general fit rule)', () =
     expect(splitAtOperators('f(2 + 3) = 5')).toEqual(['f(2 + 3)', '= 5'])
     expect(splitAtOperators('8:05 + 30 min')).toEqual(['8:05', '+ 30 min'])
   })
-  it('both question screens use this one component for the expression', () => {
-    for (const f of ['views/PracticeView.vue', 'components/QuestionCard.vue']) expect(src(f)).toMatch(/<MathText :text="question\.expression"[^>]*display/)
+  it('the question card uses this one component for the expression', () => {
+    for (const f of ['components/QuestionCard.vue']) expect(src(f)).toMatch(/<MathText :text="question\.expression"[^>]*display/)
   })
 })

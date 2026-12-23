@@ -19,7 +19,7 @@ export const isUnknownOutcome = (e: unknown): boolean => e instanceof ApiError &
 /** A 400 that is most likely "question already answered" (generic validation_error). */
 export const isValidationError = (e: unknown): boolean => e instanceof ApiError && e.code === 'validation_error'
 
-interface ReviewLike {
+export interface ReviewLike {
   id?: string
   your_answer: string | null
   correct_answer: string | null
@@ -85,4 +85,25 @@ export function resyncOutcomes(
     return review.find((r) => r.id === q.id)?.correct ?? previous[i] ?? true
   })
   return { pos, outcomes }
+}
+
+type Unexplained<R> = Omit<R, 'explanation' | 'diagnosis'> & { explanation: null; diagnosis: null }
+
+/**
+ * Coming back to a running exam / daily / duel: the outcome of each question (null = not answered)
+ * and what was answered, without explanations (they are for the end).
+ */
+export function resumedAnswers<R extends ReviewLike>(
+  questions: { id: string }[],
+  review: R[],
+): { outcomes: (boolean | null)[]; answers: Unexplained<R>[] } {
+  const byId = new Map(review.map((q) => [q.id, q]))
+  const answers: Unexplained<R>[] = []
+  const outcomes = questions.map((q) => {
+    const rq = byId.get(q.id)
+    if (!rq || rq.your_answer == null || rq.correct == null) return null
+    answers.push({ ...rq, explanation: null, diagnosis: null })
+    return rq.correct
+  })
+  return { outcomes, answers }
 }

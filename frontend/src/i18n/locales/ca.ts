@@ -31,6 +31,7 @@ const ca: MessageSchema = {
   },
   lang: {
     label: 'Llengua',
+    failed: "No s’ha pogut baixar la llengua. Comprova la connexió i torna-ho a provar.",
   },
   theme: {
     label: "Aparença",

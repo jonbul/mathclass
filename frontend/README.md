@@ -42,6 +42,14 @@ What it does:
 - Not registered in `npm run dev`, on insecure origins, or inside the Android app (Capacitor has its own
   offline page).
 
+### Languages (cycle 42)
+
+Each language (`src/i18n/locales/<lang>.ts`) is its own build file. A visit downloads only the one in use:
+`main.ts` waits for it before mounting; the others load when picked (`switchLocale` in `src/i18n/index.ts`).
+If that download fails, the current language stays and `LangToast.vue` says so. The worker precaches all of
+them with the other assets, so every language works offline once it is installed. The unit tests load all five
+in `tests/setup.ts`. Never import a language statically from `src/`: it would go back into the main file.
+
 ### Kill switch
 
 If a deployed worker ever misbehaves, every client can be freed:

@@ -7,6 +7,7 @@ import { useAvatarText } from '@/composables/useAvatarText'
 import { dismissCosmetics, newCosmetics, slotOfPart } from '@/utils/cosmetics'
 import { resolveAvatar } from '@/utils/avatar'
 import Avatar from './Avatar.vue'
+import ToastClose from './ToastClose.vue'
 
 /**
  * "New look unlocked!" (cycle 40): shown once after a session finish that answered a non-empty
@@ -54,11 +55,7 @@ function tryIt() {
           <span class="cos-parts">{{ t('avatar.toastText', { parts: names }) }}</span>
         </div>
         <button type="button" class="btn btn-yellow cos-try" data-testid="cosmetic-try" @click="tryIt">{{ t('avatar.toastTry') }}</button>
-        <button type="button" class="cos-close" :aria-label="t('avatar.toastClose')" :title="t('avatar.toastClose')" data-testid="cosmetic-close" @click="dismissCosmetics">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-            <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-          </svg>
-        </button>
+        <ToastClose class="cos-close" :label="t('avatar.toastClose')" data-testid="cosmetic-close" @click="dismissCosmetics" />
       </div>
     </Transition>
   </div>
@@ -111,22 +108,6 @@ function tryIt() {
   padding: 0.4rem 1rem;
   font-size: 1rem;
   white-space: nowrap;
-}
-.cos-close {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.cos-close:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--c-yellow);
 }
 .cos-enter-active,
 .cos-leave-active {

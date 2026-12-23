@@ -39,9 +39,10 @@ describe('equation choices are never clipped', () => {
     expect(css).toMatch(/\.choices\.choices-long \{[^}]*grid-template-columns: 1fr/)
     expect(css).toMatch(/\.choices\.choices-wide \{[^}]*minmax\(min\(100%, 210px\)/)
   })
-  // the practice screen has its own choices markup (QA re-check: it was still clipped there)
+  // the practice screen had its own choices markup until cycle 42 (QA re-check: it was still clipped there)
   it('the practice screen uses the same wide/long choices layout', () => {
-    const src = read('src/views/PracticeView.vue')
+    expect(read('src/views/PracticeView.vue')).toMatch(/<QuestionCard\s/)
+    const src = read('src/components/QuestionCard.vue')
     expect(src).toMatch(/class="choices" :class="choicesClass"/)
     expect(src).toMatch(/choicesLayout\(choices\.value/)
     expect(src).toMatch(/\.choices\.choices-long \{[^}]*grid-template-columns: 1fr/)

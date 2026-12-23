@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useOfflineStore } from '@/stores/offline'
 import { useCurriculumStore } from '@/stores/curriculum'
 import { summaryLines, summaryXp } from '@/offline/summary'
+import ToastClose from './ToastClose.vue'
 
 /**
  * After offline sessions sync (cycle 41): "Your offline practice is checked!", one line per session
@@ -61,11 +62,7 @@ function review() {
         </div>
         <div class="sync-actions">
           <button v-if="!onlyRejected" type="button" class="btn btn-yellow sync-btn" data-testid="offline-see-review" @click="review">{{ t('offline.seeReview') }}</button>
-          <button type="button" class="sync-close" :aria-label="t('common.close')" :title="t('common.close')" data-testid="offline-sync-close" @click="offline.dismissToast()">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-            </svg>
-          </button>
+          <ToastClose class="sync-close" :label="t('common.close')" data-testid="offline-sync-close" @click="offline.dismissToast()" />
         </div>
       </section>
     </Transition>
@@ -131,22 +128,6 @@ function review() {
   min-height: 44px;
   padding: 0.4rem 1rem;
   font-size: 1rem;
-}
-.sync-close {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.sync-close:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--c-yellow);
 }
 @media (min-width: 900px) {
   .sync-wrap {

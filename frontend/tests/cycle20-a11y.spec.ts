@@ -13,7 +13,8 @@ import { resolve } from 'node:path'
 import { applyLocale, i18n } from '@/i18n'
 import { LOCALES, type Locale } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
-import { describeFigure, speakMath, speakSymbols, symbolSegments, tFor, SYMBOL_WORDS } from '@/utils/speech'
+import { describeFigure } from '@/utils/figureSpeech'
+import { speakMath, speakSymbols, symbolSegments, tFor, SYMBOL_WORDS } from '@/utils/speech'
 import {
   announce,
   announcement,

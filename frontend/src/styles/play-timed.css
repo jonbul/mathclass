@@ -1,0 +1,31 @@
+/* Exam, daily challenge and duel while playing. Imported with <style scoped src>, before each screen's own rules. */
+.exam-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin: 0.6rem 0 0.25rem;
+}
+.exam-header {
+  margin: 0;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.exam-badge,
+.daily-badge,
+.duel-badge {
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+}
+.world-line {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
