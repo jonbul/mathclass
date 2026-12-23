@@ -56,10 +56,10 @@ UPDOWN = [{"type": "value", "options": {"0": {"text": "✗ Down", "color": BAD},
 row("Is it working?", 0)
 stat("Server", "The MathClass server answers.", 0, 1, f"up{J}", mappings=UPDOWN)
 stat("Database", "The server can read its database.", 4, 1, f"mathclass_db_up{J}", mappings=UPDOWN)
-stat("Server errors, last 24 h", "Requests that failed because of us (5xx). Should be 0.", 8, 1,
+stat("Errors (24 h)", "Requests that failed because of us (5xx). Should be 0.", 8, 1,
      'round(increase(mathclass_http_responses_total{job="mathclass",class="5xx"}[24h]))',
      steps=steps((GOOD, None), (BAD, 1)), decimals=0)
-stat("Slow requests answer in", "95 of every 100 requests in the last hour were faster than this.", 12, 1,
+stat("Response time", "95 of every 100 requests in the last hour were faster than this.", 12, 1,
      'histogram_quantile(0.95, sum by (le) (rate(mathclass_http_request_duration_seconds_bucket{job="mathclass"}[1h])))',
      "s", steps((GOOD, None), (WARN, 0.5), (BAD, 1)))
 stat("Running for", "Time since the last restart or release.", 16, 1, f"time() - process_start_time_seconds{J}", "s", decimals=0)
@@ -70,8 +70,8 @@ stat("Active today", "Players who earned XP in the last 24 hours.", 0, 6, 'mathc
 stat("Active this week", "In the last 7 days.", 4, 6, 'mathclass_players_active{job="mathclass",period="week"}')
 stat("Active this month", "In the last 30 days.", 8, 6, 'mathclass_players_active{job="mathclass",period="month"}')
 stat("Accounts", "All accounts.", 12, 6, f"mathclass_users{J}")
-stat("New accounts, last 24 h", "", 16, 6, f"mathclass_signups_24h{J}")
-stat("Suggestions waiting", "Player suggestions not reviewed yet.", 20, 6, 'mathclass_suggestions{job="mathclass",status="pending"}',
+stat("New (24 h)", "Accounts created in the last 24 hours.", 16, 6, f"mathclass_signups_24h{J}")
+stat("Suggestions", "Player suggestions not reviewed yet.", 20, 6, 'mathclass_suggestions{job="mathclass",status="pending"}',
      steps=steps((INK, None), (WARN, 1)))
 lines("Active players", "Players who earned XP in the last day, 7 days and 30 days.", 0, 10,
       [(f'mathclass_players_active{{job="mathclass",period="{p}"}}', l, c)

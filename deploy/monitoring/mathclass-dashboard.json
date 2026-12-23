@@ -171,7 +171,7 @@
   {
    "id": 4,
    "type": "stat",
-   "title": "Server errors, last 24 h",
+   "title": "Errors (24 h)",
    "description": "Requests that failed because of us (5xx). Should be 0.",
    "datasource": {
     "type": "prometheus",
@@ -232,7 +232,7 @@
   {
    "id": 5,
    "type": "stat",
-   "title": "Slow requests answer in",
+   "title": "Response time",
    "description": "95 of every 100 requests in the last hour were faster than this.",
    "datasource": {
     "type": "prometheus",
@@ -646,8 +646,8 @@
   {
    "id": 13,
    "type": "stat",
-   "title": "New accounts, last 24 h",
-   "description": "",
+   "title": "New (24 h)",
+   "description": "Accounts created in the last 24 hours.",
    "datasource": {
     "type": "prometheus",
     "uid": "afr79wlr61e68e"
@@ -702,7 +702,7 @@
   {
    "id": 14,
    "type": "stat",
-   "title": "Suggestions waiting",
+   "title": "Suggestions",
    "description": "Player suggestions not reviewed yet.",
    "datasource": {
     "type": "prometheus",
