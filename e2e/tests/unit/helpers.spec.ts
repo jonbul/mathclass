@@ -7,11 +7,11 @@ import { plan, newRunId, RUN_ID_RE, cleanupSql } from '../../seed/plan.mjs'
 
 test.describe('release guard @unit', () => {
   test('allows QA and CI targets', () => {
-    for (const u of ['https://localhost:10010', 'https://127.0.0.1:10010/', 'https://jonbul.ddns.net:10010', 'https://localhost:10443', 'http://localhost:8080'])
+    for (const u of ['https://localhost:10010', 'https://127.0.0.1:10010/', 'https://jonbul.ddns.net:10010', 'https://jaes.app:10010', 'https://localhost:10443', 'http://localhost:8080'])
       expect(releaseGuardReason(u), u).toBeNull()
   })
   test('refuses release', () => {
-    for (const u of ['https://localhost:10000', 'https://127.0.0.1:10000/learn', 'https://jonbul.ddns.net', 'https://jonbul.ddns.net:443', 'https://www.jonbul.ddns.net:10000', 'ftp://localhost:10010', 'not a url'])
+    for (const u of ['https://localhost:10000', 'https://127.0.0.1:10000/learn', 'https://jonbul.ddns.net', 'https://jonbul.ddns.net:443', 'https://mathclass.jaes.app', 'https://jaes.app', 'https://www.jonbul.ddns.net:10000', 'ftp://localhost:10010', 'not a url'])
       expect(releaseGuardReason(u), u).not.toBeNull()
     expect(() => assertSafeTarget('https://localhost:10000')).toThrow(/release guard/)
   })

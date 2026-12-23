@@ -129,7 +129,7 @@ const classes: ClassesSchema = {
   assignedOpen: 'Aínda por facer',
   assignedLocked: 'Bloqueada polo de agora: consegue estrelas nas habilidades anteriores.',
   assignedClass: 'Clase {name}',
-  adminTab: 'Mestres',
+  adminTab: 'Usuarios',
   adminTitle: 'Mestres',
   adminIntro: 'Os mestres poden crear clases e ver o progreso dos seus alumnos. Busca un usuario polo nome para activalo ou desactivalo.',
   adminListTitle: 'Mestres actuais',

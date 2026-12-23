@@ -438,6 +438,7 @@ mod tests {
             streak_shields: 0,
             shield_used_notice: None,
             avatar: None,
+            temp_password_expires_at: None,
         };
         let err = require_admin(user(false)).err().unwrap();
         assert_eq!(err.status(), axum::http::StatusCode::FORBIDDEN);

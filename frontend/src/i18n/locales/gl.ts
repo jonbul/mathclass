@@ -85,6 +85,7 @@ const gl: MessageSchema = {
     haveAccount: 'Xa tes conta?',
     changeTitle: 'Cambiar o contrasinal',
     changeForced: 'Pola túa seguridade, tes que escoller un contrasinal novo antes de continuar.',
+    changeTempHint: "Se che deron un contrasinal temporal, escríbeo aquí.",
     currentPassword: 'Contrasinal actual',
     newPassword: 'Contrasinal novo',
     confirmNewPassword: 'Repite o contrasinal novo',
@@ -674,6 +675,33 @@ const gl: MessageSchema = {
   },
   android: {
     getApp: "Descarga a aplicación para Android",
+    // cycle 47: the notice inside the old app
+    move: {
+      title: "MathClass ten unha aplicación nova",
+      text: "Esta deixará de funcionar en xuño de 2027. Pásate á nova cando queiras: non perderás o teu progreso.",
+      pending: "Agarda: tes {n} sesión xogada sen conexión que aínda non se enviou. Conéctate a internet e deixa a aplicación aberta ata que desapareza este aviso. | Agarda: tes {n} sesións xogadas sen conexión que aínda non se enviaron. Conéctate a internet e deixa a aplicación aberta ata que desapareza este aviso.",
+      step1: "Conéctate a internet e abre esta aplicación, para que se envíe o que xogaches sen conexión.",
+      step2: "Descarga a aplicación nova.",
+      step3: "Desinstala esta.",
+      step4: "Instala a nova e entra co teu usuario e o teu contrasinal de sempre.",
+      download: "Descargar a aplicación nova",
+    },
+  },
+  // cycle 47: /claude, a temporary password for a user
+  resetPassword: {
+    title: "Restablecer un contrasinal",
+    intro: "Se alguén esqueceu o seu contrasinal, crea un temporal e dállo. Ao entrar escollerá o seu.",
+    submit: "Restablecer contrasinal",
+    confirmTitle: "Restablecer o contrasinal de {name}?",
+    confirmText: "O seu contrasinal actual deixará de funcionar e pecharase a súa sesión en todos os seus dispositivos.",
+    confirm: "Restablecer",
+    notFound: "Non hai ningún usuario con ese correo ou ese nome.",
+    doneTitle: "Contrasinal temporal de {name}",
+    once: "Cópiao agora: non se volverá amosar.",
+    valid: "É válido durante 72 horas (ata o {date}).",
+    copy: "Copiar contrasinal",
+    copied: "Contrasinal copiado",
+    close: "Feito",
   },
   friends: {
     title: "Amizades",
@@ -1103,6 +1131,7 @@ const gl: MessageSchema = {
   errors: {
     confirm_mismatch: "O nome de usuario que escribiches non coincide coa túa conta.",
     admin_cannot_delete: "A conta de administración non se pode borrar.",
+    admin_cannot_reset: "Aquí non se pode restablecer o contrasinal dun administrador. Para cambiar o teu, vai ao teu perfil.",
     validation_error: 'Algúns datos non son válidos. Revisa os campos.',
     invalid_credentials: 'Usuario/correo ou contrasinal incorrectos.',
     unauthorized: 'A túa sesión rematou. Volve entrar.',

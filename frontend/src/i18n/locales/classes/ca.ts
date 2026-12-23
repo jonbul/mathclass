@@ -129,7 +129,7 @@ const classes: ClassesSchema = {
   assignedOpen: 'Encara per fer',
   assignedLocked: 'Bloquejada de moment: aconsegueix estrelles a les habilitats anteriors.',
   assignedClass: 'Classe {name}',
-  adminTab: 'Mestres',
+  adminTab: 'Usuaris',
   adminTitle: 'Mestres',
   adminIntro: 'Els mestres poden crear classes i veure el progrés dels seus alumnes. Cerca un usuari pel nom per activar-ho o desactivar-ho.',
   adminListTitle: 'Mestres actuals',

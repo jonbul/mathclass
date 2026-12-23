@@ -15,6 +15,7 @@ Duels (since cycle 12): `not_friends` (403), `duel_skill_locked` (409, extra fie
 `already_reacted` (409), `too_many_duels` (429, extra field `limit_for`) — see "Duels".
 Daily challenge (since cycle 14): `daily_done` (409), `daily_expired` (409) — see "Daily challenge".
 Your data (since cycle 15): `admin_cannot_delete` (403), `confirm_mismatch` (400) — see "Your data".
+Password reset (since cycle 47): `admin_cannot_reset` (403) — see "Password reset".
 Mistakes practice (since cycle 16): `no_mistakes` (409) — see "Mistakes practice".
 Suggestions (since cycle 19): `suggestion_wrong_state` (409) — see "Suggestions".
 Answers (since cycle 31): `question_mismatch` (409, extra field `current_index`) — see "Answer
@@ -65,6 +66,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | `RATE_LIMIT_ASSIGNMENTS` | 60 / 3600 s | teacher (create / close an assignment; every call counts; since cycle 33) |
 | `RATE_LIMIT_WORKSHEETS` | 60 / 600 s | user (`GET /api/skills/{id}/worksheet`, every call counts; since cycle 38) |
 | `RATE_LIMIT_OFFLINE_PACK` | 30 / 3600 s | user (`POST /api/offline/pack`, every call counts; since cycle 41) |
+| `RATE_LIMIT_PASSWORD_RESET` | 20 / 600 s | administrator and endpoint (`POST /api/admin/users/find`, `POST /api/admin/users/reset-password`; since cycle 47) |
 
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>"}`
@@ -84,6 +86,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 - `POST /api/auth/logout` → 204, cookie cleared.
 - `GET /api/auth/me` → `{user}` or 401.
 - `POST /api/auth/change-password` `{current_password, new_password}` → `{user}` (clears `must_change_password`; new ≠ current).
+  The current password may be a temporary one (cycle 47, "Password reset") that has not expired.
 - `PATCH /api/me` `{locale?, show_on_leaderboard?, theme?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no
   trimming); anything else (including `""` and padded values) → 400 `validation_error`.
   `show_on_leaderboard` must be a JSON boolean (`"true"`, `1`, … → 400 `validation_error`).
@@ -3567,6 +3570,23 @@ Shown on the admin-only /claude page.
 - `DELETE /api/admin/teachers/{username}` → **204**: no longer a teacher. Every active class of
   that user is **archived** (pupils leave, see archive above). Unknown user or not a teacher →
   404 `not_found`.
+
+## Password reset (admin only, `is_admin`, else 403 `forbidden`; since cycle 47)
+`login` is an email or a username, without regard to case, exactly like at login.
+- `POST /api/admin/users/find` `{login}` → `{"username": "ana"}`: whose password would be reset, for
+  the confirmation. Changes nothing.
+- `POST /api/admin/users/reset-password` `{login}` →
+  `{"username": "ana", "temporary_password": "xxxxx-xxxxx-xxxxx", "expires_at": "RFC3339"}`
+  (`Cache-Control: no-store`). The password is shown only here: the server keeps its hash and never
+  logs it. Every session of the user is closed, and a second reset replaces the first.
+
+Both: empty `login` → 400 `validation_error`; unknown user → 404 `not_found`; an administrator
+(also oneself) → 403 `admin_cannot_reset`; too many calls → 429 `rate_limited`.
+
+The user logs in with the temporary password and gets `must_change_password: true`: everything else
+answers 403 `password_change_required` until `POST /api/auth/change-password`. After 72 hours the
+temporary password fails like any wrong one (login, change-password, account deletion); the user's
+own later password never expires.
 
 ## Claude status (admin only — `is_admin`, else 403)
 - `GET /api/claude/status` →

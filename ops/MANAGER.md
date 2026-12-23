@@ -1,7 +1,7 @@
 # Manager runbook (one improvement cycle)
 
 Team: **Manager** (the main Claude session), **Backend** (Rust/Axum/Postgres in `backend/`),
-**Frontend** (Vue 3 in `frontend/`, Android shell later), **Tester** (QA against https://jonbul.ddns.net:10010).
+**Frontend** (Vue 3 in `frontend/`, Android shell later), **Tester** (QA against https://jaes.app:10010).
 All status the owner sees on `/claude` comes from `.state/claude/*.json` — keep it updated with
 `ops/status.py` at every step (state, agents, current task, plans, history).
 
@@ -10,8 +10,9 @@ All status the owner sees on `/claude` comes from `.state/claude/*.json` — kee
 |---------|-------------|-----------------|----------------|--------------------------------|
 | release | 10000       | 10001           | 10002          | `origin/main` via `.state/release-src` |
 | qa      | 10010       | 10011           | 10012          | working tree (cycle branch)    |
-Ports 10003-10009 and 10013-10019 are reserved for future services.
-Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net). After renewal: restart the `web` containers.
+The server's nginx sends https://mathclass.jaes.app to 127.0.0.1:10003 (release web; 10013 is QA's). Setup: `/home/jonbul/servers/jaes`.
+Ports 10004-10009 and 10014-10019 are reserved for future services.
+Certs: `/home/jonbul/servers/ships/files/ssl` (Let's Encrypt, jonbul.ddns.net and *.jaes.app names; certbot copies and restarts by itself).
 
 ## Cycle
 0. `ops/status.py stop-requested` → if stop requested: `state paused`, all agents idle, schedule a

@@ -29,6 +29,8 @@ pub struct AppState {
     pub worksheet_limiter: Arc<RateLimiter>,
     /// Offline packs per user (`RATE_LIMIT_OFFLINE_PACK_*`, cycle 41).
     pub offline_pack_limiter: Arc<RateLimiter>,
+    /// Password resets per administrator (`RATE_LIMIT_PASSWORD_RESET_*`, cycle 47).
+    pub password_reset_limiter: Arc<RateLimiter>,
 }
 
 fn limiter(l: Limit) -> Arc<RateLimiter> {
@@ -49,6 +51,7 @@ impl AppState {
             assignments,
             worksheets,
             offline_pack,
+            password_reset,
         } = config.rate_limits;
         Self {
             pool,
@@ -63,6 +66,7 @@ impl AppState {
             assignment_limiter: limiter(assignments),
             worksheet_limiter: limiter(worksheets),
             offline_pack_limiter: limiter(offline_pack),
+            password_reset_limiter: limiter(password_reset),
         }
     }
 }

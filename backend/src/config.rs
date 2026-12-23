@@ -63,11 +63,13 @@ pub struct RateLimits {
     pub worksheets: Limit,
     /// `POST /api/offline/pack` calls per user (cycle 41, every call counts).
     pub offline_pack: Limit,
+    /// `POST /api/admin/users/*` calls per administrator and endpoint (cycle 47).
+    pub password_reset: Limit,
 }
 
 /// `(env prefix, getter)` of every limit: `<PREFIX>_MAX` and `<PREFIX>_WINDOW_SECS`.
 type LimitField = fn(&mut RateLimits) -> &mut Limit;
-const LIMIT_VARS: [(&str, LimitField); 10] = [
+const LIMIT_VARS: [(&str, LimitField); 11] = [
     ("RATE_LIMIT_LOGIN", |r| &mut r.login),
     ("RATE_LIMIT_REGISTER", |r| &mut r.register),
     ("RATE_LIMIT_FRIEND_REQUESTS", |r| &mut r.friend_requests),
@@ -78,6 +80,7 @@ const LIMIT_VARS: [(&str, LimitField); 10] = [
     ("RATE_LIMIT_ASSIGNMENTS", |r| &mut r.assignments),
     ("RATE_LIMIT_WORKSHEETS", |r| &mut r.worksheets),
     ("RATE_LIMIT_OFFLINE_PACK", |r| &mut r.offline_pack),
+    ("RATE_LIMIT_PASSWORD_RESET", |r| &mut r.password_reset),
 ];
 
 impl RateLimits {
@@ -114,6 +117,7 @@ impl RateLimits {
             crate::offline::PACKS_PER_WINDOW,
             crate::offline::PACKS_WINDOW_SECS,
         ),
+        password_reset: Limit::new(20, 600),
     };
 
     /// Every variable name read by [`RateLimits::from_lookup`].
@@ -244,6 +248,7 @@ mod tests {
         assert_eq!(secs(d.assignments), (60, 3600));
         assert_eq!(secs(d.worksheets), (60, 600));
         assert_eq!(secs(d.offline_pack), (30, 3600));
+        assert_eq!(secs(d.password_reset), (20, 600));
         // Nothing set (or only empty values) → exactly the defaults.
         assert_eq!(RateLimits::from_lookup(lookup(&[])).unwrap(), d);
         assert_eq!(
@@ -284,6 +289,8 @@ mod tests {
                 "RATE_LIMIT_WORKSHEETS_WINDOW_SECS",
                 "RATE_LIMIT_OFFLINE_PACK_MAX",
                 "RATE_LIMIT_OFFLINE_PACK_WINDOW_SECS",
+                "RATE_LIMIT_PASSWORD_RESET_MAX",
+                "RATE_LIMIT_PASSWORD_RESET_WINDOW_SECS",
             ]
         );
         for (i, name) in names.iter().enumerate() {
@@ -299,6 +306,7 @@ mod tests {
                 got.assignments,
                 got.worksheets,
                 got.offline_pack,
+                got.password_reset,
             ];
             let defaults = [
                 RateLimits::DEFAULT.login,
@@ -311,6 +319,7 @@ mod tests {
                 RateLimits::DEFAULT.assignments,
                 RateLimits::DEFAULT.worksheets,
                 RateLimits::DEFAULT.offline_pack,
+                RateLimits::DEFAULT.password_reset,
             ];
             for (j, (g, d)) in fields.iter().zip(defaults).enumerate() {
                 if j != i / 2 {

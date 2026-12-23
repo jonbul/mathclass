@@ -57,7 +57,13 @@ async function submit() {
       <p v-if="done" class="success" role="status">✓ {{ t('auth.changed') }}</p>
       <form v-else class="form" novalidate @submit.prevent="submit">
         <ErrorAlert :error="error" :overrides="errorOverrides" />
-        <PasswordField v-model="current" :label="t('auth.currentPassword')" autocomplete="current-password" required />
+        <PasswordField
+          v-model="current"
+          :label="t('auth.currentPassword')"
+          autocomplete="current-password"
+          :hint="forced ? t('auth.changeTempHint') : undefined"
+          required
+        />
         <PasswordField
           v-model="next"
           :label="t('auth.newPassword')"

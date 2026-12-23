@@ -129,7 +129,7 @@ const classes: ClassesSchema = {
   assignedOpen: 'Egiteke',
   assignedLocked: 'Blokeatuta oraingoz: lortu izarrak aurreko trebetasunetan.',
   assignedClass: '{name} gela',
-  adminTab: 'Irakasleak',
+  adminTab: 'Erabiltzaileak',
   adminTitle: 'Irakasleak',
   adminIntro: 'Irakasleek gelak sor ditzakete eta beren ikasleen aurrerapena ikusi. Bilatu erabiltzaile bat izenez aktibatzeko edo desaktibatzeko.',
   adminListTitle: 'Oraingo irakasleak',

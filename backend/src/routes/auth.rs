@@ -12,6 +12,7 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
+use sqlx::PgPool;
 
 /// New account (cycle 40: with its random avatar, `$5`).
 pub const REGISTER_SQL: &str =
@@ -171,6 +172,17 @@ pub struct LoginReq {
     password: String,
 }
 
+/// The user with this email or username (`login` trimmed and in lower case).
+pub(super) async fn find_by_login(pool: &PgPool, login: &str) -> AppResult<Option<User>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {USER_COLUMNS} FROM users WHERE lower(email) = $1 OR lower(username) = $1
+         ORDER BY (lower(username) = $1) DESC LIMIT 1"
+    ))
+    .bind(login)
+    .fetch_optional(pool)
+    .await?)
+}
+
 pub async fn login(
     State(st): State<AppState>,
     ClientIp(ip): ClientIp,
@@ -186,16 +198,13 @@ pub async fn login(
     if !st.login_limiter.check(&format!("{ip}|{login}")) {
         return Err(AppError::RateLimited);
     }
-    let user: Option<User> = sqlx::query_as(&format!(
-        "SELECT {USER_COLUMNS} FROM users WHERE lower(email) = $1 OR lower(username) = $1
-         ORDER BY (lower(username) = $1) DESC LIMIT 1"
-    ))
-    .bind(&login)
-    .fetch_optional(&st.pool)
-    .await?;
+    let user = find_by_login(&st.pool, &login).await?;
 
-    let ok =
-        a::verify_password(req.password, user.as_ref().map(|u| u.password_hash.clone())).await?;
+    let ok = a::verify_password(
+        req.password,
+        user.as_ref().and_then(User::valid_password_hash),
+    )
+    .await?;
     let user = match (ok, user) {
         (true, Some(u)) => u,
         _ => return Err(AppError::InvalidCredentials),
@@ -250,15 +259,26 @@ pub async fn change_password(
     {
         return Err(AppError::RateLimited);
     }
-    if !a::verify_password(req.current_password, Some(user.password_hash.clone())).await? {
+    if !a::verify_password(req.current_password, user.valid_password_hash()).await? {
         return Err(AppError::InvalidCredentials);
     }
     let hash = a::hash_password(req.new_password).await?;
     let mut tx = st.pool.begin().await?;
+    a::lock_caller(&mut tx, user.id).await?;
+    // Replaced since it was checked (an administrator reset it meanwhile): the old one is no use.
+    let unchanged: bool = sqlx::query_scalar("SELECT password_hash = $2 FROM users WHERE id = $1")
+        .bind(user.id)
+        .bind(&user.password_hash)
+        .fetch_one(&mut *tx)
+        .await?;
+    if !unchanged {
+        return Err(AppError::InvalidCredentials);
+    }
     // The row gone (account deleted meanwhile) → 401, not 500.
     let updated: User = a::caller_row(
         sqlx::query_as(&format!(
-            "UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2
+            "UPDATE users SET password_hash = $1, must_change_password = FALSE,
+                    temp_password_expires_at = NULL WHERE id = $2
              RETURNING {USER_COLUMNS}"
         ))
         .bind(&hash)

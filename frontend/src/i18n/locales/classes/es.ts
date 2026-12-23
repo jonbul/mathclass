@@ -129,7 +129,7 @@ const classes: ClassesSchema = {
   assignedOpen: 'Aún sin hacer',
   assignedLocked: 'Bloqueada por ahora: consigue estrellas en las habilidades anteriores.',
   assignedClass: 'Clase {name}',
-  adminTab: 'Profes',
+  adminTab: 'Usuarios',
   adminTitle: 'Profes',
   adminIntro: 'Los profes pueden crear clases y ver el progreso de sus alumnos. Busca un usuario por su nombre para activarlo o desactivarlo.',
   adminListTitle: 'Profes actuales',

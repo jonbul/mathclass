@@ -135,7 +135,7 @@ const classes = {
   assignedLocked: 'Locked for now: earn stars on the skills before it.',
   assignedClass: 'Class {name}',
   // admin (/claude)
-  adminTab: 'Teachers',
+  adminTab: 'Users',
   adminTitle: 'Teachers',
   adminIntro: 'Teachers can create classes and see their pupils’ progress. Look up a user by username to turn it on or off.',
   adminListTitle: 'Current teachers',

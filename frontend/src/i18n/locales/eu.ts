@@ -85,6 +85,7 @@ const eu: MessageSchema = {
     haveAccount: 'Baduzu kontu bat?',
     changeTitle: 'Aldatu pasahitza',
     changeForced: 'Zure segurtasunerako, pasahitz berri bat aukeratu behar duzu jarraitu aurretik.',
+    changeTempHint: "Behin-behineko pasahitz bat eman badizute, idatzi hemen.",
     currentPassword: 'Oraingo pasahitza',
     newPassword: 'Pasahitz berria',
     confirmNewPassword: 'Errepikatu pasahitz berria',
@@ -674,6 +675,33 @@ const eu: MessageSchema = {
   },
   android: {
     getApp: "Deskargatu Android aplikazioa",
+    // cycle 47: the notice inside the old app
+    move: {
+      title: "MathClassek aplikazio berria du",
+      text: "Honek 2027ko ekainean utziko dio funtzionatzeari. Pasatu berrira nahi duzunean: ez duzu aurrerapenik galduko.",
+      pending: "Itxaron: konexiorik gabe jokatutako saio {n} bidali gabe daukazu oraindik. Konektatu internetera eta utzi aplikazioa irekita ohar hau desagertu arte. | Itxaron: konexiorik gabe jokatutako {n} saio bidali gabe dauzkazu oraindik. Konektatu internetera eta utzi aplikazioa irekita ohar hau desagertu arte.",
+      step1: "Konektatu internetera eta ireki aplikazio hau, konexiorik gabe jokatu duzuna bidal dadin.",
+      step2: "Deskargatu aplikazio berria.",
+      step3: "Desinstalatu hau.",
+      step4: "Instalatu berria eta hasi saioa zure ohiko erabiltzaile-izenarekin eta pasahitzarekin.",
+      download: "Deskargatu aplikazio berria",
+    },
+  },
+  // cycle 47: /claude, a temporary password for a user
+  resetPassword: {
+    title: "Berrezarri pasahitz bat",
+    intro: "Norbaitek pasahitza ahaztu badu, sortu behin-behineko bat eta emaiozu. Saioa hastean berea aukeratuko du.",
+    submit: "Berrezarri pasahitza",
+    confirmTitle: "{name} erabiltzailearen pasahitza berrezarri?",
+    confirmText: "Oraingo pasahitzak ez du gehiago balioko, eta saioa itxiko zaio gailu guztietan.",
+    confirm: "Berrezarri",
+    notFound: "Ez dago helbide edo izen hori duen erabiltzailerik.",
+    doneTitle: "{name} erabiltzailearen behin-behineko pasahitza",
+    once: "Kopiatu orain: ez da berriro erakutsiko.",
+    valid: "72 orduz balio du (muga: {date}).",
+    copy: "Kopiatu pasahitza",
+    copied: "Pasahitza kopiatu da",
+    close: "Eginda",
   },
   friends: {
     title: "Lagunak",
@@ -1103,6 +1131,7 @@ const eu: MessageSchema = {
   errors: {
     confirm_mismatch: "Idatzi duzun erabiltzaile-izena ez dator bat zure kontuarekin.",
     admin_cannot_delete: "Administratzailearen kontua ezin da ezabatu.",
+    admin_cannot_reset: "Hemen ezin da administratzaile baten pasahitza berrezarri. Zurea aldatzeko, joan zure profilera.",
     validation_error: 'Datu batzuk ez dira zuzenak. Berrikusi eremuak.',
     invalid_credentials: 'Erabiltzailea/helbidea edo pasahitza ez da zuzena.',
     unauthorized: 'Zure saioa amaitu da. Hasi saioa berriro.',

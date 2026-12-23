@@ -42,7 +42,7 @@ pub async fn delete_me(
         return Err(AppError::ConfirmMismatch);
     }
     if req.password.chars().count() > super::auth::MAX_PASSWORD
-        || !a::verify_password(req.password, Some(user.password_hash.clone())).await?
+        || !a::verify_password(req.password, user.valid_password_hash()).await?
     {
         return Err(AppError::InvalidCredentials);
     }
