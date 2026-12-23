@@ -18,7 +18,7 @@ import { decimalSeparator } from '@/utils/format'
 import { isCoarsePointer } from '@/utils/device'
 import MathText from '@/components/MathText.vue'
 import { choiceLabel } from '@/utils/choiceLabels'
-import { choicesLayout } from '@/utils/math'
+import { choicesLayout, layoutExpression, textWidth } from '@/utils/math'
 import FigureView from '@/components/FigureView.vue'
 import InteractiveInput from '@/components/InteractiveInput.vue'
 import MatrixInput from '@/components/MatrixInput.vue'
@@ -78,12 +78,18 @@ const id = computed(() => props.inputId ?? 'q-answer')
 const decimalKey = computed(() => decimalSeparator(locale.value))
 const choices = computed(() => props.question.choices ?? [])
 /** Long choices (an equation) get wider cells, the longest ones a row each: text is never clipped. */
-const choicesClass = computed(() => `choices-${choicesLayout(choices.value.filter((c) => !labelOf(c)))}`)
+const choicesClass = computed(() => [
+  `choices-${choicesLayout(choices.value.filter((c) => !labelOf(c)))}`,
+  // an equation or a polynomial (cycle 46) is too small to read in half of a 320px screen
+  { 'choices-row': choices.value.some((c) => !labelOf(c) && textWidth(c) > (c.includes(' = ') ? 8 : 11)) },
+])
 const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
 /** match / order / number_line (cycle 21). */
 const iKind = computed(() => interactiveKind(props.question))
 /** An everyday word problem (cycle 45): the prompt is the whole question, there is no expression. */
 const isStory = computed(() => !props.question.expression && !iKind.value && !props.question.figure)
+/** A system of three or more lines, or Ruffini's table (cycle 46): tall, its first line must show too. */
+const isTall = computed(() => (props.question.figure as { type?: string } | null)?.type === 'ruffini' || layoutExpression(props.question.expression ?? '').lines.length > 3)
 /** `input: "matrix"` (cycle 30): the grid of boxes instead of the answer box. */
 const mShape = computed(() => (isChoice.value || iKind.value ? null : matrixShape(props.question)))
 const matrixEl = ref<{ focus: () => void } | null>(null)
@@ -122,11 +128,11 @@ function focus() {
     if (isChoice.value || iKind.value) questionEl.value?.focus({ preventScroll: !props.practice })
     else if (mShape.value) matrixEl.value?.focus()
     else inputEl.value?.focus({ preventScroll: true })
-    if (isStory.value) showStory()
+    if (isStory.value || isTall.value) showStory()
   })
 }
 /**
- * After "Next" a small screen stays scrolled down at the button, past the start of a long story: bring
+ * After "Next" a small screen stays scrolled down at the button, past the start of a long story or system: bring
  * its first line back below the (sticky) header. Does nothing when it already shows. Measured from the
  * layout (offsetTop), not from the box on screen: the card is still bouncing in.
  */
@@ -525,7 +531,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
     gap: 0.5rem;
   }
-  .choices.choices-long {
+  .choices.choices-long,
+  .choices.choices-row {
     grid-template-columns: 1fr;
   }
   .choice {

@@ -39,6 +39,8 @@ const tl = (key: string, params: Record<string, unknown> = {}) => t(key, params,
 /** Id of the visually hidden data table (bar charts and pictograms): the figure is described by it. */
 /** A label with a prime (A′): set in the prime font (some fallbacks draw ′ as an acute accent). */
 const hasPrime = (s: string) => PRIME_CHARS.test(s)
+/** Names of the rows of Ruffini's table, for screen readers. */
+const RUFFINI_ROWS = ['figure.ruffiniCoefficients', 'figure.ruffiniProducts', 'figure.ruffiniSums']
 const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 </script>
 
@@ -60,6 +62,19 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
             <span v-if="model.table.names?.[i]" class="fig-cap">{{ model.table.names[i] }}</span>
           </th>
           <td>{{ r[1] }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <!-- Ruffini's table (cycle 46): a real table with a (hidden) name for every row -->
+    <table v-else-if="model.ruffini" class="fig-ruffini">
+      <caption class="sr-only">{{ label }}</caption>
+      <tbody>
+        <tr v-for="(row, r) in model.ruffini.rows" :key="r">
+          <th scope="row">
+            <span class="sr-only">{{ tl(RUFFINI_ROWS[r]) }}</span>
+            <span v-if="r === 1" aria-hidden="true">{{ model.ruffini.root }}</span>
+          </th>
+          <td v-for="(cell, c) in row" :key="c" :class="{ asked: cell === '?', rest: r === 2 && c === row.length - 1 && cell }">{{ cell }}</td>
         </tr>
       </tbody>
     </table>
@@ -724,6 +739,48 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 }
 .fig-table .fig-cat {
   font-size: 1.25rem;
+}
+.fig-ruffini {
+  color: var(--c-ink);
+  border-collapse: collapse;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+.fig-ruffini th,
+.fig-ruffini td {
+  padding: 0.3rem 0.45rem;
+  min-width: 2.4rem;
+  height: 2.2rem;
+  text-align: right;
+}
+/* the L of the table: a line right of the number a, a line over the sums */
+.fig-ruffini th {
+  min-width: 1.8rem;
+  font-weight: 900;
+  border-right: 3px solid var(--c-line-strong);
+}
+.fig-ruffini tr:last-child th,
+.fig-ruffini tr:last-child td {
+  border-top: 3px solid var(--c-line-strong);
+}
+.fig-ruffini tr:last-child th {
+  border-right-color: transparent;
+}
+/* the remainder in its own box */
+.fig-ruffini .rest {
+  border: 3px solid var(--c-line-strong);
+}
+.fig-ruffini .asked {
+  background: var(--c-yellow-soft);
+}
+.fig-paper .fig-ruffini,
+.fig-paper .fig-ruffini th,
+.fig-paper .fig-ruffini td {
+  color: #000;
+  background: #fff;
+  border-color: #000;
 }
 .fig-cap {
   display: block;

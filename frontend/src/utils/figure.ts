@@ -179,6 +179,16 @@ export interface TableFigure {
   rows: { label: string; value: number; name?: Localized }[]
 }
 /**
+ * Ruffini's table (cycle 46, world 17, `ruffini`): `root` = the number on the left, and three rows of
+ * cells (coefficients, products, sums) as text; '' = still empty, '?' = the asked one. Drawn as a real
+ * HTML table.
+ */
+export interface RuffiniFigure {
+  type: 'ruffini'
+  root: number
+  rows: string[][]
+}
+/**
  * Analogue clock (cycle 26, `clock`): a 12-hour face with the numbers 1–12, minute marks, and the
  * hour and minute hands at `hour`:`minute` (the hour hand moves on between the numbers).
  */
@@ -229,7 +239,8 @@ export type Figure =
   | BarChartFigure
   | PieChartFigure
   | TableFigure
-export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table', 'clock', 'coins', 'venn'] as const
+  | RuffiniFigure
+export const FIGURE_TYPES = ['rect', 'triangle', 'circle', 'angles', 'cuboid', 'lshape', 'graph', 'bar_chart', 'pie_chart', 'table', 'clock', 'coins', 'venn', 'ruffini'] as const
 
 // ---------------------------------------------------------------- validation
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -343,6 +354,8 @@ export function toFigure(raw: unknown): Figure | null {
       return toTable(raw)
     case 'venn':
       return toVenn(raw)
+    case 'ruffini':
+      return toRuffini(raw)
     default:
       return null
   }
@@ -490,6 +503,13 @@ function toPieChart(raw: Record<string, unknown>): PieChartFigure | null {
     sectors.push(name ? { label: l, value: it.angle, shown: label(it.text), name } : { label: l, value: it.angle, shown: label(it.text) })
   }
   return { type: 'pie_chart', sectors, spinner: raw.spinner === true }
+}
+function toRuffini(raw: Record<string, unknown>): RuffiniFigure | null {
+  const rows = raw.rows
+  const ok = (r: unknown) => Array.isArray(r) && r.length >= 2 && r.length <= 6 && r.every((c) => typeof c === 'string')
+  if (!Number.isInteger(raw.root) || !Array.isArray(rows) || rows.length !== 3 || !rows.every(ok)) return null
+  const cells = rows as string[][]
+  return cells.every((r) => r.length === cells[0].length) ? { type: 'ruffini', root: raw.root as number, rows: cells.map((r) => [...r]) } : null
 }
 function toTable(raw: Record<string, unknown>): TableFigure | null {
   const rows = categoryValues(raw)
@@ -666,6 +686,8 @@ export interface FigModel {
   unit?: number
   /** Tables (cycle 24): category | frequency rows as text, drawn as an HTML table instead of SVG. */
   table?: { rows: string[][]; names?: (string | null)[] }
+  /** Ruffini's table (cycle 46): the number on the left and the three rows, drawn as an HTML table. */
+  ruffini?: { root: string; rows: string[][] }
   /** Bar charts / pictograms (cycle 24): the data as drawn, for a visually hidden table (screen readers). */
   data?: { glyph: string | null; rows: { label: string; name: string | null; value: string; count: string | null }[] }
   /**
@@ -1975,11 +1997,25 @@ function tableModel(f: TableFigure, locale: Locale): FigModel {
   }
 }
 
+function ruffiniModel(f: RuffiniFigure): FigModel {
+  return {
+    type: 'ruffini',
+    viewBox: '0 0 0 0',
+    width: 0,
+    height: 0,
+    paths: [],
+    labels: [],
+    outline: [],
+    ruffini: { root: String(f.root).replace('-', '−'), rows: f.rows },
+  }
+}
+
 /** Render model of a figure, labels in the locale's decimal notation; null = draw nothing. */
 export function figureModel(raw: unknown, locale: Locale = 'en'): FigModel | null {
   const f = toFigure(raw)
   if (!f) return null
   if (f.type === 'table') return tableModel(f, locale)
+  if (f.type === 'ruffini') return ruffiniModel(f)
   const m =
     f.type === 'venn'
       ? vennModel(f)
@@ -2247,6 +2283,10 @@ export function figureLabel(raw: unknown, t: Translate, locale: Locale = 'en'): 
       if (f.shaded.length) parts.push(t('figure.vennShaded', { list: f.shaded.map((k) => vennRegionName(k, f.sets, t)).join(', ') }))
       break
     }
+    case 'ruffini':
+      name = t('figure.ruffini')
+      parts.push(t('figure.ruffiniRoot', { v: v(String(f.root).replace('-', '−')) }))
+      break
     case 'table': {
       name = t('figure.table')
       parts.push(t('figure.tableSize', { rows: f.rows.length }))

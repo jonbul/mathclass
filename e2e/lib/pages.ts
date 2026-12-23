@@ -47,6 +47,8 @@ export const APP_PAGES: PageDef[] = [
   { name: 'practice-triangle', path: (ids) => `/practice/${ids.triangle_angle_sum}`, ready: '.qcard' },
   // cycle 45: an everyday word problem — the prompt is a story of two or three sentences
   { name: 'practice-story', path: (ids) => `/practice/${ids.problems_add_sub}`, ready: '.qcard' },
+  // cycle 46: world 17 — Ruffini's table (a table figure) and long polynomial divisions
+  { name: 'practice-ruffini', path: (ids) => `/practice/${ids.ruffini_division}`, ready: '.qcard' },
   { name: 'mistakes', path: () => '/mistakes', ready: '#main h1' },
   { name: 'daily', path: () => '/daily', ready: '#main h1' },
   { name: 'exam', path: () => '/exam/addition_subtraction', ready: '#main h1' },

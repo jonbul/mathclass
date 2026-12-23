@@ -89,7 +89,7 @@ export async function answerQuestion(page: Page, q: Q, opts: AnswerOptions = {})
   await expect(page.locator('.qcard')).toBeVisible()
 
   if (q.kind === 'match') {
-    let sol = solveMatch(q)
+    let sol = opts.answer ? opts.answer.split(',').map(Number) : solveMatch(q)
     solved = !!sol
     sol = sol ?? q.match!.left.map((_, i) => i)
     if (!wantRight) [sol[0], sol[1]] = [sol[1], sol[0]]

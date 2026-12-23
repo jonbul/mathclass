@@ -378,8 +378,8 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 `time_clock` (6th), world 5 `percent_ratio` + `measurement_units` (6th; conversions are scale
 factors, i.e. proportions), world 7 `algebra_1` + `sequences` (6th), world 8 `geometry` +
 `transformations` (7th; since cycle 37 the 8th, after the inserted `triangle_angle_sum`, see
-"inserted skills" above; since cycle 45 the curriculum has 96 skills, with the six
-everyday word problem skills at the end of worlds 2, 3, 4, 5, 7 and 8). World 7 opens when every skill of world 6 has ≥2 stars,
+"inserted skills" above; since cycle 45 with the six everyday word problem skills at the
+end of worlds 2, 3, 4, 5, 7 and 8; since cycle 46 the curriculum has 17 worlds and 103 skills). World 7 opens when every skill of world 6 has ≥2 stars,
 world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 → 13 (same 2-star rule;
 every world from 2 on also has a skip exam). Since cycle 27: `coordinates` (world 13, "Coordinate
 geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `vectors_basic`,
@@ -393,7 +393,10 @@ by its own skip exam). Since cycle 29: `adv_calculus` (world 15, "Advanced calcu
 has ≥2 stars (or by its own skip exam). Since cycle 30: `logic_matrices` (world 16, "Logic, sets
 & matrices": `sets_venn`, `logic_truth_tables`, `matrix_operations`, `matrix_multiplication`,
 `determinants_systems`), appended after world 15; it opens when every skill of world 15 has ≥2
-stars (or by its own skip exam).
+stars (or by its own skip exam). Since cycle 46: `algebra_3` (world 17, "Algebra III":
+`linear_systems_three`, `ruffini_division`, `higher_degree_equations`, `biquadratic_equations`,
+`rational_equations`, `irrational_equations`, `nonlinear_systems`), appended after world 16 with the
+same rule: a player who had finished the 16 worlds finds it open.
 
 ## Content updates (since cycle 24)
 Whenever a world or skills are added, players are told once ("New in MathClass: …") and the new
@@ -445,10 +448,11 @@ Exponentials, logarithms & series"). Since cycle 29: `2026-12-world-15` (`kind: 
 `2026-12-world-16` (`kind: "world"`, `date` `2026-12-11`, `world_key` `logic_matrices`,
 `skill_keys` `["sets_venn", "logic_truth_tables", "matrix_operations",
 "matrix_multiplication", "determinants_systems"]`, `skill_worlds` five times
-`"logic_matrices"`; title "New in MathClass: World 16 — Logic, sets & matrices"). It is the
-newest entry: a player who has not seen any notice gets `[world-16, world-15, world-14,
-world-13, extra-skills, world-12]` in that order (newest first; one notice is shown at a time,
-the newest).
+`"logic_matrices"`; title "New in MathClass: World 16 — Logic, sets & matrices"). Later:
+`2026-12-triangle-angles` (cycle 37), `2026-12-word-problems` (cycle 45) and, since cycle 46, the
+newest entry `2026-12-world-17` (`kind: "world"`, `date` `2026-12-23`, `world_key` `algebra_3`, its
+seven skills; title "New in MathClass: World 17 — Algebra III"). A player who has not seen any notice
+gets them all, newest first (one notice is shown at a time, the newest).
 
 - `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
   updates released after the caller registered that the caller has not marked seen. Usually `[]`
@@ -685,6 +689,8 @@ Every skill has a hand-written lesson (all five languages).
   `(A + B)₂₁ = 3 + (−2) = 1`, `(AB)₂₁ = 3 × 2 + (−1) × (−1) = 7`,
   `det(A) = 3 × 4 − 1 × 2 = 10`). Lesson step expressions with truth values use the canonical
   `T`/`F` (shown with the language's letters by the client, as in questions).
+  Since cycle 46 (world 17) the `ruffini_division` example has a complete `ruffini` table; the other
+  world 17 examples have `null`.
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - `real_life` (since cycle 39, always present, every lesson): "In real life", 1 or 2 short,
   concrete situations where the topic is actually used. Each item:
@@ -999,7 +1005,9 @@ question). All keys are always present (`null` when not used):
   `rect` has `wall: "top"`); every other world 15 question has `null`; since cycle 30, world 16:
   `sets_venn` Venn-region questions have a `venn` with counts and the asked region `"?"`, and
   shaded-region questions a `venn` with `shaded` and no counts; every other world 16 question
-  (set lists, counting problems, logic, matrices) has `null`).
+  (set lists, counting problems, logic, matrices) has `null`; since cycle 46, world 17:
+  `ruffini_division` "which number goes in place of “?”" questions have a `ruffini` table, the others
+  `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -1221,6 +1229,33 @@ question). All keys are always present (`null` when not used):
   of a session a story may carry one number that is not needed. `explanation` gives a reason per step
   ("What is left: 45 − 18 = 27. In total: 27 + 12 = 39."; `problems_equations` writes the equation).
   The stories are a table in `backend/src/word_problems/` (how to add one: its module comment).
+  **World 17 notation** (since cycle 46, "Algebra III"). Every typed answer is a whole number
+  (`input: "integer"`, may be negative: offer `-`); equations and expressions use the notation of
+  worlds 9 and 15 (`x^4`, `(x + 3)/(x − 2)`, `6/x`, `√(2x + 1)`); U+2212 minus. With several
+  solutions the prompt or a condition in the expression says which one is asked.
+  - `linear_systems_three`: `x + y + z = 6, y − z = 1, 2z = 4 → x = ?` (three equations, one per
+    line; also with x + y, y + z, x + z only), prompt "Solve the system of equations"; `… → x + y + z = ?`
+    "Find the sum of the three unknowns"; two equations alone, "Add the two equations to eliminate y.
+    Which equation do you get?" (choices are equations).
+  - `ruffini_division`: `(x^3 − 2x^2 − 5x + 8) ÷ (x − 3)` with the remainder, the quotient (choices),
+    the number on the left of the table, the missing number of a `ruffini` table, or, with
+    `+ kx` / `+ k`, the value of k that makes the division exact; `P(x) = x^3 − 4x^2 + x + 6` "Which of
+    these numbers is a root of P(x)?" (choices).
+  - `higher_degree_equations`: `x(x − 2)(x + 3) = 0`, `x^3 − 2x^2 − 5x + 6 = 0`, `x^4 … = 0`: the largest or
+    the smallest solution, how many different real ones, all of them (choices `{−2, 1, 3}`), or the
+    equation left after dividing by a known root (choices).
+  - `biquadratic_equations`: `x^4 − 5x^2 − 36 = 0` (the same questions); `… → t = ?` the larger or smaller
+    value of t = x^2; the equation in t (choices `t^2 − 5t − 36 = 0`).
+  - `rational_equations`: `12/(x − 1) = 3`, `(x + 7)/(x − 1) = 3`, `6/(x + 1) = 4/(x − 1)`, `x + 6/x = 5`,
+    `4/x + 6/(x + 1) = 4`, `(x^2 + x)/(x − 2) = 6/(x − 2)` (x = 2 is excluded): the solution, the value(s)
+    x cannot take, the lowest common denominator, or which of two values is not a solution.
+  - `irrational_equations`: `√(2x + 1) = 5`, `√(x + 3) + 2 = 7`, `√(3x − 2) = √(x + 8)`, `√(x + 6) = x`: the
+    solution, how many real ones, the equation after squaring, or the false solution.
+  - `nonlinear_systems`: `x + y = 7, xy = 12, x > y → x = ?`, `x + y = 7, x^2 + y^2 = 25, x > y → y = ?`,
+    `x − y = 1, x^2 − y^2 = 7 → x = ?`, `y = x + 1, y = x^2 − 5, x > 0 → x = ?`; `y = …, y = …` how many
+    solutions; the equation in x after substituting (choices).
+  Match questions: `higher_degree_equations` (equation ↔ its solutions), `biquadratic_equations`
+  (equation ↔ how many real solutions), `rational_equations` (equation ↔ the value x cannot take).
   **World 8 triangle angle sum notation** (since cycle 37, `triangle_angle_sum`). Angles are
   written with the angle sign U+2220 and the vertex letter of the figure, values in whole degrees
   with `°`; parts are separated by `, `; U+2212 minus. Shapes (the prompt in brackets):
@@ -1904,6 +1939,33 @@ question). All keys are always present (`null` when not used):
   | `stopped_early` | (since cycle 45) word problems: the result of a middle step given as the answer |
   | `extra_number_used` | (since cycle 45) word problems: used the number of the story that is not needed |
   | `other_part` | (since cycle 45) word problems: the other amount (what was eaten instead of what is left, the discount instead of the price) |
+  | `doubled_sum_given` | (since cycle 46) three equations added: 2(x + y + z) given instead of x + y + z |
+  | `equations_subtracted` | (since cycle 46) elimination: the equations subtracted when they had to be added |
+  | `right_side_missed` | (since cycle 46) elimination: the left sides added, the right-hand sides not |
+  | `ruffini_root_sign` | (since cycle 46) Ruffini with −a on the left (−2 to divide by x − 2) |
+  | `ruffini_subtracted` | (since cycle 46) Ruffini's table: the columns subtracted instead of added |
+  | `quotient_degree_kept` | (since cycle 46) quotient (or the equation left) written one degree too high |
+  | `not_a_root` | (since cycle 46) "which number is a root?": P is not 0 there |
+  | `zero_root_missed` | (since cycle 46) the solution x = 0 forgotten (divided by x) |
+  | `degree_as_count` | (since cycle 46) the degree taken as the number of real solutions; two points for every line and parabola |
+  | `negative_square_counted` | (since cycle 46) biquadratic: a negative t counted as if it gave solutions |
+  | `t_instead_of_x` | (since cycle 46) biquadratic: a value of t given instead of x |
+  | `x_instead_of_t` | (since cycle 46) biquadratic: a value of x given when t is asked |
+  | `substitution_wrong_power` | (since cycle 46) biquadratic: x⁴ not turned into t², or x² into t² |
+  | `numerator_for_denominator` | (since cycle 46) excluded value: the zero of the numerator |
+  | `one_denominator_only` | (since cycle 46) excluded values or common denominator from one fraction only |
+  | `denominators_added` | (since cycle 46) common denominator: the sum of the denominators |
+  | `excluded_value_kept` | (since cycle 46) rational equation: a solution that makes a denominator 0 |
+  | `valid_solution_given` | (since cycle 46) "which value is not a solution?": the one that is |
+  | `bracket_not_distributed` | (since cycle 46) rational equation: the number multiplied only x, not the bracket |
+  | `inner_value_given` | (since cycle 46) the value of the denominator or of the radicand given instead of x |
+  | `false_solution_kept` | (since cycle 46) irrational equation: a false solution given or counted |
+  | `forgot_to_square` | (since cycle 46) irrational equation: the other side not squared |
+  | `root_not_isolated` | (since cycle 46) irrational equation: squared term by term before leaving the root alone |
+  | `condition_ignored` | (since cycle 46) non-linear system: the solution that does not meet the condition (x > y, x > 0) |
+  Also used by world 17 (since cycle 46): `wrong_sign`, `solved_for_other_variable`,
+  `biggest_smallest_swapped`, `root_sign_flipped`, `forgot_negative_root`, `forgot_middle_term`,
+  `forgot_square_root`, `moved_without_sign_change`, `added_instead_of_multiplying`.
   Also used by the word problems (since cycle 45): `wrong_operation`, `off_by_one`, `off_by_ten`,
   `percent_as_number`, `wrong_base`, `added_instead_of_multiplying`,
   `added_numerators_and_denominators`, `unit_confusion`, `perimeter_area_confused`,
@@ -2165,6 +2227,11 @@ question). All keys are always present (`null` when not used):
     "only B: question mark", "outside both: 5"; three sets also "A and B only", "all three"),
     then "shaded: only A, A and B" when `shaded` is not empty — what is drawn, never a computed
     value.
+  - `ruffini` (since cycle 46) — Ruffini's table (synthetic division):
+    `{"type":"ruffini","root":3,"rows":[["1","−2","−5","8"],["","3","?",""],["1","1","",""]]}`. `root` =
+    the number on the left; three rows of the same length: coefficients, products, sums (the last sum
+    is the remainder). `""` = still empty, `"?"` = the asked cell. Draw it as a real table with named
+    rows (screen readers), never as a picture.
   - `pie_chart` (since cycle 24) — a pie chart (or a spinner):
     `{"type":"pie_chart","sectors":[{"label":"🚶","angle":90},{"label":"🚌","angle":180,
     "text":"50%"},{"label":"🚗","angle":90,"text":"90°"}],"spinner":false}`. `sectors` (2–8) in
@@ -2220,6 +2287,7 @@ question). All keys are always present (`null` when not used):
     fractions (inverse entries, solutions of systems) are compared by value (lowest terms not
     required; `correct_answer` in lowest terms); matrices cell by cell by value; sets,
     statements, sizes and matrix choices are compared as text (U+2212 and `-` are the same).
+  - World 17 (since cycle 46): exact whole numbers; equations, polynomials and sets are compared as text.
   - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =
     `3.50`), times on the 12-hour face (see `time` above), points coordinate by coordinate.
   - World 10 `find_side`, `find_angle`, `sine_cosine_rule` (since cycle 13): the prompt says
@@ -2668,7 +2736,7 @@ the labels (5 languages). There are no purchases and no currency.
 | `eyes` (5) | `round` `happy` `wink` `sleepy` `sparkle` |
 | `mouth` (5) | `smile` `grin` `open` `tongue` `calm` |
 | `accessory` (9) | `none` `glasses` `sunglasses` `bow` `cap` `flower`, 🔒 `headphones` 🔒 `crown` 🔒 `star_clip` |
-| `background` (8 + 16) | `sky` `mint` `sun` `peach` `lilac` `rose` `ocean` `night`, then 🔒 one planet per world in curriculum order: `planet_numbers` `planet_addition_subtraction` `planet_multiplication_division` `planet_fractions_decimals` `planet_percent_ratio` `planet_integers_powers` `planet_algebra_1` `planet_geometry` `planet_algebra_2` `planet_trigonometry` `planet_calculus` `planet_statistics` `planet_coordinates` `planet_exp_log` `planet_adv_calculus` `planet_logic_matrices` (= `planet_<world_key>`; may reuse the Learn page's planet art) |
+| `background` (8 + 17) | `sky` `mint` `sun` `peach` `lilac` `rose` `ocean` `night`, then 🔒 one planet per world in curriculum order: `planet_numbers` `planet_addition_subtraction` `planet_multiplication_division` `planet_fractions_decimals` `planet_percent_ratio` `planet_integers_powers` `planet_algebra_1` `planet_geometry` `planet_algebra_2` `planet_trigonometry` `planet_calculus` `planet_statistics` `planet_coordinates` `planet_exp_log` `planet_adv_calculus` `planet_logic_matrices` `planet_algebra_3` (= `planet_<world_key>`; may reuse the Learn page's planet art) |
 | `frame` (2) | `none`, 🔒 `gold` |
 
 Suggested colours (the frontend may tune them): `tone_1..6` `#FFE3CC #F6C9A2 #E0A878 #C08552

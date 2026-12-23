@@ -61,6 +61,9 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("matrix_operations", &["match"]),
     ("matrix_multiplication", &["match"]),
     ("determinants_systems", &["match"]),
+    ("higher_degree_equations", &["match"]),
+    ("biquadratic_equations", &["match"]),
+    ("rational_equations", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -108,6 +111,9 @@ fn variant(key: &str) -> Variant {
         "matrix_operations" => lm_matrix_operations,
         "matrix_multiplication" => lm_matrix_multiplication,
         "determinants_systems" => lm_determinants,
+        "higher_degree_equations" => alg3_solutions,
+        "biquadratic_equations" => alg3_counts,
+        "rational_equations" => alg3_excluded,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -371,6 +377,13 @@ fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>
     if crate::curriculum::EXTRA_SKILLS.contains(&key) {
         let f = |v: &Vec<String>| v.iter().map(|s| extra_item(key, q, s)).collect();
         return (f(&m.left), f(&m.right), 1e-6);
+    }
+    if crate::diagnosis::algebra3::KEYS.contains(&key) {
+        return (
+            m.left.iter().map(|s| alg3_item(key, s)).collect(),
+            m.right.iter().map(|s| alg3_item(key, s)).collect(),
+            1e-9,
+        );
     }
     if crate::diagnosis::logicmat::KEYS.contains(&key) {
         return w16_keys(key, q, m);
@@ -819,6 +832,38 @@ fn interactive_questions_reach_every_session_kind() {
             .any(|p| p.question.kind == Kind::Order)
     });
     assert!(retried, "no interactive mistakes question");
+}
+
+/// World 17 (cycle 46): an item reduced to a number by trying every whole x in the equation: the
+/// solutions as digits in base 100, how many real solutions, or the value x cannot take.
+fn alg3_item(key: &str, s: &str) -> f64 {
+    let code = |v: &[i64]| v.iter().fold(0.0, |a, r| a * 100.0 + (*r + 50) as f64);
+    let Some((l, r)) = s.split_once(" = ") else {
+        return match s.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+            Some(set) => {
+                let v: Vec<i64> = set
+                    .split(", ")
+                    .map(|x| x.replace('−', "-").parse().unwrap())
+                    .collect();
+                code(&v)
+            }
+            None => s.replace('−', "-").parse().unwrap(),
+        };
+    };
+    let f = |x: i64| {
+        let at = |t: &str| crate::testmath::fval(t, Some(x as f64)).unwrap_or(f64::NAN);
+        at(l) - at(r)
+    };
+    let zeros: Vec<i64> = (-30..=30).filter(|x| f(*x).abs() < 1e-9).collect();
+    match key {
+        "higher_degree_equations" => code(&zeros),
+        "biquadratic_equations" => zeros.len() as f64,
+        _ => {
+            let bad: Vec<i64> = (-30..=30).filter(|x| !f(*x).is_finite()).collect();
+            assert_eq!(bad.len(), 1, "{s}");
+            bad[0] as f64
+        }
+    }
 }
 
 /// World 16 (cycle 30): every item reduced to a number, worked out here with plain integer code

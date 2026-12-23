@@ -947,6 +947,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-soft: #e4ebf4;
   --w-dark: #2f4562;
 }
+.theme-umber {
+  --w-main: #8a5f3a;
+  --w-node: #6e4a2a;
+  --w-shadow: #3a2412;
+  --w-soft: #f3e9de;
+  --w-dark: #573a20;
+}
 :root[data-theme='dark'] .world,
 :root[data-theme='dark'] .theme-violet {
   --w-main: #8b74ff;
@@ -1059,6 +1066,13 @@ function nodeAria(s: Skill, si: number): string {
   --w-shadow: #142030;
   --w-soft: #1e2a3a;
   --w-dark: #c4d8f2;
+}
+:root[data-theme='dark'] .theme-umber {
+  --w-main: #d3a679;
+  --w-node: #6e4a2a;
+  --w-shadow: #2a1a0c;
+  --w-soft: #33261a;
+  --w-dark: #f0d3b3;
 }
 
 /*
@@ -1184,6 +1198,13 @@ function nodeAria(s: Skill, si: number): string {
   --path-dot: #3c5878;
   --path-dash: 8 8;
 }
+.scene-mine {
+  --g1: #faf3ea;
+  --g2: #f2e6d6;
+  --path-bg: #e3cdb2;
+  --path-dot: #6e4a2a;
+  --path-dash: 4 9;
+}
 :root[data-theme='dark'] .world {
   --path-bg: color-mix(in srgb, var(--w-soft) 80%, #000);
 }
@@ -1276,6 +1297,12 @@ function nodeAria(s: Skill, si: number): string {
   --g2: #141e1a;
   --path-bg: #2c3a50;
   --path-dot: #8fb0dc;
+}
+:root[data-theme='dark'] .scene-mine {
+  --g1: #1c140d;
+  --g2: #241a10;
+  --path-bg: #45331f;
+  --path-dot: #d3a679;
 }
 :root[data-theme='dark'] .scene-observatory {
   --g1: #0e0f2e;
@@ -1530,6 +1557,13 @@ function nodeAria(s: Skill, si: number): string {
 :root[data-theme='dark'] .scene-castle {
   --g-tex: repeating-linear-gradient(0deg, transparent 0 30px, rgba(143, 176, 220, 0.07) 30px 32px),
     repeating-linear-gradient(90deg, transparent 0 30px, rgba(143, 176, 220, 0.07) 30px 32px);
+}
+/* mine (cycle 46): layers of rock */
+.scene-mine {
+  --g-tex: repeating-linear-gradient(172deg, transparent 0 34px, rgba(110, 74, 42, 0.07) 34px 38px);
+}
+:root[data-theme='dark'] .scene-mine {
+  --g-tex: repeating-linear-gradient(172deg, transparent 0 34px, rgba(211, 166, 121, 0.06) 34px 38px);
 }
 :root[data-theme='dark'] .scene-fairground {
   --g-tex: repeating-linear-gradient(135deg, rgba(255, 122, 176, 0.06) 0 10px, transparent 10px 20px);

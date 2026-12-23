@@ -151,6 +151,9 @@ pub enum Figure {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         category_names: Vec<L10n>,
     },
+    /// Ruffini's table (cycle 46): the number on the left and three rows of cells (coefficients,
+    /// products, sums) of the same length; an empty cell is `""`, the asked one `"?"`.
+    Ruffini { root: i64, rows: Vec<Vec<String>> },
     /// A pie chart or a spinner (cycle 24): sectors clockwise from 12 o'clock.
     PieChart {
         sectors: Vec<Sector>,
@@ -303,6 +306,7 @@ impl Figure {
             | Figure::Graph { .. }
             | Figure::BarChart { .. }
             | Figure::Table { .. }
+            | Figure::Ruffini { .. }
             | Figure::PieChart { .. }
             | Figure::Clock { .. }
             | Figure::Coins { .. }

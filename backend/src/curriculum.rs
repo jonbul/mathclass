@@ -1995,6 +1995,144 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "algebra_3",
+        title: [
+            "Algebra III",
+            "Álgebra III",
+            "Aljebra III",
+            "Àlgebra III",
+            "Álxebra III",
+        ],
+        description: [
+            "Systems with three unknowns, Ruffini’s rule, and equations of degree 4, with fractions, with roots and in non-linear systems.",
+            "Sistemas con tres incógnitas, la regla de Ruffini y ecuaciones de grado 4, con fracciones, con raíces y en sistemas no lineales.",
+            "Hiru ezezaguneko sistemak, Ruffiniren erregela, eta 4. mailako ekuazioak, zatikidunak, errodunak eta sistema ez-linealak.",
+            "Sistemes amb tres incògnites, la regla de Ruffini i equacions de grau 4, amb fraccions, amb arrels i en sistemes no lineals.",
+            "Sistemas con tres incógnitas, a regra de Ruffini e ecuacións de grao 4, con fraccións, con raíces e en sistemas non lineais.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "linear_systems_three",
+                title: [
+                    "Systems with three unknowns",
+                    "Sistemas con tres incógnitas",
+                    "Hiru ezezaguneko sistemak",
+                    "Sistemes amb tres incògnites",
+                    "Sistemas con tres incógnitas",
+                ],
+                description: [
+                    "Solve systems of three equations by substitution and elimination.",
+                    "Resolver sistemas de tres ecuaciones por sustitución y por eliminación.",
+                    "Hiru ekuazioko sistemak ebatzi, ordezkapenez eta ezabapenez.",
+                    "Resoldre sistemes de tres equacions per substitució i per eliminació.",
+                    "Resolver sistemas de tres ecuacións por substitución e por eliminación.",
+                ],
+            },
+            SkillDef {
+                key: "ruffini_division",
+                title: [
+                    "Ruffini’s rule",
+                    "Regla de Ruffini",
+                    "Ruffiniren erregela",
+                    "La regla de Ruffini",
+                    "Regra de Ruffini",
+                ],
+                description: [
+                    "Divide a polynomial by x − a, find the remainder and the roots.",
+                    "Dividir un polinomio entre x − a, hallar el resto y las raíces.",
+                    "Polinomio bat x − a polinomioaz zatitu, hondarra eta erroak aurkitu.",
+                    "Dividir un polinomi entre x − a, trobar el residu i les arrels.",
+                    "Dividir un polinomio entre x − a, achar o resto e as raíces.",
+                ],
+            },
+            SkillDef {
+                key: "higher_degree_equations",
+                title: [
+                    "Equations of degree 3 and 4",
+                    "Ecuaciones de grado 3 y 4",
+                    "3. eta 4. mailako ekuazioak",
+                    "Equacions de grau 3 i 4",
+                    "Ecuacións de grao 3 e 4",
+                ],
+                description: [
+                    "Solve them with Ruffini or by taking out a common factor.",
+                    "Resolverlas con Ruffini o sacando factor común.",
+                    "Ruffiniren bidez edo faktore komuna ateraz ebatzi.",
+                    "Resoldre-les amb Ruffini o traient factor comú.",
+                    "Resolvelas con Ruffini ou sacando factor común.",
+                ],
+            },
+            SkillDef {
+                key: "biquadratic_equations",
+                title: [
+                    "Biquadratic equations",
+                    "Ecuaciones bicuadradas",
+                    "Ekuazio birkarratuak",
+                    "Equacions biquadrades",
+                    "Ecuacións bicadradas",
+                ],
+                description: [
+                    "Solve ax^4 + bx^2 + c = 0 with the substitution t = x^2.",
+                    "Resolver ax^4 + bx^2 + c = 0 con el cambio t = x^2.",
+                    "ax^4 + bx^2 + c = 0 ebatzi, t = x^2 aldagai-aldaketarekin.",
+                    "Resoldre ax^4 + bx^2 + c = 0 amb el canvi t = x^2.",
+                    "Resolver ax^4 + bx^2 + c = 0 co cambio t = x^2.",
+                ],
+            },
+            SkillDef {
+                key: "rational_equations",
+                title: [
+                    "Rational equations",
+                    "Ecuaciones racionales",
+                    "Ekuazio arrazionalak",
+                    "Equacions racionals",
+                    "Ecuacións racionais",
+                ],
+                description: [
+                    "Equations with x in a denominator, and the values x cannot take.",
+                    "Ecuaciones con x en el denominador y los valores que x no puede tomar.",
+                    "x izendatzailean duten ekuazioak, eta x-k hartu ezin dituen balioak.",
+                    "Equacions amb x al denominador i els valors que x no pot prendre.",
+                    "Ecuacións con x no denominador e os valores que x non pode tomar.",
+                ],
+            },
+            SkillDef {
+                key: "irrational_equations",
+                title: [
+                    "Irrational equations",
+                    "Ecuaciones irracionales",
+                    "Ekuazio irrazionalak",
+                    "Equacions irracionals",
+                    "Ecuacións irracionais",
+                ],
+                description: [
+                    "Equations with x under a square root, checking for false solutions.",
+                    "Ecuaciones con x dentro de una raíz cuadrada, comprobando si hay soluciones falsas.",
+                    "x erro karratu baten barruan duten ekuazioak, soluzio faltsurik dagoen egiaztatuz.",
+                    "Equacions amb x dins d’una arrel quadrada, comprovant si hi ha solucions falses.",
+                    "Ecuacións con x dentro dunha raíz cadrada, comprobando se hai solucións falsas.",
+                ],
+            },
+            SkillDef {
+                key: "nonlinear_systems",
+                title: [
+                    "Non-linear systems",
+                    "Sistemas no lineales",
+                    "Sistema ez-linealak",
+                    "Sistemes no lineals",
+                    "Sistemas non lineais",
+                ],
+                description: [
+                    "Systems with x^2, y^2 or xy: a line and a parabola, sums, products and squares.",
+                    "Sistemas con x^2, y^2 o xy: una recta y una parábola, sumas, productos y cuadrados.",
+                    "x^2, y^2 edo xy duten sistemak: zuzen bat eta parabola bat, baturak, biderkadurak eta karratuak.",
+                    "Sistemes amb x^2, y^2 o xy: una recta i una paràbola, sumes, productes i quadrats.",
+                    "Sistemas con x^2, y^2 ou xy: unha recta e unha parábola, sumas, produtos e cadrados.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -2081,7 +2219,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 16 + 2 * 96);
+        assert_eq!(n, 2 * 17 + 2 * 103);
     }
 
     #[test]
@@ -2140,7 +2278,8 @@ mod tests {
                 "coordinates",
                 "exp_log",
                 "adv_calculus",
-                "logic_matrices"
+                "logic_matrices",
+                "algebra_3"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -2537,7 +2676,7 @@ mod tests {
         assert_eq!(w.skills[i - 1].key, "angles");
         assert_eq!(w.skills[i + 1].key, "pythagoras");
         let total: usize = WORLDS.iter().map(|w| w.skills.len()).sum();
-        assert_eq!(total, 90 + STORY_SKILLS.len());
+        assert_eq!(total, 90 + STORY_SKILLS.len() + WORLDS[16].skills.len());
         assert!(is_extra_skill("triangle_angle_sum") && is_extra_skill("transformations"));
         assert!(!is_extra_skill("angles") && !is_extra_skill("pythagoras"));
         for k in INSERTED_SKILLS {
@@ -2667,7 +2806,7 @@ mod tests {
         );
         assert_eq!(w.title[3], "Estadística i probabilitat");
         assert_eq!(w.title[4], "Estatística e probabilidade");
-        assert_eq!(WORLDS.len(), 16);
+        assert_eq!(WORLDS.len(), 17);
     }
 
     /// World 11 → 12 opens with the 2-star rule (every skill of world 11 at ≥2 stars).
@@ -2934,6 +3073,76 @@ mod tests {
             assert!(u.contains(id), "skill {k} of world 16");
             stars.insert(*id, 2);
         }
+    }
+
+    #[test]
+    fn world_17_has_the_planned_skills() {
+        let w = &WORLDS[16];
+        assert_eq!(w.key, "algebra_3");
+        let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
+        assert_eq!(keys, crate::diagnosis::algebra3::KEYS);
+        assert_eq!(
+            w.title,
+            [
+                "Algebra III",
+                "Álgebra III",
+                "Aljebra III",
+                "Àlgebra III",
+                "Álxebra III"
+            ]
+        );
+        for t in w.skills.iter().flat_map(|s| [s.title, s.description]) {
+            assert!(t.iter().all(|x| !x.contains('\'')), "{t:?}");
+        }
+        assert!(w.skills.iter().all(|s| !EXTRA_SKILLS.contains(&s.key)));
+    }
+
+    /// Cycle 46: someone who finished the 16 worlds (2 stars on every skill that existed) finds
+    /// world 17 open and keeps everything; one missing star keeps it closed; the chain goes on
+    /// inside world 17, and its exam opens the rest of it like in the other worlds.
+    #[test]
+    fn world_17_is_open_for_players_who_finished_16_worlds() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let mut worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: w
+                    .skills
+                    .iter()
+                    .map(|_| {
+                        next += 1;
+                        next
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let old: Vec<i32> = worlds[..16]
+            .iter()
+            .flat_map(|w| w.skill_ids.clone())
+            .collect();
+        let mut stars: HashMap<i32, i16> = old.iter().map(|id| (*id, 2)).collect();
+        let w17 = worlds[16].skill_ids.clone();
+        let before = unlocked_skills(&worlds[..16], &stars, &none);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(before.is_subset(&u) && before.len() == old.len());
+        assert!(u.contains(&w17[0]) && !u.contains(&w17[1]));
+        let last16 = *worlds[15].skill_ids.last().unwrap();
+        stars.insert(last16, 1);
+        assert!(!unlocked_skills(&worlds, &stars, &none).contains(&w17[0]));
+        stars.insert(last16, 2);
+        for id in &w17 {
+            assert!(unlocked_skills(&worlds, &stars, &none).contains(id));
+            stars.insert(*id, 2);
+        }
+        // A passed exam of world 17, without a star in it, opens all its skills.
+        stars.retain(|id, _| !w17.contains(id));
+        worlds[16].exam_unlocked = true;
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(w17.iter().all(|id| u.contains(id)));
     }
 
     /// World 14 → 15 opens with the 2-star rule (every skill of world 14 at ≥2 stars).

@@ -29,7 +29,7 @@ const desc = computed(() => q.value.order?.direction === 'desc')
 const id = computed(() => `ws-q${q.value.number}`)
 /** Charts and coordinate grids get more room on paper (readable axis numbers, cycle 38 QA). */
 const figType = computed(() => String((q.value.figure as { type?: unknown } | null)?.type ?? ''))
-const isChart = computed(() => ['graph', 'bar_chart', 'table', 'pie_chart'].includes(figType.value))
+const isChart = computed(() => ['graph', 'bar_chart', 'table', 'pie_chart', 'ruffini'].includes(figType.value))
 /** The expression line, unless it only repeats the figure (a lone "?", the triangle's known angles). */
 const showExpr = computed(() => !!q.value.expression && !expressionOnFigure(q.value))
 /**

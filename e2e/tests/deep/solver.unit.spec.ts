@@ -15,9 +15,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 type Case = Question & { skill: string; answer: string; tolerance?: string; lowest_terms?: boolean }
 const CASES: Case[] = JSON.parse(readFileSync(join(HERE, 'fixtures', 'solver-cases.json'), 'utf8'))
 
-/** All 96 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
+/** All 103 skill keys of the curriculum (world 12 since cycle 24, five extra skills since cycle 26,
  *  world 13 since cycle 27, world 14 since cycle 28, world 15 since cycle 29, world 16 since
- *  cycle 30, six everyday word problem skills since cycle 45). */
+ *  cycle 30, six everyday word problem skills since cycle 45, world 17 since cycle 46). */
 const ALL_SKILLS = [
   'count_to_20', 'before_after', 'compare_numbers', 'place_value', 'skip_counting',
   'add_within_20', 'sub_within_20', 'add_within_100', 'sub_within_100', 'missing_number',
@@ -38,6 +38,8 @@ const ALL_SKILLS = [
   'product_quotient_rule', 'chain_rule', 'optimisation', 'area_under_curve', 'differential_equations_intro',
   'sets_venn', 'logic_truth_tables', 'matrix_operations', 'matrix_multiplication', 'determinants_systems',
   'problems_add_sub', 'problems_mul_div', 'problems_fractions', 'problems_percent', 'problems_equations', 'problems_geometry',
+  'linear_systems_three', 'ruffini_division', 'higher_degree_equations', 'biquadratic_equations', 'rational_equations',
+  'irrational_equations', 'nonlinear_systems',
 ]
 
 const num = (s: string) => parseQ(s)!.toNumber()

@@ -52,6 +52,8 @@ const WORLD16_SKILLS = { sets_venn: 0, matrix_operations: 0 }
 const TRIANGLE_SKILLS = { triangle_angle_sum: 0 }
 /** Cycle 45: an everyday word problem, a story of two or three sentences and no expression (@i18n, @a11y). */
 const STORY_SKILLS = { problems_add_sub: 0 }
+/** World 17 (cycle 46): ruffini_division questions show Ruffini's table and long divisions (@i18n, @a11y). */
+const WORLD17_SKILLS = { ruffini_division: 0 }
 const WORD_PROBLEMS = ['problems_add_sub', 'problems_mul_div', 'problems_fractions', 'problems_percent', 'problems_equations', 'problems_geometry']
 
 /** @param {{ loadUsers?: number }} [opts] */
@@ -94,7 +96,7 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     pwa: {},
     worlds: { worldsDone: 3, lessonsSeen: true },
     // cycle 31: small-phone layout, the time_clock match flow and the slider value bubble
-    layout: { worldsDone: 3, skills: { sequences: 3, fraction_of_shape: 3, money_change: 3, sets_venn: 0, matrix_operations: 0, triangle_angle_sum: 0, problems_fractions: 0, problems_geometry: 0 }, lessonsSeen: true },
+    layout: { worldsDone: 3, skills: { sequences: 3, fraction_of_shape: 3, money_change: 3, sets_venn: 0, matrix_operations: 0, ruffini_division: 0, triangle_angle_sum: 0, problems_fractions: 0, problems_geometry: 0 }, lessonsSeen: true },
     // cycle 24: an old account (before the world 12 release) that has world 12 unlocked
     newcontent: { registeredAt: '2026-01-01', worldsDone: 11, lessonsSeen: true },
     // cycle 26: an old account (before the extra-skills release) for the "skills" notice (no lesson
@@ -116,6 +118,10 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     newtriangle: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },
     // cycle 45: an old account with worlds 1–8 done before the word problems: they come open and lock nothing
     newstories: { registeredAt: '2026-01-01', worldsDone: 8, exceptSkills: WORD_PROBLEMS, lessonsSeen: true },
+    // cycle 46: an old account that finished the 16 worlds: world 17 is open and announced first
+    newworld17: { registeredAt: '2026-01-01', worldsDone: 16, lessonsSeen: true },
+    // cycle 46: every world 17 skill, at phone widths (longest equations, Ruffini's table and lesson)
+    algebra3: { worldsDone: 17, lessonsSeen: true },
     // cycle 45: everyday word problem practices (a whole story as the question)
     stories: { skills: { problems_add_sub: 0, problems_equations: 0 }, lessonsSeen: true },
     // cycle 30: a matrix_operations practice answered through the grid input
@@ -140,19 +146,19 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     // unlocked, so the pack holds that skill alone); a second user for axe on the offline banner
     offline: { skills: { count_to_20: 0 }, lessonsSeen: true },
     offline_axe: { skills: { count_to_20: 0 }, lessonsSeen: true },
-    // cycle 34: an old account (before the world 16 release) on the overview: "Take me there" opens
-    // world 16's own map
-    newplanets: { registeredAt: '2026-01-01', worldsDone: 15, lessonsSeen: true },
+    // cycle 34: an old account on the overview: "Take me there" opens the newest world's own map
+    // (world 17 since cycle 46)
+    newplanets: { registeredAt: '2026-01-01', worldsDone: 16, lessonsSeen: true },
   })
   // @i18n: one user per language, with some progress so the pages have content
   for (const l of LOCALES) {
     // world 12 chart skills unlocked (cycle 24): the map and a chart question are checked too
-    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS }, lessonsSeen: true }
+    roles[`i18n_${l}`] = { locale: l, skills: { count_to_20: 3, before_after: 2, compare_numbers: 0, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS, ...WORLD17_SKILLS }, lessonsSeen: true }
   }
   // @a11y
   for (const c of A11Y_COMBOS) {
     roles[`a11y_${c}`] = {
-      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS },
+      skills: { ...KIND_SKILLS, count_to_20: 3, before_after: 2, ...CHART_SKILLS, ...EXTRA_SKILLS, ...WORLD13_SKILLS, ...WORLD14_SKILLS, ...WORLD15_SKILLS, ...WORLD16_SKILLS, ...TRIANGLE_SKILLS, ...STORY_SKILLS, ...WORLD17_SKILLS },
       lessonsSeen: true,
       theme: c.endsWith('d') ? 'dark' : 'light',
       friendsWith: [],
@@ -163,7 +169,7 @@ export function buildRoles({ loadUsers = 0 } = {}) {
   roles.a11y_friend = { friendsWith: A11Y_COMBOS.map((c) => `a11y_${c}`) }
   // @deep (Backend agent's API suite): plain users, add more or richer roles as needed
   for (let i = 1; i <= 8; i++) roles[`deep_${i}`] = {}
-  roles.deep_all = { worldsDone: 16, lessonsSeen: true } // World 13 since cycle 27, World 14 since cycle 28, World 15 since cycle 29, World 16 since cycle 30
+  roles.deep_all = { worldsDone: 17, lessonsSeen: true } // World 13 since cycle 27, World 14 since cycle 28, World 15 since cycle 29, World 16 since cycle 30, World 17 since cycle 46
   // @deep: daily challenge mixing every world; two friends (every skill unlocked) for duels
   roles.deep_daily = { worldsDone: 12, lessonsSeen: true }
   roles.deep_duel_a = { worldsDone: 12, lessonsSeen: true, friendsWith: ['deep_duel_b'] }

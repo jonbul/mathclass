@@ -155,7 +155,7 @@ mod tests {
             keys, skills,
             "real-life entries must follow curriculum order"
         );
-        assert_eq!(keys.len(), 96);
+        assert_eq!(keys.len(), 103);
         for d in all() {
             assert!((1..=2).contains(&d.items.len()), "{}: items", d.key);
             assert!(ICONS.contains(&d.icon), "{}: icon {}", d.key, d.icon);
@@ -494,6 +494,8 @@ mod tests {
             ("sets_venn", "databases"),
             ("logic_truth_tables", "logic gates"),
             ("determinants_systems", "circuit"),
+            ("ruffini_division", "calculators"),
+            ("nonlinear_systems", "parabola"),
             ("series_sums", "loan"),
             ("sine_cosine_rule", "triangulation"),
             ("growth_decay", "half-life"),
@@ -501,7 +503,7 @@ mod tests {
             assert!(en(key).contains(must), "{key}: {must:?} missing");
         }
         let unique: HashSet<&str> = all().map(|d| d.key).collect();
-        assert_eq!(unique.len(), 96);
+        assert_eq!(unique.len(), 103);
     }
 
     #[test]

@@ -24,6 +24,7 @@ export type RewardKind =
   | 'snowflake'
   | 'boat'
   | 'shield'
+  | 'lamp'
 
 export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   numbers: 'flower', // meadow
@@ -42,6 +43,7 @@ export const REWARD_BY_WORLD: Record<string, RewardKind> = {
   exp_log: 'snowflake', // mountain observatory of growth (cycle 28)
   adv_calculus: 'boat', // river delta of change (cycle 29)
   logic_matrices: 'shield', // castle of logic (cycle 30)
+  algebra_3: 'lamp', // mine of roots (cycle 46)
 }
 
 /** The reward icon of a world key (stars for unknown worlds or none). */
@@ -111,6 +113,12 @@ const shieldRings = `${circle(10, 11.4, 3.6)}${circle(14, 11.4, 3.6)}`
 /** The lens of the two rings (centres 10 and 14, r 3.6): crossing points at x = 12, y = 11.4 ± √(3.6² − 2²). */
 const lensH = f2(Math.sqrt(3.6 * 3.6 - 4))
 const shieldLens = `M12 ${f2(11.4 - lensH)}A3.6 3.6 0 0 1 12 ${f2(11.4 + lensH)}A3.6 3.6 0 0 1 12 ${f2(11.4 - lensH)}z`
+
+/** Miner's lamp (cycle 46, mine of roots): a handle, a cap, the glowing glass and its base. */
+const lampHandle = 'M8 7.6a4 4.4 0 0 1 8 0'
+const lampGlass = 'M7.6 10h8.8l1 7.4H6.6z'
+const lampFlame = 'M12 11.2c1.5 1.7 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .5-1.9 2-3.6z'
+const lampMetal = 'M7 7.4h10V10H7zM5.8 17.4h12.4v3.4H5.8z'
 
 const pips = [circle(8, 8, 1.8), circle(12, 12, 1.8), circle(16, 16, 1.8)].join('')
 
@@ -198,6 +206,12 @@ export const REWARD_SHAPES: Record<RewardKind, RewardShape[]> = {
     { d: shieldRings, fill: null, stroke: '#ffffff', width: 1.3 },
     { d: shieldLens, fill: '#ffd36b', stroke: '#ffd36b', width: 0.6, detail: true },
   ],
+  lamp: [
+    { d: lampHandle, fill: null, stroke: '#5a3a1c', width: 1.6 },
+    { d: lampGlass, fill: '#ffe08a', stroke: '#5a3a1c', width: 1.2 },
+    { d: lampFlame, fill: '#ff8a1f', stroke: '#c4520a', width: 0.8, detail: true },
+    { d: lampMetal, fill: '#a8703c', stroke: '#5a3a1c', width: 1.2 },
+  ],
 }
 
 /**
@@ -227,6 +241,7 @@ export const CELEBRATION_STYLE: Record<RewardKind, CelebrationStyle> = {
   snowflake: 'grow',
   boat: 'sail',
   shield: 'flip',
+  lamp: 'swing',
 }
 
 /**
