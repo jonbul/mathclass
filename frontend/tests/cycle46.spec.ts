@@ -165,3 +165,18 @@ describe('world 17 notation', () => {
     expect(negativesPossible('algebra_3', 'x^2 = 4', 'biquadratic_equations')).toBe(true)
   })
 })
+
+describe('marks never cover what a player reads', () => {
+  const rule = (file: string, sel: string) => {
+    const css = readFileSync(file, 'utf8')
+    const at = css.indexOf(`\n${sel} {`)
+    expect(at, sel).toBeGreaterThan(0)
+    return css.slice(at, css.indexOf('}', at))
+  }
+  it('puts ✓/✗ of a match on the corner and the key number on the border of a choice', () => {
+    const mark = rule('src/components/MatchInput.vue', '.mt-mark')
+    expect(mark).toContain('position: absolute')
+    expect(mark).toMatch(/top: -/)
+    expect(rule('src/components/QuestionCard.vue', '.kbd')).toMatch(/top: -/)
+  })
+})

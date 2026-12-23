@@ -413,10 +413,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .choice.dim {
   opacity: 0.55;
 }
+/* on the border (cycle 46): never over a long choice */
 .kbd {
   position: absolute;
-  top: 6px;
-  left: 8px;
+  top: -10px;
+  left: 10px;
+  line-height: 1.3;
+  background: var(--c-card);
   font-size: 0.75rem;
   font-weight: 800;
   color: var(--c-muted);

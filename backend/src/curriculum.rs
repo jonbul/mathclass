@@ -2005,11 +2005,11 @@ pub const WORLDS: &[WorldDef] = &[
             "Álxebra III",
         ],
         description: [
-            "Systems with three unknowns, Ruffini’s rule, and equations of degree 4, with fractions, with roots and in non-linear systems.",
-            "Sistemas con tres incógnitas, la regla de Ruffini y ecuaciones de grado 4, con fracciones, con raíces y en sistemas no lineales.",
-            "Hiru ezezaguneko sistemak, Ruffiniren erregela, eta 4. mailako ekuazioak, zatikidunak, errodunak eta sistema ez-linealak.",
-            "Sistemes amb tres incògnites, la regla de Ruffini i equacions de grau 4, amb fraccions, amb arrels i en sistemes no lineals.",
-            "Sistemas con tres incógnitas, a regra de Ruffini e ecuacións de grao 4, con fraccións, con raíces e en sistemas non lineais.",
+            "Systems with three unknowns, Ruffini’s rule, and equations of degree 3 and 4, with fractions, with roots and in non-linear systems.",
+            "Sistemas con tres incógnitas, la regla de Ruffini y ecuaciones de grado 3 y 4, con fracciones, con raíces y en sistemas no lineales.",
+            "Hiru ezezaguneko sistemak, Ruffiniren erregela, eta 3. eta 4. mailako ekuazioak, zatikidunak, errodunak eta sistema ez-linealak.",
+            "Sistemes amb tres incògnites, la regla de Ruffini i equacions de grau 3 i 4, amb fraccions, amb arrels i en sistemes no lineals.",
+            "Sistemas con tres incógnitas, a regra de Ruffini e ecuacións de grao 3 e 4, con fraccións, con raíces e en sistemas non lineais.",
         ],
         skills: &[
             SkillDef {
