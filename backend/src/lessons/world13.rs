@@ -2,7 +2,7 @@
 
 use super::{ExampleDef, LessonDef, StepDef};
 use crate::answer::Input;
-use crate::figure::{Figure, GraphCircle, GraphPoint, GraphVector};
+use crate::figure::{Figure, GraphCircle, GraphPoint, GraphPolygon, GraphVector};
 
 fn grid(
     x: [i64; 2],
@@ -67,11 +67,13 @@ fn line_example() -> Figure {
     )
 }
 
+/// The circle with the right triangle from its centre to the point P: legs 3 and 4, hypotenuse 5
+/// (suggestion 21: the equation is Pythagoras).
 fn circle_example() -> Figure {
-    grid(
+    let mut f = grid(
         [-4, 8],
         [-9, 3],
-        vec![p(2.0, -3.0, "C")],
+        vec![p(2.0, -3.0, "C"), p(5.0, 1.0, "P")],
         None,
         vec![GraphCircle {
             cx: 2.0,
@@ -79,7 +81,14 @@ fn circle_example() -> Figure {
             r: 5.0,
         }],
         vec![],
-    )
+    );
+    if let Figure::Graph { polygons, .. } = &mut f {
+        let corner = |x, y| GraphPoint { x, y, label: None };
+        polygons.push(GraphPolygon {
+            points: vec![corner(2.0, -3.0), corner(5.0, -3.0), corner(5.0, 1.0)],
+        });
+    }
+    f
 }
 
 fn vectors_example() -> Figure {
@@ -296,13 +305,20 @@ pub(super) const LESSONS: &[LessonDef] = &[
     LessonDef {
         key: "circles_plane",
         intro: [
-            "The circle with centre (a, b) and radius r has the equation (x − a)^2 + (y − b)^2 = r^2.",
-            "La circunferencia de centro (a, b) y radio r tiene la ecuación (x − a)^2 + (y − b)^2 = r^2.",
-            "(a, b) zentroa eta r erradioa dituen zirkunferentziaren ekuazioa (x − a)^2 + (y − b)^2 = r^2 da.",
-            "La circumferència de centre (a, b) i radi r té l’equació (x − a)^2 + (y − b)^2 = r^2.",
-            "A circunferencia de centro (a, b) e raio r ten a ecuación (x − a)^2 + (y − b)^2 = r^2.",
+            "You already know Pythagoras: a^2 + b^2 = c^2. A circle is the same idea: all its points are at the same distance r from the centre, and that distance is the hypotenuse of a right triangle.",
+            "Ya conoces Pitágoras: a^2 + b^2 = c^2. La circunferencia es la misma idea: todos sus puntos están a la misma distancia r del centro, y esa distancia es la hipotenusa de un triángulo rectángulo.",
+            "Pitagoras ezagutzen duzu jada: a^2 + b^2 = c^2. Zirkunferentzia ideia bera da: puntu guztiak zentrotik r distantzia berera daude, eta distantzia hori triangelu angeluzuzen baten hipotenusa da.",
+            "Ja coneixes Pitàgores: a^2 + b^2 = c^2. La circumferència és la mateixa idea: tots els seus punts són a la mateixa distància r del centre, i aquesta distància és la hipotenusa d’un triangle rectangle.",
+            "Xa coñeces Pitágoras: a^2 + b^2 = c^2. A circunferencia é a mesma idea: todos os seus puntos están á mesma distancia r do centro, e esa distancia é a hipotenusa dun triángulo rectángulo.",
         ],
         steps: &[
+            [
+                "From the centre (a, b) to a point (x, y), one leg is x − a and the other is y − b. By Pythagoras: (x − a)^2 + (y − b)^2 = r^2. That is the equation of the circle.",
+                "Del centro (a, b) a un punto (x, y), un cateto es x − a y el otro es y − b. Por Pitágoras: (x − a)^2 + (y − b)^2 = r^2. Esa es la ecuación de la circunferencia.",
+                "(a, b) zentrotik (x, y) puntura, kateto bat x − a da eta bestea y − b. Pitagorasen arabera: (x − a)^2 + (y − b)^2 = r^2. Hori da zirkunferentziaren ekuazioa.",
+                "Del centre (a, b) a un punt (x, y), un catet és x − a i l’altre és y − b. Per Pitàgores: (x − a)^2 + (y − b)^2 = r^2. Aquesta és l’equació de la circumferència.",
+                "Do centro (a, b) a un punto (x, y), un cateto é x − a e o outro é y − b. Por Pitágoras: (x − a)^2 + (y − b)^2 = r^2. Esa é a ecuación da circunferencia.",
+            ],
             [
                 "The centre has the opposite signs of the numbers in the brackets: (x − 2) means a = 2, (y + 3) means b = −3.",
                 "El centro tiene los signos contrarios a los números de los paréntesis: (x − 2) significa a = 2, (y + 3) significa b = −3.",
@@ -354,6 +370,16 @@ pub(super) const LESSONS: &[LessonDef] = &[
                         "(y + 3) é (y − (−3)): a coordenada y é −3.",
                     ],
                     expression: None,
+                },
+                StepDef {
+                    text: [
+                        "Look at the triangle in the drawing: from C to P(5, 1) the legs are 3 and 4. By Pythagoras, r^2 is 25.",
+                        "Mira el triángulo del dibujo: de C a P(5, 1) los catetos son 3 y 4. Por Pitágoras, r^2 es 25.",
+                        "Begiratu irudiko triangeluari: C-tik P(5, 1) puntura katetoak 3 eta 4 dira. Pitagorasen arabera, r^2 25 da.",
+                        "Mira el triangle del dibuix: de C a P(5, 1) els catets són 3 i 4. Per Pitàgores, r^2 és 25.",
+                        "Mira o triángulo do debuxo: de C a P(5, 1) os catetos son 3 e 4. Por Pitágoras, r^2 é 25.",
+                    ],
+                    expression: Some("3^2 + 4^2 = 9 + 16 = 25"),
                 },
                 StepDef {
                     text: [

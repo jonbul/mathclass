@@ -103,10 +103,12 @@ pub fn find(key: &str) -> Option<&'static LessonDef> {
 
 /// Other lessons a lesson links to (cycle 37, the lesson's `related`), by skill key: the World
 /// 10 `find_angle` lesson reminds that a triangle's angles add up to 180° and links to the
-/// `triangle_angle_sum` lesson.
+/// `triangle_angle_sum` lesson. Cycle 43 (suggestion 21): the World 13 distance and circle
+/// lessons are Pythagoras on the grid and link to it.
 pub fn related(key: &str) -> &'static [&'static str] {
     match key {
         "find_angle" => &["triangle_angle_sum"],
+        "distance_midpoint" | "circles_plane" => &["pythagoras"],
         _ => &[],
     }
 }
@@ -201,6 +203,46 @@ mod tests {
             assert!(find(k).is_some(), "{k}");
         }
         assert!(find("nope").is_none());
+    }
+
+    /// Suggestion 21 (cycle 43): the circle lesson starts from Pythagoras, in every language, and
+    /// its drawing shows the 3-4-5 triangle from the centre to a point of the circle.
+    #[test]
+    fn circle_lesson_starts_from_pythagoras() {
+        let ls = find("circles_plane").unwrap();
+        for (lang, name) in [
+            "Pythagoras",
+            "Pitágoras",
+            "Pitagoras",
+            "Pitàgores",
+            "Pitágoras",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert!(ls.intro[lang].contains(name), "{lang}");
+            assert!(ls.steps[0][lang].contains(name), "{lang}");
+            assert!(
+                ls.steps[0][lang].contains("(x − a)^2 + (y − b)^2 = r^2"),
+                "{lang}"
+            );
+        }
+        assert_eq!(related("circles_plane"), ["pythagoras"]);
+        assert_eq!(related("distance_midpoint"), ["pythagoras"]);
+        let Some(Figure::Graph {
+            polygons, circles, ..
+        }) = ls.example.figure.map(|f| f())
+        else {
+            panic!("no graph");
+        };
+        let (c, t) = (&circles[0], &polygons[0].points);
+        assert_eq!((t[0].x, t[0].y), (c.cx, c.cy));
+        let (legs, hyp) = (
+            (t[1].x - t[0].x, t[2].y - t[1].y),
+            (t[2].x - c.cx).hypot(t[2].y - c.cy),
+        );
+        assert_eq!(legs, (3.0, 4.0));
+        assert_eq!(hyp, c.r);
     }
 
     #[test]

@@ -514,7 +514,7 @@ mod tests {
             v["next"]["unlocked"], true,
             "the inserted skill gates nothing"
         );
-        // `related`: only find_angle has one, with the caller's unlock state.
+        // `related`: find_angle's, with the caller's unlock state.
         let skill = |k: &str| cur.skills.iter().find(|s| s.key == k).unwrap();
         let all = stars_on(cur.skills.iter().map(|s| s.id), 2);
         let v = serde_json::to_value(lesson_response(&cur, &all, skill("find_angle")).unwrap())
@@ -546,7 +546,14 @@ mod tests {
                 continue;
             }
             let v = serde_json::to_value(lesson_response(&cur, &all, s).unwrap()).unwrap();
-            assert_eq!(v["related"], serde_json::json!([]), "{}", s.key);
+            // cycle 43: the World 13 distance and circle lessons link to Pythagoras
+            let want = match s.key.as_str() {
+                "distance_midpoint" | "circles_plane" => {
+                    serde_json::json!([link(pyth, "pythagoras", 8, true)])
+                }
+                _ => serde_json::json!([]),
+            };
+            assert_eq!(v["related"], want, "{}", s.key);
         }
     }
 
