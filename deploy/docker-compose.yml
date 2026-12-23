@@ -36,11 +36,14 @@ services:
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
       OFFLINE_PACK_SECRET: ${OFFLINE_PACK_SECRET:-}
       CLAUDE_STATE_DIR: /claude-state
+      # Prometheus metrics (cycle 44). Never publish this port: only the `metrics` network uses it.
+      METRICS_ADDR: 0.0.0.0:9100
       RUST_LOG: info
     volumes:
       - ${CLAUDE_STATE_HOST_DIR:?}:/claude-state
     ports:
       - "127.0.0.1:${API_PORT:?}:8080"
+    networks: [default, metrics]
 
   web:
     build: ../frontend
@@ -51,6 +54,11 @@ services:
       - ${SSL_DIR:?}:/ssl:ro
     ports:
       - "${WEB_PORT:?}:443"
+
+# <project>_metrics: the server's Prometheus joins the release one (docs/MONITORING.md). It gives
+# access to the api container only, not to the database.
+networks:
+  metrics:
 
 volumes:
   pgdata:
