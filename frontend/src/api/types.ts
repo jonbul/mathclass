@@ -39,6 +39,7 @@ export type ErrorCode =
   | 'daily_done' // cycle 14: today's daily challenge is already finished (409)
   | 'daily_expired' // cycle 14: answer past the daily challenge's expires_at (409)
   | 'admin_cannot_delete' // cycle 15: DELETE /me by the admin (403)
+  | 'admin_cannot_reset' // cycle 47: resetting an administrator's password (403)
   | 'confirm_mismatch' // cycle 15: DELETE /me `confirm` is not the username (400)
   | 'no_mistakes' // cycle 16: POST /mistakes/start with no open topic (409)
   | 'question_mismatch' // cycle 31: the answer was for another question than the server's current one (409, current_index)
@@ -1152,4 +1153,11 @@ export interface OfflineSyncItem {
 
 export interface OfflineSyncResult {
   results: OfflineSyncItem[]
+}
+
+/** Answer of a password reset (cycle 47): the password is shown once and never kept. */
+export interface PasswordReset {
+  username: string
+  temporary_password: string
+  expires_at: string
 }

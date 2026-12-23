@@ -83,6 +83,7 @@ const en = {
     haveAccount: 'Already have an account?',
     changeTitle: 'Change password',
     changeForced: 'For your security, you need to choose a new password before continuing.',
+    changeTempHint: "If you were given a temporary password, type it here.",
     currentPassword: 'Current password',
     newPassword: 'New password',
     confirmNewPassword: 'Repeat new password',
@@ -672,6 +673,33 @@ const en = {
   },
   android: {
     getApp: "Get the Android app",
+    // cycle 47: the notice inside the old app
+    move: {
+      title: "MathClass has a new app",
+      text: "This one stops working in June 2027. Move to the new one when you like: your progress is kept.",
+      pending: "Wait: {n} session you played offline has not been sent yet. Connect to the internet and leave the app open until this message goes away. | Wait: {n} sessions you played offline have not been sent yet. Connect to the internet and leave the app open until this message goes away.",
+      step1: "Connect to the internet and open this app, so what you played offline is sent.",
+      step2: "Download the new app.",
+      step3: "Uninstall this one.",
+      step4: "Install the new one and log in with your usual username and password.",
+      download: "Download the new app",
+    },
+  },
+  // cycle 47: /claude, a temporary password for a user
+  resetPassword: {
+    title: "Reset a password",
+    intro: "If someone has forgotten their password, create a temporary one and give it to them. They will choose their own when they log in.",
+    submit: "Reset password",
+    confirmTitle: "Reset {name}'s password?",
+    confirmText: "Their current password will stop working and they will be logged out on all their devices.",
+    confirm: "Reset",
+    notFound: "There is no user with that email or username.",
+    doneTitle: "Temporary password for {name}",
+    once: "Copy it now: it won't be shown again.",
+    valid: "It is valid for 72 hours (until {date}).",
+    copy: "Copy password",
+    copied: "Password copied",
+    close: "Done",
   },
   friends: {
     title: "Friends",
@@ -1101,6 +1129,7 @@ const en = {
   errors: {
     confirm_mismatch: "The username you typed doesn't match your account.",
     admin_cannot_delete: "The administrator account can't be deleted.",
+    admin_cannot_reset: "Administrators' passwords can't be reset here. To change your own, go to your profile.",
     validation_error: 'Some data is not valid. Please check the fields.',
     invalid_credentials: 'Wrong username/email or password.',
     unauthorized: 'Your session has ended. Please log in again.',

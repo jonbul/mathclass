@@ -99,6 +99,9 @@ pub enum AppError {
     /// 403: the admin account can't be deleted (since cycle 15).
     #[error("the admin account cannot be deleted")]
     AdminCannotDelete,
+    /// 403: an administrator's password is never reset from the admin page (since cycle 47).
+    #[error("administrators' passwords can't be reset here; use change password")]
+    AdminCannotReset,
     /// 400: `confirm` is not the account's username (since cycle 15).
     #[error("type your username to confirm")]
     ConfirmMismatch,
@@ -175,6 +178,7 @@ impl AppError {
             Self::NoMistakes => "no_mistakes",
             Self::SuggestionWrongState(_) => "suggestion_wrong_state",
             Self::AdminCannotDelete => "admin_cannot_delete",
+            Self::AdminCannotReset => "admin_cannot_reset",
             Self::ConfirmMismatch => "confirm_mismatch",
             Self::InvalidAnswer(_) => "invalid_answer",
             Self::LimitReached { .. } => "limit_reached",
@@ -199,7 +203,8 @@ impl AppError {
             Self::PasswordChangeRequired
             | Self::Forbidden(_)
             | Self::NotFriends
-            | Self::AdminCannotDelete => StatusCode::FORBIDDEN,
+            | Self::AdminCannotDelete
+            | Self::AdminCannotReset => StatusCode::FORBIDDEN,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::EmailTaken
             | Self::UsernameTaken

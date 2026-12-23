@@ -156,6 +156,7 @@ compose override under `e2e/ci/`, so the suites can log in/register many users q
 | `RATE_LIMIT_DELETE_ACCOUNT` | 5 per 900 s | `DELETE /api/me` per user (every call counts) |
 | `RATE_LIMIT_EXPORT` | 10 per 600 s | `GET /api/me/export` per user |
 | `RATE_LIMIT_OFFLINE_PACK` | 30 per 3600 s | `POST /api/offline/pack` per user (every call counts; cycle 41) |
+| `RATE_LIMIT_PASSWORD_RESET` | 20 per 600 s | `POST /api/admin/users/find` and `/reset-password`, each per administrator (cycle 47) |
 
 E.g. `RATE_LIMIT_LOGIN_MAX=1000`, `RATE_LIMIT_LOGIN_WINDOW_SECS=60`. Count limits that are game
 rules (20 pending friend requests, 5 open duels, 5 pending suggestions, exam cooldown) are not

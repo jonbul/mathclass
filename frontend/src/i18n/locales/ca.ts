@@ -85,6 +85,7 @@ const ca: MessageSchema = {
     haveAccount: 'Ja tens compte?',
     changeTitle: 'Canvia la contrasenya',
     changeForced: 'Per la teva seguretat, has de triar una contrasenya nova abans de continuar.',
+    changeTempHint: "Si t’han donat una contrasenya temporal, escriu-la aquí.",
     currentPassword: 'Contrasenya actual',
     newPassword: 'Contrasenya nova',
     confirmNewPassword: 'Repeteix la contrasenya nova',
@@ -674,6 +675,33 @@ const ca: MessageSchema = {
   },
   android: {
     getApp: "Baixa l’aplicació per a Android",
+    // cycle 47: the notice inside the old app
+    move: {
+      title: "MathClass té una aplicació nova",
+      text: "Aquesta deixarà de funcionar el juny del 2027. Passa’t a la nova quan vulguis: no perdràs el teu progrés.",
+      pending: "Espera: tens {n} sessió jugada sense connexió que encara no s’ha enviat. Connecta’t a internet i deixa l’aplicació oberta fins que desaparegui aquest avís. | Espera: tens {n} sessions jugades sense connexió que encara no s’han enviat. Connecta’t a internet i deixa l’aplicació oberta fins que desaparegui aquest avís.",
+      step1: "Connecta’t a internet i obre aquesta aplicació, perquè s’enviï el que has jugat sense connexió.",
+      step2: "Baixa l’aplicació nova.",
+      step3: "Desinstal·la aquesta.",
+      step4: "Instal·la la nova i entra amb el teu usuari i la teva contrasenya de sempre.",
+      download: "Baixa l’aplicació nova",
+    },
+  },
+  // cycle 47: /claude, a temporary password for a user
+  resetPassword: {
+    title: "Restableix una contrasenya",
+    intro: "Si algú ha oblidat la contrasenya, crea’n una de temporal i dona-la-hi. En entrar triarà la seva.",
+    submit: "Restableix la contrasenya",
+    confirmTitle: "Vols restablir la contrasenya de {name}?",
+    confirmText: "La seva contrasenya actual deixarà de funcionar i se li tancarà la sessió a tots els dispositius.",
+    confirm: "Restableix",
+    notFound: "No hi ha cap usuari amb aquest correu o aquest nom.",
+    doneTitle: "Contrasenya temporal de {name}",
+    once: "Copia-la ara: no es tornarà a mostrar.",
+    valid: "És vàlida durant 72 hores (fins al {date}).",
+    copy: "Copia la contrasenya",
+    copied: "Contrasenya copiada",
+    close: "Fet",
   },
   friends: {
     title: "Amics",
@@ -1103,6 +1131,7 @@ const ca: MessageSchema = {
   errors: {
     confirm_mismatch: "El nom d’usuari que has escrit no coincideix amb el teu compte.",
     admin_cannot_delete: "El compte d’administració no es pot esborrar.",
+    admin_cannot_reset: "Aquí no es pot restablir la contrasenya d’un administrador. Per canviar la teva, ves al teu perfil.",
     validation_error: 'Algunes dades no són vàlides. Revisa els camps.',
     invalid_credentials: 'L’usuari/correu o la contrasenya no són correctes.',
     unauthorized: 'La sessió ha caducat. Torna a entrar.',

@@ -19,6 +19,7 @@ services:
       RATE_LIMIT_DELETE_ACCOUNT_MAX: "1000"
       RATE_LIMIT_EXPORT_MAX: "1000"
       RATE_LIMIT_WORKSHEETS_MAX: "1000"
+      RATE_LIMIT_PASSWORD_RESET_MAX: "1000"
   web:
     image: mathclass-ci/web:${CI_IMAGE_TAG:-local}
     restart: "no"

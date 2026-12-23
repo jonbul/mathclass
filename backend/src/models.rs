@@ -33,13 +33,15 @@ pub struct User {
     pub shield_used_notice: Option<i32>,
     /// Chosen avatar (cycle 40); NULL = the default derived from the id.
     pub avatar: Option<serde_json::Value>,
+    /// Set while the password is a temporary one (cycle 47): it stops working at this time.
+    pub temp_password_expires_at: Option<DateTime<Utc>>,
 }
 
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
      locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at, \
      is_teacher, learn_view, weekly_goal_kind, weekly_goal_target, streak_shields, \
-     shield_used_notice, avatar";
+     shield_used_notice, avatar, temp_password_expires_at";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -88,6 +90,15 @@ impl User {
     /// The weekly goal (cycle 36), `None` = no goal.
     pub fn weekly_goal(&self) -> Option<weekly::Goal> {
         weekly::Goal::from_columns(self.weekly_goal_kind.as_deref(), self.weekly_goal_target)
+    }
+
+    /// The hash to check a password against: none once a temporary password has expired, so it
+    /// fails like any wrong one. Every password check goes through here (cycle 47).
+    pub fn valid_password_hash(&self) -> Option<String> {
+        let expired = self
+            .temp_password_expires_at
+            .is_some_and(|t| t <= Utc::now());
+        (!expired).then(|| self.password_hash.clone())
     }
 
     /// The effective avatar (cycle 40): the stored one or the id-derived default.
@@ -204,6 +215,7 @@ mod tests {
             streak_shields: 0,
             shield_used_notice: None,
             avatar: None,
+            temp_password_expires_at: None,
         };
         let wp = weekly::ProgressOut::empty(chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap());
         let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2, true, wp)).unwrap();

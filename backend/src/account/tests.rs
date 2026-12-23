@@ -432,6 +432,7 @@ fn user(is_admin: bool) -> User {
         streak_shields: 0,
         shield_used_notice: None,
         avatar: None,
+        temp_password_expires_at: None,
     }
 }
 

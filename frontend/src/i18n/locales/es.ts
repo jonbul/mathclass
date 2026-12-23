@@ -85,6 +85,7 @@ const es: MessageSchema = {
     haveAccount: '¿Ya tienes cuenta?',
     changeTitle: 'Cambiar contraseña',
     changeForced: 'Por tu seguridad, tienes que elegir una contraseña nueva antes de continuar.',
+    changeTempHint: "Si te han dado una contraseña temporal, escríbela aquí.",
     currentPassword: 'Contraseña actual',
     newPassword: 'Contraseña nueva',
     confirmNewPassword: 'Repite la contraseña nueva',
@@ -674,6 +675,33 @@ const es: MessageSchema = {
   },
   android: {
     getApp: "Descarga la app para Android",
+    // cycle 47: the notice inside the old app
+    move: {
+      title: "MathClass tiene una app nueva",
+      text: "Esta dejará de funcionar en junio de 2027. Pásate a la nueva cuando quieras: no perderás tu progreso.",
+      pending: "Espera: tienes {n} sesión jugada sin conexión que aún no se ha enviado. Conéctate a internet y deja la app abierta hasta que desaparezca este aviso. | Espera: tienes {n} sesiones jugadas sin conexión que aún no se han enviado. Conéctate a internet y deja la app abierta hasta que desaparezca este aviso.",
+      step1: "Conéctate a internet y abre esta app, para que se envíe lo que has jugado sin conexión.",
+      step2: "Descarga la app nueva.",
+      step3: "Desinstala esta.",
+      step4: "Instala la nueva y entra con tu usuario y tu contraseña de siempre.",
+      download: "Descargar la app nueva",
+    },
+  },
+  // cycle 47: /claude, a temporary password for a user
+  resetPassword: {
+    title: "Restablecer una contraseña",
+    intro: "Si alguien ha olvidado su contraseña, crea una temporal y dásela. Al entrar elegirá la suya.",
+    submit: "Restablecer contraseña",
+    confirmTitle: "¿Restablecer la contraseña de {name}?",
+    confirmText: "Su contraseña actual dejará de funcionar y se cerrará su sesión en todos sus dispositivos.",
+    confirm: "Restablecer",
+    notFound: "No hay ningún usuario con ese correo o ese nombre.",
+    doneTitle: "Contraseña temporal de {name}",
+    once: "Cópiala ahora: no se volverá a mostrar.",
+    valid: "Es válida durante 72 horas (hasta el {date}).",
+    copy: "Copiar contraseña",
+    copied: "Contraseña copiada",
+    close: "Listo",
   },
   friends: {
     title: "Amigos",
@@ -1103,6 +1131,7 @@ const es: MessageSchema = {
   errors: {
     confirm_mismatch: "El nombre de usuario que has escrito no coincide con tu cuenta.",
     admin_cannot_delete: "La cuenta de administración no se puede borrar.",
+    admin_cannot_reset: "Aquí no se puede restablecer la contraseña de un administrador. Para cambiar la tuya, ve a tu perfil.",
     validation_error: 'Algunos datos no son válidos. Revisa los campos.',
     invalid_credentials: 'Usuario/correo o contraseña incorrectos.',
     unauthorized: 'Tu sesión ha terminado. Vuelve a entrar.',

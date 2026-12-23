@@ -38,6 +38,7 @@ import OfflinePill from '@/components/OfflinePill.vue'
 import { isOffline } from '@/offline/connectivity'
 import { pickNotice, updateTarget, type NoticeKind, type NoticeState } from '@/utils/contentUpdates'
 import { durationParts, formatDuration } from '@/utils/format'
+import { moveNoticeOpen } from '@/utils/native'
 import PlanetArt from '@/components/PlanetArt.vue'
 import {
   currentWorldIndex,
@@ -136,7 +137,7 @@ onMounted(async () => {
     layoutTrail()
     if (returnToPlanet()) return
   }
-  if ((await waitForNotice()) || noticeShown) return
+  if ((await waitForNotice()) || noticeShown || moveNoticeOpen()) return
   if (view.value === 'planets') keepPlanetInView()
   else if (!scrollToWorld()) scrollToNext()
 })

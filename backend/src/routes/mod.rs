@@ -1,5 +1,6 @@
 //! HTTP routes under `/api`.
 
+mod admin_users;
 mod auth;
 mod badges;
 mod classroom;
@@ -150,6 +151,11 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/admin/teachers/{username}",
             put(classroom::admin_grant).delete(classroom::admin_revoke),
+        )
+        .route("/admin/users/find", post(admin_users::find))
+        .route(
+            "/admin/users/reset-password",
+            post(admin_users::reset_password),
         )
         .route("/claude/status", get(claude::status))
         .route("/claude/control", post(claude::control))
@@ -544,6 +550,8 @@ mod tests {
             ("GET", "/api/admin/teachers"),
             ("PUT", "/api/admin/teachers/bob"),
             ("DELETE", "/api/admin/teachers/bob"),
+            ("POST", "/api/admin/users/find"),
+            ("POST", "/api/admin/users/reset-password"),
         ] {
             let req = Request::builder()
                 .method(method)
@@ -577,6 +585,8 @@ mod tests {
             ("GET", "/api/teacher/classes/1/code"),
             ("PATCH", "/api/teacher/classes/1/assignments/2/close"),
             ("POST", "/api/admin/teachers"),
+            ("GET", "/api/admin/users/find"),
+            ("GET", "/api/admin/users/reset-password"),
         ] {
             let req = Request::builder()
                 .method(method)

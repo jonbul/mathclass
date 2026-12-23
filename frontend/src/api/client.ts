@@ -52,6 +52,7 @@ import type {
   OfflinePack,
   OfflineSyncBody,
   OfflineSyncResult,
+  PasswordReset,
   PracticeSession,
   SessionReview,
   Stats,
@@ -98,6 +99,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'daily_done',
   'daily_expired',
   'admin_cannot_delete',
+  'admin_cannot_reset',
   'confirm_mismatch',
   'no_mistakes',
   'invalid_answer',
@@ -557,6 +559,9 @@ export const api = {
   addTeacher: (username: string) =>
     request<unknown>('PUT', `/admin/teachers/${encodeURIComponent(username)}`).then((r) => one<AdminTeacher>(r, 'teacher')),
   removeTeacher: (username: string) => request<void>('DELETE', `/admin/teachers/${encodeURIComponent(username)}`),
+  /** Cycle 47: whose password a reset would change (`login` = email or username). */
+  findUser: (login: string) => post<{ username: string }>('/admin/users/find', { login }).then((r) => r.username),
+  resetPassword: (login: string) => post<PasswordReset>('/admin/users/reset-password', { login }),
   claudeStatus: (o?: { signal?: AbortSignal }) => get<ClaudeStatus>('/claude/status', o),
   claudeControl: (action: ControlAction) =>
     post<{ control: Control }>('/claude/control', { action }).then((r) => r.control),

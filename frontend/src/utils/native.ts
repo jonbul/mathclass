@@ -1,3 +1,5 @@
+import { ref } from 'vue'
+
 /** Stable download URL of the Android APK (moving GitHub release `latest-apk`, see .github/workflows/android.yml). */
 export const ANDROID_APK_URL = 'https://github.com/jonbul/mathclass/releases/download/latest-apk/mathclass.apk'
 
@@ -22,3 +24,15 @@ export function isNativeApp(win: (Window & { Capacitor?: CapacitorGlobal }) | un
   }
   return (win.navigator?.userAgent ?? '').includes(APP_UA_MARKER)
 }
+
+/** The first Android app opened this address; the new one opens mathclass.jaes.app (cycle 47). */
+export const OLD_APP_HOST = 'jonbul.ddns.net'
+
+/** Inside the old Android app (not a browser, not the new app)? */
+export function isOldApp(win: (Window & { Capacitor?: CapacitorGlobal }) | undefined = typeof window !== 'undefined' ? window : undefined): boolean {
+  return isNativeApp(win) && win?.location?.hostname === OLD_APP_HOST
+}
+
+/** The notice to move was closed, for this visit only (not stored). */
+export const moveNoticeClosed = ref(false)
+export const moveNoticeOpen = () => isOldApp() && !moveNoticeClosed.value

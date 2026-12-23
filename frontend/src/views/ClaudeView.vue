@@ -30,6 +30,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ClaudeTabs, { type TabDef } from '@/components/claude/ClaudeTabs.vue'
 import ClaudeRoadmap from '@/components/claude/ClaudeRoadmap.vue'
 import ClaudeHistory from '@/components/claude/ClaudeHistory.vue'
+import ClaudeResetPassword from '@/components/claude/ClaudeResetPassword.vue'
 import ClaudeTeachers from '@/components/claude/ClaudeTeachers.vue'
 import { buildRoadmap, tabFromHash, type ClaudeTab } from '@/utils/roadmap'
 
@@ -568,7 +569,7 @@ async function doControl() {
         <ClaudeHistory :history="data.history" />
       </div>
 
-      <!-- Teachers (cycle 33) -->
+      <!-- Users: reset a password (cycle 47), teachers (cycle 33) -->
       <div
         v-show="tab === 'teachers'"
         id="cpanel-teachers"
@@ -577,6 +578,7 @@ async function doControl() {
         aria-labelledby="ctab-teachers"
         tabindex="0"
       >
+        <ClaudeResetPassword :active="tab === 'teachers'" />
         <ClaudeTeachers :active="tab === 'teachers'" />
       </div>
     </template>
