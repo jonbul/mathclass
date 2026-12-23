@@ -192,6 +192,9 @@ describe('world 18 notation', () => {
     // QA: these spilled out of their card at 390 and 412 px
     expect(matchLayout(['(x^2 + 8x + 14)/(x + 5)', 'y = x + 3'])).toBe('stacked')
     expect(matchLayout(['lim x→+∞ (2x + 5)/(x^2 + 4)', '0'])).toBe('stacked')
+    expect(matchLayout(['(x^2 + 3x − 2)/(x + 5)', 'y = 2'])).toBe('stacked')
+    expect(matchLayout(['(x^2 − x − 22)/(x + 5)', 'y = 2'])).toBe('stacked')
+    expect(matchLayout(['(−3x − 16)/(x + 5)', 'y = −3'])).toBe('pairs')
     expect(matchLayout(['(−3x − 1)/(x − 1)', 'y = −3'])).toBe('pairs')
     expect(matchLayout(['3/4', '0.75'])).toBe('pairs')
   })

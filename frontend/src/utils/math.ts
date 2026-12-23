@@ -557,7 +557,7 @@ export function choicesLayout(choices: string[]): ChoicesLayout {
  */
 export const MATCH_STACK_WIDTH = 11
 /** …but a stacked fraction cannot shrink or wrap, so it needs some room to spare (cycle 48 QA). */
-export const MATCH_STACK_FRAC_WIDTH = 7.5
+export const MATCH_STACK_FRAC_WIDTH = 6.5
 export function matchLayout(items: string[]): 'pairs' | 'stacked' {
   // a matrix with 3+ columns, or a 2 × 2 with wide entries (−12, 1/2…), does not fit half a 320px screen
   if (items.some((c) => parseMath(c).some((tk) => tk.type === 'matrix' && (tk.rows[0].length >= 3 || matrixWidth(tk.rows) > 9)))) return 'stacked'
