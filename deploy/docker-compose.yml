@@ -1,6 +1,6 @@
 # One file for both environments; ops/deploy.sh picks project name + env file.
-#   release: project mathclass-release, ports 10000-10002
-#   qa:      project mathclass-qa,      ports 10010-10012
+#   release: project mathclass-release, ports 10000-10003
+#   qa:      project mathclass-qa,      ports 10010-10013
 services:
   db:
     image: postgres:17-alpine
@@ -54,6 +54,8 @@ services:
       - ${SSL_DIR:?}:/ssl:ro
     ports:
       - "${WEB_PORT:?}:443"
+      # For the host nginx only (see frontend/nginx.conf); 0 = any free port
+      - "127.0.0.1:${PROXY_PORT:-0}:8081"
 
 # <project>_metrics: the server's Prometheus joins the release one (docs/MONITORING.md). It gives
 # access to the api container only, not to the database.
