@@ -141,7 +141,7 @@ const es: MessageSchema = {
     inputHint: 'Números enteros, decimales ({decimal}) o fracciones (3/4)',
     hintInteger: 'Escribe un número entero',
     hintNegative: 'Escribe un número entero; usa − para los negativos',
-    hintDecimal: 'Escribe los decimales así: {example}',
+    hintDecimal: 'Escribe los decimales así: {example}. Pon todos los decimales: redondea solo si la pregunta lo pide.',
     hintFraction: 'Escríbelo como fracción, por ejemplo 3/4',
     hintFractionSigned: 'Un número entero o una fracción, por ejemplo 3/4 o −3/2; usa − para los negativos',
     hintRatio: 'Escribe la razón con :, por ejemplo 3:4',

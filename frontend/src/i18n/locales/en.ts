@@ -139,7 +139,7 @@ const en = {
     inputHint: 'Whole numbers, decimals ({decimal}) or fractions (3/4)',
     hintInteger: 'Type a whole number',
     hintNegative: 'Type a whole number; use − for negatives',
-    hintDecimal: 'Write decimals like {example}',
+    hintDecimal: 'Write decimals like {example}. Give all the decimals: only round if the question says so.',
     hintFraction: 'Write it as a fraction, e.g. 3/4',
     hintFractionSigned: 'A whole number or a fraction, e.g. 3/4 or −3/2; use − for negatives',
     hintRatio: 'Write the ratio with :, e.g. 3:4',

@@ -141,7 +141,7 @@ const ca: MessageSchema = {
     inputHint: 'Nombres enters, decimals ({decimal}) o fraccions (3/4)',
     hintInteger: 'Escriu un nombre enter',
     hintNegative: 'Escriu un nombre enter; fes servir − per als negatius',
-    hintDecimal: 'Escriu els decimals així: {example}',
+    hintDecimal: 'Escriu els decimals així: {example}. Posa tots els decimals: arrodoneix només si la pregunta ho demana.',
     hintFraction: 'Escriu-ho com a fracció, per exemple 3/4',
     hintFractionSigned: 'Un nombre enter o una fracció, per exemple 3/4 o −3/2; fes servir − per als negatius',
     hintRatio: 'Escriu la raó amb :, per exemple 3:4',

@@ -141,7 +141,7 @@ const eu: MessageSchema = {
     inputHint: 'Zenbaki osoak, hamartarrak ({decimal}) edo zatikiak (3/4)',
     hintInteger: 'Idatzi zenbaki oso bat',
     hintNegative: 'Idatzi zenbaki oso bat; erabili − negatiboetarako',
-    hintDecimal: 'Idatzi hamartarrak honela: {example}',
+    hintDecimal: 'Idatzi hamartarrak honela: {example}. Jarri hamartar guztiak: biribildu galderak eskatzen badu bakarrik.',
     hintFraction: 'Idatzi zatiki gisa, adibidez 3/4',
     hintFractionSigned: 'Zenbaki oso bat edo zatiki bat, adibidez 3/4 edo −3/2; erabili − negatiboetarako',
     hintRatio: 'Idatzi arrazoia : ikurrarekin, adibidez 3:4',
