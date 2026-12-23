@@ -124,6 +124,10 @@ const ring = computed(() => Math.max(0, Math.min(100, Math.round(props.percent))
         <path class="pa-line pa-thick" d="M 38 62 l 6 -3 l 7 17 l 9 -34 h 24" />
         <path class="pa-soft" d="M 68 60 l 5 -8 l 5 8 l -5 14 z M 79 66 l 3 -5 l 3 5 l -3 9 z" />
       </template>
+      <template v-else-if="scene === 'gliders'">
+        <path class="pa-line pa-thick" d="M 32 74 Q 46 36 58 60 T 86 50" />
+        <path class="pa-soft" d="M 62 40 L 88 28 L 78 52 L 72 43 z" />
+      </template>
       <template v-else>
         <circle class="pa-dark" cx="48" cy="50" r="6" />
         <circle class="pa-dark" cx="70" cy="68" r="7" />

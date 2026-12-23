@@ -81,6 +81,8 @@ const choices = computed(() => props.question.choices ?? [])
 const choicesClass = computed(() => [
   `choices-${choicesLayout(choices.value.filter((c) => !labelOf(c)))}`,
   // an equation or a polynomial (cycle 46) is too small to read in half of a 320px screen
+  // statements about a graph (cycle 48) are whole sentences: a row each
+  { 'choices-long': choices.value.some((c) => /[=<>]/.test(labelOf(c) ?? '')) },
   { 'choices-row': choices.value.some((c) => !labelOf(c) && textWidth(c) > (c.includes(' = ') ? 8 : 11)) },
 ])
 const isChoice = computed(() => props.question.kind === 'choice' && choices.value.length > 0)
@@ -88,8 +90,10 @@ const isChoice = computed(() => props.question.kind === 'choice' && choices.valu
 const iKind = computed(() => interactiveKind(props.question))
 /** An everyday word problem (cycle 45): the prompt is the whole question, there is no expression. */
 const isStory = computed(() => !props.question.expression && !iKind.value && !props.question.figure)
-/** A system of three or more lines, or Ruffini's table (cycle 46): tall, its first line must show too. */
-const isTall = computed(() => (props.question.figure as { type?: string } | null)?.type === 'ruffini' || layoutExpression(props.question.expression ?? '').lines.length > 3)
+/** Several graphs to choose from (cycle 48). */
+const isGraphs = computed(() => (props.question.figure as { type?: string } | null)?.type === 'graphs')
+/** A system of three or more lines, Ruffini's table (cycle 46) or several graphs: tall, its first line must show too. */
+const isTall = computed(() => isGraphs.value || (props.question.figure as { type?: string } | null)?.type === 'ruffini' || layoutExpression(props.question.expression ?? '').lines.length > 3)
 /** `input: "matrix"` (cycle 30): the grid of boxes instead of the answer box. */
 const mShape = computed(() => (isChoice.value || iKind.value ? null : matrixShape(props.question)))
 const matrixEl = ref<{ focus: () => void } | null>(null)
@@ -217,8 +221,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <section class="qcard card" :class="{ 'is-practice': practice, ok: feedback?.correct, bad: feedback && !feedback.correct }">
     <h1 :id="`${id}-prompt`" ref="questionEl" class="prompt" :class="{ story: isStory }" tabindex="-1"><MathText :text="l(question.prompt)" /></h1>
-    <FigureView v-if="question.figure" :figure="question.figure" :locale="locale" />
+    <FigureView v-if="question.figure && !isGraphs" :figure="question.figure" :locale="locale" />
     <p :id="`${id}-expr`" v-if="question.expression" class="expression"><MathText :text="question.expression" :locale="locale" display /></p>
+    <!-- graphs to choose from (cycle 48) go after the function -->
+    <FigureView v-if="isGraphs" :figure="question.figure" :locale="locale" />
 
     <div v-if="isChoice" class="choices" :class="choicesClass" role="group" :aria-label="t('practice.chooseAnswer')">
       <button

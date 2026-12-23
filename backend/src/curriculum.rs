@@ -2133,6 +2133,144 @@ pub const WORLDS: &[WorldDef] = &[
             },
         ],
     },
+    WorldDef {
+        key: "function_study",
+        title: [
+            "The study of functions",
+            "Estudio de funciones",
+            "Funtzioen azterketa",
+            "Estudi de funcions",
+            "Estudo de funcións",
+        ],
+        description: [
+            "Domain, limits, asymptotes, maximum and minimum points and curvature: everything needed to draw a complete graph, and the areas between graphs.",
+            "Dominio, límites, asíntotas, máximos, mínimos y curvatura: todo lo necesario para dibujar una gráfica completa, y las áreas entre gráficas.",
+            "Definizio-eremua, limiteak, asintotak, maximoak, minimoak eta kurbadura: grafiko osoa marrazteko behar den guztia, eta grafikoen arteko azalerak.",
+            "Domini, límits, asímptotes, màxims, mínims i curvatura: tot el que cal per dibuixar una gràfica completa, i les àrees entre gràfiques.",
+            "Dominio, límites, asíntotas, máximos, mínimos e curvatura: todo o necesario para debuxar unha gráfica completa, e as áreas entre gráficas.",
+        ],
+        skills: &[
+            SkillDef {
+                key: "function_domain",
+                title: [
+                    "Domain of a function",
+                    "Dominio de una función",
+                    "Funtzio baten definizio-eremua",
+                    "Domini d’una funció",
+                    "Dominio dunha función",
+                ],
+                description: [
+                    "The values x cannot take, and where the graph cuts the axes.",
+                    "Los valores que x no puede tomar y dónde corta la gráfica los ejes.",
+                    "x-k hartu ezin dituen balioak, eta grafikoak ardatzak non ebakitzen dituen.",
+                    "Els valors que x no pot prendre i on talla la gràfica els eixos.",
+                    "Os valores que x non pode tomar e onde corta a gráfica os eixes.",
+                ],
+            },
+            SkillDef {
+                key: "limits_infinity",
+                title: [
+                    "Limits at infinity",
+                    "Límites en el infinito",
+                    "Limiteak infinituan",
+                    "Límits a l’infinit",
+                    "Límites no infinito",
+                ],
+                description: [
+                    "What a function does very far away, and just beside a zero of its denominator.",
+                    "Qué hace una función muy lejos y justo al lado de un cero del denominador.",
+                    "Zer egiten duen funtzio batek oso urrun, eta izendatzailearen zero baten ondo-ondoan.",
+                    "Què fa una funció molt lluny i just al costat d’un zero del denominador.",
+                    "Que fai unha función moi lonxe e xusto ao lado dun cero do denominador.",
+                ],
+            },
+            SkillDef {
+                key: "asymptotes",
+                title: [
+                    "Asymptotes",
+                    "Asíntotas",
+                    "Asintotak",
+                    "Asímptotes",
+                    "Asíntotas",
+                ],
+                description: [
+                    "Vertical, horizontal and oblique asymptotes of a rational function.",
+                    "Asíntotas verticales, horizontales y oblicuas de una función racional.",
+                    "Funtzio arrazional baten asintota bertikalak, horizontalak eta zeiharrak.",
+                    "Asímptotes verticals, horitzontals i obliqües d’una funció racional.",
+                    "Asíntotas verticais, horizontais e oblicuas dunha función racional.",
+                ],
+            },
+            SkillDef {
+                key: "growth_intervals",
+                title: [
+                    "Growth, maximum and minimum",
+                    "Crecimiento, máximos y mínimos",
+                    "Gorakortasuna, maximoak eta minimoak",
+                    "Creixement, màxims i mínims",
+                    "Crecemento, máximos e mínimos",
+                ],
+                description: [
+                    "Use the sign of f′ to find where a function grows and falls, and its maximum and minimum points.",
+                    "Usar el signo de f′ para saber dónde crece y decrece una función, y sus máximos y mínimos.",
+                    "f′-ren zeinua erabili funtzio bat non den gorakorra eta non beherakorra jakiteko, eta maximoak eta minimoak aurkitzeko.",
+                    "Fer servir el signe de f′ per saber on creix i decreix una funció, i els seus màxims i mínims.",
+                    "Usar o signo de f′ para saber onde crece e decrece unha función, e os seus máximos e mínimos.",
+                ],
+            },
+            SkillDef {
+                key: "curvature_inflection",
+                title: [
+                    "Curvature and inflection points",
+                    "Curvatura y puntos de inflexión",
+                    "Kurbadura eta inflexio-puntuak",
+                    "Curvatura i punts d’inflexió",
+                    "Curvatura e puntos de inflexión",
+                ],
+                description: [
+                    "Use the sign of f″ to see where the graph opens upwards ∪ or downwards ∩, and where it changes.",
+                    "Usar el signo de f″ para ver dónde se abre la gráfica hacia arriba ∪ o hacia abajo ∩, y dónde cambia.",
+                    "f″-ren zeinua erabili grafikoa non irekitzen den gorantz ∪ edo beherantz ∩ ikusteko, eta non aldatzen den.",
+                    "Fer servir el signe de f″ per veure on s’obre la gràfica cap amunt ∪ o cap avall ∩, i on canvia.",
+                    "Usar o signo de f″ para ver onde se abre a gráfica cara arriba ∪ ou cara abaixo ∩, e onde cambia.",
+                ],
+            },
+            SkillDef {
+                key: "complete_graph",
+                title: [
+                    "The complete graph",
+                    "La gráfica completa",
+                    "Grafiko osoa",
+                    "La gràfica completa",
+                    "A gráfica completa",
+                ],
+                description: [
+                    "Put it all together: from the function to its graph, and from the graph to the function.",
+                    "Juntarlo todo: de la función a su gráfica, y de la gráfica a la función.",
+                    "Dena batera: funtziotik grafikora, eta grafikotik funtziora.",
+                    "Ajuntar-ho tot: de la funció a la gràfica, i de la gràfica a la funció.",
+                    "Xuntalo todo: da función á súa gráfica, e da gráfica á función.",
+                ],
+            },
+            SkillDef {
+                key: "area_between_curves",
+                title: [
+                    "Areas between graphs",
+                    "Áreas entre gráficas",
+                    "Grafikoen arteko azalerak",
+                    "Àrees entre gràfiques",
+                    "Áreas entre gráficas",
+                ],
+                description: [
+                    "Find the region that two graphs enclose and work out its area with an integral.",
+                    "Encontrar la región que encierran dos gráficas y calcular su área con una integral.",
+                    "Bi grafikok mugatzen duten eremua aurkitu eta haren azalera integral batekin kalkulatu.",
+                    "Trobar la regió que tanquen dues gràfiques i calcular-ne l’àrea amb una integral.",
+                    "Atopar a rexión que encerran dúas gráficas e calcular a súa área cunha integral.",
+                ],
+            },
+        ],
+    },
 ];
 
 /// Upsert all worlds and skills by key. Safe to run on every startup.
@@ -2219,7 +2357,7 @@ mod tests {
             assert_eq!(v.as_object().unwrap().len(), 5);
             n += 1;
         }
-        assert_eq!(n, 2 * 17 + 2 * 103);
+        assert_eq!(n, 2 * 18 + 2 * 110);
     }
 
     #[test]
@@ -2279,7 +2417,8 @@ mod tests {
                 "exp_log",
                 "adv_calculus",
                 "logic_matrices",
-                "algebra_3"
+                "algebra_3",
+                "function_study"
             ]
         );
         let skill_keys = |i: usize| WORLDS[i].skills.iter().map(|s| s.key).collect::<Vec<_>>();
@@ -2676,7 +2815,10 @@ mod tests {
         assert_eq!(w.skills[i - 1].key, "angles");
         assert_eq!(w.skills[i + 1].key, "pythagoras");
         let total: usize = WORLDS.iter().map(|w| w.skills.len()).sum();
-        assert_eq!(total, 90 + STORY_SKILLS.len() + WORLDS[16].skills.len());
+        assert_eq!(
+            total,
+            90 + STORY_SKILLS.len() + WORLDS[16].skills.len() + WORLDS[17].skills.len()
+        );
         assert!(is_extra_skill("triangle_angle_sum") && is_extra_skill("transformations"));
         assert!(!is_extra_skill("angles") && !is_extra_skill("pythagoras"));
         for k in INSERTED_SKILLS {
@@ -2806,7 +2948,7 @@ mod tests {
         );
         assert_eq!(w.title[3], "Estadística i probabilitat");
         assert_eq!(w.title[4], "Estatística e probabilidade");
-        assert_eq!(WORLDS.len(), 17);
+        assert_eq!(WORLDS.len(), 18);
     }
 
     /// World 11 → 12 opens with the 2-star rule (every skill of world 11 at ≥2 stars).
@@ -3143,6 +3285,55 @@ mod tests {
         worlds[16].exam_unlocked = true;
         let u = unlocked_skills(&worlds, &stars, &none);
         assert!(w17.iter().all(|id| u.contains(id)));
+    }
+
+    #[test]
+    fn world_18_has_the_planned_skills() {
+        let w = &WORLDS[17];
+        assert_eq!(w.key, "function_study");
+        let keys: Vec<&str> = w.skills.iter().map(|s| s.key).collect();
+        assert_eq!(keys, crate::diagnosis::functions::KEYS);
+        assert_eq!(w.title[0], "The study of functions");
+        for t in w.skills.iter().flat_map(|s| [s.title, s.description]) {
+            assert!(t.iter().all(|x| !x.contains('\'')), "{t:?}");
+        }
+        assert!(w.skills.iter().all(|s| !EXTRA_SKILLS.contains(&s.key)));
+    }
+
+    /// Cycle 48: who finished the 17 worlds finds world 18 open and keeps everything; one missing
+    /// star keeps it closed; a player still in world 17 loses nothing.
+    #[test]
+    fn world_18_is_open_for_players_who_finished_17_worlds() {
+        use crate::game::{unlocked_skills, WorldSkills};
+        use std::collections::HashMap;
+        let mut next = 0;
+        let mut ids = |n: usize| -> Vec<i32> {
+            (0..n)
+                .map(|_| {
+                    next += 1;
+                    next
+                })
+                .collect()
+        };
+        let worlds: Vec<WorldSkills> = WORLDS
+            .iter()
+            .map(|w| WorldSkills {
+                skill_ids: ids(w.skills.len()),
+                ..Default::default()
+            })
+            .collect();
+        let none = HashSet::new();
+        let w18 = worlds[17].skill_ids.clone();
+        let old = worlds[..17].iter().flat_map(|w| w.skill_ids.clone());
+        let mut stars: HashMap<i32, i16> = old.map(|id| (id, 2)).collect();
+        let before = unlocked_skills(&worlds[..17], &stars, &none);
+        let u = unlocked_skills(&worlds, &stars, &none);
+        assert!(before.is_subset(&u) && before.len() == stars.len());
+        assert!(u.contains(&w18[0]) && !u.contains(&w18[1]));
+        // In the middle of world 17: the same skills are open as before, world 18 is not.
+        stars.insert(*worlds[16].skill_ids.last().unwrap(), 1);
+        let before = unlocked_skills(&worlds[..17], &stars, &none);
+        assert_eq!(before, unlocked_skills(&worlds, &stars, &none));
     }
 
     /// World 14 → 15 opens with the 2-star rule (every skill of world 14 at ≥2 stars).

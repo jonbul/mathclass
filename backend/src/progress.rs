@@ -298,8 +298,8 @@ mod tests {
     fn extra_skills_never_relock_existing_players() {
         let before = real_curriculum(false);
         let after = real_curriculum(true);
-        assert_eq!(before.skills.len(), 91);
-        assert_eq!(after.skills.len(), 103);
+        assert_eq!(before.skills.len(), 98);
+        assert_eq!(after.skills.len(), 110);
         // Cycle 37: the inserted skill sits between `angles` and `pythagoras` and is marked
         // extra too (it gates neither `pythagoras` nor world 9).
         for k in crate::curriculum::INSERTED_SKILLS {

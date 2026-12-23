@@ -454,6 +454,21 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
       <path d="M363 32 H373 L375 45 H361z" class="d" />
       <path d="M362 30 H374 V33 H362z M360 45 H376 V48 H360z" class="f" />
     </template>
+    <template v-else-if="scene === 'gliders'">
+      <!-- glider valley (cycle 48): hills like a curve with its maximum and its minimum, a field
+           between two curves, a wall the curve never touches, gliders with their dashed trails -->
+      <path d="M0 62 C40 62 60 26 104 26 S170 64 214 64 S280 34 324 34 S380 50 400 46 V76 H0z" class="b" />
+      <path d="M0 62 C40 62 60 26 104 26 S170 64 214 64 S280 34 324 34 S380 50 400 46" class="ln c" stroke-width="3" />
+      <path d="M104 26 V8 L120 13 L104 18" class="ln k" stroke-width="2" />
+      <path d="M104 8 L120 13 L104 18z" class="d" />
+      <circle cx="214" cy="58" r="5.5" class="d" />
+      <path d="M262 74 Q288 48 316 74 Q290 66 262 74z" class="a" />
+      <path d="M364 6 V76" class="ln k" stroke-width="2.4" stroke-dasharray="6 5" />
+      <path d="M150 24 Q176 4 206 20" class="ln k" stroke-width="1.8" stroke-dasharray="4 5" />
+      <path d="M204 14 L230 10 L214 28 L212 20z" class="f" />
+      <path d="M24 30 Q40 14 58 22" class="ln k" stroke-width="1.8" stroke-dasharray="4 5" />
+      <path d="M56 16 L78 12 L65 27 L63 21z" class="water" />
+    </template>
 
     <template v-else>
       <path d="M0 56 Q80 30 170 52 T400 48 V76 H0z" class="b" />
@@ -545,6 +560,7 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
 .bn-delta { --bsky: #eef7e6; --sa: #3f8f4a; --sb: #e6dcae; --sc: #d0602c; --sd: #ffc94a; --se: #b6ab8a; --sf: #3e4a1a; --water: #8fd2ea; }
 .bn-castle { --bsky: #e8eef6; --sa: #4f9a5a; --sb: #cfd8c4; --sc: #c4473f; --sd: #ffc94a; --se: #b7b0a4; --sf: #3c4658; --water: #8fcdef; --foam: #4aa3d6; }
 .bn-mine { --bsky: #fbeedd; --sa: #6a8f4a; --sb: #ecd3b0; --sc: #a8662f; --sd: #ffc94a; --se: #c9ab88; --sf: #4a3420; --water: #8fd6e6; }
+.bn-gliders { --bsky: #e2f1f6; --sa: #6aa85a; --sb: #cfe3d4; --sc: #2f7d86; --sd: #ffc94a; --se: #a9b9b2; --sf: #1f4a55; --water: #f2a65a; }
 .bn-generic { --bsky: var(--w-soft); --sa: var(--w-main); --sb: var(--w-soft); --sd: var(--c-yellow); }
 .bn-generic .b { fill: color-mix(in srgb, var(--w-main) 35%, var(--c-card)); }
 
@@ -568,6 +584,7 @@ const BANNER_STRIPS = riemannStrips(7, 70, (t) => 6 + 18 * Math.sin(Math.PI * (0
 :root[data-theme='dark'] .bn-delta { --bsky: #101a12; --sa: #4f8f3a; --sb: #3d4a26; --sc: #e08a4c; --sd: #e6c14a; --se: #5a6650; --sf: #cfe39a; --water: #1d4f6e; }
 :root[data-theme='dark'] .bn-castle { --bsky: #101626; --sa: #3f8a50; --sb: #2c3a30; --sc: #d0605a; --sd: #ffd95a; --se: #5a5a66; --sf: #b9c6dc; --water: #1f5a86; --foam: rgba(150, 210, 255, 0.6); }
 :root[data-theme='dark'] .bn-mine { --bsky: #1c140e; --sa: #5a7f3e; --sb: #46331f; --sc: #b87a42; --sd: #ffd95a; --se: #5e4a36; --sf: #e6cba8; --water: #2a7f96; }
+:root[data-theme='dark'] .bn-gliders { --bsky: #0f1d24; --sa: #4c8a48; --sb: #24404a; --sc: #63bcc7; --sd: #ffd95a; --se: #4a5f66; --sf: #c4e6ec; --water: #e08a3c; }
 :root[data-theme='dark'] .bn-harbour { --bsky: #0c1630; --sa: #4d93d6; --sb: #1d4a72; --sc: #d0404c; --sd: #ffd95a; --se: #3c4a62; --sf: #a9c2ee; --water: #1b4f80; --grid: rgba(150, 200, 255, 0.18); }
 :root[data-theme='dark'] .bn-summit { --bsky: #1a1226; --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #4a4460; --sf: #c9b8e6; }
 :root[data-theme='dark'] .banner .beam { opacity: 0.7; }

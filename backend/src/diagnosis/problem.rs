@@ -250,6 +250,8 @@ pub enum Problem {
     LogicMat(super::logicmat::W16),
     /// World 17 (cycle 46).
     Alg3(super::algebra3::Alg3),
+    /// World 18 (cycle 48).
+    Func(super::functions::Func),
 }
 
 /// A correct answer.
@@ -640,6 +642,9 @@ pub fn parse_full(
     }
     if super::algebra3::KEYS.contains(&key) {
         return super::algebra3::parse(key, expression, prompt_en, figure).map(Problem::Alg3);
+    }
+    if super::functions::KEYS.contains(&key) {
+        return super::functions::parse(key, expression, prompt_en, figure).map(Problem::Func);
     }
     if super::explog::KEYS.contains(&key) {
         return super::explog::parse(key, expression, prompt_en).map(Problem::ExpLog);
@@ -1245,6 +1250,16 @@ impl Problem {
             P::AdvCalc(x) => x.answer(),
             P::LogicMat(x) => x.answer(),
             P::Alg3(x) => x.answer(),
+            P::Func(x) => x.answer(),
+        }
+    }
+
+    /// The correct answer, looking at the choices when the question needs them ("which statement
+    /// is true?", world 18).
+    pub fn answer_among(&self, choices: Option<&[String]>) -> Option<Ans> {
+        match self {
+            Problem::Func(x) => x.answer_among(choices),
+            _ => self.answer(),
         }
     }
 
@@ -1272,6 +1287,7 @@ impl Problem {
             Problem::AdvCalc(x) => x.tolerance(),
             Problem::LogicMat(x) => x.tolerance(),
             Problem::Alg3(x) => x.tolerance(),
+            Problem::Func(x) => x.tolerance(),
             _ => None,
         }
     }

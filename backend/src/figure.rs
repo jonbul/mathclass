@@ -128,6 +128,8 @@ pub enum Figure {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         areas: Vec<GraphArea>,
     },
+    /// Two to four small `graph`s named A, B, C, D in order (cycle 48).
+    Graphs { graphs: Vec<Figure> },
     /// A bar chart, or a pictogram when `glyph` is set (cycle 24). Values are never printed.
     BarChart {
         categories: Vec<String>,
@@ -219,6 +221,8 @@ pub enum LineKind {
     Vertical,
     /// The line y = `at`.
     Horizontal,
+    /// The line y = `slope`·x + `at` (cycle 48: oblique asymptotes).
+    Oblique,
 }
 
 /// A straight line across a graph window (cycle 26).
@@ -227,6 +231,9 @@ pub struct GraphLine {
     pub kind: LineKind,
     pub at: i64,
     pub label: String,
+    /// Only on `oblique` lines (cycle 48).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<i64>,
 }
 
 /// A closed outline through its points, in order (cycle 26).
@@ -304,6 +311,7 @@ impl Figure {
             | Figure::Lshape { labels, .. } => labels,
             Figure::Angles { .. }
             | Figure::Graph { .. }
+            | Figure::Graphs { .. }
             | Figure::BarChart { .. }
             | Figure::Table { .. }
             | Figure::Ruffini { .. }
@@ -591,6 +599,7 @@ mod tests {
                 kind: LineKind::Vertical,
                 at: 2,
                 label: "x = 2".into(),
+                slope: None,
             }],
             polygons: vec![GraphPolygon {
                 points: vec![pt(1.0, 1.0, "A"), pt(4.0, 1.0, "B"), pt(1.0, 3.0, "C")],

@@ -27,6 +27,8 @@ mod tests_w15;
 mod tests_w16;
 #[cfg(test)]
 mod tests_w17;
+#[cfg(test)]
+mod tests_w18;
 pub(crate) mod triangles;
 mod world10;
 mod world11;
@@ -36,6 +38,7 @@ pub(crate) mod world14;
 pub(crate) mod world15;
 pub(crate) mod world16;
 pub(crate) mod world17;
+pub(crate) mod world18;
 mod world4;
 mod world5;
 mod world6;
@@ -1342,6 +1345,14 @@ gen_table! {
     "rational_equations" => world17::rational_equations | interactive::alg3_excluded,
     "irrational_equations" => world17::irrational_equations,
     "nonlinear_systems" => world17::nonlinear_systems,
+    // Cycle 48: world 18, the study of functions.
+    "function_domain" => world18::function_domain | interactive::fun_domains,
+    "limits_infinity" => world18::limits_infinity | interactive::fun_limits,
+    "asymptotes" => world18::asymptotes | interactive::fun_asymptotes,
+    "growth_intervals" => world18::growth_intervals,
+    "curvature_inflection" => world18::curvature_inflection,
+    "complete_graph" => world18::complete_graph,
+    "area_between_curves" => world18::area_between_curves,
 }
 
 /// The prompt with decimals written the way each language writes them in prose (`12,98 €` in
@@ -1492,7 +1503,8 @@ mod tests {
                                     || crate::diagnosis::explog::KEYS.contains(key)
                                     || crate::diagnosis::advcalc::KEYS.contains(key)
                                     || crate::diagnosis::logicmat::KEYS.contains(key)
-                                    || crate::diagnosis::algebra3::KEYS.contains(key);
+                                    || crate::diagnosis::algebra3::KEYS.contains(key)
+                                    || crate::diagnosis::functions::KEYS.contains(key);
                                 assert!(negatives_ok || v.num >= 0, "{key}: negative {:?}", q);
                             }
                         }
@@ -3102,6 +3114,7 @@ mod tests {
                         v as f64
                     }
                     Figure::Graph { .. }
+                    | Figure::Graphs { .. }
                     | Figure::BarChart { .. }
                     | Figure::Table { .. }
                     | Figure::Ruffini { .. }

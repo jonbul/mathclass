@@ -21,16 +21,22 @@ const props = withDefaults(
     figure?: unknown
     locale?: Locale
     size?: 'md' | 'sm'
+    /** One of several small graphs (cycle 48), with its letter. */
+    mini?: string
     /** Printable worksheets (cycle 38): black on white, grey fills, in either theme. */
     paper?: boolean
   }>(),
-  { locale: undefined, size: 'md', paper: false },
+  { locale: undefined, size: 'md', mini: '', paper: false },
 )
 const { locale: uiLocale, t } = useI18n()
 const loc = computed(() => props.locale ?? (uiLocale.value as Locale))
-const model = computed(() => figureModel(props.figure, loc.value))
+const model = computed(() => figureModel(props.figure, loc.value, !!props.mini))
 /** Text alternative in the figure's language (cycle 20: utils/speech `describeFigure`). */
-const label = computed(() => (model.value ? describeFigure(props.figure, loc.value) : ''))
+const label = computed(() => {
+  if (!model.value) return ''
+  const name = props.mini ? `${t('figure.graphNamed', { name: props.mini }, { locale: loc.value })}: ` : ''
+  return name + describeFigure(props.figure, loc.value)
+})
 /** Unique ids for the pictogram clip paths (several figures can be on one page). */
 const uid = `fig${useId()}`.replace(/[^\w-]/g, '')
 const partGlyphs = computed(() => model.value?.glyph?.items.filter((g) => g.frac < 1) ?? [])
@@ -45,7 +51,7 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 </script>
 
 <template>
-  <figure v-if="model" class="fig" :class="[`fig-${size}`, `fig-${model.type}`, { 'fig-paper': paper }]" data-testid="figure" :data-type="model.type">
+  <figure v-if="model" class="fig" :class="[`fig-${size}`, `fig-${model.type}`, { 'fig-paper': paper, 'fig-mini': mini }]" data-testid="figure" :data-type="model.type">
     <!-- a frequency table (cycle 24) is a real table: screen readers move through its cells -->
     <table v-if="model.table" class="fig-table">
       <caption class="sr-only">{{ label }}</caption>
@@ -65,6 +71,13 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
         </tr>
       </tbody>
     </table>
+    <!-- small graphs to choose from (cycle 48), each one a drawing with its own description -->
+    <div v-else-if="model.graphs" class="fig-graph-set" role="group" :aria-label="tl('figure.graphs')">
+      <div v-for="g in model.graphs" :key="g.name" class="fig-graph-cell">
+        <span class="fig-graph-name" aria-hidden="true">{{ g.name }}</span>
+        <FigureView :figure="g.figure" :locale="locale" :paper="paper" :mini="g.name" />
+      </div>
+    </div>
     <!-- Ruffini's table (cycle 46): a real table with a (hidden) name for every row -->
     <table v-else-if="model.ruffini" class="fig-ruffini">
       <caption class="sr-only">{{ label }}</caption>
@@ -739,6 +752,36 @@ const dataId = computed(() => (model.value?.data ? `${uid}-data` : undefined))
 }
 .fig-table .fig-cat {
   font-size: 1.25rem;
+}
+/* two by two; the letter on its own line, never over the drawing */
+.fig-graph-set {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.4rem;
+  width: 100%;
+  max-width: 420px;
+}
+.fig-graph-cell {
+  min-width: 0;
+  padding: 0.25rem 0.1rem 0.35rem;
+  border: 2px solid var(--c-line);
+  border-radius: 12px;
+  text-align: center;
+}
+.fig-graph-name {
+  display: block;
+  font-weight: 900;
+  color: var(--c-ink);
+}
+.fig-graph-cell .fig {
+  margin: 0;
+}
+.fig-mini .curve {
+  stroke-width: 3;
+}
+.fig-mini .mirror {
+  stroke-width: 1.8;
+  stroke-dasharray: 6 4;
 }
 .fig-ruffini {
   color: var(--c-ink);

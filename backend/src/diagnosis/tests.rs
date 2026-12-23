@@ -42,7 +42,7 @@ fn every_generated_question_parses_back_to_its_answer() {
                 q.expression
             );
             let a = p
-                .answer()
+                .answer_among(q.choices.as_deref())
                 .unwrap_or_else(|| panic!("{key}: no answer {p:?}"));
             let solved = a.to_answer_string();
             let ok = match q.input {
@@ -1138,6 +1138,9 @@ fn plausible(key: &str, q: &Question, given: &str, d: &Diagnosis) -> bool {
         return ok;
     }
     if let Some(ok) = plausible_alg3(q, &p, given, d.code) {
+        return ok;
+    }
+    if let Some(ok) = plausible_func(q, &p, given, d.code) {
         return ok;
     }
     if let Some(ok) = plausible_tri(&p, given, d.code) {
@@ -6285,8 +6288,8 @@ fn cycle_46_codes_fire_on_generated_questions() {
         .iter()
         .position(|c| *c == "doubled_sum_given")
         .unwrap();
-    assert_eq!(CODES.len() - i, 24);
-    for c in &CODES[i..] {
+    assert_eq!(CODES[i + 24], "domain_denominator");
+    for c in &CODES[i..i + 24] {
         assert!(seen.get(c).is_some_and(|n| *n >= 3), "{c} in {seen:?}");
     }
     // Most wrong choices are typical mistakes with their own explanation.
@@ -6360,6 +6363,220 @@ fn cycle_46_constructed_cases() {
             "x/0 = 1",
         ] {
             let _ = ans(key, e, solve);
+        }
+    }
+}
+
+// ------------------------------------------------------------------ cycle 48: world 18
+
+/// What each world 18 diagnosis claims, worked out again from the question's text.
+fn plausible_func(q: &Question, p: &Problem, given: &str, code: &str) -> Option<bool> {
+    use crate::testmath::{close, deriv, fval};
+    let Problem::Func(_) = p else { return None };
+    let f = |s: &str| {
+        let r = problem::given_value(s)?;
+        Some(r.num as f64 / r.den as f64)
+    };
+    let (g, a) = (f(given), f(&q.answer));
+    if given == q.answer {
+        return Some(false);
+    }
+    let (Some(g), Some(a)) = (g, a) else {
+        // Words, intervals, sets, lines: a wrong choice of the question.
+        return Some(q.input == Input::Choice && CODES.contains(&code));
+    };
+    let e = q.expression.as_str();
+    let body = e.split(" → ").next().unwrap();
+    let body = body.split_once(" = ").map_or(body, |b| b.1);
+    let at = |x: f64| fval(body, Some(x));
+    // Numerator and denominator of `(…)/(…)`.
+    let part = |k: usize, x: f64| {
+        let t = e
+            .trim_start_matches(|c| c != '(')
+            .trim_start_matches("(x) = ");
+        let t = t.split(" → ").next()?.trim_end_matches(" = ?");
+        fval(t.split('/').nth(k)?, Some(x))
+    };
+    let zero = |v: Option<f64>| v.is_some_and(|v| v.abs() < 1e-6);
+    Some(match code {
+        "wrong_sign" | "negative_area" => close(g, -a, 1e-9) && a != 0.0,
+        "numerator_for_denominator" => zero(part(0, g)) && !zero(part(1, g)),
+        "denominator_for_numerator" => zero(part(1, g)) && !zero(part(0, g)),
+        "hole_as_asymptote" => zero(part(0, g)) && zero(part(1, g)),
+        "axes_confused" => zero(at(g)) || at(0.0).is_some_and(|y| close(y, g, 1e-9)),
+        "asymptotes_swapped" => at(g).is_none() || at(1e7).is_some_and(|y| (y - g).abs() < 1e-3),
+        "fraction_inverted" => close(g * a, 1.0, 1e-9),
+        "degrees_misread" => g == 0.0 || a == 0.0,
+        "constant_terms_divided" => close(part(0, 0.0).unwrap(), g * part(1, 0.0).unwrap(), 1e-9),
+        "no_sign_change" => zero(at(g)) && at(g + 0.1).unwrap() * at(g - 0.1).unwrap() > 0.0,
+        "first_derivative_for_second" => deriv(&|x| at(x).unwrap(), g).abs() < 1e-3,
+        "optimum_x_value_confused" => at(g).is_some_and(|y| close(y, a, 1e-9)),
+        "max_min_swapped" => g != a,
+        "signed_area_net" | "only_one_curve" => g.abs() != a,
+        _ => false,
+    })
+}
+
+/// Every new code of cycle 48 is given on real questions, and most wrong choices are explained.
+#[test]
+fn cycle_48_codes_fire_on_generated_questions() {
+    let mut seen: std::collections::BTreeMap<&str, usize> = Default::default();
+    let (mut told, mut silent) = (0, 0);
+    for key in crate::diagnosis::functions::KEYS {
+        for q in sessions(key, 30) {
+            let v = view(key, &q);
+            let tries: Vec<String> = match &q.choices {
+                Some(ch) => ch.clone(),
+                None => {
+                    let whole = (-60..=60).map(|k| k.to_string());
+                    let parts = (-40..=40).flat_map(|k| [2, 3, 6].map(|d| format!("{k}/{d}")));
+                    whole.chain(parts).collect()
+                }
+            };
+            for g in &tries {
+                let Some(d) = diagnose(&v, g) else {
+                    silent += usize::from(q.choices.is_some() && *g != q.answer);
+                    continue;
+                };
+                told += usize::from(q.choices.is_some());
+                *seen.entry(d.code).or_default() += 1;
+                assert!(CODES.contains(&d.code), "{}", d.code);
+                assert!(
+                    plausible(key, &q, g, &d),
+                    "{key} {:?} {g} {d:?}",
+                    q.expression
+                );
+                for t in d.message.all() {
+                    let left = t.contains('{') && !t.contains("{−") && !t.contains(", ");
+                    assert!(!left, "unfilled placeholder: {t}");
+                    assert!(!t.contains("  ") && !t.contains("+ −"), "{t}");
+                }
+                assert!(!d.message.ca.contains('\''), "{}", d.message.ca);
+                comparisons_hold(&d.message);
+                no_repeated_equation(&d.message);
+            }
+        }
+    }
+    let i = CODES
+        .iter()
+        .position(|c| *c == "domain_denominator")
+        .unwrap();
+    assert_eq!(CODES.len() - i, 25);
+    for c in &CODES[i..] {
+        assert!(seen.get(c).is_some_and(|n| *n >= 3), "{c} in {seen:?}");
+    }
+    assert!(told > 4 * silent, "{told} explained, {silent} not");
+}
+
+/// The examples of docs/API.md "World 18 notation", solved by the diagnosis parser.
+#[test]
+fn cycle_48_constructed_cases() {
+    let ans = |key: &str, e: &str, p: &str| {
+        problem::parse_full(key, e, p, None)
+            .and_then(|p| p.answer())
+            .map(|a| a.to_answer_string())
+    };
+    let s = |t: &str| Some(t.to_string());
+    let (d, dom) = ("function_domain", "What is the domain of f?");
+    assert_eq!(ans(d, "f(x) = √(x − 3)", dom), s("x ≥ 3"));
+    assert_eq!(ans(d, "f(x) = ln(−2x + 6)", dom), s("x < 3"));
+    assert_eq!(ans(d, "f(x) = 1/√(x + 4)", dom), s("x > −4"));
+    assert_eq!(ans(d, "f(x) = (√(x + 2))/(x − 1)", dom), s("x ≥ −2, x ≠ 1"));
+    // The other condition already leaves x = −5 out.
+    assert_eq!(ans(d, "f(x) = (√(x + 2))/(x + 5)", dom), s("x ≥ −2"));
+    assert_eq!(ans(d, "f(x) = (x + 1)/(x^2 + 4)", dom), s("all_reals"));
+    assert_eq!(ans(d, "f(x) = (x + 1)/(x^2 − 4)", dom), s("x ≠ −2, x ≠ 2"));
+    let l = "limits_infinity";
+    let limit = |e: &str| ans(l, e, "Work out the limit");
+    assert_eq!(limit("lim x→+∞ (6x^2 − x)/(2x^2 + 5) = ?"), s("3"));
+    assert_eq!(limit("lim x→−∞ (−2x^3 + 5x − 1) = ?"), s("+∞"));
+    assert_eq!(limit("lim x→−∞ (x^3 + 1)/(2x − 1) = ?"), s("+∞"));
+    assert_eq!(limit("lim x→−∞ (x + 1)/(x^2 − 1) = ?"), s("0"));
+    assert_eq!(limit("lim x→2⁻ 3/(x − 2) = ?"), s("−∞"));
+    assert_eq!(limit("lim x→−1⁻ (x − 3)/(x + 1)^2 = ?"), s("−∞"));
+    assert_eq!(limit("lim x→2⁺ (x − 2)/(x − 2) = ?"), None);
+    let a = "asymptotes";
+    let all = "Which are all the asymptotes of f?";
+    assert_eq!(
+        ans(a, "f(x) = (3x^2 + 1)/(x^2 − 4)", all),
+        s("x = −2, x = 2, y = 3")
+    );
+    assert_eq!(
+        ans(
+            a,
+            "f(x) = (x^2 + 1)/(x − 1)",
+            "Which line is the oblique asymptote of f?"
+        ),
+        s("y = x + 1")
+    );
+    assert_eq!(
+        ans(
+            a,
+            "f(x) = (x^2 − 1)/(x^2 − 3x + 2) → x = ?",
+            "f has only one vertical asymptote."
+        ),
+        s("2")
+    );
+    let g = "growth_intervals";
+    assert_eq!(
+        ans(
+            g,
+            "f(x) = x^3 − 3x^2 − 9x",
+            "Which is the largest interval where f falls?"
+        ),
+        s("−1 < x < 3")
+    );
+    let c = "curvature_inflection";
+    let second = "This is the second derivative of f. At which x does f have an inflection point?";
+    assert_eq!(ans(c, "f″(x) = (x − 2)^2(x + 1) → x = ?", second), s("-1"));
+    let r = "area_between_curves";
+    let area = "Work out the area enclosed by the two graphs";
+    assert_eq!(ans(r, "y = x^2, y = x + 2 → A = ?", area), s("9/2"));
+    assert_eq!(ans(r, "y = x^3 − 4x, y = 0 → A = ?", area), s("8"));
+    // "Which statement is true?" is answered from its choices, and only when one alone holds.
+    let p = problem::parse_full(
+        "complete_graph",
+        "f(x) = x^2 − 4x",
+        "Which statement about f is true?",
+        None,
+    );
+    let among = |ch: &[&str]| {
+        let ch: Vec<String> = ch.iter().map(|c| c.to_string()).collect();
+        p.as_ref()
+            .unwrap()
+            .answer_among(Some(&ch))
+            .map(|a| a.to_answer_string())
+    };
+    assert_eq!(
+        among(&["max:2", "min:2", "grows:x < 2", "cuts_y:4"]),
+        s("min:2")
+    );
+    assert_eq!(among(&["min:2", "falls:x < 2"]), None);
+    assert_eq!(p.unwrap().answer(), None);
+    // Broken expressions give nothing (and never panic).
+    for key in crate::diagnosis::functions::KEYS {
+        for e in [
+            "",
+            "f(x) = ",
+            "f(x) = 1/0",
+            "lim x→",
+            "lim x→+∞ ",
+            "y = , y = ",
+            "f(x) = √",
+            "y = f(x)",
+            "f(x) = (√(x)/(",
+            "f(x) = x^12 − 1",
+        ] {
+            for p in [
+                dom,
+                all,
+                area,
+                second,
+                "Which graph is it?",
+                "Which function has this graph?",
+            ] {
+                let _ = ans(key, e, p);
+            }
         }
     }
 }

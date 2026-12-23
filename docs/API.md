@@ -382,7 +382,7 @@ World keys in order (since cycle 10): `numbers`, `addition_subtraction`, `multip
 factors, i.e. proportions), world 7 `algebra_1` + `sequences` (6th), world 8 `geometry` +
 `transformations` (7th; since cycle 37 the 8th, after the inserted `triangle_angle_sum`, see
 "inserted skills" above; since cycle 45 with the six everyday word problem skills at the
-end of worlds 2, 3, 4, 5, 7 and 8; since cycle 46 the curriculum has 17 worlds and 103 skills). World 7 opens when every skill of world 6 has ≥2 stars,
+end of worlds 2, 3, 4, 5, 7 and 8; since cycle 48 the curriculum has 18 worlds and 110 skills). World 7 opens when every skill of world 6 has ≥2 stars,
 world 8 when every skill of world 7 has, and so on: 8 → 9 → 10 → 11 → 12 → 13 (same 2-star rule;
 every world from 2 on also has a skip exam). Since cycle 27: `coordinates` (world 13, "Coordinate
 geometry & vectors": `distance_midpoint`, `line_equations`, `circles_plane`, `vectors_basic`,
@@ -399,7 +399,10 @@ has ≥2 stars (or by its own skip exam). Since cycle 30: `logic_matrices` (worl
 stars (or by its own skip exam). Since cycle 46: `algebra_3` (world 17, "Algebra III":
 `linear_systems_three`, `ruffini_division`, `higher_degree_equations`, `biquadratic_equations`,
 `rational_equations`, `irrational_equations`, `nonlinear_systems`), appended after world 16 with the
-same rule: a player who had finished the 16 worlds finds it open.
+same rule: a player who had finished the 16 worlds finds it open. Since cycle 48: `function_study` (world 18, "The
+study of functions": `function_domain`, `limits_infinity`, `asymptotes`, `growth_intervals`,
+`curvature_inflection`, `complete_graph`, `area_between_curves`), appended after world 17 with the same
+rule.
 
 ## Content updates (since cycle 24)
 Whenever a world or skills are added, players are told once ("New in MathClass: …") and the new
@@ -452,9 +455,10 @@ Exponentials, logarithms & series"). Since cycle 29: `2026-12-world-15` (`kind: 
 `skill_keys` `["sets_venn", "logic_truth_tables", "matrix_operations",
 "matrix_multiplication", "determinants_systems"]`, `skill_worlds` five times
 `"logic_matrices"`; title "New in MathClass: World 16 — Logic, sets & matrices"). Later:
-`2026-12-triangle-angles` (cycle 37), `2026-12-word-problems` (cycle 45) and, since cycle 46, the
-newest entry `2026-12-world-17` (`kind: "world"`, `date` `2026-12-23`, `world_key` `algebra_3`, its
-seven skills; title "New in MathClass: World 17 — Algebra III"). A player who has not seen any notice
+`2026-12-triangle-angles` (cycle 37), `2026-12-word-problems` (cycle 45) `2026-12-world-17` (`kind: "world"`, `date` `2026-12-23`, `world_key` `algebra_3`, its
+seven skills; title "New in MathClass: World 17 — Algebra III") and, since cycle 48, the newest entry `2026-12-world-18`
+(`kind: "world"`, `date` `2026-12-23`, `world_key` `function_study`, its seven skills; title "New in
+MathClass: World 18 — The study of functions"). A player who has not seen any notice
 gets them all, newest first (one notice is shown at a time, the newest).
 
 - `GET /api/content-updates/unseen` (auth) → `[ContentUpdate]` (bare array, newest first — later entries of the list are newer; since cycle 26): the
@@ -694,6 +698,8 @@ Every skill has a hand-written lesson (all five languages).
   `T`/`F` (shown with the language's letters by the client, as in questions).
   Since cycle 46 (world 17) the `ruffini_division` example has a complete `ruffini` table; the other
   world 17 examples have `null`.
+  Since cycle 48 (world 18) the examples of `asymptotes`, `growth_intervals`, `curvature_inflection`,
+  `complete_graph` and `area_between_curves` have a `graph`; the other two have `null`.
 - `tips`: 1–3 items. `common_mistakes`: 1–3 items. All L10n fields have five non-empty languages.
 - `real_life` (since cycle 39, always present, every lesson): "In real life", 1 or 2 short,
   concrete situations where the topic is actually used. Each item:
@@ -1010,7 +1016,8 @@ question). All keys are always present (`null` when not used):
   shaded-region questions a `venn` with `shaded` and no counts; every other world 16 question
   (set lists, counting problems, logic, matrices) has `null`; since cycle 46, world 17:
   `ruffini_division` "which number goes in place of “?”" questions have a `ruffini` table, the others
-  `null`).
+  `null`; since cycle 48, world 18: the questions that are read from a drawing (see its notation) have a
+  `graph` or a `graphs`, integral and area questions a `graph` with the shaded region, the others `null`).
   Expression notation: fractions `3/4`, powers `2^3`, square roots `√49`, ratios `12:8`, negative
   numbers with U+2212 `−5` (second operands in brackets: `4 × (−2)`), shaded bars `■■■□□`,
   decimals with `.` (e.g. `0.75`), percentages `25%`, euro amounts `220 €` (e.g. `220 € + 25% = ?`,
@@ -1259,6 +1266,39 @@ question). All keys are always present (`null` when not used):
     solutions; the equation in x after substituting (choices).
   Match questions: `higher_degree_equations` (equation ↔ its solutions), `biquadratic_equations`
   (equation ↔ how many real solutions), `rational_equations` (equation ↔ the value x cannot take).
+  **World 18 notation** (since cycle 48, "The study of functions"). Typed answers are whole numbers
+  (`input: "integer"`), or `fraction` in finite limits and areas; they may be negative (offer `-`).
+  `±∞` is never typed: those questions are choices with the texts `+∞`, `−∞` (U+2212), `0` and a number.
+  Domains, intervals and regions are choices written as conditions (`x ≥ −2, x ≠ 1`, `−1 < x < 3`,
+  `−1 ≤ x ≤ 2`). `y = f(x)` and `f(x) = ?` mean that the function is only given by its drawing.
+  - `function_domain`: `f(x) = (x + 3)/(x − 2)` "Which value of x is not in the domain of f?", "Which
+    values…" (choices `{−2, 3}`), "What is the domain of f?" with `√(x − 3)`, `1/√(x + 1)`, `ln(2x + 6)`,
+    `(√(x + 2))/(x − 1)`, `(x + 1)/(x^2 + 4)`; `f(x) = … → x = ?` / `→ y = ?` the cuts with the axes.
+  - `limits_infinity`: `lim x→−∞ (−2x^3 + 5x − 1) = ?`, `lim x→+∞ (6x^2 − x)/(2x^2 + 5) = ?`, and one-sided
+    limits `lim x→2⁺ (x + 1)/(x − 2) = ?` (from the right), `lim x→2⁻ …` (from the left; the prompt says it
+    in words too).
+  - `asymptotes`: `f(x) = (2x + 1)/(x − 3) → x = ?` the vertical one (also when the other zero of the
+    denominator is only a hole), `→ y = ?` the horizontal one; choices for the oblique one (`y = x + 2`) and for
+    all of them (`x = −2, x = 2, y = 3`); `f(x) = ?` "The dashed lines are the asymptotes. Which function is
+    drawn?" with a `graph`.
+  - `growth_intervals`: `f(x) = x^2 − 4x + 1, x = 3` growing, falling, maximum or minimum there; the largest
+    interval where f grows or falls (from the formula or from a `graph`); `f′(x) = 3(x − 1)(x − 4) → x = ?` the x of
+    the maximum or minimum; `f(x) = … → y = ?` its y.
+  - `curvature_inflection`: `f(x) = …, x = 1` how the graph opens there (or at the point A of a `graph`);
+    the largest interval where it opens upwards or downwards; the x of the inflection point (from f or from
+    `f″(x) = (x − 2)^2(x + 1)`), and the point itself (choices). The texts never say "concave" or "convex"
+    (books use them with opposite meanings): always "opens upwards ∪ / downwards ∩".
+  - `complete_graph`: which of the four graphs of a `graphs` figure is the function's; which function has the
+    drawn `graph`; which statement about f, or about the drawn function, is true.
+  - `area_between_curves`: `y = x^2, y = x + 2` (the x-axis is `y = 0`): between which values of x is the
+    region, which integral gives its area (choices `∫_−1^2 (−x^2 + x + 2) dx`), and the area (`→ A = ?`).
+  Match questions: `function_domain` (function ↔ its domain), `limits_infinity` (limit ↔ its value),
+  `asymptotes` (function ↔ its horizontal or oblique asymptote).
+  **Choice labels of world 18**: `all_reals`; `grows` `falls` `maximum` `minimum`; `opens_up` `opens_down`
+  `inflection`; `graph_a` … `graph_d` ("Graph A" …, the letters of the `graphs` figure); and statements
+  `kind:value` — `max:2`, `min:2`, `inflection:1`, `vertical:3`, `horizontal:−1`, `cuts_x:2`, `cuts_y:4`,
+  `grows:x > 1`, `falls:−1 < x < 3`, `up:x > 1`, `down:x < 1` ("It has a maximum at x = 2" …). As always, every
+  choice then has a label (plain ones their own text).
   **World 8 triangle angle sum notation** (since cycle 37, `triangle_angle_sum`). Angles are
   written with the angle sign U+2220 and the vertex letter of the figure, values in whole degrees
   with `°`; parts are separated by `, `; U+2212 minus. Shapes (the prompt in brackets):
@@ -1966,9 +2006,37 @@ question). All keys are always present (`null` when not used):
   | `forgot_to_square` | (since cycle 46) irrational equation: the other side not squared |
   | `root_not_isolated` | (since cycle 46) irrational equation: squared term by term before leaving the root alone |
   | `condition_ignored` | (since cycle 46) non-linear system: the solution that does not meet the condition (x > y, x > 0) |
+  | `domain_denominator` | (since cycle 48) domain of a fraction: the zeros of the denominator, or that it has none |
+  | `one_condition_only` | (since cycle 48) domain with a root and a denominator: only one of the two conditions |
+  | `domain_end_point` | (since cycle 48) domain: the end point wrongly included or left out |
+  | `inequality_reversed` | (since cycle 48) domain: the inequality the wrong way round |
+  | `axes_confused` | (since cycle 48) cut with the other axis |
+  | `denominator_for_numerator` | (since cycle 48) cut with the x-axis: the zero of the denominator |
+  | `infinity_sign` | (since cycle 48) infinite limit with the wrong sign |
+  | `side_limit_finite` | (since cycle 48) one-sided limit: a number although the denominator goes to 0 |
+  | `degrees_misread` | (since cycle 48) limit at infinity: the degrees compared wrongly |
+  | `constant_terms_divided` | (since cycle 48) limit at infinity: the constant terms divided |
+  | `hole_as_asymptote` | (since cycle 48) a shared zero of numerator and denominator taken as an asymptote |
+  | `asymptotes_swapped` | (since cycle 48) vertical and horizontal asymptotes swapped |
+  | `oblique_constant_missed` | (since cycle 48) oblique asymptote without its number (y = x) |
+  | `quotient_not_divided` | (since cycle 48) oblique asymptote: divided term by term only |
+  | `growth_reversed` | (since cycle 48) growing and falling swapped |
+  | `stationary_confused` | (since cycle 48) maximum or minimum where f′ is not 0, or growth where it is |
+  | `wrong_interval` | (since cycle 48) an interval that does not match the sign of the derivative |
+  | `curvature_reversed` | (since cycle 48) ∪ and ∩ swapped |
+  | `no_sign_change` | (since cycle 48) inflection point where f″ is 0 without changing sign |
+  | `first_derivative_for_second` | (since cycle 48) the zero of f′ given for the inflection point |
+  | `graph_feature_missed` | (since cycle 48) graph and function that do not match (the message compares their features) |
+  | `statement_false` | (since cycle 48) a false statement about a graph |
+  | `limits_not_crossings` | (since cycle 48) region or integral with other limits than the crossings |
+  | `integral_order_reversed` | (since cycle 48) bottom graph minus top graph |
+  | `curves_added` | (since cycle 48) the graphs added instead of subtracted |
   Also used by world 17 (since cycle 46): `wrong_sign`, `solved_for_other_variable`,
   `biggest_smallest_swapped`, `root_sign_flipped`, `forgot_negative_root`, `forgot_middle_term`,
   `forgot_square_root`, `moved_without_sign_change`, `added_instead_of_multiplying`.
+  Also used by world 18 (since cycle 48): `wrong_sign`, `numerator_for_denominator`, `fraction_inverted`,
+  `max_min_swapped`, `optimum_x_value_confused`, `function_not_derivative`, `signed_area_net`,
+  `negative_area`, `only_one_curve`.
   Also used by the word problems (since cycle 45): `wrong_operation`, `off_by_one`, `off_by_ten`,
   `percent_as_number`, `wrong_base`, `added_instead_of_multiplying`,
   `added_numerators_and_denominators`, `unit_confusion`, `perimeter_area_confused`,
@@ -2122,6 +2190,10 @@ question). All keys are always present (`null` when not used):
     whole window in a distinct style (dashed): `kind: "vertical"` = the line x = `at`,
     `"horizontal"` = the line y = `at` (`at` a whole number, never 0: the axes are already drawn);
     write `label` (already formatted, U+2212 minus: `"y = −1"`) next to it.
+    Since cycle 48 also `{"kind": "oblique", "at": 1, "slope": -1, "label": "y = −x + 1"}` = the line
+    y = `slope`·x + `at`. With `curves` (one per branch, never joined across a vertical line) the lines are
+    asymptotes; unlabelled `points` mark the turning points of a `poly`, and the text alternative then says
+    the whole points of the curve, never which way it opens.
     `"polygons": [{"points": [{"x": 1, "y": 1, "label": "A"}, {"x": 4, "y": 1, "label": "B"},
     {"x": 1, "y": 3, "label": "C"}]}]` — a closed outline through the points in order (a
     triangle), each vertex a dot with its `label` written next to it (outside the shape).
@@ -2230,6 +2302,9 @@ question). All keys are always present (`null` when not used):
     "only B: question mark", "outside both: 5"; three sets also "A and B only", "all three"),
     then "shaded: only A, A and B" when `shaded` is not empty — what is drawn, never a computed
     value.
+  - `graphs` (since cycle 48) — small graphs to choose from: `{"type":"graphs","graphs":[…]}`, two to four
+    `graph` objects, named A, B, C, D in order. Draw them two by two, each under its letter and with its own
+    text alternative; if one of them is broken draw none (the letters would move).
   - `ruffini` (since cycle 46) — Ruffini's table (synthetic division):
     `{"type":"ruffini","root":3,"rows":[["1","−2","−5","8"],["","3","?",""],["1","1","",""]]}`. `root` =
     the number on the left; three rows of the same length: coefficients, products, sums (the last sum
@@ -2290,6 +2365,7 @@ question). All keys are always present (`null` when not used):
     fractions (inverse entries, solutions of systems) are compared by value (lowest terms not
     required; `correct_answer` in lowest terms); matrices cell by cell by value; sets,
     statements, sizes and matrix choices are compared as text (U+2212 and `-` are the same).
+  - World 18 (since cycle 48): exact numbers (fractions by value); everything else is compared as text.
   - World 17 (since cycle 46): exact whole numbers; equations, polynomials and sets are compared as text.
   - Cycle 26 skills: exact. Money and measurements are decimals compared by value (`3.5` =
     `3.50`), times on the 12-hour face (see `time` above), points coordinate by coordinate.
@@ -2739,7 +2815,7 @@ the labels (5 languages). There are no purchases and no currency.
 | `eyes` (5) | `round` `happy` `wink` `sleepy` `sparkle` |
 | `mouth` (5) | `smile` `grin` `open` `tongue` `calm` |
 | `accessory` (9) | `none` `glasses` `sunglasses` `bow` `cap` `flower`, 🔒 `headphones` 🔒 `crown` 🔒 `star_clip` |
-| `background` (8 + 17) | `sky` `mint` `sun` `peach` `lilac` `rose` `ocean` `night`, then 🔒 one planet per world in curriculum order: `planet_numbers` `planet_addition_subtraction` `planet_multiplication_division` `planet_fractions_decimals` `planet_percent_ratio` `planet_integers_powers` `planet_algebra_1` `planet_geometry` `planet_algebra_2` `planet_trigonometry` `planet_calculus` `planet_statistics` `planet_coordinates` `planet_exp_log` `planet_adv_calculus` `planet_logic_matrices` `planet_algebra_3` (= `planet_<world_key>`; may reuse the Learn page's planet art) |
+| `background` (8 + 18) | `sky` `mint` `sun` `peach` `lilac` `rose` `ocean` `night`, then 🔒 one planet per world in curriculum order: `planet_numbers` `planet_addition_subtraction` `planet_multiplication_division` `planet_fractions_decimals` `planet_percent_ratio` `planet_integers_powers` `planet_algebra_1` `planet_geometry` `planet_algebra_2` `planet_trigonometry` `planet_calculus` `planet_statistics` `planet_coordinates` `planet_exp_log` `planet_adv_calculus` `planet_logic_matrices` `planet_algebra_3` `planet_function_study` (= `planet_<world_key>`; may reuse the Learn page's planet art) |
 | `frame` (2) | `none`, 🔒 `gold` |
 
 Suggested colours (the frontend may tune them): `tone_1..6` `#FFE3CC #F6C9A2 #E0A878 #C08552

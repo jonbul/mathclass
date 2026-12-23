@@ -47,6 +47,7 @@ import {
   solveLogicMat,
 } from './solver-logicmat'
 import { ALG3_SKILLS, alg3ItemKey, alg3Matches, alg3Typed, solveAlg3 } from './solver-alg3'
+import { FUNCTION_SKILLS, functionItemKey, functionMatches, functionTyped, solveFunction } from './solver-functions'
 import { STORY_SKILLS, solveStory, storyMatches, storyTyped } from './solver-stories'
 
 export { SolverError } from './solver-core'
@@ -1187,6 +1188,7 @@ export const SOLVER_SKILLS = [
   ...LOGICMAT_SKILLS,
   ...STORY_SKILLS,
   ...ALG3_SKILLS,
+  ...FUNCTION_SKILLS,
 ]
 
 // ------------------------------------------------------------------ interactive kinds
@@ -1200,6 +1202,7 @@ function matchKey(skill: string, q: Question, item: string, left: boolean): stri
   if (ADVCALC_SKILLS.includes(skill)) return advCalcItemKey(skill, item, left, q.match?.right ?? [])
   if (LOGICMAT_SKILLS.includes(skill)) return logicMatItemKey(skill, q, item, left)
   if (ALG3_SKILLS.includes(skill)) return alg3ItemKey(skill, item, left)
+  if (FUNCTION_SKILLS.includes(skill)) return functionItemKey(skill, item, left)
   switch (skill) {
     case 'evaluate_expressions':
       return left ? exact(item, context(ctx)).toString() : parseQ(item)!.toString()
@@ -1318,6 +1321,13 @@ export function solve(skill: string, q: Question): string {
     const sol = solveAlg3(skill, q)
     if (q.kind !== 'choice') return alg3Typed(sol)
     const hits = (q.choices ?? fail('choice question without choices')).filter((c) => alg3Matches(sol, c))
+    if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
+    return hits[0]
+  }
+  if (FUNCTION_SKILLS.includes(skill)) {
+    const sol = solveFunction(skill, q)
+    if (q.kind !== 'choice') return functionTyped(sol, q)
+    const hits = (q.choices ?? fail('choice question without choices')).filter((c) => functionMatches(sol, c))
     if (hits.length !== 1) fail(`${hits.length} choices are right for ${JSON.stringify(q.expression)}: ${JSON.stringify(q.choices)}`)
     return hits[0]
   }

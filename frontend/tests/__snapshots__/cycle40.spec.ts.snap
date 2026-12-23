@@ -468,6 +468,41 @@ exports[`avatar renderer > matches the art snapshot of each part > planet_fracti
 ]
 `;
 
+exports[`avatar renderer > matches the art snapshot of each part > planet_function_study 1`] = `
+[
+  {
+    "attrs": {
+      "fill": "#221c58",
+      "height": 120,
+      "width": 120,
+      "x": 0,
+      "y": 0,
+    },
+    "tag": "rect",
+  },
+  {
+    "attrs": {
+      "cx": 14,
+      "cy": 44,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.2,
+    },
+    "tag": "circle",
+  },
+  {
+    "attrs": {
+      "cx": 30,
+      "cy": 14,
+      "fill": "#ffffff",
+      "opacity": 0.85,
+      "r": 2.6,
+    },
+    "tag": "circle",
+  },
+]
+`;
+
 exports[`avatar renderer > matches the art snapshot of each part > planet_geometry 1`] = `
 [
   {

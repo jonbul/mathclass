@@ -15,7 +15,7 @@ const L = computed(() => sceneLayout(props.scene, props.count))
 const SHIFT = (MAP.SCENE_W - MAP.COL_W) / 2
 
 /** Motifs with text keep their orientation. */
-const NO_FLIP = new Set(['rootcrystal', 'minecart', 'powerboard', 'leverrow', 'setbanner', 'reservoir', 'riemannfield', 'growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
+const NO_FLIP = new Set(['curveboard', 'asymwall', 'rootcrystal', 'minecart', 'powerboard', 'leverrow', 'setbanner', 'reservoir', 'riemannfield', 'growthtrail', 'logsign', 'starseq', 'summithut', 'compassrose', 'seachart', 'beacon', 'barflags', 'tag', 'stall', 'house', 'scale', 'xbox', 'balance', 'protractor', 'fsign', 'parabola', 'lineroad', 'lighthouse', 'shadowpole'])
 /** Motifs are drawn at ~1× and scaled up a little to read well beside the 76px nodes. */
 const SCALE: Record<string, number> = {
   trees: 1.1, field: 1.15, stall: 1.2, house: 1.25, peak: 1.35, bunting: 1.2, lantern: 1.2,
@@ -27,6 +27,7 @@ const SCALE: Record<string, number> = {
   tangentbridge: 1.15, riemannfield: 1.15, routeboat: 1.15, reservoir: 1.15, lilypads: 1.15, openbox: 1.15, deltafan: 1.15,
   logicgate: 1.15, matrixyard: 1.15, vennfountain: 1.15, castletower: 1.15, leverrow: 1.15, bracketarch: 1.15, setbanner: 1.15,
   minetunnel: 1.15, minecart: 1.15, rootcrystal: 1.15, mineladder: 1.15, minelamp: 1.15, pickaxe: 1.15, powerboard: 1.15,
+  gliderarc: 1.15, peakflag: 1.15, dipball: 1.15, asymwall: 1.15, areafield: 1.15, windsock: 1.15, curveboard: 1.15,
 }
 const tf = (d: Decor) => {
   const k = SCALE[d.kind] ?? 1.3
@@ -987,6 +988,51 @@ const waveLine = computed(() => {
         <rect x="-19" y="-22" width="38" height="24" rx="3" class="ln k-c" stroke-width="2.4" />
         <text x="0" y="-9" class="txt t-mid">x⁴</text>
       </template>
+      <!-- glider valley (the study of functions, cycle 48) -->
+      <template v-else-if="d.kind === 'gliderarc'">
+        <!-- a glider at the end of its trail -->
+        <path d="M-28 16 Q-14 -22 6 -8" class="ln k-f" stroke-width="1.8" stroke-dasharray="4 4" />
+        <path d="M2 -8 L28 -20 L16 10 L11 0z" class="c-b" />
+        <path d="M11 0 L28 -20 L8 12z" class="c-c" />
+      </template>
+      <template v-else-if="d.kind === 'peakflag'">
+        <!-- a hill ∩ with a flag at its maximum -->
+        <path d="M-28 20 Q-14 -10 0 -10 Q14 -10 28 20z" class="c-a" />
+        <path d="M-28 20 Q-14 -10 0 -10 Q14 -10 28 20" class="ln k-f" stroke-width="2" />
+        <path d="M0 -10 V-28" class="ln k-f" stroke-width="2" />
+        <path d="M0 -28 L14 -23.5 L0 -19z" class="c-d" />
+      </template>
+      <template v-else-if="d.kind === 'dipball'">
+        <!-- a dip ∪ with a ball resting at its minimum -->
+        <path d="M-28 -12 Q-14 18 0 18 Q14 18 28 -12 V22 H-28z" class="c-e" />
+        <path d="M-28 -12 Q-14 18 0 18 Q14 18 28 -12" class="ln k-f" stroke-width="2" />
+        <circle cx="0" cy="11" r="6.5" class="c-d" />
+      </template>
+      <template v-else-if="d.kind === 'asymwall'">
+        <!-- a curve climbing beside a dashed line it never touches -->
+        <path d="M18 -28 V22" class="ln k-f" stroke-width="2" stroke-dasharray="5 4" />
+        <path d="M-28 16 Q8 14 13 -26" class="ln k-c" stroke-width="3" />
+        <path d="M-28 21 H28" class="ln k-f" stroke-width="1.8" />
+      </template>
+      <template v-else-if="d.kind === 'areafield'">
+        <!-- a field between two curves, ploughed in strips -->
+        <path d="M-26 4 Q0 -34 26 4 Q0 26 -26 4z" class="c-a" />
+        <path d="M-16 -7 V9 M-8 -13 V13 M0 -15 V15 M8 -13 V13 M16 -7 V9" class="ln k-b" stroke-width="2" />
+        <path d="M-26 4 Q0 -34 26 4 Q0 26 -26 4z" class="ln k-f" stroke-width="2" />
+      </template>
+      <template v-else-if="d.kind === 'windsock'">
+        <path d="M-12 22 V-22" class="ln k-f" stroke-width="2.6" />
+        <path d="M-12 -22 L22 -15 V-6 L-12 -6z" class="c-water" />
+        <path d="M-2 -20 V-6 H6 V-18.3z M14 -16.6 V-6 H22 V-15z" class="c-b" />
+      </template>
+      <template v-else-if="d.kind === 'curveboard'">
+        <!-- a board with f″ and the shapes it tells -->
+        <path d="M0 22 V4" class="ln k-c" stroke-width="3.4" />
+        <rect x="-21" y="-24" width="42" height="29" rx="3" class="c-b" />
+        <rect x="-21" y="-24" width="42" height="29" rx="3" class="ln k-c" stroke-width="2.4" />
+        <path d="M-16 -4 Q-10 -26 -4 -4" class="ln k-f" stroke-width="2.2" />
+        <path d="M4 -16 Q10 6 16 -16" class="ln k-f" stroke-width="2.2" />
+      </template>
       <!-- generic -->
       <template v-else-if="d.kind === 'hill'">
         <path d="M-34 14 Q-14 -20 8 14z" class="c-b" />
@@ -1197,6 +1243,10 @@ const waveLine = computed(() => {
   --sa: #6a8f4a; --sb: #ecd9bd; --sc: #a8662f; --sd: #ffc94a; --se: #c3ab90; --sf: #4a3420;
   --water: #8fd6e6; --foam: #4a9fb8; --pad: #ffffff; --pad-line: #cfae88;
 }
+.sc-gliders {
+  --sa: #6aa85a; --sb: #f2f8f6; --sc: #2f7d86; --sd: #ffc94a; --se: #b7c7bd; --sf: #1f4a55;
+  --water: #f2a65a; --foam: #c4762c; --pad: #ffffff; --pad-line: #9cc0c6;
+}
 .sc-summit {
   --sa: #3f9a5c; --sb: #cdeaf7; --sc: #c4572a; --sd: #ffc226; --se: #a9a2b8; --sf: #4b3d5e;
   --water: #8fcdef; --foam: #6fb6e0; --pad: #ffffff; --pad-line: #e6b59c;
@@ -1280,6 +1330,10 @@ const waveLine = computed(() => {
 :root[data-theme='dark'] .sc-mine {
   --sa: #5a7f3e; --sb: #4a3826; --sc: #b87a42; --sd: #ffd95a; --se: #5e4c3a; --sf: #e6cba8;
   --water: #2a7f96; --foam: rgba(170, 230, 245, 0.7); --pad: #2c2118; --pad-line: #7a5c3e;
+}
+:root[data-theme='dark'] .sc-gliders {
+  --sa: #4c8a48; --sb: #24404a; --sc: #63bcc7; --sd: #ffd95a; --se: #40575c; --sf: #c4e6ec;
+  --water: #e08a3c; --foam: rgba(255, 200, 150, 0.7); --pad: #15262c; --pad-line: #3f6a72;
 }
 :root[data-theme='dark'] .sc-summit {
   --sa: #3f8a58; --sb: #2b5878; --sc: #e07a4c; --sd: #ffd95a; --se: #5a5470; --sf: #c9b8e6;

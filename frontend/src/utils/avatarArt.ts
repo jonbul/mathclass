@@ -147,6 +147,7 @@ export const PLANET_WORLDS = [
   'adv_calculus',
   'logic_matrices',
   'algebra_3',
+  'function_study',
 ]
 const PLANET_COLORS = [
   '#7ccf6a',
@@ -166,6 +167,7 @@ const PLANET_COLORS = [
   '#8fa4ff',
   '#e7e07a',
   '#d3a679',
+  '#b9cfe0',
 ]
 /** The planet background of a world key (an unknown world gets the first colour). */
 export function planetBackground(worldKey: string): BackgroundArt {

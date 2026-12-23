@@ -89,6 +89,10 @@ export const MOTIFS: Record<MapScene, string[]> = {
   // crystals in the shape of a root sign, a ladder that steps down like Ruffini's table, a hanging
   // lamp, a pickaxe on its rock, a board with x⁴
   mine: ['minetunnel', 'minecart', 'rootcrystal', 'mineladder', 'minelamp', 'pickaxe', 'powerboard', 'rootcrystal'],
+  // cycle 48: glider valley (the study of functions): a glider with its dashed trail ∩, a hill with a
+  // flag at its maximum, a dip with a ball at its minimum, a curve that climbs beside a wall and
+  // never touches it (an asymptote), a field between two curves, a windsock, a board with f″
+  gliders: ['gliderarc', 'peakflag', 'dipball', 'asymwall', 'areafield', 'windsock', 'curveboard', 'gliderarc'],
   generic: ['hill', 'spark', 'cloud', 'spark'],
 }
 /** Below sea level (mountain scene). */

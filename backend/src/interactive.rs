@@ -183,6 +183,8 @@ pub fn choice_labels(choices: &[String]) -> Option<Vec<crate::l10n::L10n>> {
         })
         // Cycle 30: true/false keys, and sizes mixed with `not_defined`.
         .or_else(|| crate::generators::world16::choice_labels(choices))
+        // Cycle 48: words and statements about a function, letters of graphs.
+        .or_else(|| crate::generators::world18::choice_labels(choices))
 }
 
 /// API view of a question's stored `choices`: `(choices, interactive fields)`. Interactive

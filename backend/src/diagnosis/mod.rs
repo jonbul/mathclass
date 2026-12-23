@@ -16,6 +16,7 @@ pub mod eval;
 pub mod explog;
 pub mod extra;
 mod fractions;
+pub mod functions;
 pub mod geometry;
 mod integers;
 pub mod logicmat;
@@ -458,6 +459,7 @@ fn candidates(skill_key: &str, p: &Problem, given: &Given) -> Vec<Cand> {
     advcalc::candidates(p, given, &mut out);
     logicmat::candidates(p, given, &mut out);
     algebra3::candidates(p, given, &mut out);
+    functions::candidates(p, given, &mut out);
     out
 }
 
@@ -479,7 +481,7 @@ pub fn diagnose(q: &QuestionView, given: &str) -> Option<Diagnosis> {
         return None;
     }
     let problem = problem::parse_full(q.skill_key, q.expression, q.prompt_en, q.figure)?;
-    let correct = problem.answer()?;
+    let correct = problem.answer_among(q.choices)?;
     // Only trust the parse if it reproduces the stored answer.
     let stored_ok = match &correct {
         Ans::Text(t) => {
@@ -792,6 +794,32 @@ pub const CODES: &[&str] = &[
     "forgot_to_square",
     "root_not_isolated",
     "condition_ignored",
+    // Cycle 48: the study of functions.
+    "domain_denominator",
+    "one_condition_only",
+    "domain_end_point",
+    "inequality_reversed",
+    "axes_confused",
+    "denominator_for_numerator",
+    "infinity_sign",
+    "side_limit_finite",
+    "degrees_misread",
+    "constant_terms_divided",
+    "hole_as_asymptote",
+    "asymptotes_swapped",
+    "oblique_constant_missed",
+    "quotient_not_divided",
+    "growth_reversed",
+    "stationary_confused",
+    "wrong_interval",
+    "curvature_reversed",
+    "no_sign_change",
+    "first_derivative_for_second",
+    "graph_feature_missed",
+    "statement_false",
+    "limits_not_crossings",
+    "integral_order_reversed",
+    "curves_added",
 ];
 
 /// Parse helper for answers like "4 < √20 < 5": the lower bound.

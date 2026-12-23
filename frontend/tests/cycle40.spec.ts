@@ -52,6 +52,7 @@ const WORLDS = [
   'algebra_1', 'geometry', 'algebra_2', 'trigonometry', 'calculus', 'statistics', 'coordinates', 'exp_log', 'adv_calculus',
   'logic_matrices',
   'algebra_3',
+  'function_study',
 ]
 const CATALOGUE: Record<AvatarSlot, string[]> = {
   face: ['tone_1', 'tone_2', 'tone_3', 'tone_4', 'tone_5', 'tone_6'],
@@ -266,7 +267,7 @@ describe('avatar editor', () => {
     }
     expect(row(w, 'hair').find('h3').text()).toBe('Hair: Short')
     expect(row(w, 'accessory').findAll('[role="radio"]')).toHaveLength(9)
-    expect(row(w, 'background').findAll('[role="radio"]')).toHaveLength(25)
+    expect(row(w, 'background').findAll('[role="radio"]')).toHaveLength(26)
     expect(w.find('[data-testid="avatar-preview"] svg').attributes('aria-label')).toBe('Your avatar')
   })
 

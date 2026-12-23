@@ -64,6 +64,9 @@ const MAPPING: &[(&str, &[&str])] = &[
     ("higher_degree_equations", &["match"]),
     ("biquadratic_equations", &["match"]),
     ("rational_equations", &["match"]),
+    ("function_domain", &["match"]),
+    ("limits_infinity", &["match"]),
+    ("asymptotes", &["match"]),
 ];
 
 fn variant(key: &str) -> Variant {
@@ -114,6 +117,9 @@ fn variant(key: &str) -> Variant {
         "higher_degree_equations" => alg3_solutions,
         "biquadratic_equations" => alg3_counts,
         "rational_equations" => alg3_excluded,
+        "function_domain" => fun_domains,
+        "limits_infinity" => fun_limits,
+        "asymptotes" => fun_asymptotes,
         _ => panic!("no variant for {key}"),
     }
 }
@@ -384,6 +390,10 @@ fn match_keys(key: &str, q: &Question, m: &ia::MatchData) -> (Vec<f64>, Vec<f64>
             m.right.iter().map(|s| alg3_item(key, s)).collect(),
             1e-9,
         );
+    }
+    if crate::diagnosis::functions::KEYS.contains(&key) {
+        let f = |v: &Vec<String>| v.iter().map(|s| function_item(key, s)).collect();
+        return (f(&m.left), f(&m.right), 1e-3);
     }
     if crate::diagnosis::logicmat::KEYS.contains(&key) {
         return w16_keys(key, q, m);
@@ -863,6 +873,46 @@ fn alg3_item(key: &str, s: &str) -> f64 {
             assert_eq!(bad.len(), 1, "{s}");
             bad[0] as f64
         }
+    }
+}
+
+/// World 18 (cycle 48): an item reduced to a number by evaluating it: which of the values beside
+/// and at every whole x are allowed, the value of a limit far away, or the height far away of the
+/// function and of its asymptote.
+fn function_item(key: &str, s: &str) -> f64 {
+    let at = |t: &str, x: f64| crate::testmath::fval(t, Some(x));
+    match key {
+        "function_domain" => {
+            let ok = |x: f64| match s.strip_prefix("x ") {
+                Some(c) => {
+                    let (op, v) = c.split_once(' ').unwrap();
+                    let v: f64 = v.replace('−', "-").parse().unwrap();
+                    match op {
+                        "≥" => x >= v,
+                        "≤" => x <= v,
+                        ">" => x > v,
+                        _ => x != v,
+                    }
+                }
+                None => at(s, x).is_some(),
+            };
+            let count = |xs: std::ops::RangeInclusive<i32>, off: f64| {
+                xs.filter(|x| ok(f64::from(*x) + off)).count() as f64
+            };
+            count(-10..=10, 0.0) * 100.0 + count(-10..=10, 0.5)
+        }
+        "limits_infinity" => match s {
+            "+∞" => 1e9,
+            "−∞" => -1e9,
+            _ => match s.strip_prefix("lim x→+∞ ") {
+                Some(f) => match at(f, 1e6).unwrap() {
+                    v if v.abs() > 1e5 => 1e9 * v.signum(),
+                    v => v,
+                },
+                None => s.replace('−', "-").parse().unwrap(),
+            },
+        },
+        _ => at(s.strip_prefix("y = ").unwrap_or(s), 1e6).unwrap(),
     }
 }
 
