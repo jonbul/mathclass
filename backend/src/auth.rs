@@ -46,17 +46,35 @@ pub fn verify_password_blocking(password: &str, hash: &str) -> bool {
     }
 }
 
-pub async fn hash_password(password: String) -> AppResult<String> {
-    tokio::task::spawn_blocking(move || hash_password_blocking(&password))
+/// Password checks running at once. Argon2 takes about 19 MB each, so without a limit a flood of
+/// logins could use up the memory of the server (cycle 50); the rest wait for their turn.
+pub const MAX_PASSWORD_JOBS: usize = 4;
+static PASSWORD_JOBS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_PASSWORD_JOBS);
+
+async fn password_job<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> AppResult<T> {
+    let permit = PASSWORD_JOBS
+        .acquire()
         .await
-        .map_err(|e| AppError::Internal(e.into()))?
+        .map_err(|e| AppError::Internal(e.into()))?;
+    tokio::task::spawn_blocking(move || {
+        // Held by the job itself: it keeps running when the client disconnects.
+        let _permit = permit;
+        job()
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.into()))
+}
+
+pub async fn hash_password(password: String) -> AppResult<String> {
+    password_job(move || hash_password_blocking(&password))
+        .await?
         .map_err(AppError::Internal)
 }
 
 /// Verify `password` against `hash`; with `None` a dummy hash is checked so timing
 /// doesn't reveal whether the account exists.
 pub async fn verify_password(password: String, hash: Option<String>) -> AppResult<bool> {
-    tokio::task::spawn_blocking(move || {
+    password_job(move || {
         static DUMMY: OnceLock<String> = OnceLock::new();
         match hash {
             Some(h) => verify_password_blocking(&password, &h),
@@ -69,7 +87,6 @@ pub async fn verify_password(password: String, hash: Option<String>) -> AppResul
         }
     })
     .await
-    .map_err(|e| AppError::Internal(e.into()))
 }
 
 // ------------------------------------------------------------------ session tokens
@@ -306,6 +323,20 @@ impl RateLimiter {
         self.check_at(key, Instant::now())
     }
 
+    /// Take back the last hit of `key`.
+    pub fn forgive(&self, key: &str) {
+        let mut map = match self.hits.lock() {
+            Ok(m) => m,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(q) = map.get_mut(key) {
+            q.pop_back();
+            if q.is_empty() {
+                map.remove(key);
+            }
+        }
+    }
+
     fn check_at(&self, key: &str, now: Instant) -> bool {
         let mut map = match self.hits.lock() {
             Ok(m) => m,
@@ -477,5 +508,42 @@ mod tests {
         assert!(!rl.check_at("k", t0));
         assert!(rl.check_at("other", t0));
         assert!(rl.check_at("k", t0 + Duration::from_secs(61)));
+    }
+
+    /// Cycle 50: a forgiven hit is free, and forgiving an unknown key does nothing.
+    #[test]
+    fn forgiven_hits_do_not_count() {
+        let rl = RateLimiter::new(2, Duration::from_secs(60));
+        let t0 = Instant::now();
+        for _ in 0..10 {
+            assert!(rl.check_at("k", t0));
+            rl.forgive("k");
+        }
+        rl.forgive("unknown");
+        assert!(rl.hits.lock().unwrap().is_empty());
+        assert!(rl.check_at("k", t0));
+        assert!(rl.check_at("k", t0));
+        assert!(!rl.check_at("k", t0));
+    }
+
+    /// Cycle 50: at most `MAX_PASSWORD_JOBS` password jobs run at once, and all of them finish.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn password_jobs_are_bounded() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NOW: AtomicUsize = AtomicUsize::new(0);
+        static PEAK: AtomicUsize = AtomicUsize::new(0);
+        let jobs: Vec<_> = (0..20)
+            .map(|_| {
+                tokio::spawn(password_job(|| {
+                    PEAK.fetch_max(NOW.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(10));
+                    NOW.fetch_sub(1, Ordering::SeqCst);
+                }))
+            })
+            .collect();
+        for j in jobs {
+            j.await.unwrap().unwrap();
+        }
+        assert!(PEAK.load(Ordering::SeqCst) <= MAX_PASSWORD_JOBS);
     }
 }

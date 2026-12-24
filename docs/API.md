@@ -57,6 +57,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | Prefix | Default | Counted per |
 |--------|---------|-------------|
 | `RATE_LIMIT_LOGIN` | 10 / 60 s | IP + login name (`POST /api/auth/login`); user for `POST /api/auth/change-password` |
+| `RATE_LIMIT_LOGIN_FAILURES` | 100 / 600 s | IP, any login name; only failed logins count (`POST /api/auth/login`) |
 | `RATE_LIMIT_REGISTER` | 10 / 60 s | IP (`POST /api/auth/register`) |
 | `RATE_LIMIT_FRIEND_REQUESTS` | 30 / 3600 s | user (`POST /api/friends/requests`, every call counts) |
 | `RATE_LIMIT_DELETE_ACCOUNT` | 5 / 900 s | user (`DELETE /api/me`, every call counts) |

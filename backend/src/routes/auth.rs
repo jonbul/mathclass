@@ -195,6 +195,11 @@ pub async fn login(
     if login.len() > 254 || req.password.chars().count() > MAX_PASSWORD {
         return Err(AppError::InvalidCredentials);
     }
+    // Counted before the password check and taken back when it is right, so parallel guesses
+    // cannot slip through (cycle 50). First: a blocked address adds no per-name entries.
+    if !st.login_failure_limiter.check(&ip) {
+        return Err(AppError::RateLimited);
+    }
     if !st.login_limiter.check(&format!("{ip}|{login}")) {
         return Err(AppError::RateLimited);
     }
@@ -209,6 +214,7 @@ pub async fn login(
         (true, Some(u)) => u,
         _ => return Err(AppError::InvalidCredentials),
     };
+    st.login_failure_limiter.forgive(&ip);
     let token = a::create_session(&st.pool, user.id).await?;
     Ok(with_cookie(
         StatusCode::OK,

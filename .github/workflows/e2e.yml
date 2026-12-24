@@ -17,16 +17,19 @@ env:
   BASE_URL: https://localhost:18443
   CI_IMAGE_TAG: local
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: build images
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: build api
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: backend
           tags: mathclass-ci/api:local
@@ -34,7 +37,7 @@ jobs:
           cache-from: type=gha,scope=e2e-api
           cache-to: type=gha,scope=e2e-api,mode=max
       - name: build web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: frontend
           tags: mathclass-ci/web:local
@@ -43,7 +46,7 @@ jobs:
           cache-to: type=gha,scope=e2e-web,mode=max
       - name: save images
         run: docker save mathclass-ci/api:local mathclass-ci/web:local | gzip -1 > images.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: images
           path: images.tar.gz
@@ -55,17 +58,17 @@ jobs:
     timeout-minutes: 10
     defaults: { run: { working-directory: e2e } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
       # every spec must also load under the runner's own Node (native TS stripping on Node ≥ 22.18):
       # no parameter properties / enums / namespaces, type-only imports marked `type`
       - run: npx playwright test --list
       - run: npx playwright test --project unit
         env: { E2E_REPORT_DIR: reports }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: results-unit, path: e2e/reports/results.json, retention-days: 7 }
 
@@ -92,8 +95,8 @@ jobs:
       E2E_ADMIN: "1" # the throwaway stack may have an e2e admin (admin suggestion review test)
       E2E_REPORT_DIR: reports
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: images }
       - name: load images and start the stack
         run: |
@@ -103,8 +106,8 @@ jobs:
       # runner and no Node native TypeScript stripping surprises.
       - name: pull the Playwright image and install e2e dependencies
         run: |
-          docker pull -q mcr.microsoft.com/playwright:v1.49.0-jammy
-          e2e/ci/pw.sh npm ci --no-audit --no-fund
+          docker pull -q mcr.microsoft.com/playwright:v1.55.1-jammy
+          e2e/ci/pw.sh npm ci --ignore-scripts --no-audit --no-fund
       - name: seed this job's users
         run: |
           RUN_ID=$(e2e/ci/pw.sh node -e "console.log((Date.now()/1000|0).toString(36).slice(-4)+Math.random().toString(36).slice(2,4))")
@@ -118,12 +121,12 @@ jobs:
         if: always()
         run: |
           e2e/ci/pw.sh node ci/summary.mjs --title "e2e ${{ matrix.name }}" --json reports/results.json --env reports/env.json >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: "results-${{ matrix.name }}", path: e2e/reports/results.json, retention-days: 7 }
       - name: upload HTML report and traces (failures)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: "report-${{ matrix.name }}"
           path: |
@@ -145,8 +148,8 @@ jobs:
     env:
       E2E_LOAD_USERS: "50"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: images }
       - name: load images and start the stack
         run: |
@@ -154,8 +157,8 @@ jobs:
           e2e/ci/up.sh "$COMPOSE_PROJECT" "$WEB_PORT"
       - name: seed load users
         run: |
-          docker pull -q mcr.microsoft.com/playwright:v1.49.0-jammy
-          e2e/ci/pw.sh npm ci --no-audit --no-fund
+          docker pull -q mcr.microsoft.com/playwright:v1.55.1-jammy
+          e2e/ci/pw.sh npm ci --ignore-scripts --no-audit --no-fund
           RUN_ID=$(e2e/ci/pw.sh node seed/plan.mjs | tail -1 | xargs basename)
           echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
           e2e/seed/apply.sh "e2e/.run/$RUN_ID/seed.sql" compose -p "$COMPOSE_PROJECT" -f deploy/docker-compose.yml \
@@ -172,7 +175,7 @@ jobs:
       - name: job summary
         if: always()
         run: e2e/ci/pw.sh node ci/summary.mjs --title "e2e load" --k6 load/results/summary.json >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: results-load, path: e2e/load/results/summary.json, retention-days: 7 }
       - name: tear down
@@ -185,9 +188,9 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { sparse-checkout: e2e/ci }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { pattern: "results-*", path: results }
       - name: write the job summary
         run: |

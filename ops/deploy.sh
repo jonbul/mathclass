@@ -25,7 +25,8 @@ export APP_VERSION="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo d
 COMPOSE=(docker compose -p "$PROJECT" -f "$SRC/deploy/docker-compose.yml" --env-file "$ENV_FILE")
 
 echo "== building $PROJECT ($APP_VERSION)"
-"${COMPOSE[@]}" build
+# Newest base images and system packages (cycle 50)
+"${COMPOSE[@]}" build --pull --build-arg "SECURITY_WEEK=$(date +%G-%V)"
 echo "== starting $PROJECT"
 "${COMPOSE[@]}" up -d --remove-orphans
 

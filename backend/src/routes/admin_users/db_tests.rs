@@ -406,3 +406,35 @@ async fn flow(app: &Router, admin: &str, name: &str) -> String {
     assert_eq!(change(app, &cookie, &temp, NEW).await.0, StatusCode::OK);
     temp
 }
+
+/// Cycle 50: guessing one password for many login names from one address is stopped, while
+/// correct logins never use up that limit.
+#[tokio::test]
+async fn password_spraying_from_one_address_is_limited() {
+    let pool = pool_or_skip!();
+    let app = app(
+        &pool,
+        RateLimits {
+            login: Limit {
+                max: 1000,
+                ..RateLimits::DEFAULT.login
+            },
+            login_failures: Limit {
+                max: 3,
+                ..RateLimits::DEFAULT.login_failures
+            },
+            ..RateLimits::DEFAULT
+        },
+    );
+    let (_, name, _) = user(&pool, false).await;
+    for _ in 0..5 {
+        assert_eq!(login(&app, &name, OLD).await.0, StatusCode::OK);
+    }
+    for i in 0..3 {
+        let other = format!("nobody_{i}");
+        let st = login(&app, &other, OLD).await.0;
+        assert_eq!(st, StatusCode::UNAUTHORIZED);
+    }
+    let st = login(&app, "nobody_4", OLD).await.0;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+}

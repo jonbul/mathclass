@@ -66,7 +66,8 @@ import { mockMatchMedia, routeFetch, user, type Call, type Route } from './helpe
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
-const NOW = Date.parse('2026-12-17T10:00:00Z')
+// The real clock: with a fixed date the test packs expire some day and the tests start to fail.
+const NOW = Math.floor(Date.now() / 1000) * 1000
 
 function q(i: number, over: Partial<Question> = {}): Question {
   return { id: `q${i}`, index: i, kind: 'numeric', prompt: { en: 'Work it out', es: 'x', eu: 'x', ca: 'x', gl: 'x' }, expression: `${i} + 1 = ?`, choices: null, input: 'integer', ...over } as Question
