@@ -5,7 +5,7 @@
 # Passes through BASE_URL, CI, E2E_* env vars (E2E_RUN_DIR is a container path: /e2e/.run/<id>).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-IMAGE="${PW_IMAGE:-mcr.microsoft.com/playwright:v1.49.0-jammy}"
+IMAGE="${PW_IMAGE:-mcr.microsoft.com/playwright:v1.55.1-jammy}"
 ENVS=()
 for v in BASE_URL CI E2E_RUN_DIR E2E_REPORT_DIR E2E_ADMIN E2E_WORKERS E2E_LOAD_USERS E2E_RETRIES GITHUB_ACTIONS; do
   [ -n "${!v:-}" ] && ENVS+=(-e "$v=${!v}")

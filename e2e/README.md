@@ -1,6 +1,6 @@
 # MathClass e2e suite
 
-Playwright 1.49 (TypeScript) + `@axe-core/playwright` against the **real stack** (Vue/nginx →
+Playwright 1.55 (TypeScript) + `@axe-core/playwright` against the **real stack** (Vue/nginx →
 Rust API → Postgres). Runs on every push in GitHub CI (`.github/workflows/e2e.yml`) and locally
 against QA with one command (`ops/e2e.sh`). Since cycle 22 the Tester reads these results instead
 of repeating the checks by hand, and each cycle adds its feature's tests here.
@@ -15,7 +15,7 @@ ops/e2e.sh --tags @load             # k6 load test (grafana/k6 image), needs e2e
 ops/e2e.sh --tags @full -- --headed --debug   # anything after -- goes to `playwright test`
 ```
 
-It runs inside `mcr.microsoft.com/playwright:v1.49.0-jammy` (`--network host`), seeds the run's
+It runs inside `mcr.microsoft.com/playwright:v1.55.1-jammy` (`--network host`), seeds the run's
 own users into the QA db with `docker exec -i mathclass-qa-db-1 psql`, removes its containers and
 writes a short summary to `.state/e2e/last-summary.md` (HTML report: `e2e/reports/html/index.html`,
 traces of failures in `e2e/reports/test-results/`, open with `npx playwright show-trace …`).

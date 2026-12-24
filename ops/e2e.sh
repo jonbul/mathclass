@@ -10,14 +10,14 @@
 #   2. plans a run (unique users e2e<runid>_*) and seeds them into the QA db with
 #      `docker exec -i mathclass-qa-db-1 psql` (only rows of those users), and deletes e2e users
 #      older than 24 h (only usernames matching ^e2e[0-9a-z]{6}_)
-#   3. runs Playwright in mcr.microsoft.com/playwright:v1.49.0-jammy (--network host)
+#   3. runs Playwright in mcr.microsoft.com/playwright:v1.55.1-jammy (--network host)
 #   4. writes .state/e2e/last-summary.md (+ the HTML report path) and removes its containers.
 # It never touches other containers, never prunes.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 E2E="$ROOT/e2e"
-PW_IMAGE="mcr.microsoft.com/playwright:v1.49.0-jammy"
+PW_IMAGE="mcr.microsoft.com/playwright:v1.55.1-jammy"
 K6_IMAGE="grafana/k6:0.55.0"
 QA_DB_CONTAINER="${E2E_QA_DB_CONTAINER:-mathclass-qa-db-1}"
 PREFIX="${E2E_CONTAINER_PREFIX:-mathclass-e2e}"
@@ -76,7 +76,7 @@ pw() { # run a command in the Playwright image, as the host user, with e2e/ moun
 LOCK_SUM=$(sha1sum "$E2E/package-lock.json" | cut -c1-40)
 if [ ! -f "$E2E/node_modules/.lock-sum" ] || [ "$(cat "$E2E/node_modules/.lock-sum")" != "$LOCK_SUM" ]; then
   echo "== npm ci"
-  pw npm ci --no-audit --no-fund >/dev/null
+  pw npm ci --ignore-scripts --no-audit --no-fund >/dev/null
   echo "$LOCK_SUM" > "$E2E/node_modules/.lock-sum"
 fi
 

@@ -276,7 +276,7 @@ fn lf_unary(c: &[char], i: &mut usize) -> Option<Lf> {
             *i += 1;
             Some(f)
         }
-        ch @ ('p' | 'q' | 'r') => {
+        ch @ 'p'..='r' => {
             *i += 1;
             Some(Lf::V(*ch))
         }

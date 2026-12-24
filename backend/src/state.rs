@@ -11,6 +11,8 @@ pub struct AppState {
     pub config: Arc<Config>,
     /// Login attempts per IP + login name, change-password per user (`RATE_LIMIT_LOGIN_*`).
     pub login_limiter: Arc<RateLimiter>,
+    /// Failed logins per IP (`RATE_LIMIT_LOGIN_FAILURES_*`, cycle 50).
+    pub login_failure_limiter: Arc<RateLimiter>,
     /// Registrations per IP (`RATE_LIMIT_REGISTER_*`).
     pub register_limiter: Arc<RateLimiter>,
     /// Friend request creation per user (`RATE_LIMIT_FRIEND_REQUESTS_*`).
@@ -42,6 +44,7 @@ impl AppState {
     pub fn new(pool: PgPool, config: Config) -> Self {
         let RateLimits {
             login,
+            login_failures,
             register,
             friend_requests,
             delete_account,
@@ -57,6 +60,7 @@ impl AppState {
             pool,
             config: Arc::new(config),
             login_limiter: limiter(login),
+            login_failure_limiter: limiter(login_failures),
             register_limiter: limiter(register),
             friend_request_limiter: limiter(friend_requests),
             delete_account_limiter: limiter(delete_account),
