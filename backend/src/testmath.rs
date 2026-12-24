@@ -336,7 +336,7 @@ pub fn solve_linear(eq: &str) -> Option<f64> {
     let g = |x: f64| Some(fval(l, Some(x))? - fval(r, Some(x))?);
     let (g0, g1) = (g(0.0)?, g(1.0)?);
     let slope = g1 - g0;
-    (slope.abs() > 1e-12).then(|| -g0 / slope)
+    (slope.abs() > 1e-12).then_some(-g0 / slope)
 }
 
 #[cfg(test)]

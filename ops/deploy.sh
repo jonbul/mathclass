@@ -25,8 +25,13 @@ export APP_VERSION="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo d
 COMPOSE=(docker compose -p "$PROJECT" -f "$SRC/deploy/docker-compose.yml" --env-file "$ENV_FILE")
 
 echo "== building $PROJECT ($APP_VERSION)"
-# Newest base images and system packages (cycle 50)
-"${COMPOSE[@]}" build --pull --build-arg "SECURITY_WEEK=$(date +%G-%V)"
+# Newest base images and system packages (cycle 50). Docker Hub may refuse (download limit, no
+# network): then the base images already here are used; the system packages are updated anyway.
+BUILD_ARGS=(--build-arg "SECURITY_WEEK=$(date +%G-%V)")
+"${COMPOSE[@]}" build --pull "${BUILD_ARGS[@]}" || {
+  echo "WARNING: build with the newest base images failed; trying with the local ones" >&2
+  "${COMPOSE[@]}" build "${BUILD_ARGS[@]}"
+}
 echo "== starting $PROJECT"
 "${COMPOSE[@]}" up -d --remove-orphans
 
