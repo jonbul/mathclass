@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LiveState } from '@/api/types'
 import { announce, sentences } from '@/composables/useAnnouncer'
+import { useFitScreen } from '@/composables/useFitScreen'
 import { useL10n } from '@/composables/useL10n'
 import { useScreenTitle } from '@/composables/useScreenTitle'
 import { answersNow } from '@/utils/live'
@@ -22,6 +23,7 @@ useScreenTitle()
 
 const me = computed(() => props.state.me)
 const big = computed(() => !me.value.plays)
+useFitScreen(useTemplateRef<HTMLElement>('bodyCard'), useTemplateRef<HTMLElement>('bodyInner'), () => big.value)
 const title = computed(() =>
   props.state.sudden_death
     ? t('live.tieQuestion', { n: props.state.sudden_round ?? 1 })
@@ -44,7 +46,8 @@ onMounted(() => void announce(sentences([mine.value, first.value])))
 <template>
   <div class="reveal" :class="{ big }" data-testid="live-reveal" :data-round="state.round">
     <LiveBar :big="big" @quit="emit('quit')"><p>{{ title }}</p></LiveBar>
-    <section class="card body" :class="{ big }">
+    <section ref="bodyCard" class="card body" :class="{ big }">
+      <div ref="bodyInner">
       <h1 ref="titleEl" tabindex="-1" class="title">
         {{ t('live.answerIs') }}
         <span class="answer" data-testid="live-answer"><AnswerView :answer="state.answer ?? ''" :question="state.question" :locale="locale" /></span>
@@ -55,6 +58,7 @@ onMounted(() => void announce(sentences([mine.value, first.value])))
       <p class="first">{{ first }}</p>
       <LiveQuestionText v-if="state.question" class="q" :question="state.question" :answer="state.answer" :big="big" />
       <p v-if="l(state.explanation)" class="why"><MathText :text="l(state.explanation)" :locale="locale" /></p>
+      </div>
     </section>
     <LiveTop v-if="state.top" :top="state.top" :more="state.top_more" :me-id="me.id" :big="big" />
     <LiveReactions />

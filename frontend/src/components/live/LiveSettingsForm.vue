@@ -91,7 +91,7 @@ function submit() {
                   @change="toggle(s.id)"
                 />
                 <span class="pick-text">{{ l(s.title) }}</span>
-                <span v-if="!s.unlocked" class="tag">{{ t('live.newToYou') }}</span>
+                <span v-if="hostPlays && !s.unlocked" class="tag">{{ t('live.newToYou') }}</span>
               </label>
             </li>
           </ul>

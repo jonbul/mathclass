@@ -463,7 +463,7 @@ describe('the answer, the tie-break and the results', () => {
   })
   it('without points there is no place, only kind words', async () => {
     const { w } = await inRoom(ended({ me: { host: false, score: 0, position: 12 } }))
-    expect(id(w, 'live-mine').text()).toContain('you kept trying')
+    expect(id(w, 'live-mine').text()).toContain('The next match is a new chance')
     expect(id(w, 'live-mine').text()).not.toContain('12')
   })
   it('winning, sharing the win and nobody scoring', async () => {

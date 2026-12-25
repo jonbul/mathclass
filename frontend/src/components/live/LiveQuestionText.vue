@@ -101,4 +101,15 @@ const isGraphs = computed(() => (props.question.figure as { type?: string } | nu
     padding: 0.5em 1em;
   }
 }
+/* figures and tables have sizes of their own: grown for a classroom, then fitted by useFitScreen */
+@media (min-width: 1000px) {
+  .big :deep(.fig) {
+    zoom: 1.25;
+  }
+}
+@media (min-width: 1600px) {
+  .big :deep(.fig) {
+    zoom: 1.75;
+  }
+}
 </style>

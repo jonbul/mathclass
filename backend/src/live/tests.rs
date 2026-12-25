@@ -566,7 +566,13 @@ fn lock_remove_full() {
     // Somebody who has been away makes room.
     g.drop_conn(2);
     assert_eq!(g.join(300), Err(close::FULL));
+    assert_eq!(g.room.summary().reason(300), Some("full"));
     g.pass(T.drop_grace);
+    assert_eq!(
+        g.room.summary().reason(300),
+        None,
+        "the preview says so too"
+    );
     assert!(g.join(300).is_ok());
     assert_eq!(g.state(1)["player_count"], 30);
 }
@@ -580,6 +586,33 @@ fn removing_a_player_during_a_question() {
     assert_eq!(g.phase(), "reveal");
     assert_eq!(g.state(1)["player_count"], 2);
     assert_eq!(g.join(103), Err(close::REMOVED));
+}
+
+#[test]
+fn never_more_than_thirty_players_when_the_host_changes() {
+    // In the lobby: the teacher has been away for long, so their return waits for a place.
+    let mut g = Game::lobby(31, 5, false, typed);
+    g.drop_conn(1);
+    g.pass(T.host_gone_lobby);
+    assert_eq!(g.me(2, "host"), true);
+    assert_eq!(g.state(2)["player_count"], 30);
+    assert_eq!(g.me(2, "plays"), true);
+    assert_eq!(g.join(101), Err(close::FULL));
+    // In a match, and the teacher returns: all 31 are here, so the new host only hosts.
+    let mut g = Game::lobby(31, 5, false, typed);
+    g.act(1, Action::Start);
+    g.pass(T.countdown);
+    g.drop_conn(1);
+    g.pass(T.host_gone);
+    assert_eq!(g.me(2, "host"), true);
+    g.join(101).unwrap();
+    g.act(2, Action::End);
+    g.act(2, Action::Again);
+    assert_eq!(g.phase(), "lobby");
+    assert_eq!(g.state(2)["player_count"], 30);
+    assert_eq!(g.me(2, "plays"), false);
+    assert_eq!(g.state(2)["settings"]["host_plays"], false);
+    assert_eq!(g.me(1, "plays"), true);
 }
 
 #[test]

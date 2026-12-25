@@ -101,11 +101,18 @@ export const medal = (position: number) => MEDALS[position - 1] ?? ''
 export const winnersOf = (s: LiveState): LiveTopEntry[] => (s.top ?? []).filter((x) => s.winners?.includes(x.id))
 export const leadersOf = (s: LiveState): LiveTopEntry[] => (s.top ?? []).filter((x) => x.position === 1)
 
+const AND: Record<string, string> = { en: 'and', es: 'y', eu: 'eta', ca: 'i', gl: 'e' }
 /** "ane, jon and mikel" in the player's language. */
 export function nameList(names: string[], locale: string): string {
+  if (!names.length) return ''
+  // Some browsers have no Basque or Galician: they would use the device's own language.
   try {
-    return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names)
+    if (Intl.ListFormat.supportedLocalesOf(locale).length) {
+      return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names)
+    }
   } catch {
-    return names.join(', ')
+    // no Intl.ListFormat at all
   }
+  const last = names[names.length - 1]
+  return names.length < 2 ? last : `${names.slice(0, -1).join(', ')} ${AND[locale] ?? 'and'} ${last}`
 }

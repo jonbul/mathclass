@@ -182,7 +182,7 @@ function leave() {
     <section v-else-if="preview && live.status === 'idle'" class="card center" data-testid="live-preview">
       <Avatar class="host-avatar" :avatar="preview.host.avatar" :seed="preview.host.name" size="lg" />
       <h1 class="title">{{ t('live.invites', { name: preview.host.name }) }}</h1>
-      <p class="lead">{{ t('live.inRoom', { n: preview.players }, preview.players) }}</p>
+      <p v-if="preview.players" class="lead">{{ t('live.inRoom', { n: preview.players }, preview.players) }}</p>
       <ul class="topics">
         <li v-for="id in preview.skill_ids" :key="id">{{ topicName(id) }}</li>
       </ul>

@@ -28,7 +28,7 @@ watch(seconds, (now, before) => {
   flex: none;
   display: grid;
   gap: 0.2rem;
-  width: 4.6rem;
+  min-width: 4.6rem;
   text-align: center;
 }
 .n {

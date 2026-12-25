@@ -6,7 +6,7 @@ import { isCoarsePointer } from '@/utils/device'
 import { interactiveKind } from '@/utils/interactive'
 
 /** "Type your answer and press Enter" / "Press 1–4": not on touch screens nor for interactive questions. */
-const props = defineProps<{ question: Question }>()
+const props = defineProps<{ question: Question; /** A choice is sent at once: there is no "continue". */ instant?: boolean }>()
 const { t } = useI18n()
 const coarse = isCoarsePointer()
 const choices = computed(() => (props.question.kind === 'choice' ? (props.question.choices?.length ?? 0) : 0))
@@ -14,7 +14,7 @@ const choices = computed(() => (props.question.kind === 'choice' ? (props.questi
 
 <template>
   <p v-if="!coarse && !interactiveKind(question)" class="kbd-hint">
-    {{ choices ? t('practice.keyboardHintChoice', { n: choices }) : t('practice.keyboardHint') }}
+    {{ choices ? t(instant ? 'live.keyboardChoice' : 'practice.keyboardHintChoice', { n: choices }) : t('practice.keyboardHint') }}
   </p>
 </template>
 

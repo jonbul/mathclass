@@ -5,6 +5,7 @@ import type { AnswerResult, LiveState } from '@/api/types'
 import { announce, sentences } from '@/composables/useAnnouncer'
 import { useL10n } from '@/composables/useL10n'
 import { useLiveTopics } from '@/composables/useLiveTopics'
+import { useFitScreen } from '@/composables/useFitScreen'
 import { scrollToTop } from '@/composables/useTimedPlay'
 import { useLiveStore } from '@/stores/live'
 import { PACE_SECONDS, answersNow } from '@/utils/live'
@@ -56,6 +57,7 @@ const ICON = { ok: '✓', bad: '✗', info: '' }
 
 const card = useTemplateRef<{ focus: () => void; select: () => void }>('card')
 const titleEl = useTemplateRef<HTMLElement>('titleEl')
+useFitScreen(useTemplateRef<HTMLElement>('watchCard'), useTemplateRef<HTMLElement>('watchInner'), () => big.value)
 let frame = 0
 let late: ReturnType<typeof setTimeout> | undefined
 
@@ -123,11 +125,11 @@ watch(
         input-id="live-answer"
         @submit="live.answer"
       />
-      <KeyboardHint v-if="!me.done" :question="question" />
+      <KeyboardHint v-if="!me.done" :question="question" instant />
     </template>
-    <section v-else class="card" data-testid="live-watch">
+    <section v-else ref="watchCard" class="card" data-testid="live-watch">
       <p v-if="me.plays" class="watching">👀 {{ t('live.watching') }}</p>
-      <LiveQuestionText :question="question" :big="big" />
+      <div ref="watchInner"><LiveQuestionText :question="question" :big="big" /></div>
     </section>
 
     <div class="side">

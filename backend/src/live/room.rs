@@ -112,6 +112,8 @@ pub struct Summary {
     /// A match is being played (not the lobby nor the results).
     pub playing: bool,
     pub players: usize,
+    /// No place for somebody new (an absent player gives theirs up).
+    pub full: bool,
     pub locked: bool,
     pub settings: Option<Settings>,
 }
@@ -127,7 +129,7 @@ impl Summary {
             Some("started")
         } else if self.locked {
             Some("locked")
-        } else if self.players >= MAX_PLAYERS {
+        } else if self.full {
             Some("full")
         } else {
             None
@@ -414,6 +416,8 @@ impl Room {
             phase: self.phase.as_str(),
             playing: self.playing() && !self.closed,
             players: self.players().count(),
+            full: self.players().count() >= MAX_PLAYERS
+                && self.longest_absent(self.settled).is_none(),
             locked: self.locked,
             settings: Some(self.settings.clone()),
         }
@@ -464,14 +468,17 @@ impl Room {
         Ok(id)
     }
 
-    /// Room for somebody new in a full lobby: whoever has been disconnected the longest goes.
-    fn evict_absent(&mut self, now: Instant) -> bool {
-        let gone = self
-            .members
+    /// Who gives up their place in a full lobby: whoever has been disconnected the longest.
+    fn longest_absent(&self, now: Instant) -> Option<MemberId> {
+        self.members
             .iter()
             .filter(|m| m.plays && m.id != self.host && !m.present(now, &self.timing))
             .min_by_key(|m| m.gone_since)
-            .map(|m| m.id);
+            .map(|m| m.id)
+    }
+
+    fn evict_absent(&mut self, now: Instant) -> bool {
+        let gone = self.longest_absent(now);
         if let Some(id) = gone {
             self.members.retain(|m| m.id != id);
         }
@@ -547,7 +554,7 @@ impl Room {
                 self.again(now);
                 Ok(())
             }
-            Action::Settings(s) if self.phase == Phase::Lobby => self.change_settings(s),
+            Action::Settings(s) if self.phase == Phase::Lobby => self.change_settings(s, now),
             Action::End | Action::Again | Action::Settings(_) => Err("wrong_phase"),
         };
         if let Err(code) = result {
@@ -581,23 +588,30 @@ impl Room {
         Ok(())
     }
 
-    fn change_settings(&mut self, s: Settings) -> Result<(), &'static str> {
+    fn change_settings(&mut self, s: Settings, now: Instant) -> Result<(), &'static str> {
         let host = self.host;
         let others = self.players().filter(|m| m.id != host).count();
         if s.host_plays && others >= MAX_PLAYERS {
             return Err("room_full");
         }
         self.settings = s;
-        self.assign_places();
+        self.assign_places(now);
         self.dirty.all = true;
         Ok(())
     }
 
-    /// In the lobby everybody plays, except a host who only hosts.
-    fn assign_places(&mut self) {
+    /// In the lobby everybody plays, except a host who only hosts. A former host who only hosted takes a
+    /// place: if there is none, an absent player goes, or else the new host only hosts.
+    fn assign_places(&mut self, now: Instant) {
         let (host, host_plays) = (self.host, self.settings.host_plays);
         for m in &mut self.members {
             m.plays = m.id != host || host_plays;
+        }
+        if self.players().count() > MAX_PLAYERS && !self.evict_absent(now) {
+            self.settings.host_plays = false;
+            if let Some(h) = self.member_mut(host) {
+                h.plays = false;
+            }
         }
     }
 
@@ -670,7 +684,7 @@ impl Room {
             m.in_sudden = false;
             m.play = Play::default();
         }
-        self.assign_places();
+        self.assign_places(now);
         self.questions.clear();
         self.round = 0;
         self.rounds_played = 0;
@@ -983,7 +997,7 @@ impl Room {
         // During a match everybody keeps their part; a new host in the lobby plays.
         self.settings.host_plays = self.phase == Phase::Lobby || next.plays;
         if self.phase == Phase::Lobby {
-            self.assign_places();
+            self.assign_places(now);
         }
         self.dirty.all = true;
     }

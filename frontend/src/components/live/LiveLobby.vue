@@ -104,7 +104,7 @@ onBeforeUnmount(() => clearTimeout(calm))
         <ul class="topics" data-testid="live-topics">
           <li v-for="x in state.topics ?? []" :key="x.skill_id">
             <span class="topic">{{ topicName(x.skill_id) }}</span>
-            <span v-if="x.new_to_me" class="tag">{{ t('live.newToYou') }}</span>
+            <span v-if="me.plays && x.new_to_me" class="tag">{{ t('live.newToYou') }}</span>
             <span v-if="me.host && x.new_to" class="tag">{{ t('live.newTo', { n: x.new_to }, x.new_to) }}</span>
           </li>
         </ul>
