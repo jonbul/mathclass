@@ -1,6 +1,7 @@
 use crate::{
     auth::RateLimiter,
     config::{Config, Limit, RateLimits},
+    live::hub::Hub,
 };
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -33,6 +34,12 @@ pub struct AppState {
     pub offline_pack_limiter: Arc<RateLimiter>,
     /// Password resets per administrator (`RATE_LIMIT_PASSWORD_RESET_*`, cycle 47).
     pub password_reset_limiter: Arc<RateLimiter>,
+    /// Live Match code lookups and connections per user (`RATE_LIMIT_LIVE_JOIN_*`, cycle 51).
+    pub live_join_limiter: Arc<RateLimiter>,
+    /// Live Match rooms created per user (`RATE_LIMIT_LIVE_CREATE_*`, cycle 51).
+    pub live_create_limiter: Arc<RateLimiter>,
+    /// The open Live Match rooms (cycle 51).
+    pub live: Arc<Hub>,
 }
 
 fn limiter(l: Limit) -> Arc<RateLimiter> {
@@ -55,8 +62,11 @@ impl AppState {
             worksheets,
             offline_pack,
             password_reset,
+            live_join,
+            live_create,
         } = config.rate_limits;
         Self {
+            live: Hub::new(pool.clone()),
             pool,
             config: Arc::new(config),
             login_limiter: limiter(login),
@@ -71,6 +81,8 @@ impl AppState {
             worksheet_limiter: limiter(worksheets),
             offline_pack_limiter: limiter(offline_pack),
             password_reset_limiter: limiter(password_reset),
+            live_join_limiter: limiter(live_join),
+            live_create_limiter: limiter(live_create),
         }
     }
 }

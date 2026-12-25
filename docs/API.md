@@ -25,6 +25,8 @@ Interactive questions (since cycle 21): `invalid_answer` (400) — a malformed a
 Classroom (since cycle 33): `limit_reached` (409, extra fields `limit`, `max`), `own_class` (409),
 `already_member` (409), `class_archived` (409), `assignment_exists` (409), `assignment_closed`
 (409) — see "Classroom".
+Live Match (since cycle 51): `live_room_open` (409, extra field `code`), `live_busy` (429) — see
+"Live Match".
 Offline practice (since cycle 41): `POST /api/offline/sync` reports per-result errors inside a 200
 (`already_synced`, `unknown_session`, `bad_signature`, `expired`, `implausible_timing`,
 `invalid_answers`) — see "Offline practice".
@@ -58,7 +60,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 |--------|---------|-------------|
 | `RATE_LIMIT_LOGIN` | 10 / 60 s | IP + login name (`POST /api/auth/login`); user for `POST /api/auth/change-password` |
 | `RATE_LIMIT_LOGIN_FAILURES` | 100 / 600 s | IP, any login name; only failed logins count (`POST /api/auth/login`) |
-| `RATE_LIMIT_REGISTER` | 10 / 60 s | IP (`POST /api/auth/register`) |
+| `RATE_LIMIT_REGISTER` | 40 / 600 s | IP (`POST /api/auth/register`; 10 / 60 s before cycle 51: a class signs up from one Wi-Fi) |
 | `RATE_LIMIT_FRIEND_REQUESTS` | 30 / 3600 s | user (`POST /api/friends/requests`, every call counts) |
 | `RATE_LIMIT_DELETE_ACCOUNT` | 5 / 900 s | user (`DELETE /api/me`, every call counts) |
 | `RATE_LIMIT_EXPORT` | 10 / 600 s | user (`GET /api/me/export`) |
@@ -68,9 +70,12 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | `RATE_LIMIT_WORKSHEETS` | 60 / 600 s | user (`GET /api/skills/{id}/worksheet`, every call counts; since cycle 38) |
 | `RATE_LIMIT_OFFLINE_PACK` | 30 / 3600 s | user (`POST /api/offline/pack`, every call counts; since cycle 41) |
 | `RATE_LIMIT_PASSWORD_RESET` | 20 / 600 s | administrator and endpoint (`POST /api/admin/users/find`, `POST /api/admin/users/reset-password`; since cycle 47) |
+| `RATE_LIMIT_LIVE_JOIN` | 60 / 60 s | user (`GET /api/live/{code}` and opening `/api/live/{code}/ws`, together; since cycle 51) |
+| `RATE_LIMIT_LIVE_CREATE` | 20 / 3600 s | user (`POST /api/live`, every call counts; since cycle 51) |
 
 ## Health
-`GET /api/health` → `{"ok": true, "version": "<APP_VERSION>"}`
+`GET /api/health` → `{"ok": true, "version": "<APP_VERSION>", "live_matches": 0}`. `live_matches`
+(since cycle 51) = Live Matches being played now (not lobbies or results).
 
 ## Auth
 - `POST /api/auth/register` `{email, username, password, locale?}` → 201 `{user}` + cookie.
@@ -174,7 +179,8 @@ player without shields sees no change.
   teacher, **every class they own** (active or archived) with its assignments and memberships
   (its pupils simply are no longer in that class). Since cycle 36 also the weekly goal, the
   streak shields and the weekly goal history. Since cycle 40 also the avatar and the recorded
-  cosmetic unlocks. Since cycle 41 also every offline pack with its sessions and questions. Other users' XP, stars and badges are not
+  cosmetic unlocks. Since cycle 41 also every offline pack with its sessions and questions. Since
+  cycle 51 also the user's results in live matches. Other users' XP, stars and badges are not
   changed. Afterwards the username and the email can be registered again; the old session
   cookie returns 401.
 - `GET /api/me/export` (auth, also admin) → 200 JSON download of the caller's own data, with
@@ -239,8 +245,14 @@ player without shields sees no change.
  "avatar": {"avatar": Avatar, "is_default": false,
    "unlocked": [{"id": "crown", "announced_at": "RFC3339"}]},
  "offline_sessions": [{"skill_key": "add_within_100", "issued_at": "RFC3339",
-   "expires_at": "RFC3339", "synced_at": "RFC3339" | null, "credited_at": "RFC3339" | null}]}
+   "expires_at": "RFC3339", "synced_at": "RFC3339" | null, "credited_at": "RFC3339" | null}],
+ "live_matches": [{"started_at": "RFC3339", "finished_at": "RFC3339",
+   "skill_keys": ["add_within_100"], "questions": 10, "rounds_played": 10,
+   "pace": "quick" | "normal" | "notebook", "sudden_death": false, "players": 12, "score": 23,
+   "position": 2 | null, "winner": false}]}
 ```
+  Since cycle 51: `live_matches` = every finished Live Match of the caller, oldest first, with only
+  their own result (`players` is how many played; nobody is named).
   Since cycle 41: `offline_sessions` (every offline session issued to the caller and still stored,
   oldest first; a credited one also appears in `sessions.list` with `"offline": true`) and
   `sessions.list[].offline` (`true` for sessions credited from an offline pack).
@@ -3287,6 +3299,112 @@ Concurrency: creating a duel locks both user rows (id order) and a unique index 
 duel per pair, so two crossed challenges end in exactly one duel (the other gets `duel_exists`).
 Actions on a duel lock its row; unfriending locks both users and cancels the pair's open duels in
 the same transaction.
+
+## Live Match (since cycle 51)
+A real-time game for 2–30 players (accounts only): everybody gets the same questions at once, the
+fastest correct answers score most. No XP, stars, streak, badges or leaderboard effect; no chat.
+A host who only hosts is not counted among the 30. Rooms live in the API's memory (at most 200) and
+are lost when it restarts; finished matches are stored (`live_matches`, `live_match_players`).
+Rules in full: `docs/cycles/cycle-51.md`.
+
+`code`: 6 characters of `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, any case on input. Page: `/live/<CODE>`.
+
+### REST (auth)
+- `GET /api/live/topics` → `{"skill_ids": [..]}`: the skills that can be played (their generator gives
+  enough choice / integer / decimal / fraction / ratio / time questions), in curriculum order.
+- `GET /api/live/mine` → `{"code": "ABC234" | null}`: the open room the caller hosts, else the newest
+  they are in. A room they left doesn't count.
+- `POST /api/live` `{"skill_ids": [1–5 distinct], "questions": 5|10|15|20,
+  "pace": "quick"|"normal"|"notebook", "host_plays": true}` (all required) → **201** `{"code"}`.
+  Topics locked for the host are allowed. 400 `validation_error`; 409 `live_room_open` (field `code`)
+  while the caller hosts an open room; 429 `live_busy` when the server has 200 rooms (or is stopping).
+- `GET /api/live/{code}` → `{"code", "host": {"name", "avatar": Avatar}, "phase", "players",
+  "max_players": 30, "skill_ids", "questions", "pace", "can_join", "reason"}`. `reason`: `null` |
+  `"removed"` | `"started"` | `"locked"` | `"full"` (members can always return). Unknown or closed →
+  404 `not_found`.
+
+### WebSocket `GET /api/live/{code}/ws`
+Session cookie. Refused before the upgrade: `Origin` missing or not this host (403), no session (401),
+password change pending (403), rate limit (429). Connecting joins the room, or returns to it with the
+same points and tries. JSON text messages; the client's at most 1 KiB (longer or binary → `error`
+`bad_message`) and about 10 per second (bursts of 20). The server pings every 20 s and drops a
+connection silent for 45 s; the session is checked again every 60 s.
+
+| Close code | Meaning (never reconnect) |
+|---|---|
+| 4000 | room closed, the server is stopping, or the answer to `leave` |
+| 4001 | replaced by a newer connection of the same user |
+| 4003 | removed by the host |
+| 4004 | unknown or closed room |
+| 4005 / 4006 / 4007 | already started / full / locked |
+| 4008 | too many messages |
+| 4010 | the session is no longer valid |
+
+Any other close (1013 = the client read too slowly, 1006…): reconnect after 0.5 s, growing to 5 s.
+
+#### Server → client
+`state` is a full personal snapshot, sent on connect and at every phase or lobby change (in a match,
+connections and disconnections only to the host). Fields that don't apply are `null`.
+```json
+{"type": "state", "code": "ABC234",
+ "phase": "lobby|countdown|question|reveal|sudden_intro|results",
+ "me": {"id": 3, "host": true, "plays": true, "score": 8, "position": 2 | null,
+   "tries_left": 3 | null, "done": false, "correct": true | false | null, "points": 5 | null,
+   "in_sudden_death": false},
+ "settings": {"skill_ids": [4, 9], "questions": 10, "pace": "normal", "host_plays": true},
+ "locked": false, "max_players": 30, "player_count": 12, "connected_count": 11,
+ "players": [{"id": 3, "name": "ane", "avatar": Avatar, "host": true, "connected": true,
+   "plays": true}] | null,
+ "topics": [{"skill_id": 4, "new_to_me": true, "new_to": 5 | null}] | null,
+ "round": 4 | null, "sudden_death": false, "sudden_round": null, "ends_in_ms": 41200 | null,
+ "question": Question | null, "answered": 7 | null, "answering": 12 | null,
+ "answer": "12" | null, "explanation": L10n | null, "round_first": {"id": 3, "name": "ane"} | null,
+ "top": [{"id": 3, "name": "ane", "avatar": Avatar, "score": 8, "position": 1}] | null,
+ "top_more": 0 | null, "winners": [3] | null, "expires_in_ms": 1700000 | null}
+```
+- `id`s are numbers inside the room, never user ids. `players`: everybody in `lobby` and `results`, the
+  host always; it never carries points. `topics`: only in `lobby`; `new_to` (players who have the topic
+  locked) only for the host. `player_count` / `connected_count` don't include a host who only hosts.
+- `question` (as in practice, without answer) in `question` and `reveal`; `answer`, `explanation` and
+  `round_first` only in `reveal`. `tries_left` is null for who doesn't answer this round.
+- `me.correct`: `true` once answered right, `false` when out of tries (or, in `reveal`, when every try
+  was wrong), else null. `me.points`: this round's, only in `reveal` (null in sudden death).
+- `top`: positions 1–3 with points, at most 5 entries; `top_more` = how many more share those places.
+  Nobody else's lower position is ever sent. `position` is null until somebody has scored.
+- `winners` only in `results`; empty when nobody scored. `expires_in_ms` in `lobby` and `results`.
+
+`progress` `{answered, answering, ends_in_ms}`, during a question · `answer_result` `{round, correct,
+tries_left}`, only to its author · `invalid_answer` `{round}`: malformed, no try used · `reaction` `{id,
+name, reaction}` · `error` `{code}`: `not_host`, `not_enough_players`, `room_full`, `wrong_phase`,
+`invalid_settings`, `unknown_player`, `bad_message`, `internal`.
+
+#### Client → server
+`{"type": …}`: `answer {round, answer, elapsed_ms}` · `leave` · `reaction {reaction}` (`well_played` |
+`rematch` | `good_game`; in `lobby`, `reveal` and `results`, one per second, else ignored). Host only:
+`start` · `lock {locked}` · `remove {id}` · `settings {skill_ids, questions, pace, host_plays}` (lobby,
+all required) · `end` (results with the points so far, no sudden death) · `again` (results → lobby).
+Late or repeated answers are ignored without an error.
+
+### Rounds and time
+Countdown 3 s before every question, reveal 4 s, `sudden_intro` 4 s (then the usual countdown).
+Question time / most time left after the first correct answer: quick 30 / 10 s, normal 60 / 20 s,
+notebook 120 / 40 s. Tries: 1 for choice, 3 for typed answers. Points 5, 3, 2, then 1, by answer time.
+
+Answer time = `elapsed_ms` (whole ms from the question being drawn to sending, going on after a
+reconnection) clamped to [`server_ms` − allowance, `server_ms`], where `server_ms` = arrival − start of
+the question for everybody, and allowance = min(median of the connection's last 5 round trips +
+150 ms, 1500 ms). Missing or invalid → `server_ms`; equal times → order of arrival. An answer that
+arrives up to 1500 ms after the end counts when its answer time is within the time. The round ends when
+every connected player has finished; a dropped one counts as connected for 5 s.
+
+Sudden death (a tie for first place with points): one try per question; after the first correct answer
+1500 ms for one still on its way, then the lowest answer time wins. 5 questions without a winner, or the
+host's `end`, share the win. With fewer than two tied players connected it waits 15 s, then the one
+who is there wins.
+
+Host gone 30 s (5 min in the lobby), or leaving: the member who joined first among those connected takes over. A match or
+its results with nobody connected for 2 minutes closes, and so do a lobby not started and results after
+30 minutes. Who leaves during a match is out of the ranking unless they return before it ends.
 
 ## Daily challenge (since cycle 14)
 One challenge per player per **day**, where a day is a Europe/Madrid calendar day (midnight to

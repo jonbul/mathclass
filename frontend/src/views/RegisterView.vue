@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import PasswordField from '@/components/PasswordField.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { ApiError } from '@/api/client'
 import type { ErrorOverrides } from '@/utils/errors'
+import { keepRedirect, redirectOf } from '@/utils/redirect'
 
 const { t } = useI18n()
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 
 const email = ref('')
@@ -49,7 +51,7 @@ async function submit() {
   error.value = null
   try {
     await auth.register(email.value.trim().toLowerCase(), username.value.trim(), password.value)
-    router.replace({ name: 'learn' })
+    router.replace(redirectOf(route.query) ?? { name: 'learn' })
   } catch (e) {
     error.value = e
   } finally {
@@ -125,7 +127,7 @@ async function submit() {
         {{ t('auth.privacyLead') }} <RouterLink to="/privacy">{{ t('auth.privacyLink') }}</RouterLink>
       </p>
       <p class="switch">
-        {{ t('auth.haveAccount') }} <RouterLink to="/login">{{ t('nav.login') }}</RouterLink>
+        {{ t('auth.haveAccount') }} <RouterLink :to="{ path: '/login', query: keepRedirect(route.query) }">{{ t('nav.login') }}</RouterLink>
       </p>
     </div>
   </div>

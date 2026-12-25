@@ -7,6 +7,7 @@ import { useCurriculumStore } from '@/stores/curriculum'
 import PasswordField from '@/components/PasswordField.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { ApiError } from '@/api/client'
+import { keepRedirect, redirectOf } from '@/utils/redirect'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -19,11 +20,6 @@ const password = ref('')
 const busy = ref(false)
 const error = ref<unknown>(route.query.expired ? new ApiError('unauthorized', 401) : null)
 
-function safeRedirect(): string {
-  const r = route.query.redirect
-  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/learn'
-}
-
 async function submit() {
   if (busy.value) return
   busy.value = true
@@ -31,8 +27,8 @@ async function submit() {
   try {
     await auth.login(login.value.trim(), password.value)
     curriculum.invalidate()
-    if (auth.mustChangePassword) router.replace({ name: 'change-password' })
-    else router.replace(safeRedirect())
+    if (auth.mustChangePassword) router.replace({ name: 'change-password', query: keepRedirect(route.query) })
+    else router.replace(redirectOf(route.query) ?? '/learn')
   } catch (e) {
     error.value = e
     password.value = ''
@@ -76,7 +72,7 @@ async function submit() {
         </button>
       </form>
       <p class="switch">
-        {{ t('auth.noAccount') }} <RouterLink to="/register">{{ t('auth.createOne') }}</RouterLink>
+        {{ t('auth.noAccount') }} <RouterLink :to="{ path: '/register', query: keepRedirect(route.query) }">{{ t('auth.createOne') }}</RouterLink>
       </p>
     </div>
   </div>

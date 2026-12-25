@@ -18,7 +18,7 @@ export default defineConfig({
     __MC_SW_KILL__: JSON.stringify(swKill),
   },
   server: {
-    proxy: { '/api': { target: process.env.API_URL || 'http://localhost:8080', changeOrigin: true } },
+    proxy: { '/api': { target: process.env.API_URL || 'http://localhost:8080', changeOrigin: false, ws: true } },
   },
   test: {
     environment: 'jsdom',

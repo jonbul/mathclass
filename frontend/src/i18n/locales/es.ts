@@ -5,6 +5,7 @@ import goals from './goals/es'
 import worksheet from './worksheet/es'
 import avatar from './avatar/es'
 import offline from './offline/es'
+import live from './live/es'
 
 const es: MessageSchema = {
   app: {
@@ -1003,7 +1004,7 @@ const es: MessageSchema = {
     intro: "MathClass es un lugar para aprender matemáticas. Solo guardamos lo que la app necesita para funcionar, nada más.",
     storeTitle: "Qué guardamos",
     storeAccount: "Tu cuenta: correo, nombre de usuario y contraseña. La contraseña se guarda cifrada (hash), así que nadie puede leerla, ni siquiera nosotros.",
-    storeProgress: "Tu aprendizaje: respuestas, estrellas, XP, nivel, rachas, insignias, exámenes, retos diarios y duelos.",
+    storeProgress: "Tu aprendizaje: respuestas, estrellas, XP, nivel, rachas, insignias, exámenes, retos diarios, duelos y resultados de las partidas en vivo.",
     storeSocial: "Tus amistades y solicitudes de amistad, y las sugerencias que nos envías.",
     storeSettings: "Tus ajustes: idioma, tema de color y si apareces en las clasificaciones.",
     notTitle: "Qué no hacemos",
@@ -1014,6 +1015,7 @@ const es: MessageSchema = {
     seeTitle: "Quién ve qué",
     seeBoard: "Otros jugadores ven tu nombre de usuario, nivel y XP en las clasificaciones. Puedes ocultarte de las clasificaciones de otros jugadores en tu perfil (tus amistades te seguirán viendo en tu lista de amistades y en la clasificación de amistades).",
     seeFriends: "Tus amistades ven además tu racha, estrellas, número de insignias y el último día que jugaste. Cuando un duelo termina, tu amistad ve tu puntuación, tu tiempo y qué preguntas acertaste o fallaste (✓/✗). Tus respuestas concretas nunca se muestran.",
+    seeLive: "En una partida en vivo, todos los que están en la sala ven tu nombre de usuario y tu avatar, y los 3 primeros con sus puntos. Si no estás entre los 3 primeros, solo tú ves tu posición.",
     seeTeam: "Las sugerencias que envías las lee el equipo de MathClass.",
     deviceTitle: "Cookies y tu dispositivo",
     cookie: "Una sola cookie, mc_session, que mantiene tu sesión abierta. Al cerrar sesión se borra.",
@@ -1162,6 +1164,8 @@ const es: MessageSchema = {
     exam_in_progress: "Ya tienes un examen en marcha. Termínalo primero.",
     exam_expired: "Se acabó el tiempo de este examen.",
     exam_cooldown: "Podrás repetir este examen más tarde.",
+    live_busy: "Ahora mismo hay demasiadas partidas. Vuelve a intentarlo en unos minutos.",
+    live_room_open: "Ya tienes una sala abierta. Vuelve a ella, o sal de ella, antes de crear otra.",
     network: 'No se puede conectar con el servidor. Revisa tu conexión.',
     skillLocked: 'Esta habilidad todavía está bloqueada.',
     not_friends: "Solo puedes retar a tus amigos.",
@@ -1190,6 +1194,7 @@ const es: MessageSchema = {
   worksheet,
   avatar,
   offline,
+  live,
   common: {
     loading: 'Cargando…',
     retry: 'Reintentar',

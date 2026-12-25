@@ -4,6 +4,7 @@ import goals from './goals/en'
 import worksheet from './worksheet/en'
 import avatar from './avatar/en'
 import offline from './offline/en'
+import live from './live/en'
 const en = {
   app: {
     name: 'MathClass',
@@ -1001,7 +1002,7 @@ const en = {
     intro: "MathClass is a place to learn maths. We only keep what the app needs to work — nothing more.",
     storeTitle: "What we store",
     storeAccount: "Your account: email, username and password. The password is stored scrambled (hashed), so nobody can read it, not even us.",
-    storeProgress: "Your learning: answers, stars, XP, level, streaks, badges, exams, daily challenges and duels.",
+    storeProgress: "Your learning: answers, stars, XP, level, streaks, badges, exams, daily challenges, duels and live match results.",
     storeSocial: "Your friends and friend requests, and the suggestions you send us.",
     storeSettings: "Your settings: language, colour theme and whether you appear on leaderboards.",
     notTitle: "What we don't do",
@@ -1012,6 +1013,7 @@ const en = {
     seeTitle: "Who sees what",
     seeBoard: "Other players see your username, level and XP on the leaderboards. You can hide yourself from other players' leaderboards in your profile (your friends still see you in your friends list and friends leaderboard).",
     seeFriends: "Your friends also see your streak, stars, number of badges and the last day you played. Once a duel is finished, your friend sees your score, your time and which questions you got right or wrong (✓/✗). Your actual answers are never shown.",
+    seeLive: "In a live match, everyone in the room sees your username and avatar, and the top 3 with their points. If you aren't in the top 3, only you see your position.",
     seeTeam: "The suggestions you send are read by the MathClass team.",
     deviceTitle: "Cookies and your device",
     cookie: "Just one cookie, mc_session, which keeps you logged in. Logging out removes it.",
@@ -1160,6 +1162,8 @@ const en = {
     exam_in_progress: "You already have an exam running. Finish it first.",
     exam_expired: "Time is up for this exam.",
     exam_cooldown: "You can retry this exam later.",
+    live_busy: "There are too many matches right now. Try again in a few minutes.",
+    live_room_open: "You already have an open room. Go back to it, or leave it, before making another one.",
     network: "Can't reach the server. Check your connection.",
     skillLocked: 'This skill is still locked.',
     not_friends: "You can only duel your friends.",
@@ -1188,6 +1192,7 @@ const en = {
   worksheet,
   avatar,
   offline,
+  live,
   common: {
     loading: 'Loading…',
     retry: 'Try again',

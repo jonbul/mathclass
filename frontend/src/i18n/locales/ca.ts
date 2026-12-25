@@ -5,6 +5,7 @@ import goals from './goals/ca'
 import worksheet from './worksheet/ca'
 import avatar from './avatar/ca'
 import offline from './offline/ca'
+import live from './live/ca'
 
 const ca: MessageSchema = {
   app: {
@@ -1003,7 +1004,7 @@ const ca: MessageSchema = {
     intro: "MathClass és un lloc per aprendre matemàtiques. Només guardem el que l’app necessita per funcionar, res més.",
     storeTitle: "Què guardem",
     storeAccount: "El teu compte: correu, nom d’usuari i contrasenya. La contrasenya es desa xifrada (hash), de manera que ningú no la pot llegir, ni tan sols nosaltres.",
-    storeProgress: "El teu aprenentatge: respostes, estrelles, XP, nivell, ratxes, insígnies, exàmens, reptes diaris i duels.",
+    storeProgress: "El teu aprenentatge: respostes, estrelles, XP, nivell, ratxes, insígnies, exàmens, reptes diaris, duels i resultats de les partides en directe.",
     storeSocial: "Les teves amistats i sol·licituds d’amistat, i els suggeriments que ens envies.",
     storeSettings: "La teva configuració: idioma, tema de color i si apareixes a les classificacions.",
     notTitle: "Què no fem",
@@ -1014,6 +1015,7 @@ const ca: MessageSchema = {
     seeTitle: "Qui veu què",
     seeBoard: "Altres jugadors veuen el teu nom d’usuari, nivell i XP a les classificacions. Pots amagar-te de les classificacions dels altres jugadors des del teu perfil (les teves amistats et continuaran veient a la teva llista d’amistats i a la classificació d’amistats).",
     seeFriends: "Les teves amistats veuen també la teva ratxa, estrelles, nombre d’insígnies i l’últim dia que vas jugar. Quan un duel acaba, la teva amistat veu la teva puntuació, el teu temps i quines preguntes has encertat o fallat (✓/✗). Les teves respostes concretes no es mostren mai.",
+    seeLive: "En una partida en directe, tothom qui és a la sala veu el teu nom d’usuari i el teu avatar, i els 3 primers amb els seus punts. Si no ets entre els 3 primers, només tu veus la teva posició.",
     seeTeam: "Els suggeriments que envies els llegeix l’equip de MathClass.",
     deviceTitle: "Galetes i el teu dispositiu",
     cookie: "Una sola galeta, mc_session, que manté la sessió oberta. Quan tanques la sessió s’esborra.",
@@ -1162,6 +1164,8 @@ const ca: MessageSchema = {
     exam_in_progress: "Ja tens un examen en marxa. Acaba’l primer.",
     exam_expired: "S’ha acabat el temps d’aquest examen.",
     exam_cooldown: "Podràs repetir aquest examen més tard.",
+    live_busy: "Ara mateix hi ha massa partides. Torna-ho a provar d’aquí a uns minuts.",
+    live_room_open: "Ja tens una sala oberta. Torna-hi, o surt-ne, abans de crear-ne una altra.",
     network: 'No es pot connectar amb el servidor. Comprova la connexió.',
     skillLocked: 'Aquesta habilitat encara està bloquejada.',
     not_friends: "Només pots reptar els teus amics.",
@@ -1190,6 +1194,7 @@ const ca: MessageSchema = {
   worksheet,
   avatar,
   offline,
+  live,
   common: {
     loading: 'S’està carregant…',
     retry: 'Torna-ho a provar',

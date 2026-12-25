@@ -127,6 +127,12 @@ pub enum AppError {
     /// 409: the assignment is already closed (cycle 33).
     #[error("this assignment is already closed")]
     AssignmentClosed,
+    /// 409: the caller already hosts an open Live Match room (extra field `code`; cycle 51).
+    #[error("you already have an open live match")]
+    LiveRoomOpen { code: String },
+    /// 429: too many Live Match rooms on the server (cycle 51).
+    #[error("too many live matches right now; try again in a few minutes")]
+    LiveBusy,
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -187,6 +193,8 @@ impl AppError {
             Self::ClassArchived => "class_archived",
             Self::AssignmentExists => "assignment_exists",
             Self::AssignmentClosed => "assignment_closed",
+            Self::LiveRoomOpen { .. } => "live_room_open",
+            Self::LiveBusy => "live_busy",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -228,12 +236,14 @@ impl AppError {
             | Self::AlreadyMember
             | Self::ClassArchived
             | Self::AssignmentExists
-            | Self::AssignmentClosed => StatusCode::CONFLICT,
+            | Self::AssignmentClosed
+            | Self::LiveRoomOpen { .. } => StatusCode::CONFLICT,
             Self::RateLimited
             | Self::TooManyRequests(_)
             | Self::TooManyPending(_)
             | Self::ExamCooldown { .. }
-            | Self::TooManyDuels { .. } => StatusCode::TOO_MANY_REQUESTS,
+            | Self::TooManyDuels { .. }
+            | Self::LiveBusy => StatusCode::TOO_MANY_REQUESTS,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -260,6 +270,7 @@ pub const USER_FK_CONSTRAINTS: &[&str] = &[
     "friendships_user_a_fkey",
     "friendships_user_b_fkey",
     "lesson_views_user_id_fkey",
+    "live_match_players_user_id_fkey",
     "mistake_fixes_user_id_fkey",
     "offline_packs_user_id_fkey",
     "offline_sessions_user_id_fkey",
@@ -317,6 +328,7 @@ impl IntoResponse for AppError {
                 body["current_index"] = json!(current_index)
             }
             Self::DuelSkillLocked { locked_for } => body["locked_for"] = json!(locked_for),
+            Self::LiveRoomOpen { code } => body["code"] = json!(code),
             Self::DuelExists { duel_id } => body["duel_id"] = json!(duel_id),
             Self::TooManyDuels { limit_for } => body["limit_for"] = json!(limit_for),
             Self::LimitReached { limit, max } => {

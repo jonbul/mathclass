@@ -36,7 +36,7 @@ privately. During the game: own points and position, and the current top 3. Nobo
 players' lower positions are never sent to the client. "Play again" (host) returns the same group to the lobby.
 
 **Connection.** Nobody new after the start. A player who loses the connection returns to the current round with their
-points and tries. Someone absent never blocks a round. Host leaves, or is gone 30 s: the longest-present connected
+points and tries. Someone absent never blocks a round. Host leaves, or is gone 30 s (5 min in the lobby): the longest-present connected
 player becomes host. Everybody gone 2 minutes: the match closes.
 
 **Safety.** No chat, only the fixed reactions of Duels. No XP, stars, streak, badges or leaderboard effect.

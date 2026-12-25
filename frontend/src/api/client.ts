@@ -3,6 +3,8 @@ import type {
   AvatarParts,
   AvatarSpec,
   LearnViewPref,
+  LivePreview,
+  LiveSettings,
   AdminSuggestion,
   AdminTeacher,
   ClassLimits,
@@ -111,6 +113,8 @@ const KNOWN_CODES: ErrorCode[] = [
   'class_archived',
   'assignment_exists',
   'assignment_closed',
+  'live_room_open',
+  'live_busy',
   'network',
 ]
 
@@ -474,6 +478,13 @@ export const api = {
   duelReaction: (id: string, reaction: DuelReaction) =>
     post<unknown>(`/duels/${encodeURIComponent(id)}/reaction`, { reaction }).then((r) => one<Duel>(r, 'duel')),
   rematch: (id: string) => post<unknown>(`/duels/${encodeURIComponent(id)}/rematch`).then((r) => one<Duel>(r, 'duel')),
+
+  // Live Match (cycle 51): the room itself is a WebSocket (stores/live.ts)
+  liveTopics: () => get<unknown>('/live/topics').then((r) => list<number>(r, 'skill_ids')),
+  /** The open room where I am host or player, or null. */
+  liveMine: () => get<{ code?: string | null } | null>('/live/mine').then((r) => r?.code ?? null),
+  createLive: (b: LiveSettings) => post<{ code: string }>('/live', b).then((r) => r.code),
+  livePreview: (code: string) => get<LivePreview>(`/live/${encodeURIComponent(code)}`),
 
   // suggestions (own only)
   createSuggestion: (text: string) =>

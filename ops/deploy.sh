@@ -2,6 +2,7 @@
 # Usage: ops/deploy.sh qa|release
 #   qa      — builds the current working tree (whatever branch is checked out) on ports 10010-10012
 #   release — builds a clean checkout of origin/main (worktree .state/release-src) on ports 10000-10002
+#             (FORCE_LIVE=1 ops/deploy.sh release: don't wait for the live matches being played)
 # Release is only rebuilt after QA passes; builds happen before containers are swapped,
 # so production is down only for the few seconds of `up -d`.
 set -euo pipefail
@@ -32,6 +33,27 @@ BUILD_ARGS=(--build-arg "SECURITY_WEEK=$(date +%G-%V)")
   echo "WARNING: build with the newest base images failed; trying with the local ones" >&2
   "${COMPOSE[@]}" build "${BUILD_ARGS[@]}"
 }
+
+# Live matches (cycle 51) are in the API's memory: replacing it would cut them short. Wait until
+# nobody is playing, then give up. FORCE_LIVE=1 skips it; an API without the field has no matches.
+live_matches() {
+  local n
+  n=$(curl -sk --max-time 5 "https://localhost:$PORT/api/health" \
+    | grep -o '"live_matches":[0-9]*' | grep -o '[0-9]*$') || true
+  echo "${n:-0}"
+}
+if [ "$ENV_NAME" = release ] && [ "${FORCE_LIVE:-}" != 1 ]; then
+  LIVE_WAIT_END=$((SECONDS + ${LIVE_WAIT_SECS:-900}))
+  while n=$(live_matches); [ "$n" -gt 0 ]; do
+    if [ "$SECONDS" -ge "$LIVE_WAIT_END" ]; then
+      echo "ERROR: $n live match(es) still being played; nothing was replaced. Try again later, or FORCE_LIVE=1 to cut them." >&2
+      exit 1
+    fi
+    echo "== waiting: $n live match(es) being played"
+    sleep 15
+  done
+fi
+
 echo "== starting $PROJECT"
 "${COMPOSE[@]}" up -d --remove-orphans
 

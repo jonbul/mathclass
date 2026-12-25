@@ -13,6 +13,7 @@ import { activeDateIso, addFriendErrorKey, normalizeUsername, REQUEST_ACTION_OVE
 import type { ErrorOverrides } from '@/utils/errors'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import Avatar from '@/components/Avatar.vue'
+import LiveEntryCard from '@/components/live/LiveEntryCard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
 /**
@@ -227,6 +228,7 @@ const lastActive = (f: Friend) => {
       <span v-if="duelsWaiting > 0" class="count" data-testid="duels-waiting">{{ duelsWaiting }}</span>
       <span class="chev" aria-hidden="true">›</span>
     </RouterLink>
+    <LiveEntryCard />
 
     <section v-if="incoming.length" class="card incoming" aria-labelledby="fr-in-title" data-testid="incoming">
       <h2 id="fr-in-title">

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import PasswordField from '@/components/PasswordField.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import { redirectOf } from '@/utils/redirect'
 
 const { t } = useI18n()
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 const forced = computed(() => auth.mustChangePassword)
 
@@ -40,7 +42,7 @@ async function submit() {
   try {
     await auth.changePassword(current.value, next.value)
     done.value = true
-    setTimeout(() => router.replace({ name: 'learn' }), 900)
+    setTimeout(() => router.replace(redirectOf(route.query) ?? { name: 'learn' }), 900)
   } catch (e) {
     error.value = e
   } finally {

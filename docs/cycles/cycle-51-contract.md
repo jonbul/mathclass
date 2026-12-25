@@ -3,6 +3,9 @@
 Errors use the API's usual JSON. All endpoints need a session (temporary-password rule included).
 `code`: 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, case-insensitive on input. Link: `/live/<CODE>`.
 
+Details settled while building (backend, 2026-12-25) are marked **[B]**; the full reference is
+`docs/API.md` "Live Match".
+
 ## REST
 - `GET /api/live/topics` → `{ "skill_ids": [..] }`: skills whose generator gives enough allowed question types.
   Names/worlds come from the curriculum the client already has.
@@ -57,11 +60,26 @@ points so far, no sudden death) · `again` (results → lobby) · `settings {ski
 (host, lobby) · `reaction {reaction}` (lobby, reveal, results; 1 per second) · `leave`.
 In sudden death `round` keeps counting. Late or repeated answers are ignored without an error.
 
+**[B]** `leave` is answered with close 4000. 1013 = the client read too slowly (it reconnects). A
+message over 1 KiB or binary → `error` `bad_message`. Other `error` codes: `wrong_phase`, `room_full`,
+`invalid_settings`, `unknown_player`, `internal`. 429 `live_busy` on creation when there are 200 rooms.
+A missing `Origin` is also 403; no session is 401, before the upgrade (a browser sees 1006).
+**[B]** `tries_left` is null for who doesn't answer this round and outside `question`/`reveal`; `round` is null in
+the lobby; `answered`/`answering` also in `reveal`; `expires_in_ms` in `lobby` and `results` (results close
+after 30 min too). During a match only the host gets a `state` when somebody connects or drops.
+**[B]** A host who only hosts doesn't count among the 30 nor in `player_count`/`connected_count`. In a full lobby
+somebody new takes the place of the player disconnected longest. Who leaves during a match is out of the
+ranking unless they return before it ends.
+
 ## Timing
+**[B]** The countdown comes before every question, also in sudden death (after `sudden_intro`).
 Countdown 3 s, reveal 4 s, sudden_intro 4 s. A dropped player counts as connected for 5 s. At sudden death, if only
 one tied player is connected, wait up to 15 s for the others, then that player wins.
 
+**[B]** The 2 minutes with everybody gone close matches and results; an empty lobby waits its 30 minutes.
+
 ## Answer time
+**[B]** "Question sent" is the start of the question for everybody, also for who connects in the middle of it.
 `elapsed_ms`: whole ms on the client's monotonic clock (`performance.now()`) from the question being drawn to sending. It
 continues, not restarts, after a reconnect or reload in the same round (then use the server's `ends_in_ms`).
 The server measures each connection's round trip with its pings (one at connect, one at each countdown, then every 20 s; median

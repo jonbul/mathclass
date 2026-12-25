@@ -14,6 +14,7 @@ mod friends;
 mod health;
 mod leaderboard;
 mod lessons;
+mod live;
 mod me;
 mod mistakes;
 mod offline;
@@ -79,6 +80,11 @@ pub fn router(state: AppState) -> Router {
         .route("/duels/{id}/review", get(duels::review))
         .route("/duels/{id}/reaction", post(duels::react))
         .route("/duels/{id}/rematch", post(duels::rematch))
+        .route("/live", post(live::create))
+        .route("/live/topics", get(live::topics))
+        .route("/live/mine", get(live::mine))
+        .route("/live/{code}", get(live::info))
+        .route("/live/{code}/ws", get(live::socket))
         .route("/skills/{skill_id}/sessions", post(sessions::start))
         .route("/skills/{skill_id}/lesson", get(lessons::get_lesson))
         .route("/skills/{skill_id}/lesson/seen", post(lessons::mark_seen))
@@ -524,6 +530,28 @@ mod tests {
                 "{method} {uri}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn live_endpoints_require_auth() {
+        for (method, uri) in [
+            ("GET", "/api/live/topics"),
+            ("GET", "/api/live/mine"),
+            ("POST", "/api/live"),
+            ("GET", "/api/live/ABC234"),
+        ] {
+            let req = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from("{}"))
+                .unwrap();
+            let (status, _, body) = send(req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "unauthorized");
+        }
+        let req = Request::get("/api/health").body(Body::empty()).unwrap();
+        assert_eq!(send(req).await.2["live_matches"], 0);
     }
 
     /// Cycle 33: every classroom endpoint needs a session; no message/comment routes exist and
