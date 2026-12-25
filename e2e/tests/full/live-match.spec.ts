@@ -5,7 +5,7 @@ import { skillId } from '../../lib/nav'
 import { solve, wrongAnswer, type Question } from '../../lib/solver'
 import { runUser } from '../../lib/users'
 
-const SKILL = 'count_to_20'
+const SKILL = 'before_after'
 const ROUNDS = 5
 type State = Record<string, any> & { phase: string; round: number | null; question: Question | null }
 
