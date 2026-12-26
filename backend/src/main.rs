@@ -24,6 +24,7 @@ mod interactive;
 mod l10n;
 mod leaderboard;
 mod lessons;
+mod live;
 mod metrics;
 mod mistakes;
 mod models;
@@ -106,6 +107,7 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!(limits = ?config.rate_limits, "rate limits differ from the defaults");
     }
     let state = state::AppState::new(pool, config.clone());
+    let live = state.live.clone();
     let metrics = metrics::Metrics::new(&config.app_version);
     let metrics_app = metrics::router(metrics.clone(), state.pool.clone());
     let app = routes::router(state)
@@ -134,8 +136,16 @@ async fn main() -> anyhow::Result<()> {
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown_signal())
+    // The live matches end with the server: their sockets are told, so nothing waits for them.
+    .with_graceful_shutdown({
+        let live = live.clone();
+        async move {
+            shutdown_signal().await;
+            live.shutdown();
+        }
+    })
     .await?;
+    live.drained(Duration::from_secs(3)).await;
     Ok(())
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
+import LiveEntryCard from '@/components/live/LiveEntryCard.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -31,6 +32,8 @@ const auth = useAuthStore()
         <span class="bubble b6">★</span>
       </div>
     </section>
+
+    <LiveEntryCard />
 
     <section class="features">
       <article class="card feat">

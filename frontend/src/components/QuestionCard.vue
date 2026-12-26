@@ -149,7 +149,14 @@ function showStory() {
   const header = Math.max(0, document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0)
   if (y < header + 12 || y > window.innerHeight / 2) window.scrollBy({ top: y - header - 20 })
 }
-defineExpose({ focus })
+/** Another try (Live Match): the old answer is selected, so typing replaces it and it can also be corrected. */
+function select() {
+  const el = inputEl.value
+  if (!el) return
+  el.focus({ preventScroll: true })
+  el.select()
+}
+defineExpose({ focus, select })
 
 function setCaret(el: HTMLInputElement, pos: number) {
   try {

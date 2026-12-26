@@ -60,6 +60,7 @@ export const APP_PAGES: PageDef[] = [
   { name: 'leaderboard', path: () => '/leaderboard', ready: '#main h1' },
   { name: 'friends', path: () => '/friends', ready: '#main h1' },
   { name: 'duels', path: () => '/duels', ready: '#main h1' },
+  { name: 'live', path: () => '/live', ready: '#live-code' },
   { name: 'suggestions', path: () => '/suggestions', ready: '#main h1' },
   { name: 'profile', path: () => '/profile', ready: '#main h1' },
 ]

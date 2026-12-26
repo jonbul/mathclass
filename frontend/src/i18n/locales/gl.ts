@@ -5,6 +5,7 @@ import goals from './goals/gl'
 import worksheet from './worksheet/gl'
 import avatar from './avatar/gl'
 import offline from './offline/gl'
+import live from './live/gl'
 
 const gl: MessageSchema = {
   app: {
@@ -1003,7 +1004,7 @@ const gl: MessageSchema = {
     intro: "MathClass é un lugar para aprender matemáticas. Só gardamos o que a app precisa para funcionar, nada máis.",
     storeTitle: "Que gardamos",
     storeAccount: "A túa conta: correo, nome de usuario e contrasinal. O contrasinal gárdase cifrado (hash), así que ninguén o pode ler, nin sequera nós.",
-    storeProgress: "A túa aprendizaxe: respostas, estrelas, XP, nivel, racha, insignias, exames, retos diarios e duelos.",
+    storeProgress: "A túa aprendizaxe: respostas, estrelas, XP, nivel, racha, insignias, exames, retos diarios, duelos e resultados das partidas en directo.",
     storeSocial: "As túas amizades e solicitudes de amizade, e as suxestións que nos envías.",
     storeSettings: "A túa configuración: idioma, tema de cor e se apareces nas clasificacións.",
     notTitle: "Que non facemos",
@@ -1014,6 +1015,7 @@ const gl: MessageSchema = {
     seeTitle: "Quen ve que",
     seeBoard: "Outros xogadores ven o teu nome de usuario, nivel e XP nas clasificacións. Podes agocharte das clasificacións doutros xogadores no teu perfil (as túas amizades seguirán vendo-te na túa lista de amizades e na clasificación de amizades).",
     seeFriends: "As túas amizades ven ademais a túa racha, estrelas, número de insignias e o último día que xogaches. Cando un duelo remata, a túa amizade ve a túa puntuación, o teu tempo e que preguntas acertaches ou fallaches (✓/✗). As túas respostas concretas nunca se amosan.",
+    seeLive: "Nunha partida en directo, todos os que están na sala ven o teu nome de usuario e o teu avatar, e os 3 primeiros cos seus puntos. Se non estás entre os 3 primeiros, só ti ves a túa posición.",
     seeTeam: "O equipo de MathClass le as suxestións que envías.",
     deviceTitle: "Cookies e o teu dispositivo",
     cookie: "Unha soa cookie, mc_session, que mantén a sesión aberta. Ao pechar a sesión bórrase.",
@@ -1162,6 +1164,8 @@ const gl: MessageSchema = {
     exam_in_progress: "Xa tes un exame en marcha. Remátao primeiro.",
     exam_expired: "Acabouse o tempo deste exame.",
     exam_cooldown: "Poderás repetir este exame máis tarde.",
+    live_busy: "Agora mesmo hai demasiadas partidas. Téntao de novo nuns minutos.",
+    live_room_open: "Xa tes unha sala aberta. Volve a ela, ou sae dela, antes de crear outra.",
     network: 'Non se pode conectar co servidor. Revisa a túa conexión.',
     skillLocked: 'Esta habilidade aínda está bloqueada.',
     not_friends: "Só podes desafiar os teus amigos.",
@@ -1190,6 +1194,7 @@ const gl: MessageSchema = {
   worksheet,
   avatar,
   offline,
+  live,
   common: {
     loading: 'Cargando…',
     retry: 'Tentar de novo',

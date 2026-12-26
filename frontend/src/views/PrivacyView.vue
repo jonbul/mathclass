@@ -48,6 +48,7 @@ const auth = useAuthStore()
       <ul>
         <li>{{ t('privacy.seeBoard') }}</li>
         <li>{{ t('privacy.seeFriends') }}</li>
+        <li data-testid="privacy-live-see">{{ t('privacy.seeLive') }}</li>
         <li data-testid="privacy-classes-see">{{ t('classes.privacySee') }}</li>
         <li>{{ t('privacy.seeTeam') }}</li>
       </ul>

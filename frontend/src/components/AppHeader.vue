@@ -19,8 +19,8 @@ const badges = useBadgesStore()
 const offline = useOfflineStore()
 const router = useRouter()
 const route = useRoute()
-/** During a practice session the keypad needs the room: no bottom tab bar on phones. */
-const inPractice = computed(() => route.name === 'practice')
+/** During a practice session or a live match the keypad needs the room: no bottom tab bar on phones. */
+const inPractice = computed(() => route.name === 'practice' || route.name === 'live-room')
 
 const showNav = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
 
@@ -49,7 +49,7 @@ const friendsBadge = computed(() => incoming.value + duelsWaiting.value)
 const dailyDot = computed(() => dailyPending(auth.user))
 const activeExtra = (key: string) =>
   (key === 'profile' && route.name === 'badges') ||
-  (key === 'friends' && (route.name === 'duels' || route.name === 'duel')) ||
+  (key === 'friends' && ['duels', 'duel', 'live', 'live-room'].includes(String(route.name))) ||
   (key === 'learn' && (route.name === 'daily' || route.name === 'learn-world')) ||
   (key === 'classes' && route.name === 'class')
 

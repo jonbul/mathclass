@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "pinia": "^4.1.0",
+    "qrcode-generator": "^2.0.4",
     "vue": "^3.5.47",
     "vue-i18n": "^11.4.25",
     "vue-router": "^5.6.1"

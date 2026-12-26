@@ -51,6 +51,8 @@ export type ErrorCode =
   | 'class_archived' // cycle 33: write on an archived class (409)
   | 'assignment_exists' // cycle 33: the same skill / exam is already open in the class (409)
   | 'assignment_closed' // cycle 33: closing a closed assignment (409)
+  | 'live_room_open' // cycle 51: the host already has an open Live Match room (409, + code)
+  | 'live_busy' // cycle 51: too many Live Match rooms on the server (429)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -1161,3 +1163,105 @@ export interface PasswordReset {
   temporary_password: string
   expires_at: string
 }
+
+// ---- Live Match (cycle 51, docs/cycles/cycle-51-contract.md) ----
+export type LivePace = 'quick' | 'normal' | 'notebook'
+export type LivePhase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'sudden_intro' | 'results'
+export type LiveReason = 'started' | 'full' | 'locked' | 'removed'
+
+export interface LiveSettings {
+  skill_ids: number[]
+  questions: number
+  pace: LivePace
+  host_plays: boolean
+}
+/** GET /live/{code}: what somebody sees before joining. */
+export interface LivePreview {
+  code: string
+  host: { name: string; avatar?: AvatarSpec | null }
+  phase: LivePhase
+  players: number
+  max_players: number
+  skill_ids: number[]
+  questions: number
+  pace: LivePace
+  can_join: boolean
+  reason: LiveReason | null
+}
+/** A room member. `id` is the member's number in the room, never a user id. */
+export interface LivePlayer {
+  id: number
+  name: string
+  avatar?: AvatarSpec | null
+  host: boolean
+  connected: boolean
+  plays: boolean
+}
+export interface LiveMe {
+  id: number
+  host: boolean
+  plays: boolean
+  score: number
+  position: number | null
+  tries_left: number | null
+  done: boolean
+  correct: boolean | null
+  /** Points of the round: known at the reveal. */
+  points: number | null
+  in_sudden_death: boolean
+}
+export interface LiveTopEntry {
+  id: number
+  name: string
+  avatar?: AvatarSpec | null
+  score: number
+  position: number
+}
+export interface LiveTopic {
+  skill_id: number
+  new_to_me: boolean
+  /** Players who have not opened it yet: only the host gets it. */
+  new_to?: number | null
+}
+/** The full personal snapshot; the client only draws the last one. Fields outside the phase are null. */
+export interface LiveState {
+  type: 'state'
+  code: string
+  phase: LivePhase
+  me: LiveMe
+  settings: LiveSettings
+  locked: boolean
+  max_players: number
+  player_count: number
+  connected_count: number
+  players: LivePlayer[] | null
+  topics: LiveTopic[] | null
+  round: number | null
+  sudden_death: boolean
+  sudden_round: number | null
+  ends_in_ms: number | null
+  question: Question | null
+  answered: number | null
+  answering: number | null
+  answer: string | null
+  explanation: L10n | null
+  round_first: { id: number; name: string } | null
+  top: LiveTopEntry[] | null
+  top_more?: number | null
+  winners: number[] | null
+  expires_in_ms: number | null
+}
+export type LiveServerMessage =
+  | LiveState
+  | { type: 'progress'; answered: number; answering: number; ends_in_ms: number }
+  | { type: 'answer_result'; round: number; correct: boolean; tries_left: number }
+  | { type: 'invalid_answer'; round: number }
+  | { type: 'reaction'; id: number; name: string; reaction: DuelReaction }
+  | { type: 'error'; code: string }
+export type LiveClientMessage =
+  | { type: 'answer'; round: number; answer: string; elapsed_ms: number }
+  | { type: 'start' | 'end' | 'again' | 'leave' }
+  | { type: 'lock'; locked: boolean }
+  | { type: 'remove'; id: number }
+  | ({ type: 'settings' } & LiveSettings)
+  | { type: 'reaction'; reaction: DuelReaction }

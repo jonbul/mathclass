@@ -59,6 +59,8 @@ pub const DELETE_ACCOUNT_SQL: &[&str] = &[
     ),
     concat!("DELETE FROM duel_questions WHERE duel_id IN ", my_duels!()),
     "DELETE FROM duels WHERE challenger_id = $1 OR challenged_id = $1",
+    // Cycle 51: the user's places in live matches (the matches themselves name nobody).
+    "DELETE FROM live_match_players WHERE user_id = $1",
     "DELETE FROM friend_requests WHERE from_user_id = $1 OR to_user_id = $1",
     "DELETE FROM friendships WHERE user_a = $1 OR user_b = $1",
     "DELETE FROM xp_events WHERE user_id = $1",
@@ -177,6 +179,24 @@ pub struct Export {
     avatar: AvatarExport,
     /// Since cycle 41: every stored offline session, oldest first.
     offline_sessions: Vec<OfflineSessionExport>,
+    /// Since cycle 51: every finished live match (own result only), oldest first.
+    live_matches: Vec<LiveMatchExport>,
+}
+
+/// Cycle 51: one finished live match of the caller; the other players never appear.
+#[derive(Serialize, sqlx::FromRow)]
+struct LiveMatchExport {
+    started_at: DateTime<Utc>,
+    finished_at: DateTime<Utc>,
+    skill_keys: Vec<String>,
+    questions: i32,
+    rounds_played: i32,
+    pace: String,
+    sudden_death: bool,
+    players: i64,
+    score: i32,
+    position: Option<i32>,
+    winner: bool,
 }
 
 #[derive(Serialize)]
@@ -619,6 +639,15 @@ const EXPORT_OFFLINE_SQL: &str = "SELECT s.key AS skill_key, p.created_at AS iss
      LEFT JOIN practice_sessions ps ON ps.id = os.practice_session_id AND ps.user_id = $1
      WHERE os.user_id = $1 ORDER BY p.created_at, os.idx, os.id";
 
+/// Cycle 51: the caller's live matches; of the others only how many they were.
+const EXPORT_LIVE_SQL: &str = "SELECT m.started_at, m.finished_at,
+            ARRAY(SELECT s.key FROM skills s WHERE s.id = ANY(m.skill_ids) ORDER BY s.id) AS skill_keys,
+            m.questions, m.rounds_played, m.pace, m.sudden_death,
+            (SELECT COUNT(*) FROM live_match_players a WHERE a.match_id = m.id) AS players,
+            p.score, p.position, p.winner
+     FROM live_match_players p JOIN live_matches m ON m.id = p.match_id
+     WHERE p.user_id = $1 ORDER BY m.finished_at, m.id";
+
 /// Cycle 40: the stored avatar (NULL = default).
 const EXPORT_AVATAR_SQL: &str = "SELECT avatar FROM users WHERE id = $1";
 /// Cycle 40: the announced cosmetic unlocks, oldest first.
@@ -627,6 +656,7 @@ const EXPORT_COSMETICS_SQL: &str = "SELECT part_id AS id, unlocked_at AS announc
 
 #[cfg(test)]
 const EXPORT_SQL: &[&str] = &[
+    EXPORT_LIVE_SQL,
     EXPORT_OFFLINE_SQL,
     EXPORT_AVATAR_SQL,
     EXPORT_COSMETICS_SQL,
@@ -772,6 +802,7 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
             unlocked: rows(&mut tx, EXPORT_COSMETICS_SQL, id).await?,
         },
         offline_sessions: rows(&mut tx, EXPORT_OFFLINE_SQL, id).await?,
+        live_matches: rows(&mut tx, EXPORT_LIVE_SQL, id).await?,
     };
     tx.commit().await?;
     Ok(out)

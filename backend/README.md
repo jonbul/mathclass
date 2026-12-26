@@ -102,6 +102,8 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   "practised" = progress row or finished session → stays unlocked); idempotent best-time backfill
   run at startup.
 - `src/claude_state.rs` – lenient reader for the Manager's JSON files, atomic `control.json` writer.
+- `src/live/` – Live Match (cycle 51): `room.rs` = the rules as a pure state machine with injected
+  time, `hub.rs` = the open rooms in memory (one task each); sockets in `src/routes/live.rs`.
 - `migrations/` – additive SQL migrations (embedded with `sqlx::migrate!`); `0002` adds
   `session_questions.input` / `lowest_terms` (old rows: NULL/false → previous behaviour); `0003` adds
   `users.show_on_leaderboard`, `user_badges` and `xp_events` (one row per finished session, unique
@@ -121,6 +123,7 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   `content_update_seen` and `content_opened` (per user, cascade on user delete; cycle 24).
   `0017` adds the weekly goal / streak shield columns on `users`, `weekly_goals` (one row per
   user and UTC week) and the unique `xp_events.weekly_goal_week` (cycle 36).
+  `0021` adds `live_matches` (nothing personal) and `live_match_players` (cycle 51).
 
 ## Adding content
 Append worlds/skills to `WORLDS` in `curriculum.rs` (new unique keys), a lesson in `src/lessons/`
@@ -151,11 +154,13 @@ compose override under `e2e/ci/`, so the suites can log in/register many users q
 | Prefix | Limit (default) | Key |
 |--------|-----------------|-----|
 | `RATE_LIMIT_LOGIN` | 10 per 60 s | `POST /api/auth/login` per IP + login name; also `POST /api/auth/change-password` per user |
-| `RATE_LIMIT_REGISTER` | 10 per 60 s | `POST /api/auth/register` per IP |
+| `RATE_LIMIT_REGISTER` | 40 per 600 s | `POST /api/auth/register` per IP |
 | `RATE_LIMIT_FRIEND_REQUESTS` | 30 per 3600 s | `POST /api/friends/requests` per user (every call counts) |
 | `RATE_LIMIT_DELETE_ACCOUNT` | 5 per 900 s | `DELETE /api/me` per user (every call counts) |
 | `RATE_LIMIT_EXPORT` | 10 per 600 s | `GET /api/me/export` per user |
 | `RATE_LIMIT_OFFLINE_PACK` | 30 per 3600 s | `POST /api/offline/pack` per user (every call counts; cycle 41) |
+| `RATE_LIMIT_LIVE_JOIN` | 60 per 60 s | `GET /api/live/{code}` and `/ws` per user (cycle 51) |
+| `RATE_LIMIT_LIVE_CREATE` | 20 per 3600 s | `POST /api/live` per user (every call counts; cycle 51) |
 | `RATE_LIMIT_PASSWORD_RESET` | 20 per 600 s | `POST /api/admin/users/find` and `/reset-password`, each per administrator (cycle 47) |
 
 E.g. `RATE_LIMIT_LOGIN_MAX=1000`, `RATE_LIMIT_LOGIN_WINDOW_SECS=60`. Count limits that are game

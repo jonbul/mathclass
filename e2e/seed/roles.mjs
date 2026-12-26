@@ -77,6 +77,10 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     friend_b: {},
     duel_a: { skills: { count_to_20: 0 }, lessonsSeen: true, friendsWith: ['duel_b'] },
     duel_b: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    // cycle 51: a Live Match of three players (live_c plays in Spanish)
+    live_a: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    live_b: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    live_c: { skills: { count_to_20: 0 }, lessonsSeen: true, locale: 'es' },
     daily: { skills: { count_to_20: 2 }, lessonsSeen: true },
     exam: { skills: { count_to_20: 0 }, lessonsSeen: true },
     mistakes: { skills: { count_to_20: 0 }, lessonsSeen: true },

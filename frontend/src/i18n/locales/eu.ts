@@ -5,6 +5,7 @@ import goals from './goals/eu'
 import worksheet from './worksheet/eu'
 import avatar from './avatar/eu'
 import offline from './offline/eu'
+import live from './live/eu'
 
 const eu: MessageSchema = {
   app: {
@@ -1003,7 +1004,7 @@ const eu: MessageSchema = {
     intro: "MathClass matematika ikasteko lekua da. Aplikazioak funtzionatzeko behar duena bakarrik gordetzen dugu, ezer gehiago ez.",
     storeTitle: "Zer gordetzen dugun",
     storeAccount: "Zure kontua: posta elektronikoa, erabiltzaile-izena eta pasahitza. Pasahitza nahastuta (hash) gordetzen da, inork ezin du irakurri, guk ere ez.",
-    storeProgress: "Zure ikaskuntza: erantzunak, izarrak, XPa, maila, boladak, intsigniak, azterketak, eguneko erronkak eta dueluak.",
+    storeProgress: "Zure ikaskuntza: erantzunak, izarrak, XPa, maila, boladak, intsigniak, azterketak, eguneko erronkak, dueluak eta zuzeneko partiden emaitzak.",
     storeSocial: "Zure lagunak eta lagun-eskaerak, eta bidaltzen dizkiguzun iradokizunak.",
     storeSettings: "Zure ezarpenak: hizkuntza, kolore-gaia eta sailkapenetan agertzen zaren ala ez.",
     notTitle: "Zer ez dugun egiten",
@@ -1014,6 +1015,7 @@ const eu: MessageSchema = {
     seeTitle: "Nork zer ikusten duen",
     seeBoard: "Beste jokalariek zure erabiltzaile-izena, maila eta XPa ikusten dituzte sailkapenetan. Zure profilean beste jokalarien sailkapenetatik ezkuta zaitezke (zure lagunek ikusten jarraituko zaituzte zure lagun-zerrendan eta lagunen sailkapenean).",
     seeFriends: "Zure lagunek, gainera, zure bolada, izarrak, intsignia kopurua eta jolastu zenuen azken eguna ikusten dituzte. Duelu bat amaitzean, zure lagunak zure puntuazioa, zure denbora eta zein galdera asmatu edo huts egin dituzun ikusten ditu (✓/✗). Zure erantzun zehatzak ez dira inoiz erakusten.",
+    seeLive: "Zuzeneko partida batean, gelan dauden guztiek zure erabiltzaile-izena eta avatarra ikusten dituzte, eta lehenengo hirurak beren puntuekin. Lehenengo hiruren artean ez bazaude, zuk bakarrik ikusten duzu zure postua.",
     seeTeam: "Bidaltzen dituzun iradokizunak MathClass taldeak irakurtzen ditu.",
     deviceTitle: "Cookieak eta zure gailua",
     cookie: "Cookie bakarra, mc_session, saioa irekita mantentzeko. Saioa ixtean ezabatzen da.",
@@ -1162,6 +1164,8 @@ const eu: MessageSchema = {
     exam_in_progress: "Azterketa bat martxan duzu jada. Amaitu lehenago.",
     exam_expired: "Azterketa honen denbora amaitu da.",
     exam_cooldown: "Azterketa hau geroago errepika dezakezu.",
+    live_busy: "Oraintxe partida gehiegi daude. Saiatu berriro minutu batzuk barru.",
+    live_room_open: "Baduzu gela bat irekita. Itzuli hara, edo irten handik, beste bat sortu aurretik.",
     network: 'Ezin da zerbitzariarekin konektatu. Egiaztatu zure konexioa.',
     skillLocked: 'Trebetasun hau blokeatuta dago oraindik.',
     not_friends: "Zure lagunei bakarrik egin diezaiekezu erronka.",
@@ -1190,6 +1194,7 @@ const eu: MessageSchema = {
   worksheet,
   avatar,
   offline,
+  live,
   common: {
     loading: 'Kargatzen…',
     retry: 'Saiatu berriro',

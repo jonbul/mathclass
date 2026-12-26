@@ -1,0 +1,768 @@
+//! Live Match through real sockets and a real Postgres: the whole server on a local port, with
+//! short times. Run when `TEST_DATABASE_URL` is set (see `weekly/db_tests.rs`).
+
+use super::{
+    hub::{Conn, Hub, ToClient, ToRoom, CLIENT_QUEUE},
+    room::{close, Action, Identity},
+    tests::{answer_of, check_private, choice, typed},
+    *,
+};
+use crate::{
+    avatar::Avatar,
+    config::{Config, Limit, RateLimits},
+    routes::router,
+    state::AppState,
+    weekly::db_tests::test_pool,
+};
+use axum::{
+    body::{to_bytes, Body},
+    http::{header, Request, StatusCode},
+};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::json;
+use sqlx::PgPool;
+use std::{sync::Arc, time::Instant};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::{
+    tungstenite::{client::IntoClientRequest, Error as WsError, Message},
+    MaybeTlsStream, WebSocketStream,
+};
+use tower::ServiceExt;
+
+macro_rules! pool_or_skip {
+    () => {
+        match test_pool().await {
+            Some(p) => p,
+            None => return,
+        }
+    };
+}
+
+/// No message in this time = the test failed (never waited for when all goes well).
+const PATIENCE: Duration = Duration::from_secs(10);
+
+const FAST: Timing = Timing {
+    countdown: Duration::from_millis(40),
+    reveal: Duration::from_millis(60),
+    sudden_intro: Duration::from_millis(40),
+    drop_grace: Duration::from_millis(100),
+    ..Timing::DEFAULT
+};
+
+/// Known answers: typed and choice questions in turn.
+fn questions(_: &Catalog, s: &Settings) -> Option<Vec<LiveQuestion>> {
+    let q = |r: usize| if r % 2 == 1 { typed(r) } else { choice(r) };
+    Some((1..=s.questions + SUDDEN_QUESTIONS).map(q).collect())
+}
+
+struct Server {
+    st: AppState,
+    addr: String,
+    skills: Vec<i32>,
+    /// Stops like the real server does on SIGTERM.
+    stop: tokio::sync::oneshot::Sender<()>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+struct User {
+    id: i64,
+    name: String,
+    token: String,
+}
+
+async fn user(pool: &PgPool) -> User {
+    let name = format!("l51_{}", &Uuid::new_v4().simple().to_string()[..12]);
+    let id = sqlx::query_scalar(
+        "INSERT INTO users (email, username, password_hash) VALUES ($1, $2, 'x') RETURNING id",
+    )
+    .bind(format!("{name}@example.com"))
+    .bind(&name)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    let token = crate::auth::create_session(pool, id).await.unwrap();
+    User { id, name, token }
+}
+
+async fn users(pool: &PgPool, n: usize) -> Vec<User> {
+    let mut v = Vec::new();
+    for _ in 0..n {
+        v.push(user(pool).await);
+    }
+    v
+}
+
+impl Server {
+    async fn start(pool: &PgPool, timing: Timing) -> Server {
+        Self::with_limits(pool, timing, RateLimits::DEFAULT).await
+    }
+
+    async fn with_limits(pool: &PgPool, timing: Timing, rate_limits: RateLimits) -> Server {
+        let config = Config {
+            database_url: String::new(),
+            bind_addr: "127.0.0.1:0".into(),
+            app_version: "test".into(),
+            cookie_secure: false,
+            admin: None,
+            claude_state_dir: "/nonexistent".into(),
+            rate_limits,
+            offline_secret: b"test-offline-secret-0123456789abcdef".to_vec(),
+        };
+        let mut st = AppState::new(pool.clone(), config);
+        st.live = Hub::with(pool.clone(), timing, questions);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let app = router(st.clone());
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        let live = st.live.clone();
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app)
+                .with_graceful_shutdown(async move {
+                    if stopped.await.is_err() {
+                        std::future::pending::<()>().await;
+                    }
+                    live.shutdown();
+                })
+                .await
+                .unwrap();
+        });
+        let skills = sqlx::query_scalar(
+            "SELECT id FROM skills WHERE key IN ('add_within_20', 'sub_within_20') ORDER BY id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        Server {
+            st,
+            addr,
+            skills,
+            stop,
+            task,
+        }
+    }
+
+    async fn call(
+        &self,
+        u: &User,
+        method: &str,
+        uri: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let mut b = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::COOKIE, format!("mc_session={}", u.token));
+        if body.is_some() {
+            b = b.header(header::CONTENT_TYPE, "application/json");
+        }
+        let req = b
+            .body(body.map_or(Body::empty(), |v| Body::from(v.to_string())))
+            .unwrap();
+        let res = router(self.st.clone()).oneshot(req).await.unwrap();
+        let status = res.status();
+        let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
+    }
+
+    fn settings(&self) -> Value {
+        json!({
+            "skill_ids": self.skills, "questions": 5, "pace": "quick", "host_plays": true,
+        })
+    }
+
+    async fn create(&self, u: &User) -> String {
+        let (s, v) = self
+            .call(u, "POST", "/api/live", Some(self.settings()))
+            .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        v["code"].as_str().unwrap().to_string()
+    }
+
+    async fn open(
+        &self,
+        code: &str,
+        token: Option<&str>,
+        origin: Option<&str>,
+    ) -> Result<Client, u16> {
+        let mut req = format!("ws://{}/api/live/{code}/ws", self.addr)
+            .into_client_request()
+            .unwrap();
+        let h = req.headers_mut();
+        if let Some(t) = token {
+            h.insert("cookie", format!("mc_session={t}").parse().unwrap());
+        }
+        if let Some(o) = origin {
+            h.insert("origin", o.parse().unwrap());
+        }
+        match tokio_tungstenite::connect_async(req).await {
+            Ok((ws, _)) => Ok(Client { ws, log: vec![] }),
+            Err(WsError::Http(res)) => Err(res.status().as_u16()),
+            Err(e) => panic!("{e}"),
+        }
+    }
+
+    async fn connect(&self, code: &str, u: &User) -> Client {
+        let origin = format!("http://{}", self.addr);
+        self.open(code, Some(&u.token), Some(&origin))
+            .await
+            .unwrap()
+    }
+}
+
+struct Client {
+    ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    log: Vec<Value>,
+}
+
+impl Client {
+    /// The next JSON message, or the close code (1006 = no goodbye).
+    async fn next(&mut self) -> Result<Value, u16> {
+        loop {
+            let msg = tokio::time::timeout(PATIENCE, self.ws.next())
+                .await
+                .unwrap_or_else(|_| {
+                    panic!(
+                        "no message after {:#?}",
+                        self.log.iter().rev().take(4).collect::<Vec<_>>()
+                    )
+                });
+            match msg {
+                Some(Ok(Message::Text(t))) => {
+                    let v: Value = serde_json::from_str(&t).unwrap();
+                    self.log.push(v.clone());
+                    return Ok(v);
+                }
+                Some(Ok(Message::Close(f))) => return Err(f.map_or(1005, |f| f.code.into())),
+                Some(Ok(_)) => {}
+                Some(Err(_)) | None => return Err(1006),
+            }
+        }
+    }
+
+    async fn until(&mut self, what: impl Fn(&Value) -> bool) -> Value {
+        loop {
+            let v = self.next().await.expect("closed");
+            if what(&v) {
+                return v;
+            }
+        }
+    }
+
+    async fn phase(&mut self, phase: &str) -> Value {
+        self.until(|v| v["phase"] == phase).await
+    }
+
+    async fn closed(&mut self) -> u16 {
+        loop {
+            if let Err(code) = self.next().await {
+                return code;
+            }
+        }
+    }
+
+    async fn send(&mut self, v: Value) {
+        self.ws
+            .send(Message::Text(v.to_string().into()))
+            .await
+            .unwrap();
+    }
+
+    async fn error(&mut self) -> String {
+        let v = self.until(|v| v["type"] == "error").await;
+        v["code"].as_str().unwrap().to_string()
+    }
+
+    /// Plays every round this client may answer until the results. `right(round)` decides.
+    async fn play(&mut self, right: impl Fn(u64) -> bool) -> Value {
+        let mut done = 0;
+        loop {
+            let v = self.next().await.expect("closed");
+            if v["phase"] == "results" {
+                return v;
+            }
+            let round = v["round"].as_u64().unwrap_or(0);
+            if v["phase"] != "question" || round <= done || v["me"]["tries_left"].is_null() {
+                continue;
+            }
+            done = round;
+            let answer = answer_of(round as usize);
+            for _ in 0..v["me"]["tries_left"].as_u64().unwrap() {
+                let given = if right(round) { answer.as_str() } else { "2" };
+                self.send(json!({
+                    "type": "answer", "round": round, "answer": given, "elapsed_ms": 1,
+                }))
+                .await;
+                if right(round) {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ REST
+
+#[tokio::test]
+async fn rooms_over_rest() {
+    let pool = pool_or_skip!();
+    let limits = RateLimits {
+        live_create: Limit {
+            max: 7,
+            ..RateLimits::DEFAULT.live_create
+        },
+        ..RateLimits::DEFAULT
+    };
+    let s = Server::with_limits(&pool, FAST, limits).await;
+    let (ana, bea) = (user(&pool).await, user(&pool).await);
+    let (_, v) = s.call(&ana, "GET", "/api/live/topics", None).await;
+    let topics = v["skill_ids"].as_array().unwrap();
+    assert_eq!(topics.len(), eligible_keys().len());
+    assert!(s.skills.iter().all(|id| topics.contains(&json!(id))));
+
+    for (field, bad) in [
+        ("skill_ids", json!([])),
+        ("skill_ids", json!([999_999])),
+        ("questions", json!(7)),
+        ("pace", json!("fast")),
+        ("host_plays", json!("yes")),
+    ] {
+        let mut body = s.settings();
+        body[field] = bad;
+        let (st, v) = s.call(&ana, "POST", "/api/live", Some(body)).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{field}");
+        assert_eq!(v["error"], "validation_error");
+    }
+    assert_eq!(
+        s.call(&ana, "GET", "/api/live/mine", None).await.1,
+        json!({ "code": null })
+    );
+    let code = s.create(&ana).await;
+    let (st, v) = s.call(&ana, "POST", "/api/live", Some(s.settings())).await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(
+        (&v["error"], &v["code"]),
+        (&json!("live_room_open"), &json!(code))
+    );
+    assert_eq!(
+        s.call(&ana, "GET", "/api/live/mine", None).await.1["code"],
+        json!(code)
+    );
+    let uri = format!("/api/live/{}", code.to_lowercase());
+    let (st, v) = s.call(&bea, "GET", &uri, None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["code"], json!(code));
+    assert_eq!(v["host"]["name"], json!(ana.name));
+    assert!(v["host"]["avatar"].is_object());
+    assert_eq!(
+        (&v["phase"], &v["players"], &v["max_players"], &v["pace"]),
+        (&json!("lobby"), &json!(1), &json!(30), &json!("quick"))
+    );
+    assert_eq!((&v["can_join"], &v["reason"]), (&json!(true), &Value::Null));
+    let (st, v) = s.call(&bea, "GET", "/api/live/NOPE22", None).await;
+    assert_eq!(
+        (st, &v["error"]),
+        (StatusCode::NOT_FOUND, &json!("not_found"))
+    );
+
+    // Both limits: creations (6 so far; a malformed body does not count), then lookups and connections together.
+    s.call(&ana, "POST", "/api/live", Some(s.settings())).await;
+    let (st, v) = s.call(&ana, "POST", "/api/live", Some(s.settings())).await;
+    assert_eq!(
+        (st, &v["error"]),
+        (StatusCode::TOO_MANY_REQUESTS, &json!("rate_limited"))
+    );
+    drop(s.connect(&code, &bea).await);
+    for _ in 0..57 {
+        s.call(&bea, "GET", &uri, None).await;
+    }
+    assert_eq!(
+        s.call(&bea, "GET", &uri, None).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    let origin = format!("http://{}", s.addr);
+    let refused = s.open(&code, Some(&bea.token), Some(&origin)).await;
+    assert_eq!(refused.err(), Some(429));
+}
+
+// ------------------------------------------------------------------ a whole match
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_full_match_with_thirty_clients() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let players = users(&pool, 30).await;
+    let code = s.create(&players[0]).await;
+    let mut clients = Vec::new();
+    for u in &players {
+        clients.push(s.connect(&code, u).await);
+    }
+    let lobby = clients[0].until(|v| v["connected_count"] == 30).await;
+    assert_eq!(lobby["players"].as_array().unwrap().len(), 30);
+    assert_eq!(
+        s.call(&players[0], "GET", "/api/health", None).await.1["live_matches"],
+        0
+    );
+    clients[0].send(json!({ "type": "start" })).await;
+    // Nobody answers yet, so the match is still there while we look.
+    clients[0].phase("countdown").await;
+    assert_eq!(
+        s.call(&players[0], "GET", "/api/health", None).await.1["live_matches"],
+        1
+    );
+    let (_, info) = s
+        .call(&players[1], "GET", &format!("/api/live/{code}"), None)
+        .await;
+    assert_eq!(info["can_join"], true, "a member");
+    let stranger = user(&pool).await;
+    let (_, info) = s
+        .call(&stranger, "GET", &format!("/api/live/{code}"), None)
+        .await;
+    assert_eq!(info["reason"], "started");
+
+    let playing: Vec<_> = clients
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut c)| {
+            tokio::spawn(async move {
+                // Everybody at once; each one is wrong in some rounds.
+                let last = c.play(|round| !(i as u64 + round).is_multiple_of(5)).await;
+                (last, c)
+            })
+        })
+        .collect();
+
+    let mut total = 0;
+    let mut winners = Vec::new();
+    for (i, task) in playing.into_iter().enumerate() {
+        let (last, c) = task.await.unwrap();
+        total += last["me"]["score"].as_i64().unwrap();
+        assert!(!last["top"].as_array().unwrap().is_empty());
+        winners.push(last["winners"].clone());
+        let me = last["me"]["id"].as_u64().unwrap() as u32;
+        assert_eq!(me as usize, i + 1);
+        for msg in &c.log {
+            check_private(me, msg);
+        }
+        for round in 1..=5 {
+            let seen = |phase: &str| {
+                c.log
+                    .iter()
+                    .any(|m| m["phase"] == phase && m["round"] == round)
+            };
+            assert!(seen("question") && seen("reveal"), "round {round}");
+        }
+    }
+    // 24 right answers per round: 5 + 3 + 2 + 21.
+    assert_eq!(total, 5 * 31);
+    assert!(winners.iter().all(|w| *w == winners[0]));
+    assert!(!winners[0].as_array().unwrap().is_empty());
+
+    s.st.live.drained(PATIENCE).await;
+    let ids: Vec<i64> = players.iter().map(|u| u.id).collect();
+    let (rows, points): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), SUM(score)::bigint FROM live_match_players WHERE user_id = ANY($1)",
+    )
+    .bind(&ids)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((rows, points), (30, 155));
+    // Nothing else changes.
+    let xp: i64 = sqlx::query_scalar("SELECT SUM(xp)::bigint FROM users WHERE id = ANY($1)")
+        .bind(&ids)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(xp, 0);
+}
+
+#[tokio::test]
+async fn saved_matches_are_exported_and_deleted_with_the_account() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let u = users(&pool, 2).await;
+    let code = s.create(&u[0]).await;
+    let mut a = s.connect(&code, &u[0]).await;
+    let mut b = s.connect(&code, &u[1]).await;
+    a.until(|v| v["connected_count"] == 2).await;
+    a.send(json!({ "type": "start" })).await;
+    let (last, _) = tokio::join!(a.play(|_| true), b.play(|_| false));
+    assert_eq!(last["winners"], json!([1]));
+    assert_eq!(last["me"]["score"], 25);
+    // The room goes on: play again, with other settings.
+    a.send(json!({ "type": "again" })).await;
+    b.phase("lobby").await;
+    let mut other = s.settings();
+    other["type"] = json!("settings");
+    other["questions"] = json!(20);
+    a.send(other).await;
+    let v = b.until(|v| v["settings"]["questions"] == 20).await;
+    assert_eq!(v["phase"], "lobby");
+    s.st.live.drained(Duration::from_millis(300)).await;
+
+    let (st, v) = s.call(&u[0], "GET", "/api/me/export", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let m = &v["live_matches"][0];
+    assert_eq!(m["skill_keys"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        (&m["score"], &m["position"], &m["winner"], &m["players"]),
+        (&json!(25), &json!(1), &json!(true), &json!(2))
+    );
+    assert_eq!(
+        (&m["rounds_played"], &m["pace"]),
+        (&json!(5), &json!("quick"))
+    );
+    assert!(!v.to_string().contains(&u[1].name), "nobody else is named");
+
+    let mut tx = pool.begin().await.unwrap();
+    crate::account::delete_account(&mut tx, u[0].id)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let left: Vec<i64> =
+        sqlx::query_scalar("SELECT user_id FROM live_match_players WHERE user_id = ANY($1)")
+            .bind(vec![u[0].id, u[1].id])
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(left, [u[1].id]);
+}
+
+// ------------------------------------------------------------------ connections
+
+#[tokio::test]
+async fn who_may_connect() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let u = users(&pool, 6).await;
+    let code = s.create(&u[0]).await;
+    let origin = format!("http://{}", s.addr);
+    let good = Some(origin.as_str());
+    let token = Some(u[1].token.as_str());
+    for (token, origin, status) in [
+        (token, Some("https://evil.example"), 403),
+        (token, None, 403),
+        (None, good, 401),
+        (Some("nonsense"), good, 401),
+    ] {
+        assert_eq!(s.open(&code, token, origin).await.err(), Some(status));
+    }
+    sqlx::query("UPDATE users SET must_change_password = TRUE WHERE id = $1")
+        .bind(u[5].id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        s.open(&code, Some(&u[5].token), good).await.err(),
+        Some(403)
+    );
+
+    assert_eq!(
+        s.connect("NOPE22", &u[1]).await.closed().await,
+        close::NOT_FOUND
+    );
+    let mut host = s.connect(&code, &u[0]).await;
+    host.phase("lobby").await;
+    let mut first = s.connect(&code.to_lowercase(), &u[1]).await;
+    first.phase("lobby").await;
+    let mut second = s.connect(&code, &u[1]).await;
+    assert_eq!(second.phase("lobby").await["me"]["id"], 2, "the same place");
+    assert_eq!(first.closed().await, close::REPLACED);
+
+    let mut third = s.connect(&code, &u[2]).await;
+    third.phase("lobby").await;
+    host.send(json!({ "type": "remove", "id": 3 })).await;
+    assert_eq!(third.closed().await, close::REMOVED);
+    assert_eq!(s.connect(&code, &u[2]).await.closed().await, close::REMOVED);
+    host.send(json!({ "type": "lock", "locked": true })).await;
+    second.until(|v| v["locked"] == true).await;
+    assert_eq!(s.connect(&code, &u[3]).await.closed().await, close::LOCKED);
+    host.send(json!({ "type": "start" })).await;
+    second.phase("question").await;
+    assert_eq!(s.connect(&code, &u[3]).await.closed().await, close::STARTED);
+}
+
+#[tokio::test]
+async fn bad_and_too_many_messages() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let u = users(&pool, 2).await;
+    let code = s.create(&u[0]).await;
+    let mut host = s.connect(&code, &u[0]).await;
+    let mut c = s.connect(&code, &u[1]).await;
+    c.send(json!({ "type": "start" })).await;
+    assert_eq!(c.error().await, "not_host");
+    c.send(json!({ "type": "hello" })).await;
+    assert_eq!(c.error().await, "bad_message");
+    c.send(json!({ "type": "answer", "round": 1, "answer": "9".repeat(1100) }))
+        .await;
+    assert_eq!(c.error().await, "bad_message");
+    c.ws.send(Message::Binary(vec![1, 2, 3].into()))
+        .await
+        .unwrap();
+    assert_eq!(c.error().await, "bad_message");
+    // Far too fast.
+    for _ in 0..40 {
+        let msg = Message::Text(r#"{"type":"reaction","reaction":"good_game"}"#.into());
+        if c.ws.send(msg).await.is_err() {
+            break;
+        }
+    }
+    assert_eq!(c.closed().await, close::TOO_MANY);
+    // The room is fine, and the host sees the player go.
+    host.until(|v| v["player_count"] == 2 && v["connected_count"] == 1)
+        .await;
+}
+
+#[tokio::test]
+async fn returning_to_the_same_round() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let u = users(&pool, 3).await;
+    let code = s.create(&u[0]).await;
+    let mut a = s.connect(&code, &u[0]).await;
+    let mut b = s.connect(&code, &u[1]).await;
+    let c = s.connect(&code, &u[2]).await;
+    a.until(|v| v["connected_count"] == 3).await;
+    a.send(json!({ "type": "start" })).await;
+    b.phase("question").await;
+    b.send(json!({ "type": "answer", "round": 1, "answer": "1" }))
+        .await;
+    let v = b.until(|v| v["type"] == "answer_result").await;
+    assert_eq!(
+        (&v["correct"], &v["tries_left"]),
+        (&json!(false), &json!(2))
+    );
+    drop(b);
+    drop(c.ws);
+    // The others are not waited for; the one who comes back plays on.
+    a.until(|v| v["connected_count"] == 1).await;
+    let mut b = s.connect(&code, &u[1]).await;
+    let v = b.phase("question").await;
+    assert_eq!(
+        (&v["round"], &v["me"]["tries_left"]),
+        (&json!(1), &json!(2))
+    );
+    b.send(json!({ "type": "answer", "round": 1, "answer": answer_of(1), "elapsed_ms": 5 }))
+        .await;
+    a.send(json!({ "type": "answer", "round": 1, "answer": answer_of(1), "elapsed_ms": 5 }))
+        .await;
+    let v = b.phase("reveal").await;
+    assert_eq!(v["answer"], json!(answer_of(1)));
+    assert!(v["me"]["points"].as_i64().unwrap() >= 3);
+    a.send(json!({ "type": "end" })).await;
+    b.phase("results").await;
+    a.send(json!({ "type": "leave" })).await;
+    assert_eq!(a.closed().await, close::ROOM_CLOSED);
+    assert_eq!(
+        b.until(|v| v["me"]["host"] == true).await["phase"],
+        "results"
+    );
+    b.send(json!({ "type": "leave" })).await;
+    assert_eq!(b.closed().await, close::ROOM_CLOSED);
+    // A new room can be opened at once.
+    s.create(&u[1]).await;
+}
+
+#[tokio::test]
+async fn silent_connections_and_ended_sessions() {
+    let pool = pool_or_skip!();
+    let timing = Timing {
+        ping_every: Duration::from_millis(100),
+        silent: Duration::from_millis(2500),
+        session_check: Duration::from_millis(50),
+        ..FAST
+    };
+    let s = Server::start(&pool, timing).await;
+    let u = users(&pool, 3).await;
+    let code = s.create(&u[0]).await;
+    let mut a = s.connect(&code, &u[0]).await;
+    let mut b = s.connect(&code, &u[1]).await;
+    // Never read again, so it never answers a ping.
+    let _asleep = s.connect(&code, &u[2]).await;
+    a.until(|v| v["connected_count"] == 3).await;
+    let answering_pings = tokio::spawn(async move { b.closed().await });
+    let start = Instant::now();
+    let v = a.until(|v| v["connected_count"] == 2).await;
+    assert!(start.elapsed() > Duration::from_millis(1000));
+    assert_eq!(v["players"][2]["connected"], false);
+
+    sqlx::query("DELETE FROM auth_sessions WHERE user_id = $1")
+        .bind(u[1].id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(answering_pings.await.unwrap(), close::SESSION);
+}
+
+#[tokio::test]
+async fn a_client_that_does_not_read_is_dropped() {
+    let pool = pool_or_skip!();
+    let hub = Hub::with(pool, FAST, questions);
+    let who = |user_id| Identity {
+        user_id,
+        name: format!("u{user_id}"),
+        avatar: Avatar::default_for(user_id),
+        unlocked: HashSet::new(),
+    };
+    let settings = Settings {
+        skill_ids: vec![1],
+        questions: 5,
+        pace: Pace::Quick,
+        host_plays: true,
+    };
+    let code = hub.create(who(1), Arc::default(), settings).unwrap();
+    let (_, entry) = hub.find(&code).unwrap();
+    let mut ends = Vec::new();
+    for user in [1, 2] {
+        let (out, inbox) = tokio::sync::mpsc::channel(CLIENT_QUEUE);
+        let (close, closed) = tokio::sync::oneshot::channel();
+        let conn = Conn {
+            id: user as u64,
+            out,
+            close,
+        };
+        let join = ToRoom::Connect(Box::new(who(user)), conn);
+        entry.to_room.send(join).await.unwrap();
+        ends.push((inbox, closed));
+    }
+    let (_stuck, slow) = ends.pop().unwrap();
+    let (mut inbox, mut fine) = ends.pop().unwrap();
+    for i in 0..CLIENT_QUEUE + 5 {
+        let lock = ToRoom::Act(1, Action::Lock(i % 2 == 0));
+        entry.to_room.send(lock).await.unwrap();
+        while let Some(ToClient::Text(t)) = inbox.recv().await {
+            let v: Value = serde_json::from_str(&t).unwrap();
+            if v["locked"] == (i % 2 == 0) {
+                break;
+            }
+        }
+    }
+    let code = tokio::time::timeout(PATIENCE, slow).await.unwrap();
+    assert_eq!(code.unwrap(), 1013);
+    assert!(fine.try_recv().is_err(), "the other one stays");
+}
+
+#[tokio::test]
+async fn stopping_the_server_closes_every_socket_at_once() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let u = users(&pool, 2).await;
+    let code = s.create(&u[0]).await;
+    let mut a = s.connect(&code, &u[0]).await;
+    let mut b = s.connect(&code, &u[1]).await;
+    a.until(|v| v["connected_count"] == 2).await;
+    let start = Instant::now();
+    s.stop.send(()).unwrap();
+    let (x, y, _) = tokio::join!(a.closed(), b.closed(), s.st.live.drained(PATIENCE));
+    tokio::time::timeout(PATIENCE, s.task)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((x, y), (close::ROOM_CLOSED, close::ROOM_CLOSED));
+    assert!(start.elapsed() < Duration::from_secs(3));
+    assert_eq!(s.st.live.playing(), 0);
+}

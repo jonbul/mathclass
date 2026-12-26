@@ -22,7 +22,7 @@ import { applyUpdate, hasWaitingWorker, updateReady } from '@/pwa/register'
  */
 
 /** Screens where a reload would lose an answer in progress. */
-export const BUSY_ROUTES = ['practice', 'offline-practice', 'mistakes-play', 'exam', 'daily', 'duel', 'lesson']
+export const BUSY_ROUTES = ['practice', 'offline-practice', 'mistakes-play', 'exam', 'daily', 'duel', 'lesson', 'live-room']
 export const VERSION_CHECK_MS = 10 * 60 * 1000
 /** Two automatic reloads closer than this are a loop: the second one is refused. */
 export const RELOAD_GUARD_MS = 15 * 1000

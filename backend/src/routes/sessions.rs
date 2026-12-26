@@ -303,6 +303,23 @@ pub(crate) fn given_answer(v: &Value) -> AppResult<String> {
     Ok(given)
 }
 
+/// Whether an answer (see [`given_answer`]) to a question that is not interactive is correct;
+/// malformed → `validation_error`. Practice, exams, duels… and live matches all judge here.
+pub(crate) fn check_plain(
+    input: Input,
+    lowest_terms: bool,
+    answer: &str,
+    given: &str,
+    choices: Option<&[String]>,
+    tolerance: Option<&str>,
+) -> AppResult<bool> {
+    if given.is_empty() {
+        return Err(AppError::validation("answer must not be empty"));
+    }
+    check_answer_tol(input, lowest_terms, answer, given, choices, tolerance)
+        .map_err(AppError::validation)
+}
+
 /// Checks an answer against a stored question: `(correct, diagnosis)`. Malformed answers →
 /// `validation_error` (the question is not consumed).
 pub(crate) fn check_stored(q: &QuestionRow, given: &str) -> AppResult<(bool, Option<Diagnosis>)> {
@@ -321,19 +338,15 @@ pub(crate) fn check_stored(q: &QuestionRow, given: &str) -> AppResult<(bool, Opt
         .map_err(|m| AppError::InvalidAnswer(m.to_string()))?;
         return Ok((correct, None));
     }
-    if given.is_empty() {
-        return Err(AppError::validation("answer must not be empty"));
-    }
     let figure = stored_figure(q.figure.clone());
-    let correct = check_answer_tol(
+    let correct = check_plain(
         question_input(&q.kind, q.input.as_deref()),
         q.lowest_terms,
         &q.answer,
         given,
         q.choices.as_ref().map(|c| c.0.as_slice()),
         q.tolerance.as_deref(),
-    )
-    .map_err(AppError::validation)?;
+    )?;
     let diagnosis = if correct {
         None
     } else {

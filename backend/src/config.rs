@@ -67,11 +67,15 @@ pub struct RateLimits {
     pub offline_pack: Limit,
     /// `POST /api/admin/users/*` calls per administrator and endpoint (cycle 47).
     pub password_reset: Limit,
+    /// Live Match code lookups and WebSocket connections per user (cycle 51).
+    pub live_join: Limit,
+    /// `POST /api/live` calls per user (cycle 51, every call counts).
+    pub live_create: Limit,
 }
 
 /// `(env prefix, getter)` of every limit: `<PREFIX>_MAX` and `<PREFIX>_WINDOW_SECS`.
 type LimitField = fn(&mut RateLimits) -> &mut Limit;
-const LIMIT_VARS: [(&str, LimitField); 12] = [
+const LIMIT_VARS: [(&str, LimitField); 14] = [
     ("RATE_LIMIT_LOGIN", |r| &mut r.login),
     ("RATE_LIMIT_REGISTER", |r| &mut r.register),
     ("RATE_LIMIT_FRIEND_REQUESTS", |r| &mut r.friend_requests),
@@ -84,13 +88,16 @@ const LIMIT_VARS: [(&str, LimitField); 12] = [
     ("RATE_LIMIT_OFFLINE_PACK", |r| &mut r.offline_pack),
     ("RATE_LIMIT_PASSWORD_RESET", |r| &mut r.password_reset),
     ("RATE_LIMIT_LOGIN_FAILURES", |r| &mut r.login_failures),
+    ("RATE_LIMIT_LIVE_JOIN", |r| &mut r.live_join),
+    ("RATE_LIMIT_LIVE_CREATE", |r| &mut r.live_create),
 ];
 
 impl RateLimits {
-    /// Today's production values (unchanged since before cycle 22).
+    /// The production values.
     pub const DEFAULT: Self = Self {
         login: Limit::new(10, 60),
-        register: Limit::new(10, 60),
+        // A whole class signs up from one Wi-Fi (cycle 51).
+        register: Limit::new(40, 600),
         friend_requests: Limit::new(crate::friends::REQUESTS_PER_HOUR, 3600),
         delete_account: Limit::new(
             crate::account::DELETE_ATTEMPTS,
@@ -123,6 +130,8 @@ impl RateLimits {
         password_reset: Limit::new(20, 600),
         // High enough for a school whose pupils share one address.
         login_failures: Limit::new(100, 600),
+        live_join: Limit::new(60, 60),
+        live_create: Limit::new(20, 3600),
     };
 
     /// Every variable name read by [`RateLimits::from_lookup`].
@@ -244,7 +253,7 @@ mod tests {
         let d = RateLimits::DEFAULT;
         let secs = |l: Limit| (l.max, l.window.as_secs());
         assert_eq!(secs(d.login), (10, 60));
-        assert_eq!(secs(d.register), (10, 60));
+        assert_eq!(secs(d.register), (40, 600));
         assert_eq!(secs(d.friend_requests), (30, 3600));
         assert_eq!(secs(d.delete_account), (5, 900));
         assert_eq!(secs(d.export), (10, 600));
@@ -255,6 +264,8 @@ mod tests {
         assert_eq!(secs(d.offline_pack), (30, 3600));
         assert_eq!(secs(d.password_reset), (20, 600));
         assert_eq!(secs(d.login_failures), (100, 600));
+        assert_eq!(secs(d.live_join), (60, 60));
+        assert_eq!(secs(d.live_create), (20, 3600));
         // Nothing set (or only empty values) → exactly the defaults.
         assert_eq!(RateLimits::from_lookup(lookup(&[])).unwrap(), d);
         assert_eq!(
@@ -299,6 +310,10 @@ mod tests {
                 "RATE_LIMIT_PASSWORD_RESET_WINDOW_SECS",
                 "RATE_LIMIT_LOGIN_FAILURES_MAX",
                 "RATE_LIMIT_LOGIN_FAILURES_WINDOW_SECS",
+                "RATE_LIMIT_LIVE_JOIN_MAX",
+                "RATE_LIMIT_LIVE_JOIN_WINDOW_SECS",
+                "RATE_LIMIT_LIVE_CREATE_MAX",
+                "RATE_LIMIT_LIVE_CREATE_WINDOW_SECS",
             ]
         );
         for (i, name) in names.iter().enumerate() {
@@ -316,6 +331,8 @@ mod tests {
                 got.offline_pack,
                 got.password_reset,
                 got.login_failures,
+                got.live_join,
+                got.live_create,
             ];
             let defaults = [
                 RateLimits::DEFAULT.login,
@@ -330,6 +347,8 @@ mod tests {
                 RateLimits::DEFAULT.offline_pack,
                 RateLimits::DEFAULT.password_reset,
                 RateLimits::DEFAULT.login_failures,
+                RateLimits::DEFAULT.live_join,
+                RateLimits::DEFAULT.live_create,
             ];
             for (j, (g, d)) in fields.iter().zip(defaults).enumerate() {
                 if j != i / 2 {
