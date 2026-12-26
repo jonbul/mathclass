@@ -4,7 +4,10 @@ import { useAuthStore } from '@/stores/auth'
 
 /**
  * Privacy note (cycle 15): short, friendly and true to what the app really does. Public page.
- * Keep it in sync with the code: the only cookie is the API's `mc_session`; the localStorage keys
+ * Keep it in sync with the code: the only cookies are the API's `mc_session` and, for who plays a
+ * live match without an account (cycle 52), `mc_guest` (4 hours, sent only to /api/live); a guest
+ * leaves nothing else, neither here nor in the database. (sessionStorage, gone with the tab, only has
+ * vue-router's scroll positions and the time of an automatic reload, pwa/recovery.ts.) The localStorage keys
  * are `mc_locale`, `mc_locale_explicit` (src/i18n), `mc_theme` (utils/theme, public/theme-init.js)
  * and `mathclass.exam.<id>` (utils/exam). The service worker cache (cycle 18, pwa/sw.js) holds only
  * the app's own files ("mathclass-<version>"), never /api answers. Cycle 41 (offline practice):
@@ -30,6 +33,7 @@ const auth = useAuthStore()
         <li>{{ t('privacy.storeSocial') }}</li>
         <li data-testid="privacy-classes-store">{{ t('classes.privacyStore') }}</li>
         <li>{{ t('privacy.storeSettings') }}</li>
+        <li data-testid="privacy-guest-store">{{ t('privacy.storeGuests') }}</li>
       </ul>
     </section>
 
@@ -49,6 +53,7 @@ const auth = useAuthStore()
         <li>{{ t('privacy.seeBoard') }}</li>
         <li>{{ t('privacy.seeFriends') }}</li>
         <li data-testid="privacy-live-see">{{ t('privacy.seeLive') }}</li>
+        <li data-testid="privacy-guest-see">{{ t('privacy.seeLiveGuests') }}</li>
         <li data-testid="privacy-classes-see">{{ t('classes.privacySee') }}</li>
         <li>{{ t('privacy.seeTeam') }}</li>
       </ul>
@@ -58,6 +63,7 @@ const auth = useAuthStore()
       <h2 id="pv-device">{{ t('privacy.deviceTitle') }}</h2>
       <ul>
         <li>{{ t('privacy.cookie') }}</li>
+        <li data-testid="privacy-guest-cookie">{{ t('privacy.cookieGuest') }}</li>
         <li>{{ t('privacy.local') }}</li>
         <li data-testid="privacy-sw">{{ t('privacy.swCache') }}</li>
         <li>{{ t('privacy.server') }}</li>

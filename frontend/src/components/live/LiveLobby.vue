@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LiveSettings, LiveState } from '@/api/types'
 import { announce } from '@/composables/useAnnouncer'
@@ -7,6 +7,7 @@ import { useLiveTopics } from '@/composables/useLiveTopics'
 import { useScreenTitle } from '@/composables/useScreenTitle'
 import { useLiveStore } from '@/stores/live'
 import { LIVE_MIN_PLAYERS, PACE_SECONDS, readyPlayers } from '@/utils/live'
+import LiveFace from './LiveFace.vue'
 import LivePlayers from './LivePlayers.vue'
 import LiveSettingsForm from './LiveSettingsForm.vue'
 import LiveShare from './LiveShare.vue'
@@ -24,6 +25,15 @@ const players = computed(() => props.state.players ?? [])
 const hostName = computed(() => players.value.find((p) => p.host)?.name ?? '')
 const enough = computed(() => readyPlayers(players.value) >= LIVE_MIN_PLAYERS)
 const minutes = computed(() => (props.state.expires_in_ms == null ? null : Math.max(1, Math.ceil(props.state.expires_in_ms / 60_000))))
+
+/** Whoever does not run the match waits for the host, or for one to come back (cycle 52). */
+const lead = computed(() => {
+  if (me.value.host) return t('live.lobbyHost')
+  return props.state.host_away ? t('live.hostAway') : t('live.lobbyWait', { name: hostName.value })
+})
+onMounted(() => {
+  if (live.myNumber) void announce(t('live.youAre', { name: live.myNumber }))
+})
 
 const editing = ref(false)
 function save(s: LiveSettings) {
@@ -52,8 +62,16 @@ onBeforeUnmount(() => clearTimeout(calm))
   <div class="lobby" data-testid="live-lobby">
     <header class="head">
       <h1 ref="titleEl" tabindex="-1">{{ t('live.lobby') }}</h1>
-      <p class="lead">{{ me.host ? t('live.lobbyHost') : t('live.lobbyWait', { name: hostName }) }}</p>
+      <p class="lead" :data-testid="state.host_away ? 'live-host-away' : undefined">{{ lead }}</p>
     </header>
+
+    <section v-if="live.myNumber" class="card who" data-testid="live-who">
+      <LiveFace :id="me.id" :name="live.myNumber" size="md" />
+      <div class="who-text">
+        <p class="who-name" data-testid="live-you-are">{{ t('live.youAre', { name: live.myNumber }) }}</p>
+        <p class="note">{{ t('live.namesHidden') }}</p>
+      </div>
+    </section>
 
     <LiveShare :code="state.code" :big="!me.plays" />
 
@@ -82,6 +100,9 @@ onBeforeUnmount(() => clearTimeout(calm))
 
     <section class="card" :aria-label="t('live.players')">
       <h2>{{ t('live.players') }} <span class="count" data-testid="live-count">{{ state.player_count }}/{{ state.max_players }}</span></h2>
+      <p v-if="live.hidden && me.host && !state.locked" class="note remind" data-testid="live-lock-reminder">
+        {{ t('live.lockReminder', { lock: t('live.lock') }) }}
+      </p>
       <LivePlayers :players="players" :me-id="me.id" :host="me.host" :disabled="!live.connected" @remove="live.remove" />
     </section>
 
@@ -147,6 +168,27 @@ onBeforeUnmount(() => clearTimeout(calm))
 }
 .note:empty {
   display: none;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.who-text {
+  min-width: 0;
+}
+.who .note,
+.remind {
+  text-align: left;
+}
+.who-name {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.remind {
+  margin-bottom: 0.6rem;
 }
 .switch-row {
   justify-content: center;

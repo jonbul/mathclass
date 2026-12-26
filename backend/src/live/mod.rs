@@ -1,12 +1,14 @@
-//! Live Match (cycle 51): real-time game for 2–30 players in a room that lives in memory.
-//! Rules: docs/cycles/cycle-51.md; protocol: docs/API.md "Live Match".
+//! Live Match (cycles 51 and 52): real-time game for 2–30 players in a room that lives in memory.
+//! Rules: docs/cycles/cycle-51.md and cycle-52.md (guests); protocol: docs/API.md "Live Match".
 //!
 //! * [`room`]: the rules, a pure state machine (the time is always a parameter, no IO);
+//! * [`guests`]: the tokens of the players without an account;
 //! * [`hub`]: the open rooms, one task per room around that state machine;
 //! * `routes::live`: REST and the WebSocket connections.
 //!
 //! A match never touches XP, stars, streaks, badges or leaderboards.
 
+pub mod guests;
 pub mod hub;
 pub mod room;
 
@@ -22,11 +24,11 @@ use crate::{
     generators::{self, Question},
     l10n::L10n,
     routes::sessions::QuestionOut,
-    session_rules::SessionRules,
+    session_rules::{question_fingerprint, same_answer, SessionRules},
 };
 use rand::{rngs::StdRng, Rng, SeedableRng};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
     sync::OnceLock,
@@ -93,6 +95,8 @@ pub struct Timing {
     pub ping_every: Duration,
     pub silent: Duration,
     pub session_check: Duration,
+    /// A guest's token that nobody plays with is valid this long.
+    pub guest_token: Duration,
 }
 
 impl Timing {
@@ -116,6 +120,7 @@ impl Timing {
         ping_every: Duration::from_secs(20),
         silent: Duration::from_secs(45),
         session_check: Duration::from_secs(60),
+        guest_token: Duration::from_secs(120),
     };
 
     pub fn pace(&self, p: Pace) -> (Duration, Duration) {
@@ -129,10 +134,22 @@ pub struct Settings {
     pub questions: usize,
     pub pace: Pace,
     pub host_plays: bool,
+    /// People without an account may join, and everybody is a number (cycle 52). Never changes.
+    pub guests: bool,
+    /// The topics as JSON, for guests: they can't read the curriculum.
+    pub skills: Value,
 }
 
-/// Playable topics: skill id → key (see [`eligible_keys`]).
-pub type Catalog = HashMap<i32, String>;
+/// What a topic is called.
+#[derive(Debug, Clone, Serialize)]
+pub struct Topic {
+    pub key: String,
+    pub world_key: String,
+    pub title: L10n,
+}
+
+/// Playable topics by skill id (see [`eligible_keys`]).
+pub type Catalog = HashMap<i32, Topic>;
 
 impl Settings {
     pub fn check(
@@ -141,6 +158,7 @@ impl Settings {
         questions: usize,
         pace: &str,
         host_plays: bool,
+        guests: bool,
     ) -> AppResult<Self> {
         let distinct: HashSet<i32> = skill_ids.iter().copied().collect();
         if skill_ids.is_empty() || skill_ids.len() > MAX_TOPICS || distinct.len() != skill_ids.len()
@@ -149,11 +167,15 @@ impl Settings {
                 "choose between 1 and 5 different topics",
             ));
         }
-        if !skill_ids.iter().all(|id| catalog.contains_key(id)) {
-            return Err(AppError::validation(
-                "this topic can't be played in a live match",
-            ));
-        }
+        let skills = skill_ids
+            .iter()
+            .map(|id| {
+                let mut skill = serde_json::to_value(catalog.get(id)?).ok()?;
+                skill["id"] = json!(id);
+                Some(skill)
+            })
+            .collect::<Option<Value>>()
+            .ok_or_else(|| AppError::validation("this topic can't be played in a live match"))?;
         if !QUESTION_COUNTS.contains(&questions) {
             return Err(AppError::validation("questions must be 5, 10, 15 or 20"));
         }
@@ -164,6 +186,8 @@ impl Settings {
             questions,
             pace,
             host_plays,
+            guests,
+            skills,
         })
     }
 }
@@ -259,25 +283,63 @@ fn allowed_at<R: rand::RngCore>(key: &str, rng: &mut R, i: usize, n: usize) -> O
     None
 }
 
+/// A question may come back only after at least this many others (cycle 52).
+pub const REPEAT_GAP: usize = 10;
+
 /// The `count` questions of a match (difficulty rising, topics in turn) followed by the sudden
-/// death ones (hardest position). Keeps the session rules: no question twice.
+/// death ones (hardest position). Keeps the session rules: no question twice. A topic with few
+/// questions that ran out of new ones starts again with those asked longest ago.
 fn draw<R: rand::RngCore>(keys: &[&str], count: usize, rng: &mut R) -> Option<Vec<Question>> {
     let mut rules = SessionRules::new();
-    (0..count + SUDDEN_QUESTIONS)
-        .map(|i| {
-            let key = keys.get(i % keys.len().max(1))?;
-            rules.next_at(i.min(count - 1), count, |p| allowed_at(key, rng, p, count))
-        })
-        .collect()
+    let mut asked: Vec<Question> = Vec::new();
+    // Where each question was asked last, by fingerprint.
+    let mut last: HashMap<String, usize> = HashMap::new();
+    for i in 0..count + SUDDEN_QUESTIONS {
+        let turn = i % keys.len().max(1);
+        let key = keys.get(turn)?;
+        let mut q = rules.next_at(i.min(count - 1), count, |p| allowed_at(key, rng, p, count))?;
+        if last.contains_key(&question_fingerprint(&q)) {
+            let mut old: Vec<usize> = last
+                .values()
+                .copied()
+                .filter(|at| at % keys.len() == turn && i - at > REPEAT_GAP)
+                .collect();
+            old.sort();
+            let differs = |at: &&usize| {
+                asked.last().is_none_or(|p| {
+                    let o = &asked[**at];
+                    !same_answer(p.kind.as_str(), &p.answer, o.kind.as_str(), &o.answer)
+                })
+            };
+            if let Some(at) = old.iter().find(differs).or(old.first()) {
+                q = asked[*at].clone();
+                rules.accept(&q);
+            }
+        }
+        last.insert(question_fingerprint(&q), i);
+        asked.push(q);
+    }
+    Some(asked)
+}
+
+/// Never the same question again within [`REPEAT_GAP`] others.
+fn well_spaced(qs: &[Question]) -> bool {
+    let mut last = HashMap::new();
+    qs.iter().enumerate().all(|(i, q)| {
+        last.insert(question_fingerprint(q), i)
+            .is_none_or(|at| i - at > REPEAT_GAP)
+    })
 }
 
 pub fn make_questions(catalog: &Catalog, settings: &Settings) -> Option<Vec<LiveQuestion>> {
     let keys: Vec<&str> = settings
         .skill_ids
         .iter()
-        .map(|id| catalog.get(id).map(String::as_str))
+        .map(|id| catalog.get(id).map(|t| t.key.as_str()))
         .collect::<Option<_>>()?;
-    let qs = draw(&keys, settings.questions, &mut rand::thread_rng())?;
+    // The first draw is nearly always good (see `is_eligible`).
+    let mut draws = (0..5).map_while(|_| draw(&keys, settings.questions, &mut rand::thread_rng()));
+    let qs = draws.find(|qs| well_spaced(qs))?;
     Some(
         qs.into_iter()
             .enumerate()
@@ -286,18 +348,12 @@ pub fn make_questions(catalog: &Catalog, settings: &Settings) -> Option<Vec<Live
     )
 }
 
-/// Enough allowed questions: the longest match with this topic alone never repeats one.
+/// Enough allowed questions: the longest match with this topic alone never repeats one too soon.
 fn is_eligible(key: &str) -> bool {
     let longest = QUESTION_COUNTS[QUESTION_COUNTS.len() - 1];
     (0..3).all(|seed| {
         let mut rng = StdRng::seed_from_u64(seed);
-        draw(&[key], longest, &mut rng).is_some_and(|qs| {
-            let distinct: HashSet<String> = qs
-                .iter()
-                .map(crate::session_rules::question_fingerprint)
-                .collect();
-            distinct.len() == qs.len()
-        })
+        draw(&[key], longest, &mut rng).is_some_and(|qs| well_spaced(&qs))
     })
 }
 

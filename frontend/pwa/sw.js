@@ -27,7 +27,7 @@ var SHELL_URL = '/index.html'
 /** Unhashed files needed by the offline page, plus the app shell. Kept small on purpose. */
 var STATIC_FILES = ['/index.html', OFFLINE_URL, '/offline.css', '/offline.js', '/icons/icon-192.png', '/favicon.svg', '/theme-init.js']
 /** Never handled by the worker, even though they are same-origin static files. */
-var BYPASS_PATHS = ['/sw.js', '/sw-kill.js', '/manifest.webmanifest']
+var BYPASS_PATHS = ['/sw.js', '/sw-kill.js', '/manifest.webmanifest', '/.well-known/assetlinks.json']
 
 function precacheList(build) {
   var seen = {}

@@ -22,6 +22,8 @@ services:
       RATE_LIMIT_PASSWORD_RESET_MAX: "1000"
       RATE_LIMIT_LIVE_JOIN_MAX: "1000"
       RATE_LIMIT_LIVE_CREATE_MAX: "1000"
+      RATE_LIMIT_LIVE_GUEST_LOOKUP_MAX: "1000"
+      RATE_LIMIT_LIVE_GUEST_JOIN_MAX: "1000"
   web:
     image: mathclass-ci/web:${CI_IMAGE_TAG:-local}
     restart: "no"

@@ -3,8 +3,8 @@
 
 use super::{
     hub::{Conn, Hub, ToClient, ToRoom, CLIENT_QUEUE},
-    room::{close, Action, Identity},
-    tests::{answer_of, check_private, choice, typed},
+    room::{close, Account, Action, Identity, Key},
+    tests::{answer_of, check_anonymous, check_private, choice, typed},
     *,
 };
 use crate::{
@@ -187,19 +187,35 @@ impl Server {
         token: Option<&str>,
         origin: Option<&str>,
     ) -> Result<Client, u16> {
+        self.open_with(code, token.map(|t| format!("mc_session={t}")), origin)
+            .await
+    }
+
+    async fn open_with(
+        &self,
+        code: &str,
+        cookie: Option<String>,
+        origin: Option<&str>,
+    ) -> Result<Client, u16> {
         let mut req = format!("ws://{}/api/live/{code}/ws", self.addr)
             .into_client_request()
             .unwrap();
         let h = req.headers_mut();
-        if let Some(t) = token {
-            h.insert("cookie", format!("mc_session={t}").parse().unwrap());
+        if let Some(c) = cookie {
+            h.insert("cookie", c.parse().unwrap());
         }
         if let Some(o) = origin {
             h.insert("origin", o.parse().unwrap());
         }
         match tokio_tungstenite::connect_async(req).await {
             Ok((ws, _)) => Ok(Client { ws, log: vec![] }),
-            Err(WsError::Http(res)) => Err(res.status().as_u16()),
+            Err(WsError::Http(res)) => {
+                let body = res.body().clone().unwrap_or_default();
+                assert!(
+                    res.status() != 401 || String::from_utf8_lossy(&body).contains("unauthorized")
+                );
+                Err(res.status().as_u16())
+            }
             Err(e) => panic!("{e}"),
         }
     }
@@ -703,9 +719,11 @@ async fn a_client_that_does_not_read_is_dropped() {
     let pool = pool_or_skip!();
     let hub = Hub::with(pool, FAST, questions);
     let who = |user_id| Identity {
-        user_id,
-        name: format!("u{user_id}"),
-        avatar: Avatar::default_for(user_id),
+        key: Key::User(user_id),
+        account: Some(Account {
+            name: format!("u{user_id}"),
+            avatar: Avatar::default_for(user_id),
+        }),
         unlocked: HashSet::new(),
     };
     let settings = Settings {
@@ -713,6 +731,8 @@ async fn a_client_that_does_not_read_is_dropped() {
         questions: 5,
         pace: Pace::Quick,
         host_plays: true,
+        guests: false,
+        skills: Value::Null,
     };
     let code = hub.create(who(1), Arc::default(), settings).unwrap();
     let (_, entry) = hub.find(&code).unwrap();
@@ -765,4 +785,517 @@ async fn stopping_the_server_closes_every_socket_at_once() {
     assert_eq!((x, y), (close::ROOM_CLOSED, close::ROOM_CLOSED));
     assert!(start.elapsed() < Duration::from_secs(3));
     assert_eq!(s.st.live.playing(), 0);
+}
+
+// ------------------------------------------------------------------ guests (cycle 52)
+
+/// A user whose id can't be confused with another number of a message.
+async fn known_user(pool: &PgPool) -> User {
+    let mut u = user(pool).await;
+    let id: i64 = rand::thread_rng().gen_range(700_000_000_000..800_000_000_000);
+    let session = "UPDATE auth_sessions SET user_id = $2 WHERE user_id = $1";
+    let mut tx = pool.begin().await.unwrap();
+    let copy = "INSERT INTO users (id, email, username, password_hash)
+         SELECT $2, 'x' || email, 'x' || username, 'x' FROM users WHERE id = $1";
+    for sql in [copy, session, "DELETE FROM users WHERE id = $1 AND $2 > 0"] {
+        sqlx::query(sql)
+            .bind(u.id)
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+    u.id = id;
+    u.name = format!("x{}", u.name);
+    u
+}
+
+/// A whole answer: what somebody without a session can compare.
+#[derive(Debug, PartialEq)]
+struct Raw {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+impl Raw {
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap_or(Value::Null)
+    }
+
+    fn set_cookie(&self) -> Option<&str> {
+        let h = self.headers.iter().find(|(k, _)| k == "set-cookie")?;
+        Some(&h.1)
+    }
+
+    /// `mc_guest=…` as the browser sends it back.
+    fn guest(&self) -> String {
+        let all = self.set_cookie().expect("a cookie");
+        all.split(';').next().unwrap().to_string()
+    }
+}
+
+impl Server {
+    fn origin(&self) -> String {
+        format!("http://{}", self.addr)
+    }
+
+    async fn raw(&self, method: &str, uri: &str, cookie: Option<&str>, ip: &str) -> Raw {
+        let mut b = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::HOST, &self.addr)
+            .header(header::ORIGIN, self.origin())
+            .header("x-forwarded-for", ip);
+        if let Some(c) = cookie {
+            b = b.header(header::COOKIE, c);
+        }
+        let req = b.body(Body::empty()).unwrap();
+        let res = router(self.st.clone()).oneshot(req).await.unwrap();
+        let mut headers: Vec<_> = res
+            .headers()
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_str().unwrap().to_string()))
+            .collect();
+        headers.sort();
+        let status = res.status().as_u16();
+        let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+        let body = String::from_utf8(bytes.to_vec()).unwrap();
+        Raw {
+            status,
+            headers,
+            body,
+        }
+    }
+
+    async fn create_with_guests(&self, u: &User) -> String {
+        let mut settings = self.settings();
+        settings["guests"] = json!(true);
+        let (s, v) = self.call(u, "POST", "/api/live", Some(settings)).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        v["code"].as_str().unwrap().to_string()
+    }
+
+    async fn play_as_guest(&self, code: &str, cookie: Option<&str>) -> Raw {
+        self.raw(
+            "POST",
+            &format!("/api/live/{code}/guest"),
+            cookie,
+            "10.0.0.1",
+        )
+        .await
+    }
+
+    async fn connect_guest(&self, code: &str, cookie: &str) -> Result<Client, u16> {
+        self.open_with(code, Some(cookie.to_string()), Some(&self.origin()))
+            .await
+    }
+
+    /// A new guest in the room.
+    async fn guest(&self, code: &str) -> (String, Client) {
+        let r = self.play_as_guest(code, None).await;
+        assert_eq!(r.status, 201, "{}", r.body);
+        let cookie = r.guest();
+        let client = self.connect_guest(code, &cookie).await.unwrap();
+        (cookie, client)
+    }
+}
+
+/// Without a session, a room without guests can't be told from a code that doesn't exist.
+#[tokio::test]
+async fn nobody_without_a_session_learns_which_rooms_exist() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let u = users(&pool, 3).await;
+    let private = s.create(&u[0]).await;
+    let guests = s.create_with_guests(&u[1]).await;
+    let closed = s.create_with_guests(&u[2]).await;
+    let (cookie, mut inside) = s.guest(&closed).await;
+    let mut host = s.connect(&closed, &u[2]).await;
+    inside.phase("lobby").await;
+    inside.send(json!({ "type": "leave" })).await;
+    assert_eq!(inside.closed().await, close::ROOM_CLOSED);
+    host.send(json!({ "type": "leave" })).await;
+    assert_eq!(host.closed().await, close::ROOM_CLOSED);
+
+    let expired = format!("mc_session={}", "a".repeat(64));
+    for (method, end) in [("GET", ""), ("POST", "/guest")] {
+        for cookie in [None, Some(expired.as_str()), Some(cookie.as_str())] {
+            let mut answers = Vec::new();
+            for code in ["NOPE22", private.as_str(), &closed, "x", "%FF", "a%2Fb"] {
+                let uri = format!("/api/live/{code}{end}");
+                answers.push(s.raw(method, &uri, cookie, "10.0.0.1").await);
+            }
+            assert_eq!(answers[0].status, 401);
+            assert_eq!(answers[0].json()["error"], "unauthorized");
+            assert_eq!(answers[0].set_cookie(), None);
+            for a in &answers {
+                assert_eq!(a, &answers[0]);
+            }
+        }
+    }
+    for code in ["NOPE22", private.as_str(), &closed, "%FF"] {
+        for c in ["", cookie.as_str()] {
+            assert_eq!(s.connect_guest(code, c).await.err(), Some(401), "{code}");
+        }
+    }
+    // The preview of a room with guests, in full.
+    let r = s
+        .raw("GET", &format!("/api/live/{guests}"), None, "10.0.0.1")
+        .await;
+    assert_eq!(r.status, 200);
+    let v = r.json();
+    assert_eq!(v["host"], json!({ "name": "P1", "avatar": null }));
+    assert_eq!((&v["guests"], &v["can_join"]), (&json!(true), &json!(true)));
+    assert_eq!(v["skills"].as_array().unwrap().len(), 2);
+    assert_eq!(v["skills"][0]["id"], v["skill_ids"][0]);
+    assert_eq!(v["skills"][0]["world_key"], "addition_subtraction");
+    for lang in ["en", "es", "eu", "ca", "gl"] {
+        assert!(!v["skills"][0]["title"][lang].as_str().unwrap().is_empty());
+    }
+    assert!(!r.body.contains(&u[1].name), "{}", r.body);
+    // With a session: the same, and the other room as always.
+    let (_, v) = s
+        .call(&u[0], "GET", &format!("/api/live/{guests}"), None)
+        .await;
+    assert_eq!(v["host"], json!({ "name": "P1", "avatar": null }));
+    let (_, v) = s
+        .call(&u[1], "GET", &format!("/api/live/{private}"), None)
+        .await;
+    assert_eq!(v["host"]["name"], json!(u[0].name));
+    assert_eq!((&v["guests"], &v["skills"]), (&json!(false), &Value::Null));
+    let (st, _) = s.call(&u[1], "GET", "/api/live/%FF", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_full_match_with_guests_names_nobody() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let mut accounts = Vec::new();
+    for _ in 0..3 {
+        accounts.push(known_user(&pool).await);
+    }
+    let code = s.create_with_guests(&accounts[0]).await;
+    let mut clients = Vec::new();
+    let mut cookies = Vec::new();
+    for i in 0..8 {
+        if i % 3 == 0 {
+            clients.push(s.connect(&code, &accounts[i / 3]).await);
+        } else {
+            let (cookie, client) = s.guest(&code).await;
+            clients.push(client);
+            cookies.push(cookie);
+        }
+        clients[i].phase("lobby").await;
+    }
+    clients[0].until(|v| v["connected_count"] == 8).await;
+    clients[1]
+        .send(json!({ "type": "reaction", "reaction": "good_game" }))
+        .await;
+    clients[0].until(|v| v["type"] == "reaction").await;
+    clients[0].send(json!({ "type": "start" })).await;
+    // A guest reloads the page during the match: preview, and back to the same place.
+    clients[2].phase("countdown").await;
+    let uri = format!("/api/live/{code}");
+    let preview = s.raw("GET", &uri, Some(&cookies[1]), "10.0.0.1").await;
+    assert_eq!(preview.json()["can_join"], true);
+    assert_eq!(preview.json()["member"], true);
+    let stranger = s.raw("GET", &uri, None, "10.0.0.1").await;
+    assert_eq!(stranger.json()["reason"], "started");
+    assert_eq!(stranger.json()["member"], false);
+    let again = s.play_as_guest(&code, Some(&cookies[1])).await;
+    assert_eq!((again.status, again.guest()), (200, cookies[1].clone()));
+    let back = s.connect_guest(&code, &cookies[1]).await.unwrap();
+    let old = std::mem::replace(&mut clients[2], back);
+    assert_eq!({ old }.closed().await, close::REPLACED);
+
+    let playing: Vec<_> = clients
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut c)| {
+            tokio::spawn(async move {
+                let last = c.play(|round| !(i as u64 + round).is_multiple_of(4)).await;
+                (last, c)
+            })
+        })
+        .collect();
+    let mut position = Vec::new();
+    let mut clients = Vec::new();
+    for (i, task) in playing.into_iter().enumerate() {
+        let (last, c) = task.await.unwrap();
+        let me = &last["me"];
+        assert_eq!(me["name"], json!(format!("P{}", i + 1)));
+        assert_eq!(me["guest"], json!(i % 3 != 0));
+        assert!(!last["top"].as_array().unwrap().is_empty());
+        if i % 3 == 0 {
+            position.push((me["score"].clone(), me["position"].clone()));
+        }
+        clients.push(c);
+    }
+    s.st.live.drained(PATIENCE).await;
+    let mut texts = vec![preview.body, stranger.body, again.body];
+    for (i, c) in clients.iter().enumerate() {
+        for msg in &c.log {
+            check_private(i as u32 + 1, msg);
+            check_anonymous(msg);
+            texts.push(msg.to_string());
+        }
+    }
+    assert!(texts.len() > 100);
+    for u in &accounts {
+        for secret in [
+            &u.name,
+            &format!("{}@", u.name),
+            &u.id.to_string(),
+            &u.token,
+        ] {
+            assert!(
+                texts.iter().all(|t| !t.contains(secret.as_str())),
+                "{secret}"
+            );
+        }
+    }
+    let tokens: Vec<_> = cookies.iter().map(|c| &c[9..]).collect();
+    assert!(texts.iter().all(|t| tokens.iter().all(|x| !t.contains(x))));
+
+    // Stored: the accounts, and nobody else.
+    let ids: Vec<i64> = accounts.iter().map(|u| u.id).collect();
+    let rows: Vec<(i64, i32, Option<i32>)> = sqlx::query_as(
+        "SELECT user_id, score, position FROM live_match_players WHERE match_id IN
+            (SELECT match_id FROM live_match_players WHERE user_id = ANY($1))",
+    )
+    .bind(&ids)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows.len(), 3);
+    for (u, (score, place)) in accounts.iter().zip(&position) {
+        let row = rows.iter().find(|r| r.0 == u.id).unwrap();
+        assert_eq!((json!(row.1), json!(row.2)), (score.clone(), place.clone()));
+        let (_, v) = s.call(u, "GET", "/api/me/export", None).await;
+        assert_eq!(v["live_matches"].as_array().unwrap().len(), 1);
+        let m = &v["live_matches"][0];
+        assert_eq!((&m["score"], &m["position"]), (score, place));
+        assert_eq!(m["players"], 3, "with an account");
+    }
+}
+
+/// The token of a room opens that room's socket and nothing else.
+#[tokio::test]
+async fn a_guest_token_is_useless_elsewhere() {
+    let pool = pool_or_skip!();
+    let s = Server::start(&pool, FAST).await;
+    let u = users(&pool, 2).await;
+    let (one, other) = (
+        s.create_with_guests(&u[0]).await,
+        s.create_with_guests(&u[1]).await,
+    );
+    let (cookie, mut c) = s.guest(&one).await;
+    assert_eq!(c.phase("lobby").await["me"]["id"], 2);
+    assert_eq!(s.connect_guest(&other, &cookie).await.err(), Some(401));
+    let r = s.play_as_guest(&other, Some(&cookie)).await;
+    assert_eq!(r.status, 201, "a new token");
+    assert_ne!(r.guest(), cookie);
+    let token = &cookie["mc_guest=".len()..];
+    let kept = crate::auth::token_hash(token);
+    for bad in [&kept, &token.to_uppercase(), &token[1..], ""] {
+        let bad = format!("mc_guest={bad}");
+        assert_eq!(s.connect_guest(&one, &bad).await.err(), Some(401));
+    }
+
+    for as_session in [false, true] {
+        let c = if as_session {
+            format!("mc_session={token}; {cookie}")
+        } else {
+            cookie.clone()
+        };
+        for (method, uri) in [
+            ("GET", "/api/auth/me"),
+            ("GET", "/api/me/export"),
+            ("GET", "/api/curriculum"),
+            ("GET", "/api/live/mine"),
+            ("GET", "/api/live/topics"),
+            ("GET", "/api/friends"),
+            ("GET", "/api/leaderboard"),
+            ("GET", "/api/badges"),
+            ("GET", "/api/duels"),
+            ("GET", "/api/daily-challenge"),
+            ("GET", "/api/classes"),
+            ("GET", "/api/admin/suggestions"),
+            ("POST", "/api/live"),
+            ("POST", "/api/daily-challenge/start"),
+            ("POST", "/api/skills/1/sessions"),
+            ("DELETE", "/api/me"),
+        ] {
+            let r = s.raw(method, uri, Some(&c), "10.0.0.1").await;
+            assert_eq!(
+                (r.status, &r.json()["error"]),
+                (401, &json!("unauthorized")),
+                "{uri}"
+            );
+        }
+    }
+    let stored: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM auth_sessions WHERE token_hash = $1")
+            .bind(&kept)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stored, 0);
+
+    // The socket checks the origin, also for guests, and so does asking for a token.
+    let evil = Some("https://evil.example");
+    let refused = s.open_with(&one, Some(cookie.clone()), evil).await;
+    assert_eq!(refused.err(), Some(403));
+    for origin in [None, evil] {
+        let mut b = Request::post(format!("/api/live/{one}/guest")).header(header::HOST, &s.addr);
+        if let Some(o) = origin {
+            b = b.header(header::ORIGIN, o);
+        }
+        let req = b.body(Body::empty()).unwrap();
+        let res = router(s.st.clone()).oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::FORBIDDEN);
+    }
+}
+
+#[tokio::test]
+async fn who_gets_a_guest_token() {
+    let pool = pool_or_skip!();
+    let timing = Timing {
+        guest_token: Duration::from_secs(1),
+        ..FAST
+    };
+    let s = Server::start(&pool, timing).await;
+    let u = users(&pool, 2).await;
+    let code = s.create_with_guests(&u[0]).await;
+    let mut host = s.connect(&code, &u[0]).await;
+    let reason = |r: Raw| {
+        assert_eq!(
+            (r.status, &r.json()["error"]),
+            (409, &json!("live_not_joinable"))
+        );
+        assert_eq!(r.set_cookie(), None);
+        r.json()["reason"].as_str().unwrap().to_string()
+    };
+
+    // A session always wins, over any guest token too.
+    let session = format!("mc_session={}", u[1].token);
+    let r = s.play_as_guest(&code, Some(&session)).await;
+    assert_eq!(
+        (r.status, &r.json()["error"]),
+        (409, &json!("already_logged_in"))
+    );
+    let first = s.play_as_guest(&code, None).await;
+    assert_eq!(first.json(), json!({ "code": code }));
+    let cookie = first.set_cookie().unwrap();
+    assert!(cookie.ends_with("; Path=/api/live; Max-Age=14400; HttpOnly; SameSite=Lax"));
+    let both = format!("{}; {session}", first.guest());
+    let mut account = s.connect_guest(&code, &both).await.unwrap();
+    assert_eq!(account.phase("lobby").await["me"]["guest"], false);
+
+    // Unused it takes no place, and expires.
+    let v = host.until(|v| v["connected_count"] == 2).await;
+    assert_eq!(v["player_count"], 2);
+    tokio::time::sleep(timing.guest_token).await;
+    assert_eq!(
+        s.connect_guest(&code, &first.guest()).await.err(),
+        Some(401)
+    );
+    // Used it doesn't.
+    let (cookie, mut guest) = s.guest(&code).await;
+    assert_eq!(guest.phase("lobby").await["me"]["id"], 3);
+    drop(guest);
+    host.until(|v| v["connected_count"] == 2 && v["player_count"] == 3)
+        .await;
+    tokio::time::sleep(timing.guest_token).await;
+    let mut guest = s.connect_guest(&code, &cookie).await.unwrap();
+    assert_eq!(guest.phase("lobby").await["me"]["id"], 3);
+
+    host.send(json!({ "type": "lock", "locked": true })).await;
+    guest.until(|v| v["locked"] == true).await;
+    assert_eq!(reason(s.play_as_guest(&code, None).await), "locked");
+    assert_eq!(s.play_as_guest(&code, Some(&cookie)).await.status, 200);
+    host.send(json!({ "type": "remove", "id": 3 })).await;
+    assert_eq!(guest.closed().await, close::REMOVED);
+    tokio::time::sleep(timing.guest_token).await;
+    assert_eq!(
+        reason(s.play_as_guest(&code, Some(&cookie)).await),
+        "removed"
+    );
+    let mut back = s.connect_guest(&code, &cookie).await.unwrap();
+    assert_eq!(back.closed().await, close::REMOVED);
+    host.until(|v| v["locked"] == true).await;
+    host.send(json!({ "type": "lock", "locked": false })).await;
+    let mut all = Vec::new();
+    host.until(|v| v["locked"] == false).await;
+    for _ in 0..28 {
+        all.push(s.guest(&code).await);
+    }
+    host.until(|v| v["connected_count"] == 30).await;
+    assert_eq!(reason(s.play_as_guest(&code, None).await), "full");
+    host.send(json!({ "type": "start" })).await;
+    host.phase("countdown").await;
+    assert_eq!(reason(s.play_as_guest(&code, None).await), "started");
+    // The end of the room is the end of its tokens.
+    s.st.live.shutdown();
+    let (cookie, mut c) = all.pop().unwrap();
+    assert_eq!(c.closed().await, close::ROOM_CLOSED);
+    assert_eq!(s.connect_guest(&code, &cookie).await.err(), Some(401));
+}
+
+#[tokio::test]
+async fn guest_limits() {
+    let pool = pool_or_skip!();
+    let max = |max| Limit {
+        max,
+        window: Duration::from_secs(60),
+    };
+    let limits = RateLimits {
+        live_guest_lookup: max(5),
+        live_guest_join: max(3),
+        live_join: max(4),
+        ..RateLimits::DEFAULT
+    };
+    let s = Server::with_limits(&pool, FAST, limits).await;
+    let host = user(&pool).await;
+    let code = s.create_with_guests(&host).await;
+    let uri = format!("/api/live/{code}");
+    // Unknown codes count the same, per address.
+    for (i, uri) in [&uri, "/api/live/NOPE22", "/api/live/x", &uri, &uri]
+        .into_iter()
+        .enumerate()
+    {
+        let status = s.raw("GET", uri, None, "10.0.0.2").await.status;
+        assert_eq!(status, if i == 1 || i == 2 { 401 } else { 200 });
+    }
+    for uri in [uri.as_str(), "/api/live/NOPE22"] {
+        let r = s.raw("GET", uri, None, "10.0.0.2").await;
+        assert_eq!(
+            (r.status, &r.json()["error"]),
+            (429, &json!("rate_limited"))
+        );
+    }
+    assert_eq!(s.raw("GET", &uri, None, "10.0.0.3").await.status, 200);
+
+    let join = format!("{uri}/guest");
+    let cookie = s.raw("POST", &join, None, "10.0.0.2").await.guest();
+    for _ in 0..6 {
+        let r = s.raw("POST", &join, Some(&cookie), "10.0.0.2").await;
+        assert_eq!(r.status, 200, "returning is free");
+    }
+    let unknown = "/api/live/NOPE22/guest";
+    assert_eq!(s.raw("POST", unknown, None, "10.0.0.2").await.status, 401);
+    let other = s.raw("POST", &join, None, "10.0.0.2").await;
+    assert_eq!(other.status, 201);
+    assert_eq!(s.raw("POST", &join, None, "10.0.0.2").await.status, 429);
+    assert_eq!(s.raw("POST", unknown, None, "10.0.0.2").await.status, 429);
+
+    // Sockets: per guest, not per address.
+    for _ in 0..4 {
+        assert!(s.connect_guest(&code, &cookie).await.is_ok());
+    }
+    assert_eq!(s.connect_guest(&code, &cookie).await.err(), Some(429));
+    assert!(s.connect_guest(&code, &other.guest()).await.is_ok());
 }

@@ -25,7 +25,8 @@ Interactive questions (since cycle 21): `invalid_answer` (400) — a malformed a
 Classroom (since cycle 33): `limit_reached` (409, extra fields `limit`, `max`), `own_class` (409),
 `already_member` (409), `class_archived` (409), `assignment_exists` (409), `assignment_closed`
 (409) — see "Classroom".
-Live Match (since cycle 51): `live_room_open` (409, extra field `code`), `live_busy` (429) — see
+Live Match (since cycle 51): `live_room_open` (409, extra field `code`), `live_busy` (429); for guests
+(since cycle 52) `live_not_joinable` (409, extra field `reason`), `already_logged_in` (409) — see
 "Live Match".
 Offline practice (since cycle 41): `POST /api/offline/sync` reports per-result errors inside a 200
 (`already_synced`, `unknown_session`, `bad_signature`, `expired`, `implausible_timing`,
@@ -70,8 +71,10 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | `RATE_LIMIT_WORKSHEETS` | 60 / 600 s | user (`GET /api/skills/{id}/worksheet`, every call counts; since cycle 38) |
 | `RATE_LIMIT_OFFLINE_PACK` | 30 / 3600 s | user (`POST /api/offline/pack`, every call counts; since cycle 41) |
 | `RATE_LIMIT_PASSWORD_RESET` | 20 / 600 s | administrator and endpoint (`POST /api/admin/users/find`, `POST /api/admin/users/reset-password`; since cycle 47) |
-| `RATE_LIMIT_LIVE_JOIN` | 60 / 60 s | user (`GET /api/live/{code}` and opening `/api/live/{code}/ws`, together; since cycle 51) |
+| `RATE_LIMIT_LIVE_JOIN` | 60 / 60 s | user (`GET /api/live/{code}` and opening `/api/live/{code}/ws`, together; since cycle 51); for guests, sockets per guest token (since cycle 52) |
 | `RATE_LIMIT_LIVE_CREATE` | 20 / 3600 s | user (`POST /api/live`, every call counts; since cycle 51) |
+| `RATE_LIMIT_LIVE_GUEST_LOOKUP` | 120 / 60 s | IP (`GET /api/live/{code}` without a session, also unknown codes; since cycle 52) |
+| `RATE_LIMIT_LIVE_GUEST_JOIN` | 90 / 600 s | IP (`POST /api/live/{code}/guest`, also unknown codes; one that keeps its token (200) doesn't count; since cycle 52) |
 
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>", "live_matches": 0}`. `live_matches`
@@ -252,7 +255,8 @@ player without shields sees no change.
    "position": 2 | null, "winner": false}]}
 ```
   Since cycle 51: `live_matches` = every finished Live Match of the caller, oldest first, with only
-  their own result (`players` is how many played; nobody is named).
+  their own result (`players` is how many players with an account are stored: guests are not, though `position`
+  counts them; nobody is named).
   Since cycle 41: `offline_sessions` (every offline session issued to the caller and still stored,
   oldest first; a credited one also appears in `sessions.list` with `"offline": true`) and
   `sessions.list[].offline` (`true` for sessions credited from an offline pack).
@@ -3301,34 +3305,61 @@ Actions on a duel lock its row; unfriending locks both users and cancels the pai
 the same transaction.
 
 ## Live Match (since cycle 51)
-A real-time game for 2–30 players (accounts only): everybody gets the same questions at once, the
+A real-time game for 2–30 players, with an account or, where the host allows it, without (see "Guests"): everybody gets the same questions at once, the
 fastest correct answers score most. No XP, stars, streak, badges or leaderboard effect; no chat.
 A host who only hosts is not counted among the 30. Rooms live in the API's memory (at most 200) and
 are lost when it restarts; finished matches are stored (`live_matches`, `live_match_players`).
-Rules in full: `docs/cycles/cycle-51.md`.
+Rules in full: `docs/cycles/cycle-51.md`, `docs/cycles/cycle-52.md`.
 
 `code`: 6 characters of `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, any case on input. Page: `/live/<CODE>`.
 
 ### REST (auth)
 - `GET /api/live/topics` → `{"skill_ids": [..]}`: the skills that can be played (their generator gives
-  enough choice / integer / decimal / fraction / ratio / time questions), in curriculum order.
+  enough choice / integer / decimal / fraction / ratio / time questions), in curriculum order. In a match a
+  topic with few questions may repeat one, after at least 10 others.
 - `GET /api/live/mine` → `{"code": "ABC234" | null}`: the open room the caller hosts, else the newest
   they are in. A room they left doesn't count.
 - `POST /api/live` `{"skill_ids": [1–5 distinct], "questions": 5|10|15|20,
-  "pace": "quick"|"normal"|"notebook", "host_plays": true}` (all required) → **201** `{"code"}`.
+  "pace": "quick"|"normal"|"notebook", "host_plays": true, "guests": false}` (all required but
+  `guests`, since cycle 52) → **201** `{"code"}`.
   Topics locked for the host are allowed. 400 `validation_error`; 409 `live_room_open` (field `code`)
   while the caller hosts an open room; 429 `live_busy` when the server has 200 rooms (or is stopping).
-- `GET /api/live/{code}` → `{"code", "host": {"name", "avatar": Avatar}, "phase", "players",
-  "max_players": 30, "skill_ids", "questions", "pace", "can_join", "reason"}`. `reason`: `null` |
+- `GET /api/live/{code}` → `{"code", "host": {"name", "avatar": Avatar | null}, "guests": false, "phase",
+  "players", "max_players": 30, "skill_ids", "skills", "questions", "pace", "can_join", "member", "reason"}`
+  (`skills`: only without a session, else null; see "Guests"). `reason`: `null` |
   `"removed"` | `"started"` | `"locked"` | `"full"` (members can always return). Unknown or closed →
-  404 `not_found`.
+  404 `not_found`. `member`: the caller is in the room (a reload goes straight back).
+
+### Guests (since cycle 52)
+A room created with `"guests": true` lets people without an account in. It never changes afterwards. In such a
+room everybody is a number, to everybody, the host included: every `name` is `P<id>` and every `avatar` null, in REST and
+in all messages.
+
+Without a session, a room without guests, an unknown, closed or malformed code all give the same 401
+`unauthorized`. In an open room with guests:
+- `GET /api/live/{code}` → as with a session, plus `"skills": [{"id": 4, "key": "add_within_20",
+  "world_key": "addition_subtraction", "title": L10n}]` (guests can't read the curriculum). `can_join` and `reason` are
+  this guest's when `mc_guest` is valid for the room.
+- `POST /api/live/{code}/guest` (the body, if any, is ignored; `Origin` checked as for the socket, 403) → **201**
+  `{"code"}` and the cookie `mc_guest` (random 256-bit token; `HttpOnly; Secure; SameSite=Lax; Path=/api/live;
+  Max-Age=14400`; `Secure` as for the session cookie). With a valid token of this room: 200, the same token again.
+  409 `live_not_joinable` with `reason` (`started` | `full` | `locked` | `removed`); with a session 409
+  `already_logged_in`. The player joins when the socket connects.
+
+The server keeps only the token's hash, in the room's memory. It opens that room's socket and nothing else, and ends with
+the room. A token nobody plays with lasts 2 minutes; there are at most 60 of them per room (then the oldest goes). A session, when
+there is one, always wins over `mc_guest`. A removed guest's token stays, to be refused.
+
+A guest never becomes host. While nobody with an account can take over, the role waits, and the host can return even to
+a locked lobby. Guests are never stored; a match in which no account played is not stored at all.
 
 ### WebSocket `GET /api/live/{code}/ws`
-Session cookie. Refused before the upgrade: `Origin` missing or not this host (403), no session (401),
+Session cookie, or else `mc_guest` valid for this room (401 otherwise, also when the room is gone: after a failed
+reconnection a guest's client asks `GET /api/live/{code}` again). Refused before the upgrade: `Origin` missing or not this host (403), no session (401),
 password change pending (403), rate limit (429). Connecting joins the room, or returns to it with the
 same points and tries. JSON text messages; the client's at most 1 KiB (longer or binary → `error`
 `bad_message`) and about 10 per second (bursts of 20). The server pings every 20 s and drops a
-connection silent for 45 s; the session is checked again every 60 s.
+connection silent for 45 s; the session (not a guest's token) is checked again every 60 s.
 
 | Close code | Meaning (never reconnect) |
 |---|---|
@@ -3348,10 +3379,13 @@ connections and disconnections only to the host). Fields that don't apply are `n
 ```json
 {"type": "state", "code": "ABC234",
  "phase": "lobby|countdown|question|reveal|sudden_intro|results",
- "me": {"id": 3, "host": true, "plays": true, "score": 8, "position": 2 | null,
+ "me": {"id": 3, "name": "ane", "guest": false, "host": true, "plays": true, "score": 8, "position": 2 | null,
    "tries_left": 3 | null, "done": false, "correct": true | false | null, "points": 5 | null,
    "in_sudden_death": false},
- "settings": {"skill_ids": [4, 9], "questions": 10, "pace": "normal", "host_plays": true},
+ "settings": {"skill_ids": [4, 9], "questions": 10, "pace": "normal", "host_plays": true,
+   "guests": false},
+ "host_away": false,
+ "skills": [{"id", "key", "world_key", "title": L10n}] | null,
  "locked": false, "max_players": 30, "player_count": 12, "connected_count": 11,
  "players": [{"id": 3, "name": "ane", "avatar": Avatar, "host": true, "connected": true,
    "plays": true}] | null,
@@ -3363,8 +3397,10 @@ connections and disconnections only to the host). Fields that don't apply are `n
  "top_more": 0 | null, "winners": [3] | null, "expires_in_ms": 1700000 | null}
 ```
 - `id`s are numbers inside the room, never user ids. `players`: everybody in `lobby` and `results`, the
-  host always; it never carries points. `topics`: only in `lobby`; `new_to` (players who have the topic
-  locked) only for the host. `player_count` / `connected_count` don't include a host who only hosts.
+  host always; it never carries points. In a room with guests the host's entries also have `guest`: bool. `topics`: only in `lobby`; `new_to` (players who have the topic
+  locked; not guests) only for the host. `player_count` / `connected_count` don't include a host who only hosts.
+- Since cycle 52: `skills` only for guests, in every phase. `host_away`: in a room with guests, no member with an account is
+  here (5 s after the last one dropped), so nobody can lead it; during a match the players learn it with the next phase.
 - `question` (as in practice, without answer) in `question` and `reveal`; `answer`, `explanation` and
   `round_first` only in `reveal`. `tries_left` is null for who doesn't answer this round.
 - `me.correct`: `true` once answered right, `false` when out of tries (or, in `reveal`, when every try
@@ -3382,7 +3418,7 @@ name, reaction}` · `error` `{code}`: `not_host`, `not_enough_players`, `room_fu
 `{"type": …}`: `answer {round, answer, elapsed_ms}` · `leave` · `reaction {reaction}` (`well_played` |
 `rematch` | `good_game`; in `lobby`, `reveal` and `results`, one per second, else ignored). Host only:
 `start` · `lock {locked}` · `remove {id}` · `settings {skill_ids, questions, pace, host_plays}` (lobby,
-all required) · `end` (results with the points so far, no sudden death) · `again` (results → lobby).
+all required; `guests` may be sent, but another value than the room's is `invalid_settings`) · `end` (results with the points so far, no sudden death) · `again` (results → lobby).
 Late or repeated answers are ignored without an error.
 
 ### Rounds and time
@@ -3402,7 +3438,7 @@ Sudden death (a tie for first place with points): one try per question; after th
 host's `end`, share the win. With fewer than two tied players connected it waits 15 s, then the one
 who is there wins.
 
-Host gone 30 s (5 min in the lobby), or leaving: the member who joined first among those connected takes over. A match or
+Host gone 30 s (5 min in the lobby), or leaving: the member with an account who joined first among those connected takes over. A match or
 its results with nobody connected for 2 minutes closes, and so do a lobby not started and results after
 30 minutes. Who leaves during a match is out of the ranking unless they return before it ends.
 

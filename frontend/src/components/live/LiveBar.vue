@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLiveStore } from '@/stores/live'
 
@@ -7,6 +8,8 @@ defineProps<{ sub?: string; sticky?: boolean; big?: boolean }>()
 const emit = defineEmits<{ quit: [] }>()
 const { t } = useI18n()
 const live = useLiveStore()
+/** Which player I am, where nobody has a name. Not on the host's big screen: the class reads that one. */
+const who = computed(() => (live.myNumber && live.state?.me.plays ? t('live.youAre', { name: live.myNumber }) : null))
 </script>
 
 <template>
@@ -18,6 +21,7 @@ const live = useLiveStore()
     </button>
     <div class="mid">
       <slot />
+      <p v-if="who" class="sub"><strong data-testid="live-you-are">{{ who }}</strong></p>
       <p v-if="live.connected" class="sub" data-testid="live-sub">{{ sub }}</p>
       <!-- only this one speaks: the number of answers changes all the time -->
       <p class="sub" role="status" data-testid="live-reconnecting">{{ live.connected ? '' : t('live.reconnecting') }}</p>

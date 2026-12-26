@@ -3,8 +3,9 @@
 //! refreshes. A client that doesn't read fast enough is dropped, never waited for.
 
 use super::{
+    guests::{GuestId, Tokens},
     make_questions, new_code,
-    room::{close, Action, Effect, Finished, Identity, MemberId, Room, Summary},
+    room::{close, Action, Effect, Finished, Identity, Key, MemberId, Room, Summary},
     Catalog, LiveQuestion, Settings, Timing, INSERT_MATCH_SQL, INSERT_PLAYERS_SQL, MAX_ROOMS,
 };
 use crate::error::{AppError, AppResult};
@@ -51,15 +52,32 @@ pub enum ToRoom {
 
 /// An open room, seen from outside.
 pub struct Entry {
-    order: u64,
+    pub order: u64,
     pub catalog: Arc<Catalog>,
+    /// People without an account may join.
+    pub guests: bool,
     pub to_room: mpsc::Sender<ToRoom>,
     summary: Mutex<Summary>,
+    tokens: Mutex<Tokens>,
+    /// How long a token that nobody plays with is valid.
+    token_ttl: Duration,
 }
 
 impl Entry {
     pub fn summary(&self) -> Summary {
         lock(&self.summary).clone()
+    }
+
+    /// The guest of this room with this token.
+    pub fn guest(&self, token: &str) -> Option<GuestId> {
+        let known = self.summary().guests;
+        lock(&self.tokens).find(token, &known, self.token_ttl, Instant::now())
+    }
+
+    /// The token of a new guest: they join with it when they connect.
+    pub fn new_guest(&self) -> String {
+        let known = self.summary().guests;
+        lock(&self.tokens).issue(&known, self.token_ttl, Instant::now())
     }
 }
 
@@ -136,9 +154,9 @@ impl Hub {
         settings: Settings,
     ) -> AppResult<String> {
         let mut rooms = lock(&self.rooms);
-        let hosted = rooms
-            .iter()
-            .find(|(_, e)| lock(&e.summary).host_user == Some(host.user_id));
+        let hosted = rooms.iter().find(|(_, e)| {
+            host.key.user().is_some() && lock(&e.summary).host_user == host.key.user()
+        });
         if let Some((code, _)) = hosted {
             return Err(AppError::LiveRoomOpen { code: code.clone() });
         }
@@ -158,6 +176,7 @@ impl Hub {
             let (make, catalog) = (self.make, catalog.clone());
             Box::new(move |s: &Settings| make(&catalog, s))
         };
+        let guests = settings.guests;
         let room = Room::new(
             code.clone(),
             self.timing,
@@ -170,8 +189,11 @@ impl Hub {
         let entry = Arc::new(Entry {
             order: self.next_id(),
             catalog,
+            guests,
             to_room,
             summary: Mutex::new(room.summary()),
+            tokens: Mutex::default(),
+            token_ttl: self.timing.guest_token,
         });
         rooms.insert(code.clone(), entry.clone());
         let registered = Registered(self.clone(), code.clone());
@@ -186,6 +208,11 @@ impl Hub {
         Some((code, entry))
     }
 
+    /// The same, for somebody without a session: a room without guests doesn't exist for them.
+    pub fn find_with_guests(&self, code: &str) -> Option<(String, Arc<Entry>)> {
+        self.find(code).filter(|(_, e)| e.guests)
+    }
+
     /// The open room of this user: the one they host, else the newest they are in.
     pub fn room_of(&self, user: i64) -> Option<String> {
         lock(&self.rooms)
@@ -193,7 +220,8 @@ impl Hub {
             .filter_map(|(code, e)| {
                 let s = lock(&e.summary);
                 let host = s.host_user == Some(user);
-                (host || s.users.contains(&user)).then(|| ((host, e.order), code.clone()))
+                (host || s.users.contains(&Key::User(user)))
+                    .then(|| ((host, e.order), code.clone()))
             })
             .max()
             .map(|(_, code)| code)

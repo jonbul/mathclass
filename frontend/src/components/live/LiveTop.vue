@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { LiveTopEntry } from '@/api/types'
-import Avatar from '@/components/Avatar.vue'
 import { medal } from '@/utils/live'
+import LiveFace from './LiveFace.vue'
 
 /** The first three places (shared places allowed). Nobody else is ever listed. */
 defineProps<{ top: LiveTopEntry[]; more?: number | null; meId: number; big?: boolean }>()
@@ -17,7 +17,7 @@ const { t } = useI18n()
       <li v-for="e in top" :key="e.id" class="entry" :class="[`p${e.position}`, { me: e.id === meId }]" :data-position="e.position">
         <span class="medal" aria-hidden="true">{{ medal(e.position) }}</span>
         <span class="sr-only">{{ t('live.place', { n: e.position }) }}:</span>
-        <Avatar :avatar="e.avatar" :seed="e.name" :size="big ? 'md' : 'sm'" />
+        <LiveFace :id="e.id" :name="e.name" :avatar="e.avatar" :size="big ? 'md' : 'sm'" />
         <strong class="name">{{ e.name }}<span v-if="e.id === meId" class="you"> · {{ t('live.you') }}</span></strong>
         <span class="score">{{ t('live.points', { n: e.score }, e.score) }}</span>
       </li>

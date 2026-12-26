@@ -1,6 +1,6 @@
 //! The rules of a Live Match room, with injected time (nothing here waits).
 
-use super::room::{close, Action, Effect, Finished, Identity, MemberId, Room};
+use super::room::{close, Account, Action, Effect, Finished, Identity, Key, MemberId, Room};
 use super::*;
 use crate::{avatar::Avatar, duel::Reaction};
 use serde_json::json;
@@ -49,14 +49,18 @@ fn settings(questions: usize, host_plays: bool) -> Settings {
         questions,
         pace: Pace::Normal,
         host_plays,
+        guests: false,
+        skills: json!([{ "id": 4, "title": { "en": "Add" } }]),
     }
 }
 
 fn who(user: i64) -> Identity {
     Identity {
-        user_id: user,
-        name: format!("user{user}"),
-        avatar: Avatar::default_for(user),
+        key: Key::User(user),
+        account: Some(Account {
+            name: format!("user{user}"),
+            avatar: Avatar::default_for(user),
+        }),
         unlocked: if user % 2 == 0 {
             [4, 9].into()
         } else {
@@ -79,27 +83,49 @@ struct Game {
 impl Game {
     /// `n` connected members in the lobby; member 1 is the host.
     fn lobby(n: u32, questions: usize, host_plays: bool, q: fn(usize) -> LiveQuestion) -> Game {
+        let mut g = Self::room(questions, host_plays, q, false);
+        for i in 1..=n {
+            assert_eq!(g.join(100 + i64::from(i)), Ok(i));
+        }
+        g
+    }
+
+    /// An open room with guests: the host (member 1, user 101) and `n` guests (keys 2, 3…).
+    fn with_guests(n: u32, questions: usize) -> Game {
+        let mut g = Self::room(questions, true, typed, true);
+        assert_eq!(g.join(101), Ok(1));
+        for i in 2..=n + 1 {
+            assert_eq!(g.guest(u64::from(i)), Ok(i));
+        }
+        g
+    }
+
+    fn room(
+        questions: usize,
+        host_plays: bool,
+        q: fn(usize) -> LiveQuestion,
+        guests: bool,
+    ) -> Game {
         let now = Instant::now() + secs(1000);
         let room = Room::new(
             "ABC234".into(),
             T,
-            settings(questions, host_plays),
+            Settings {
+                guests,
+                ..settings(questions, host_plays)
+            },
             who(101),
             Box::new(move |s| Some((1..=s.questions + SUDDEN_QUESTIONS).map(q).collect())),
             now,
         );
-        let mut g = Game {
+        Game {
             room,
             now,
             log: vec![],
             fresh: vec![],
             closed: vec![],
             saved: vec![],
-        };
-        for i in 1..=n {
-            assert_eq!(g.join(100 + i64::from(i)), Ok(i));
         }
-        g
     }
 
     /// Same, at the first question.
@@ -127,9 +153,26 @@ impl Game {
     }
 
     fn join(&mut self, user: i64) -> Result<MemberId, u16> {
-        let r = self.room.connect(who(user), self.now);
+        self.join_as(who(user))
+    }
+
+    fn join_as(&mut self, who: Identity) -> Result<MemberId, u16> {
+        let r = self.room.connect(who, self.now);
         self.collect();
         r
+    }
+
+    fn guest(&mut self, id: u64) -> Result<MemberId, u16> {
+        self.join_as(Identity::guest(id))
+    }
+
+    fn room_settings(&self) -> Settings {
+        self.room.summary().settings.unwrap()
+    }
+
+    /// Why this account can't join.
+    fn reason(&self, user: i64) -> Option<&'static str> {
+        self.room.summary().reason(Some(Key::User(user)))
     }
 
     fn drop_conn(&mut self, id: MemberId) {
@@ -536,9 +579,9 @@ fn returning_keeps_points_and_tries() {
     assert_eq!(g.join(900), Err(close::STARTED));
     g.act(2, Action::Leave);
     assert_eq!(g.closed, [(2, close::ROOM_CLOSED)]);
-    assert!(!g.room.summary().users.contains(&102));
-    assert_eq!(g.room.summary().reason(102), None);
-    assert_eq!(g.room.summary().reason(900), Some("started"));
+    assert!(!g.room.summary().users.contains(&Key::User(102)));
+    assert_eq!(g.reason(102), None);
+    assert_eq!(g.reason(900), Some("started"));
     assert_eq!(g.me(1, "position"), 1, "out of the ranking");
     assert_eq!(g.join(102), Ok(2));
     assert_eq!(g.me(2, "position"), 1);
@@ -549,30 +592,26 @@ fn returning_keeps_points_and_tries() {
 fn lock_remove_full() {
     let mut g = Game::lobby(3, 5, true, typed);
     g.act(1, Action::Lock(true));
-    assert_eq!(g.room.summary().reason(200), Some("locked"));
+    assert_eq!(g.reason(200), Some("locked"));
     assert_eq!(g.join(200), Err(close::LOCKED));
     assert_eq!(g.join(102), Ok(2), "members return");
     g.act(1, Action::Lock(false));
     g.act(1, Action::Remove(3));
     assert_eq!(g.closed, [(3, close::REMOVED)]);
-    assert_eq!(g.room.summary().reason(103), Some("removed"));
+    assert_eq!(g.reason(103), Some("removed"));
     assert_eq!(g.join(103), Err(close::REMOVED));
     for user in 200..228 {
         g.join(user).unwrap();
     }
     assert_eq!(g.state(1)["player_count"], 30);
-    assert_eq!(g.room.summary().reason(300), Some("full"));
+    assert_eq!(g.reason(300), Some("full"));
     assert_eq!(g.join(300), Err(close::FULL));
     // Somebody who has been away makes room.
     g.drop_conn(2);
     assert_eq!(g.join(300), Err(close::FULL));
-    assert_eq!(g.room.summary().reason(300), Some("full"));
+    assert_eq!(g.reason(300), Some("full"));
     g.pass(T.drop_grace);
-    assert_eq!(
-        g.room.summary().reason(300),
-        None,
-        "the preview says so too"
-    );
+    assert_eq!(g.reason(300), None, "the preview says so too");
     assert!(g.join(300).is_ok());
     assert_eq!(g.state(1)["player_count"], 30);
 }
@@ -1098,7 +1137,11 @@ pub(super) fn check_private(to: MemberId, msg: &Value) {
         assert!(["lobby", "results"].contains(&phase) || msg["me"]["host"] == true);
         for p in players {
             let keys: Vec<_> = p.as_object().unwrap().keys().collect();
-            assert_eq!(keys, ["avatar", "connected", "host", "id", "name", "plays"]);
+            let mut expected = vec!["avatar", "connected", "host", "id", "name", "plays"];
+            if msg["settings"]["guests"] == true && msg["me"]["host"] == true {
+                expected.insert(2, "guest");
+            }
+            assert_eq!(keys, expected);
         }
     }
 }
@@ -1141,12 +1184,26 @@ fn a_full_match_of_thirty_never_tells_too_much() {
 
 // ------------------------------------------------------------------ settings and questions
 
+fn topic(key: &str) -> Topic {
+    Topic {
+        key: key.into(),
+        world_key: "w".into(),
+        title: L10n::same(format!("Title of {key}")),
+    }
+}
+
 #[test]
 fn settings_are_checked() {
-    let catalog: Catalog = (1..=6).map(|i| (i, format!("k{i}"))).collect();
-    let check =
-        |ids: &[i32], n, pace: &str| Settings::check(&catalog, ids.to_vec(), n, pace, true).is_ok();
+    let catalog: Catalog = (1..=6).map(|i| (i, topic(&format!("k{i}")))).collect();
+    let check = |ids: &[i32], n, pace: &str| {
+        Settings::check(&catalog, ids.to_vec(), n, pace, true, true).is_ok()
+    };
     assert!(check(&[1], 5, "quick") && check(&[1, 2, 3, 4, 5], 20, "notebook"));
+    let s = Settings::check(&catalog, vec![6, 2], 5, "quick", true, true).unwrap();
+    assert!(s.guests);
+    assert_eq!(s.skills[0]["id"], 6);
+    assert_eq!(s.skills[1]["key"], "k2");
+    assert_eq!(s.skills[1]["title"]["gl"], "Title of k2");
     assert!(!check(&[], 5, "quick"));
     assert!(!check(&[1, 2, 3, 4, 5, 6], 5, "quick"));
     assert!(!check(&[1, 1], 5, "quick"));
@@ -1175,9 +1232,10 @@ fn playable_topics_give_only_allowed_questions() {
     println!("{} of {} playable; not: {out:?}", keys.len(), all.len());
     assert!(keys.len() * 10 >= all.len() * 8, "too few topics: {out:?}");
     assert!(keys.contains("add_within_20"));
-    let catalog: Catalog = (1..).zip(keys.iter().map(|k| k.to_string())).collect();
+    assert!(keys.contains("count_to_20") && keys.contains("special_angles"));
+    let catalog: Catalog = (1..).zip(keys.iter().map(|k| topic(k))).collect();
     for ids in (1..=keys.len() as i32).collect::<Vec<_>>().chunks(5) {
-        let s = Settings::check(&catalog, ids.to_vec(), 10, "normal", true).unwrap();
+        let s = Settings::check(&catalog, ids.to_vec(), 10, "normal", true, false).unwrap();
         let qs = make_questions(&catalog, &s).unwrap();
         assert_eq!(qs.len(), 10 + SUDDEN_QUESTIONS);
         for q in &qs {
@@ -1196,5 +1254,296 @@ fn playable_topics_give_only_allowed_questions() {
             )
             .unwrap());
         }
+    }
+}
+
+/// The topics with few questions (cycle 52), alone in the longest match.
+#[test]
+fn topics_with_few_questions_repeat_late() {
+    let catalog: Catalog = [(1, topic("count_to_20")), (2, topic("special_angles"))].into();
+    for ids in [vec![1], vec![2], vec![1, 2]] {
+        for n in QUESTION_COUNTS {
+            let s = Settings::check(&catalog, ids.clone(), n, "normal", true, false).unwrap();
+            for _ in 0..15 {
+                let qs = make_questions(&catalog, &s).unwrap();
+                let mut seen: HashMap<String, usize> = HashMap::new();
+                for (i, q) in qs.iter().enumerate() {
+                    let what = format!("{}{}", q.public["prompt"]["en"], q.public["expression"]);
+                    if let Some(before) = seen.insert(what, i) {
+                        assert!(i - before > 10, "{ids:?}: {before} and {i} of {n}");
+                        assert!(n == 20 && ids.len() == 1, "enough for {n}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ guests (cycle 52)
+
+/// Nothing in a message of a room with guests says who anybody is.
+pub(super) fn check_anonymous(msg: &Value) {
+    let mut all = Vec::new();
+    walk(msg, String::new(), &mut all);
+    for (path, v) in all {
+        assert!(!path.contains("user"), "{path}: {msg}");
+        if path.ends_with("/avatar") {
+            assert!(v.is_null(), "{path}: {msg}");
+        }
+        // Titles and questions are not about people.
+        if path.ends_with("/name") {
+            let name = v.as_str().unwrap();
+            assert!(
+                name[1..].parse::<u32>().is_ok() && name.starts_with('P'),
+                "{path}: {msg}"
+            );
+        }
+    }
+    let host = msg["me"]["host"] == true;
+    for p in msg["players"].as_array().into_iter().flatten() {
+        assert_eq!(p["name"], json!(format!("P{}", p["id"])));
+        assert_eq!(p["guest"].is_boolean(), host, "only the host is told");
+    }
+}
+
+#[test]
+fn everybody_is_a_number_in_a_room_with_guests() {
+    let mut g = Game::with_guests(4, 5);
+    for user in [102, 103] {
+        g.join(user).unwrap();
+    }
+    assert_eq!(g.me(1, "name"), "P1");
+    assert_eq!(g.me(3, "name"), "P3");
+    assert_eq!(
+        (g.me(3, "guest"), g.me(6, "guest")),
+        (json!(true), json!(false))
+    );
+    let guests: Vec<_> = g.state(1)["players"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["guest"].as_bool().unwrap())
+        .collect();
+    assert_eq!(guests, [false, true, true, true, true, false, false]);
+    assert_eq!(
+        serde_json::to_value(g.room.summary().host).unwrap(),
+        json!({ "name": "P1", "avatar": null })
+    );
+    // Topics: guests haven't unlocked anything, and that is not news to anybody.
+    let topics = g.state(1)["topics"].clone();
+    assert_eq!(
+        (&topics[0]["new_to"], &topics[1]["new_to"]),
+        (&json!(0), &json!(2))
+    );
+    assert_eq!(g.state(2)["topics"][1]["new_to_me"], false);
+    assert_eq!(g.state(7)["topics"][1]["new_to_me"], true);
+    // Only guests need the names of the topics.
+    assert_eq!(g.state(2)["skills"][0]["title"]["en"], "Add");
+    assert_eq!(g.state(1)["skills"], Value::Null);
+
+    g.act(2, Action::Reaction(Reaction::GoodGame));
+    g.act(6, Action::Reaction(Reaction::GoodGame));
+    g.act(1, Action::Start);
+    g.pass(T.countdown);
+    // Members 2 (guest) and 6 (account) tie, and 6 wins the sudden death.
+    for first in [2, 6] {
+        g.right(first, None);
+        g.right(8 - first, None);
+        g.right(3, None);
+        g.drop_conn(4);
+        // Longer than the time after the first correct answer.
+        g.pass(secs(22));
+        assert_eq!(g.guest(4), Ok(4));
+        g.next_question();
+    }
+    g.play_rounds(3, 7, &[]);
+    g.pass(T.reveal + T.sudden_intro + T.countdown);
+    g.right(6, None);
+    g.pass(secs(2) + T.reveal);
+    assert_eq!(g.state(2)["winners"], json!([6]));
+    assert_eq!(g.state(2)["top"][1]["name"], "P2");
+    assert!(g.log.iter().any(|(_, m)| m["round_first"]["name"] == "P2"));
+    assert!(g.log.iter().any(|(_, m)| m["type"] == "reaction"));
+    for (to, msg) in &g.log {
+        check_private(*to, msg);
+        check_anonymous(msg);
+    }
+    // Only the accounts are stored, with their real position.
+    let saved: Vec<_> = g.saved[0]
+        .players
+        .iter()
+        .map(|p| (p.user_id, p.position, p.winner))
+        .collect();
+    assert_eq!(
+        saved,
+        [
+            (101, Some(4), false),
+            (102, Some(1), true),
+            (103, Some(4), false)
+        ]
+    );
+}
+
+#[test]
+fn a_match_of_guests_alone_is_not_stored() {
+    let mut g = Game::with_guests(2, 5);
+    let mut s = g.room_settings();
+    s.host_plays = false;
+    g.act(1, Action::Settings(s));
+    g.act(1, Action::Start);
+    g.pass(T.countdown);
+    g.right(2, None);
+    g.right(3, None);
+    g.act(1, Action::End);
+    assert_eq!(g.state(2)["winners"], json!([2]));
+    assert!(g.saved.is_empty());
+}
+
+#[test]
+fn a_guest_is_never_the_host() {
+    let mut g = Game::with_guests(3, 5);
+    assert_eq!(g.state(2)["host_away"], false);
+    g.act(1, Action::Start);
+    g.pass(T.countdown);
+    // The host goes: the match goes on without anybody in charge.
+    g.act(1, Action::Leave);
+    g.play_rounds(5, 4, &[2, 3]);
+    g.pass(T.reveal);
+    assert_eq!(g.phase(), "results");
+    for id in 2..=4 {
+        assert_eq!(g.me(id, "host"), false);
+        assert_eq!(g.state(id)["host_away"], true);
+        g.act(id, Action::Again);
+    }
+    assert_eq!(g.errors(), ["not_host"; 3]);
+    assert_eq!(
+        g.room.summary().host_user,
+        None,
+        "free to open another room"
+    );
+    assert_eq!(g.room.summary().host.unwrap().name, "P1");
+
+    // Another account takes over at once, although a guest has been here for longer.
+    let mut g = Game::with_guests(3, 5);
+    assert_eq!(g.join(102), Ok(5));
+    g.act(1, Action::Leave);
+    assert_eq!(g.me(5, "host"), true);
+    assert_eq!(g.me(2, "host"), false);
+}
+
+#[test]
+fn the_role_waits_in_the_lobby() {
+    let mut g = Game::with_guests(3, 5);
+    g.act(1, Action::Lock(true));
+    g.drop_conn(1);
+    g.news();
+    g.pass(T.drop_grace);
+    let news = g.news();
+    assert_eq!(news.len(), 3);
+    assert!(news.iter().all(|(_, m)| m["host_away"] == true));
+    g.pass(T.host_gone_lobby * 2);
+    assert_eq!(g.join(101), Ok(1), "back after long");
+    assert_eq!(g.me(1, "host"), true);
+    assert_eq!(g.state(2)["host_away"], false);
+
+    // The host leaves a locked room by mistake: nobody else could ever open it.
+    g.act(1, Action::Leave);
+    assert!(!g.room.is_closed());
+    let s = g.state(2);
+    assert_eq!(
+        (&s["host_away"], &s["player_count"]),
+        (&json!(true), &json!(3))
+    );
+    assert_eq!(s["players"].as_array().unwrap().len(), 3);
+    assert_eq!(g.reason(101), None);
+    assert_eq!(g.reason(102), Some("locked"));
+    assert_eq!(g.join(101), Ok(1));
+    assert_eq!(
+        (g.me(1, "host"), g.me(1, "plays")),
+        (json!(true), json!(true))
+    );
+    assert_eq!(g.state(2)["player_count"], 4);
+
+    // Or the room is full when they return: they only host.
+    g.act(1, Action::Lock(false));
+    g.act(1, Action::Leave);
+    for i in 5..32 {
+        g.guest(i).unwrap();
+    }
+    assert_eq!(g.guest(99), Err(close::FULL));
+    assert_eq!(g.join(101), Ok(1));
+    let s = g.state(1);
+    assert_eq!(
+        (&s["me"]["host"], &s["me"]["plays"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(s["player_count"], 30);
+    assert_eq!(s["settings"]["host_plays"], false);
+
+    // Any account that joins meanwhile takes the role, and the old host is one more.
+    let mut g = Game::with_guests(2, 5);
+    g.act(1, Action::Leave);
+    assert_eq!(g.join(102), Ok(4));
+    assert_eq!(g.me(4, "host"), true);
+    assert_eq!(g.state(2)["host_away"], false);
+    assert_eq!(g.join(101), Ok(5), "a new number");
+    assert_eq!(g.me(5, "host"), false);
+}
+
+#[test]
+fn removed_guests_and_numbers() {
+    let mut g = Game::with_guests(3, 5);
+    g.act(1, Action::Remove(3));
+    assert_eq!(g.closed, [(3, close::REMOVED)]);
+    assert_eq!(g.guest(3), Err(close::REMOVED));
+    let reason = |g: &Game, id| g.room.summary().reason(Some(Key::Guest(id)));
+    assert_eq!(reason(&g, 3), Some("removed"));
+    assert_eq!(g.room.summary().reason(None), None);
+    assert!(
+        g.room.summary().guests.contains(&3),
+        "the token stays known"
+    );
+    // A guest and an account with the same number are not the same.
+    assert_eq!(g.join(3), Ok(5));
+    // Numbers are never used again.
+    g.act(4, Action::Leave);
+    assert!(!g.room.summary().guests.contains(&4));
+    assert_eq!(g.guest(4), Ok(6));
+    assert_eq!(g.me(6, "name"), "P6");
+    g.act(1, Action::Start);
+    assert_eq!(g.room.summary().reason(None), Some("started"));
+    assert_eq!(reason(&g, 2), None);
+    g.act(2, Action::Leave);
+    assert_eq!(g.guest(2), Ok(2), "back in the match");
+
+    // Never into a room without guests.
+    let mut g = Game::lobby(2, 5, true, typed);
+    assert_eq!(g.guest(1), Err(close::NOT_FOUND));
+    assert_eq!(g.state(1)["host_away"], false);
+    assert_eq!(g.state(1)["settings"]["guests"], false);
+    assert_eq!(
+        (g.me(1, "name"), g.me(1, "guest")),
+        (json!("user101"), json!(false))
+    );
+}
+
+#[test]
+fn guests_are_fixed_for_the_life_of_the_room() {
+    for guests in [false, true] {
+        let mut g = Game::room(5, true, typed, guests);
+        g.join(101).unwrap();
+        let mut s = g.room_settings();
+        s.questions = 20;
+        g.act(1, Action::Settings(s.clone()));
+        assert_eq!(g.state(1)["settings"]["questions"], 20);
+        s.questions = 10;
+        s.guests = !guests;
+        g.act(1, Action::Settings(s));
+        assert_eq!(g.errors(), ["invalid_settings"]);
+        let s = &g.state(1)["settings"];
+        assert_eq!(
+            (&s["questions"], &s["guests"]),
+            (&json!(20), &json!(guests))
+        );
     }
 }

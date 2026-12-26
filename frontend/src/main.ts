@@ -11,6 +11,7 @@ import { initServiceWorker } from './pwa/register'
 import { installRecovery, recoveryWanted } from './pwa/recovery'
 import { listenForInstall } from './pwa/install'
 import { installOffline } from './offline/boot'
+import { listenForAppLinks } from './utils/appLinks'
 import './styles/main.css'
 
 // Only the language in use is downloaded (cycle 42); it is asked for first and mounting waits for it.
@@ -26,6 +27,8 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(i18n)
 app.use(router)
+// Links tapped outside while the Android app is open (cycle 52).
+listenForAppLinks(router)
 
 // Global reactions to session problems reported by any API call.
 onApiError((err, path) => {
@@ -34,7 +37,8 @@ onApiError((err, path) => {
     if (auth.user) {
       auth.setUser(null)
       const current = router.currentRoute.value
-      if (current.meta.auth) router.replace({ name: 'login', query: { redirect: current.fullPath, expired: '1' } })
+      // (a Live Match room is also for guests, but this player had an account)
+      if (current.meta.auth || current.name === 'live-room') router.replace({ name: 'login', query: { redirect: current.fullPath, expired: '1' } })
     }
   } else if (err.code === 'password_change_required') {
     auth.markPasswordChangeRequired()

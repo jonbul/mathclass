@@ -115,6 +115,8 @@ const KNOWN_CODES: ErrorCode[] = [
   'assignment_closed',
   'live_room_open',
   'live_busy',
+  'live_not_joinable',
+  'already_logged_in',
   'network',
 ]
 
@@ -485,6 +487,8 @@ export const api = {
   liveMine: () => get<{ code?: string | null } | null>('/live/mine').then((r) => r?.code ?? null),
   createLive: (b: LiveSettings) => post<{ code: string }>('/live', b).then((r) => r.code),
   livePreview: (code: string) => get<LivePreview>(`/live/${encodeURIComponent(code)}`),
+  /** Cycle 52: play without an account; the answer is a cookie that only this room accepts. */
+  liveGuest: (code: string) => post<{ code: string }>(`/live/${encodeURIComponent(code)}/guest`),
 
   // suggestions (own only)
   createSuggestion: (text: string) =>

@@ -43,7 +43,9 @@ const title = computed(() => {
       <h1 ref="titleEl" tabindex="-1" class="title" data-testid="live-winner">{{ title }}</h1>
       <p v-if="!winners.length" class="text">{{ t('live.nobodyText') }}</p>
       <div v-if="me.plays && winners.length" class="mine" data-testid="live-mine">
-        <h2 class="mine-title">{{ t('live.yourResult') }}</h2>
+        <h2 class="mine-title">
+          {{ t('live.yourResult') }}<span v-if="live.myNumber" data-testid="live-you-are"> · {{ t('live.youAre', { name: live.myNumber }) }}</span>
+        </h2>
         <p v-if="me.score > 0" class="mine-n">
           {{ t('live.points', { n: me.score }, me.score) }}<template v-if="me.position"> · {{ t('live.place', { n: me.position }) }}</template>
         </p>
@@ -59,9 +61,15 @@ const title = computed(() => {
       <button v-if="me.host" type="button" class="btn btn-lg btn-green" :disabled="!live.connected" data-testid="live-again" @click="live.again()">
         {{ t('live.again') }}
       </button>
+      <p v-else-if="state.host_away" class="text" data-testid="live-host-away">{{ t('live.hostAway') }}</p>
       <p v-else-if="hostName" class="text">{{ t('live.waitAgain', { name: hostName }) }}</p>
       <button type="button" class="btn btn-ghost" data-testid="live-leave" @click="emit('leave')">{{ t('live.leave') }}</button>
     </div>
+    <aside v-if="me.guest" class="card invite" aria-labelledby="live-account" data-testid="live-account">
+      <h2 id="live-account" class="mine-title">{{ t('live.accountTitle') }}</h2>
+      <p class="text">{{ t('live.accountText') }}</p>
+      <RouterLink to="/register" class="btn btn-ghost">{{ t('live.accountButton') }}</RouterLink>
+    </aside>
     <details v-if="me.host && state.players" class="card">
       <summary>{{ t('live.players') }}</summary>
       <LivePlayers :players="state.players" :me-id="me.id" host :disabled="!live.connected" @remove="live.remove" />
@@ -115,6 +123,12 @@ const title = computed(() => {
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--c-ink-soft);
+}
+.invite {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
 }
 .actions {
   display: flex;

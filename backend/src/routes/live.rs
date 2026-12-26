@@ -2,15 +2,16 @@
 //! rules live in `crate::live`; here a connection only reads, checks and forwards messages.
 
 use crate::{
-    auth::{AnyUser, CurrentUser},
+    auth::{cookie, guest_cookie, AnyUser, ClientIp, CurrentUser, RateLimiter, GUEST_COOKIE},
     avatar::Avatar,
     duel::Reaction,
     error::{ApiJson, AppError, AppResult},
     live::{
         self,
+        guests::GuestId,
         hub::{Conn, Entry, Hub, ToClient, ToRoom, CLIENT_QUEUE},
-        room::{close, Action, Identity},
-        Catalog, Settings, MAX_PLAYERS,
+        room::{close, Account, Action, Identity, Key},
+        Catalog, Settings, Topic, MAX_PLAYERS,
     },
     models::User,
     progress::{load_curriculum, load_progress, Curriculum},
@@ -18,11 +19,12 @@ use crate::{
 };
 use axum::{
     extract::{
+        rejection::PathRejection,
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
         FromRequestParts, Path, State,
     },
-    http::{header, request::Parts, HeaderMap, StatusCode},
-    response::Response,
+    http::{header, request::Parts, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -58,27 +60,48 @@ async fn catalog(cur: &Curriculum) -> AppResult<Catalog> {
         .skills
         .iter()
         .filter(|s| keys.contains(s.key.as_str()))
-        .map(|s| (s.id, s.key.clone()))
+        .filter_map(|s| {
+            let world = cur.worlds.iter().find(|w| w.id == s.world_id)?;
+            let topic = Topic {
+                key: s.key.clone(),
+                world_key: world.key.clone(),
+                title: s.title.0.clone(),
+            };
+            Some((s.id, topic))
+        })
         .collect())
 }
 
 async fn identity(st: &AppState, cur: &Curriculum, user: &User) -> AppResult<Identity> {
     let progress = load_progress(&mut *st.pool.acquire().await?, user.id).await?;
     Ok(Identity {
-        user_id: user.id,
-        name: user.username.clone(),
-        avatar: Avatar::resolve(user.id, user.avatar.as_ref()),
+        key: Key::User(user.id),
+        account: Some(Account {
+            name: user.username.clone(),
+            avatar: Avatar::resolve(user.id, user.avatar.as_ref()),
+        }),
         unlocked: cur.unlocked(&progress),
     })
 }
 
-/// Code lookups and socket opens (also of rooms that don't exist): the guard against guessing.
-fn check_join_limit(st: &AppState, user_id: i64) -> AppResult<()> {
-    if st.live_join_limiter.check(&format!("live-join|{user_id}")) {
+fn within(limiter: &RateLimiter, key: &str) -> AppResult<()> {
+    if limiter.check(key) {
         Ok(())
     } else {
         Err(AppError::RateLimited)
     }
+}
+
+/// Code lookups and socket opens (also of rooms that don't exist): the guard against guessing.
+fn check_join_limit(st: &AppState, user_id: i64) -> AppResult<()> {
+    within(&st.live_join_limiter, &format!("live-join|{user_id}"))
+}
+
+/// The code of the path. One that can't be read is an unknown one.
+type CodePath = Result<Path<String>, PathRejection>;
+
+fn code_of(path: CodePath) -> String {
+    path.map(|Path(code)| code).unwrap_or_default()
 }
 
 /// `Origin` is this very site: a page of another site can't use the player's cookie.
@@ -100,6 +123,40 @@ fn same_origin(headers: &HeaderMap) -> bool {
         a.strip_suffix(port).map(str::to_string).unwrap_or(a)
     };
     !authority.is_empty() && bare(authority) == bare(host)
+}
+
+/// Refuses requests that don't come from this very site.
+pub struct SameOrigin;
+
+impl FromRequestParts<AppState> for SameOrigin {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, _: &AppState) -> Result<Self, AppError> {
+        if same_origin(&parts.headers) {
+            Ok(Self)
+        } else {
+            Err(AppError::forbidden("wrong origin"))
+        }
+    }
+}
+
+/// Somebody who may have a session, or a guest token of some room. The session always wins.
+pub enum Visitor {
+    Account(Box<AnyUser>),
+    Guest(Option<String>),
+}
+
+impl FromRequestParts<AppState> for Visitor {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, st: &AppState) -> Result<Self, AppError> {
+        match AnyUser::from_request_parts(parts, st).await {
+            Ok(u) if u.user.must_change_password => Err(AppError::PasswordChangeRequired),
+            Ok(u) => Ok(Self::Account(Box::new(u))),
+            Err(AppError::Unauthorized) => Ok(Self::Guest(cookie(&parts.headers, GUEST_COOKIE))),
+            Err(e) => Err(e),
+        }
+    }
 }
 
 // ------------------------------------------------------------------ REST
@@ -135,16 +192,20 @@ pub struct SettingsReq {
     questions: usize,
     pace: String,
     host_plays: bool,
+    /// Missing: no guests in a new room, unchanged in an open one.
+    #[serde(default)]
+    guests: Option<bool>,
 }
 
 impl SettingsReq {
-    fn check(self, catalog: &Catalog) -> AppResult<Settings> {
+    fn check(self, catalog: &Catalog, guests: bool) -> AppResult<Settings> {
         Settings::check(
             catalog,
             self.skill_ids,
             self.questions,
             &self.pace,
             self.host_plays,
+            self.guests.unwrap_or(guests),
         )
     }
 }
@@ -154,15 +215,10 @@ pub async fn create(
     CurrentUser(user): CurrentUser,
     ApiJson(req): ApiJson<SettingsReq>,
 ) -> AppResult<(StatusCode, Json<Value>)> {
-    if !st
-        .live_create_limiter
-        .check(&format!("live-create|{}", user.id))
-    {
-        return Err(AppError::RateLimited);
-    }
+    within(&st.live_create_limiter, &format!("live-create|{}", user.id))?;
     let cur = load_curriculum(&st.pool).await?;
     let catalog = catalog(&cur).await?;
-    let settings = req.check(&catalog)?;
+    let settings = req.check(&catalog, false)?;
     let host = identity(&st, &cur, &user).await?;
     let code = st.live.create(host, Arc::new(catalog), settings)?;
     Ok((StatusCode::CREATED, Json(json!({ "code": code }))))
@@ -170,20 +226,43 @@ pub async fn create(
 
 pub async fn info(
     State(st): State<AppState>,
-    CurrentUser(user): CurrentUser,
-    Path(code): Path<String>,
+    ClientIp(ip): ClientIp,
+    visitor: Visitor,
+    code: CodePath,
 ) -> AppResult<Json<Value>> {
-    check_join_limit(&st, user.id)?;
+    let code = code_of(code);
     let not_found = || AppError::not_found("no open live match with this code");
-    let (code, entry) = st.live.find(&code).ok_or_else(not_found)?;
+    let (code, entry, who) = match &visitor {
+        Visitor::Account(u) => {
+            check_join_limit(&st, u.user.id)?;
+            let (code, entry) = st.live.find(&code).ok_or_else(not_found)?;
+            (code, entry, Some(Key::User(u.user.id)))
+        }
+        // Without a session, a room without guests is one more unknown code.
+        Visitor::Guest(token) => {
+            let limiter = &st.live_guest_lookup_limiter;
+            within(limiter, &format!("live-guest-lookup|{ip}"))?;
+            let (code, entry) = st
+                .live
+                .find_with_guests(&code)
+                .ok_or(AppError::Unauthorized)?;
+            let guest = token.as_ref().and_then(|t| entry.guest(t));
+            (code, entry, guest.map(Key::Guest))
+        }
+    };
     let s = entry.summary();
-    let reason = s.reason(user.id);
-    let (Some((name, avatar)), Some(settings)) = (s.host, s.settings) else {
+    let reason = s.reason(who);
+    let member = who.is_some_and(|k| s.users.contains(&k));
+    let (Some(host), Some(settings)) = (s.host, s.settings) else {
         return Err(not_found());
     };
+    // Guests can't read the curriculum.
+    let skills = matches!(visitor, Visitor::Guest(_)).then_some(settings.skills);
     Ok(Json(json!({
         "code": code,
-        "host": { "name": name, "avatar": avatar },
+        "host": host,
+        "guests": settings.guests,
+        "skills": skills,
         "phase": s.phase,
         "players": s.players,
         "max_players": MAX_PLAYERS,
@@ -191,58 +270,115 @@ pub async fn info(
         "questions": settings.questions,
         "pace": settings.pace.as_str(),
         "can_join": reason.is_none(),
+        "member": member,
         "reason": reason,
     })))
 }
 
+/// "Play as a guest": the cookie that opens the socket. The player joins when connecting.
+pub async fn join_as_guest(
+    State(st): State<AppState>,
+    _: SameOrigin,
+    ClientIp(ip): ClientIp,
+    visitor: Visitor,
+    code: CodePath,
+) -> AppResult<Response> {
+    let Visitor::Guest(token) = visitor else {
+        return Err(AppError::AlreadyLoggedIn);
+    };
+    let limiter = &st.live_guest_join_limiter;
+    let hit = format!("live-guest-join|{ip}");
+    within(limiter, &hit)?;
+    let (code, entry) = st
+        .live
+        .find_with_guests(&code_of(code))
+        .ok_or(AppError::Unauthorized)?;
+    let known = token.and_then(|t| entry.guest(&t).map(|id| (t, id)));
+    let who = known.as_ref().map(|(_, id)| Key::Guest(*id));
+    if let Some(reason) = entry.summary().reason(who) {
+        return Err(AppError::LiveNotJoinable { reason });
+    }
+    let (status, token) = match known {
+        // Back to the same place: free.
+        Some((token, _)) => {
+            limiter.forgive(&hit);
+            (StatusCode::OK, token)
+        }
+        None => (StatusCode::CREATED, entry.new_guest()),
+    };
+    let cookie = guest_cookie(&token, st.config.cookie_secure);
+    let headers = [
+        (header::SET_COOKIE, cookie),
+        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+    ];
+    Ok((status, headers, Json(json!({ "code": code }))).into_response())
+}
+
 // ------------------------------------------------------------------ WebSocket
 
-/// The caller and the hash of their session token, to check it again later.
-pub struct Player {
-    user: User,
-    token_hash: String,
+/// Who opens a socket.
+pub enum Player {
+    /// The user, and the hash of their session token to check it again later.
+    Account(Box<AnyUser>),
+    /// A guest of this very room.
+    Guest(Arc<Entry>, GuestId),
 }
 
 impl FromRequestParts<AppState> for Player {
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, st: &AppState) -> Result<Self, AppError> {
-        if !same_origin(&parts.headers) {
-            return Err(AppError::forbidden("wrong origin"));
-        }
-        let AnyUser { user, token_hash } = AnyUser::from_request_parts(parts, st).await?;
-        if user.must_change_password {
-            return Err(AppError::PasswordChangeRequired);
-        }
-        Ok(Self { user, token_hash })
+        SameOrigin::from_request_parts(parts, st).await?;
+        let token = match Visitor::from_request_parts(parts, st).await? {
+            Visitor::Account(u) => return Ok(Self::Account(u)),
+            Visitor::Guest(token) => token.ok_or(AppError::Unauthorized)?,
+        };
+        let code = code_of(Path::from_request_parts(parts, st).await);
+        let (_, entry) = st
+            .live
+            .find_with_guests(&code)
+            .ok_or(AppError::Unauthorized)?;
+        let id = entry.guest(&token).ok_or(AppError::Unauthorized)?;
+        Ok(Self::Guest(entry, id))
     }
 }
 
 pub async fn socket(
     State(st): State<AppState>,
     player: Player,
-    Path(code): Path<String>,
+    code: CodePath,
     ws: WebSocketUpgrade,
 ) -> AppResult<Response> {
-    check_join_limit(&st, player.user.id)?;
-    let cur = load_curriculum(&st.pool).await?;
-    let who = identity(&st, &cur, &player.user).await?;
+    let (entry, who, session) = match player {
+        Player::Account(u) => {
+            check_join_limit(&st, u.user.id)?;
+            let cur = load_curriculum(&st.pool).await?;
+            let who = identity(&st, &cur, &u.user).await?;
+            let entry = st.live.find(&code_of(code)).map(|(_, e)| e);
+            (entry, who, Some(u.token_hash))
+        }
+        Player::Guest(entry, id) => {
+            let key = format!("live-join|guest|{}|{id}", entry.order);
+            within(&st.live_join_limiter, &key)?;
+            (Some(entry), Identity::guest(id), None)
+        }
+    };
     Ok(ws
         .max_message_size(MAX_FRAME)
         .max_frame_size(MAX_FRAME)
-        .on_upgrade(move |ws| connection(ws, st, code, who, player.token_hash)))
+        .on_upgrade(move |ws| connection(ws, st, entry, who, session)))
 }
 
 async fn connection(
     mut ws: WebSocket,
     st: AppState,
-    code: String,
+    entry: Option<Arc<Entry>>,
     who: Identity,
-    token_hash: String,
+    session: Option<String>,
 ) {
     let _busy = st.live.busy();
-    let code = match st.live.find(&code) {
-        Some((_, entry)) => play(&mut ws, &st, &entry, who, &token_hash).await,
+    let code = match entry {
+        Some(entry) => play(&mut ws, &st, &entry, who, session.as_deref()).await,
         None => Some(close::NOT_FOUND),
     };
     let Some(code) = code else {
@@ -267,7 +403,7 @@ async fn play(
     st: &AppState,
     entry: &Entry,
     who: Identity,
-    token_hash: &str,
+    session: Option<&str>,
 ) -> Option<u16> {
     let id = st.live.next_id();
     let (out, inbox) = mpsc::channel(CLIENT_QUEUE);
@@ -285,7 +421,13 @@ async fn play(
         tokens: BURST,
         refilled: Instant::now(),
     };
-    let session = session_ended(&st.pool, token_hash, st.live.timing.session_check);
+    let session = async {
+        match session {
+            Some(hash) => session_ended(&st.pool, hash, st.live.timing.session_check).await,
+            // A guest's token lasts as long as the room.
+            None => std::future::pending().await,
+        }
+    };
     let code = pump.run(&st.live, inbox, closed, session).await;
     let _ = entry.to_room.send(ToRoom::Gone(id)).await;
     code
@@ -407,7 +549,7 @@ impl Pump<'_> {
         let action = match &msg {
             Message::Ping(_) | Message::Pong(_) => return Read::Nothing,
             Message::Text(t) if t.len() <= MAX_MESSAGE => {
-                parse_message(t, &self.entry.catalog, now)
+                parse_message(t, &self.entry.catalog, self.entry.guests, now)
             }
             _ => Err("bad_message"),
         };
@@ -450,7 +592,12 @@ enum ClientMessage {
     Leave,
 }
 
-fn parse_message(text: &str, catalog: &Catalog, now: Instant) -> Result<Action, &'static str> {
+fn parse_message(
+    text: &str,
+    catalog: &Catalog,
+    guests: bool,
+    now: Instant,
+) -> Result<Action, &'static str> {
     let msg: ClientMessage = serde_json::from_str(text).map_err(|_| "bad_message")?;
     Ok(match msg {
         ClientMessage::Answer {
@@ -469,7 +616,7 @@ fn parse_message(text: &str, catalog: &Catalog, now: Instant) -> Result<Action, 
         ClientMessage::End => Action::End,
         ClientMessage::Again => Action::Again,
         ClientMessage::Settings(s) => {
-            Action::Settings(s.check(catalog).map_err(|_| "invalid_settings")?)
+            Action::Settings(s.check(catalog, guests).map_err(|_| "invalid_settings")?)
         }
         ClientMessage::Reaction { reaction } => Action::Reaction(reaction),
         ClientMessage::Leave => Action::Leave,
@@ -479,6 +626,7 @@ fn parse_message(text: &str, catalog: &Catalog, now: Instant) -> Result<Action, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::l10n::L10n;
 
     #[test]
     fn origin_must_be_this_host() {
@@ -518,8 +666,13 @@ mod tests {
     #[test]
     fn client_messages() {
         let now = Instant::now();
-        let catalog = Catalog::from([(4, "add_within_20".to_string())]);
-        let parse = |t: &str| parse_message(t, &catalog, now);
+        let topic = Topic {
+            key: "add_within_20".into(),
+            world_key: "numbers".into(),
+            title: L10n::same("Add"),
+        };
+        let catalog = Catalog::from([(4, topic)]);
+        let parse = |t: &str| parse_message(t, &catalog, true, now);
         for (text, elapsed) in [
             (
                 r#"{"type":"answer","round":2,"answer":"5","elapsed_ms":1200}"#,
@@ -561,9 +714,10 @@ mod tests {
                 r#"{{"type":"settings","skill_ids":{ids},"questions":{questions},"pace":"{pace}","host_plays":true}}"#
             ))
         };
+        // "guests" missing: as it is.
         assert!(matches!(
             settings("[4]", 5, "quick"),
-            Ok(Action::Settings(_))
+            Ok(Action::Settings(s)) if s.guests
         ));
         for (ids, questions, pace) in [
             ("[]", 5, "quick"),

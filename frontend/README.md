@@ -25,7 +25,7 @@ What it does:
 | request                                   | handling                                                   |
 |-------------------------------------------|------------------------------------------------------------|
 | `/api`, `/api/*` (any method)             | **not touched** — straight to the network, never cached     |
-| non-GET, other origins, `/sw.js`, `/sw-kill.js`, `/manifest.webmanifest` | not touched                  |
+| non-GET, other origins, `/sw.js`, `/sw-kill.js`, `/manifest.webmanifest`, `/.well-known/assetlinks.json` | not touched                  |
 | page navigations                          | network first; the offline page **only** if the fetch fails |
 | `/assets/*` (content-hashed)              | cache first                                                |
 | offline page files, `/favicon.svg`, `/theme-init.js`, `/icons/icon-192.png`, `/index.html` | network first, cache fallback |

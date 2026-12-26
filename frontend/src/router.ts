@@ -118,13 +118,13 @@ export const router = createRouter({
       meta: { auth: true },
       props: (r) => ({ id: String(r.params.id) }),
     },
-    // cycle 51: Live Match, a room is shared as /live/<CODE>
+    // cycle 51: Live Match, a room is shared as /live/<CODE>; cycle 52: some rooms need no account,
+    // so the room's own page asks to log in when the server says so
     { path: '/live', name: 'live', component: () => import('@/views/LiveView.vue'), meta: { auth: true } },
     {
       path: '/live/:code([A-Za-z0-9]{1,24})',
       name: 'live-room',
       component: () => import('@/views/LiveRoomView.vue'),
-      meta: { auth: true },
       props: (r) => ({ code: String(r.params.code) }),
     },
     {

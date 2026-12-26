@@ -3,14 +3,16 @@
 //! [`Room::tick`]. No clock, no IO, no database.
 //!
 //! What a player may know is decided in one place, [`Room::state_for`]: the answer only in the
-//! reveal, never the scores or positions below the top 3.
+//! reveal, never the scores or positions below the top 3. In a room with guests nobody's name or avatar
+//! even gets in: [`Public::of`] is the only way to a [`Member`]'s.
 
-use super::{LiveQuestion, Settings, Timing, MAX_PLAYERS, SUDDEN_QUESTIONS};
+use super::{guests::GuestId, LiveQuestion, Settings, Timing, MAX_PLAYERS, SUDDEN_QUESTIONS};
 use crate::{
     avatar::Avatar,
     duel::Reaction,
     routes::sessions::{check_plain, given_answer},
 };
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
     cmp::Reverse,
@@ -40,14 +42,78 @@ const TOP_ENTRIES: usize = 5;
 const RTT_SAMPLES: usize = 5;
 const REACTION_EVERY: Duration = Duration::from_secs(1);
 
-/// Who is behind a member. Only this struct knows about accounts.
+/// Who somebody is for the room: the same key returns to the same place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Key {
+    User(i64),
+    Guest(GuestId),
+}
+
+impl Key {
+    pub fn user(self) -> Option<i64> {
+        match self {
+            Self::User(id) => Some(id),
+            Self::Guest(_) => None,
+        }
+    }
+
+    pub fn guest(self) -> Option<GuestId> {
+        match self {
+            Self::Guest(id) => Some(id),
+            Self::User(_) => None,
+        }
+    }
+}
+
+/// Who is behind a connection. The room keeps the key and the topics; of an account's name and
+/// avatar, only what [`Public::of`] lets through.
 #[derive(Debug, Clone)]
 pub struct Identity {
-    pub user_id: i64,
-    pub name: String,
-    pub avatar: Avatar,
+    pub key: Key,
+    /// `None` for a guest.
+    pub account: Option<Account>,
     /// Skills the player has unlocked (to tell which topics are new to them).
     pub unlocked: HashSet<i32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Account {
+    pub name: String,
+    pub avatar: Avatar,
+}
+
+impl Identity {
+    pub fn guest(id: GuestId) -> Self {
+        Self {
+            key: Key::Guest(id),
+            account: None,
+            unlocked: HashSet::new(),
+        }
+    }
+}
+
+/// How everybody sees a member.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Public {
+    pub name: String,
+    pub avatar: Option<Avatar>,
+}
+
+impl Public {
+    /// The one place that decides it. In a room with guests everybody is a number, so that nobody
+    /// can tell who has an account, nor who anybody is.
+    fn of(id: MemberId, account: Option<Account>, guests: bool) -> Self {
+        match account {
+            Some(a) if !guests => Self {
+                name: a.name,
+                avatar: Some(a.avatar),
+            },
+            _ => Self {
+                name: format!("P{id}"),
+                avatar: None,
+            },
+        }
+    }
 }
 
 /// A checked client message.
@@ -103,11 +169,13 @@ pub struct FinishedPlayer {
 #[derive(Debug, Clone, Default)]
 pub struct Summary {
     pub host_user: Option<i64>,
-    pub host: Option<(String, Avatar)>,
-    pub users: HashSet<i64>,
-    /// Left the match being played; they may still return.
-    pub away: HashSet<i64>,
-    pub removed: HashSet<i64>,
+    pub host: Option<Public>,
+    pub users: HashSet<Key>,
+    /// Left the match being played (or a lobby where they still are the host); they may still return.
+    pub away: HashSet<Key>,
+    pub removed: HashSet<Key>,
+    /// Guests with a place in the room or its results, or removed from it: their token stays valid.
+    pub guests: HashSet<GuestId>,
     pub phase: &'static str,
     /// A match is being played (not the lobby nor the results).
     pub playing: bool,
@@ -119,11 +187,12 @@ pub struct Summary {
 }
 
 impl Summary {
-    /// Why `user` can't join (`None` = they can).
-    pub fn reason(&self, user: i64) -> Option<&'static str> {
-        if self.removed.contains(&user) {
+    /// Why `who` (`None` = somebody new) can't join. `None` = they can.
+    pub fn reason(&self, who: Option<Key>) -> Option<&'static str> {
+        let among = |set: &HashSet<Key>| who.is_some_and(|k| set.contains(&k));
+        if among(&self.removed) {
             Some("removed")
-        } else if self.users.contains(&user) || self.away.contains(&user) {
+        } else if among(&self.users) || among(&self.away) {
             None
         } else if self.phase != "lobby" {
             Some("started")
@@ -151,7 +220,9 @@ struct Play {
 #[derive(Debug)]
 struct Member {
     id: MemberId,
-    who: Identity,
+    key: Key,
+    public: Public,
+    unlocked: HashSet<i32>,
     plays: bool,
     connected: bool,
     /// Since when the connection is lost (or the room exists, for a host who never connected).
@@ -170,6 +241,11 @@ struct Member {
 impl Member {
     fn present(&self, now: Instant, t: &Timing) -> bool {
         !self.left && (self.connected || now < self.gone_since + t.drop_grace)
+    }
+
+    /// Members with an account: only they can be the host.
+    fn has_account(&self) -> bool {
+        self.key.user().is_some()
     }
 
     /// Median of the last round trips (none yet: zero).
@@ -236,7 +312,7 @@ pub struct Room {
     make: Maker,
     locked: bool,
     members: Vec<Member>,
-    removed: HashSet<i64>,
+    removed: HashSet<Key>,
     host: MemberId,
     next_id: MemberId,
     phase: Phase,
@@ -310,7 +386,9 @@ impl Room {
         self.next_id += 1;
         self.members.push(Member {
             id,
-            who,
+            key: who.key,
+            public: Public::of(id, who.account, self.settings.guests),
+            unlocked: who.unlocked,
             plays,
             connected: false,
             gone_since: now,
@@ -396,23 +474,39 @@ impl Room {
     pub fn summary(&self) -> Summary {
         let host = self
             .member(self.host)
-            .or_else(|| self.members.iter().find(|m| !m.left));
+            .or_else(|| self.members.iter().find(|m| !m.left && m.has_account()));
+        // The final ranking stays without who left the match.
+        let final_ = |m: &Member| self.phase == Phase::Results && m.withdrawn;
+        let waits = |m: &Member| self.settings.guests && m.id == self.host && !final_(m);
         Summary {
-            host_user: host.filter(|h| !h.left).map(|h| h.who.user_id),
-            host: host.map(|h| (h.who.name.clone(), h.who.avatar.clone())),
+            host_user: host.filter(|h| !h.left).and_then(|h| h.key.user()),
+            host: host
+                .map(|h| h.public.clone())
+                // Everybody with an account is gone, but the room goes on.
+                .or_else(|| {
+                    let guests = self.settings.guests;
+                    guests.then(|| Public::of(self.host, None, guests))
+                }),
             users: self
                 .members
                 .iter()
                 .filter(|m| !m.left)
-                .map(|m| m.who.user_id)
+                .map(|m| m.key)
                 .collect(),
             away: self
                 .members
                 .iter()
-                .filter(|m| m.left && self.playing())
-                .map(|m| m.who.user_id)
+                .filter(|m| m.left && (self.playing() || waits(m)))
+                .map(|m| m.key)
                 .collect(),
             removed: self.removed.clone(),
+            guests: self
+                .members
+                .iter()
+                .map(|m| m.key)
+                .chain(self.removed.iter().copied())
+                .filter_map(Key::guest)
+                .collect(),
             phase: self.phase.as_str(),
             playing: self.playing() && !self.closed,
             players: self.players().count(),
@@ -431,13 +525,17 @@ impl Room {
         if self.closed {
             return Err(close::NOT_FOUND);
         }
-        if self.removed.contains(&who.user_id) {
+        if self.removed.contains(&who.key) {
             return Err(close::REMOVED);
+        }
+        // Guests only come this far in rooms that let them in; to be sure:
+        if who.key.guest().is_some() && !self.settings.guests {
+            return Err(close::NOT_FOUND);
         }
         let known = self
             .members
             .iter()
-            .find(|m| m.who.user_id == who.user_id)
+            .find(|m| m.key == who.key)
             .map(|m| (m.id, m.withdrawn));
         let id = match known {
             // The ranking is final.
@@ -452,12 +550,20 @@ impl Room {
                 self.add_member(who.clone(), true, now)
             }
         };
+        let guests = self.settings.guests;
+        let returns = self.member(id).is_some_and(|m| m.left);
         if let Some(m) = self.member_mut(id) {
-            m.who = who;
+            m.public = Public::of(id, who.account, guests);
+            m.unlocked = who.unlocked;
             m.connected = true;
             m.left = false;
             m.withdrawn = false;
             m.rtt.clear();
+        }
+        if returns && self.phase == Phase::Lobby {
+            // The host, to a lobby that may be full by now.
+            self.assign_places(now);
+            self.dirty.all = true;
         }
         self.out.push(Effect::Ping(id));
         self.dirty.some.insert(id);
@@ -594,6 +700,10 @@ impl Room {
         if s.host_plays && others >= MAX_PLAYERS {
             return Err("room_full");
         }
+        // Nobody finds their name shown, or hidden, half-way.
+        if s.guests != self.settings.guests {
+            return Err("invalid_settings");
+        }
         self.settings = s;
         self.assign_places(now);
         self.dirty.all = true;
@@ -619,10 +729,7 @@ impl Room {
         if who == self.host {
             return Err("bad_message");
         }
-        let user = self
-            .member(who)
-            .map(|m| m.who.user_id)
-            .ok_or("unknown_player")?;
+        let user = self.member(who).map(|m| m.key).ok_or("unknown_player")?;
         self.removed.insert(user);
         self.drop_member(who, true);
         self.out.push(Effect::Close(who, close::REMOVED));
@@ -643,7 +750,14 @@ impl Room {
     /// and the results keep the ranking as it ended.
     fn drop_member(&mut self, id: MemberId, removed: bool) {
         let results = self.phase == Phase::Results;
-        if self.phase == Phase::Lobby || (removed && !results) {
+        // Without anybody to take over, the host keeps the role and may return (cycle 52).
+        let waits = self.settings.guests
+            && id == self.host
+            && !self
+                .members
+                .iter()
+                .any(|m| m.id != id && m.connected && m.has_account());
+        if (self.phase == Phase::Lobby && !waits) || (removed && !results) {
             self.members.retain(|m| m.id != id);
         } else if let Some(m) = self.member_mut(id) {
             m.left = true;
@@ -667,7 +781,7 @@ impl Room {
         }
         m.last_reaction = Some(now);
         let msg = json!({
-            "type": "reaction", "id": id, "name": m.who.name, "reaction": reaction,
+            "type": "reaction", "id": id, "name": m.public.name, "reaction": reaction,
         });
         self.broadcast(&msg);
     }
@@ -948,16 +1062,19 @@ impl Room {
         self.phase = Phase::Results;
         self.idle_ends = now + self.timing.idle;
         self.dirty.all = true;
-        if self.rounds_played > 0 {
-            let players = self
-                .players()
-                .map(|m| FinishedPlayer {
-                    user_id: m.who.user_id,
+        // Only accounts: nothing about a guest is ever stored.
+        let players: Vec<FinishedPlayer> = self
+            .players()
+            .filter_map(|m| {
+                Some(FinishedPlayer {
+                    user_id: m.key.user()?,
                     score: m.score,
                     position: self.position(m).map(|p| p as i32),
                     winner: self.winners.contains(&m.id),
                 })
-                .collect();
+            })
+            .collect();
+        if self.rounds_played > 0 && !players.is_empty() {
             self.out.push(Effect::Save(Finished {
                 settings: self.settings.clone(),
                 rounds_played: self.rounds_played,
@@ -981,7 +1098,8 @@ impl Room {
         }
     }
 
-    /// The host left, or has been gone for too long: the first of those connected takes over.
+    /// The host left, or has been gone for too long: the first of those connected takes over, never
+    /// a guest. With nobody to do it, the role waits.
     fn check_host(&mut self, now: Instant) {
         let gone = match self.member(self.host) {
             Some(h) => h.left || (!h.connected && now >= h.gone_since + self.host_gone()),
@@ -990,16 +1108,31 @@ impl Room {
         if !gone {
             return;
         }
-        let Some(next) = self.members.iter().find(|m| m.connected && !m.left) else {
+        let Some(next) = self
+            .members
+            .iter()
+            .find(|m| m.connected && !m.left && m.has_account())
+        else {
             return;
         };
         self.host = next.id;
         // During a match everybody keeps their part; a new host in the lobby plays.
         self.settings.host_plays = self.phase == Phase::Lobby || next.plays;
         if self.phase == Phase::Lobby {
+            // Also a former host whose role was waiting.
+            self.members.retain(|m| !m.left);
             self.assign_places(now);
         }
         self.dirty.all = true;
+    }
+
+    /// Nobody with an account is here to lead the room.
+    fn host_away(&self, now: Instant) -> bool {
+        self.settings.guests
+            && !self
+                .members
+                .iter()
+                .any(|m| m.has_account() && m.present(now, &self.timing))
     }
 
     fn everybody_gone(&self) -> bool {
@@ -1142,7 +1275,7 @@ impl Room {
         let is_host = me.id == self.host;
         let new_to = |id: &i32| {
             self.players()
-                .filter(|m| !m.who.unlocked.contains(id))
+                .filter(|m| m.has_account() && !m.unlocked.contains(id))
                 .count()
         };
         self.settings
@@ -1151,7 +1284,7 @@ impl Room {
             .map(|id| {
                 json!({
                     "skill_id": id,
-                    "new_to_me": !me.who.unlocked.contains(id),
+                    "new_to_me": me.has_account() && !me.unlocked.contains(id),
                     "new_to": is_host.then(|| new_to(id)),
                 })
             })
@@ -1173,7 +1306,7 @@ impl Room {
             .take(TOP_ENTRIES)
             .map(|(position, m)| {
                 json!({
-                    "id": m.id, "name": m.who.name, "avatar": m.who.avatar,
+                    "id": m.id, "name": m.public.name, "avatar": m.public.avatar,
                     "score": m.score, "position": position,
                 })
             })
@@ -1208,11 +1341,15 @@ impl Room {
                 .iter()
                 .filter(|m| !m.left)
                 .map(|m| {
-                    json!({
-                        "id": m.id, "name": m.who.name, "avatar": m.who.avatar,
+                    let mut p = json!({
+                        "id": m.id, "name": m.public.name, "avatar": m.public.avatar,
                         "host": m.id == self.host, "plays": m.plays,
                         "connected": m.present(now, &self.timing),
-                    })
+                    });
+                    if self.settings.guests && is_host {
+                        p["guest"] = json!(!m.has_account());
+                    }
+                    p
                 })
                 .collect()
         });
@@ -1221,7 +1358,7 @@ impl Room {
             .first()
             .and_then(|id| self.member(*id))
             .filter(|_| reveal)
-            .map(|m| json!({ "id": m.id, "name": m.who.name }));
+            .map(|m| json!({ "id": m.id, "name": m.public.name }));
         let (answered, answering) = self.progress(now);
         let (top, top_more) = self.top();
         let sudden_round = self
@@ -1234,6 +1371,8 @@ impl Room {
             "phase": self.phase.as_str(),
             "me": {
                 "id": id,
+                "name": me.public.name,
+                "guest": !me.has_account(),
                 "host": is_host,
                 "plays": me.plays,
                 "score": me.score,
@@ -1249,7 +1388,11 @@ impl Room {
                 "questions": self.settings.questions,
                 "pace": self.settings.pace.as_str(),
                 "host_plays": self.settings.host_plays,
+                "guests": self.settings.guests,
             },
+            "host_away": self.host_away(now),
+            // Guests can't read the curriculum.
+            "skills": (!me.has_account()).then_some(&self.settings.skills),
             "locked": self.locked,
             "max_players": MAX_PLAYERS,
             "player_count": self.players().count(),

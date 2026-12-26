@@ -26,6 +26,9 @@ use std::{
 
 pub const COOKIE_NAME: &str = "mc_session";
 pub const SESSION_DAYS: i64 = 30;
+/// A guest of a Live Match room (cycle 52). Only `routes::live` reads it.
+pub const GUEST_COOKIE: &str = "mc_guest";
+const GUEST_COOKIE_SECS: u32 = 4 * 3600;
 
 // ------------------------------------------------------------------ passwords
 
@@ -132,6 +135,14 @@ pub fn session_cookie(token: &str, secure: bool) -> HeaderValue {
     HeaderValue::from_str(&s).unwrap_or_else(|_| HeaderValue::from_static(""))
 }
 
+pub fn guest_cookie(token: &str, secure: bool) -> HeaderValue {
+    let s = format!(
+        "{GUEST_COOKIE}={token}; Path=/api/live; Max-Age={GUEST_COOKIE_SECS}; HttpOnly; SameSite=Lax{}",
+        if secure { "; Secure" } else { "" }
+    );
+    HeaderValue::from_str(&s).unwrap_or_else(|_| HeaderValue::from_static(""))
+}
+
 pub fn clear_cookie(secure: bool) -> HeaderValue {
     if secure {
         HeaderValue::from_static("mc_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure")
@@ -142,13 +153,17 @@ pub fn clear_cookie(secure: bool) -> HeaderValue {
 
 /// Extract the session token from the Cookie header(s).
 pub fn token_from_headers(headers: &HeaderMap) -> Option<String> {
+    cookie(headers, COOKIE_NAME)
+}
+
+pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .filter_map(|kv| kv.trim().split_once('='))
-        .find(|(k, v)| *k == COOKIE_NAME && !v.is_empty())
+        .find(|(k, v)| *k == name && !v.is_empty())
         .map(|(_, v)| v.trim().to_string())
 }
 
@@ -496,6 +511,19 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert(header::COOKIE, HeaderValue::from_static("mc_session="));
         assert_eq!(token_from_headers(&h), None);
+        // A guest's cookie is never a session.
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, HeaderValue::from_static("mc_guest=abc"));
+        assert_eq!(token_from_headers(&h), None);
+        assert_eq!(cookie(&h, GUEST_COOKIE).as_deref(), Some("abc"));
+        assert_eq!(
+            guest_cookie("abc", true),
+            "mc_guest=abc; Path=/api/live; Max-Age=14400; HttpOnly; SameSite=Lax; Secure"
+        );
+        assert!(!guest_cookie("abc", false)
+            .to_str()
+            .unwrap()
+            .contains("Secure"));
     }
 
     #[test]

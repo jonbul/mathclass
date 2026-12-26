@@ -78,3 +78,21 @@ export const revealing = (n = 1, over: Parameters<typeof liveState>[0] = {}) =>
     ...over,
     me: { host: false, ...over.me },
   })
+
+// ---- cycle 52: a room open to people without an account, where everybody is P<n>
+/** `me` is P3, a guest, unless told otherwise. */
+export function guestState(over: Parameters<typeof liveState>[0] = {}): LiveState {
+  const s = liveState(over)
+  const hide = <T extends { id: number; name: string }>(x: T): T => ({ ...x, name: `P${x.id}`, avatar: null })
+  const me = { guest: true, ...s.me, ...(over.me ? {} : { id: 3, host: false }), ...over.me }
+  return {
+    ...s,
+    settings: { ...s.settings, guests: true },
+    players: over.players !== undefined ? s.players : [...s.players!, { id: 3, name: 'P3', avatar: null, host: false, connected: true, plays: true }].map(hide),
+    top: s.top?.map(hide) ?? null,
+    round_first: s.round_first && hide(s.round_first),
+    skills: me.guest ? [{ id: 8, key: 'count_to_20', world_key: 'numbers', title: L('Counting') }] : null,
+    host_away: over.host_away ?? false,
+    me: { ...me, name: `P${me.id}` },
+  }
+}

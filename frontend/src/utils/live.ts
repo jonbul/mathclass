@@ -70,6 +70,13 @@ export const REASON_CLOSE: Record<string, number> = {
   removed: CLOSE.removed,
 }
 
+/** Why somebody without an account cannot come in (the answer of `POST /live/{code}/guest`), or null for any other error. */
+export function guestRefusal(e: unknown): number | null {
+  if (!(e instanceof ApiError)) return null
+  if (e.code === 'live_not_joinable') return REASON_CLOSE[e.field('reason') ?? ''] ?? CLOSE.locked
+  return e.code === 'unauthorized' ? CLOSE.notFound : null
+}
+
 /** The pause before reconnection number `n` (0-based): 0.5 s, 1 s, 2 s, 4 s, then 5 s. */
 export const reconnectDelay = (n: number) => Math.min(5000, 500 * 2 ** Math.min(10, Math.max(0, n)))
 

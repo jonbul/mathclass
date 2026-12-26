@@ -23,6 +23,8 @@ const chosen = ref<number[]>([...(props.initial?.skill_ids ?? [])])
 const questions = ref(props.initial?.questions ?? 10)
 const pace = ref(props.initial?.pace ?? 'normal')
 const hostPlays = ref(props.initial?.host_plays ?? true)
+/** Only when the room is made: it cannot change afterwards (cycle 52). */
+const guests = ref(false)
 const missing = ref(false)
 
 async function load() {
@@ -55,7 +57,8 @@ function toggle(id: number) {
 function submit() {
   missing.value = !chosen.value.length
   if (missing.value || props.busy || props.disabled) return
-  emit('submit', { skill_ids: chosen.value, questions: questions.value, pace: pace.value, host_plays: hostPlays.value })
+  const s: LiveSettings = { skill_ids: chosen.value, questions: questions.value, pace: pace.value, host_plays: hostPlays.value }
+  emit('submit', props.initial ? s : { ...s, guests: guests.value })
 }
 </script>
 
@@ -140,6 +143,15 @@ function submit() {
       </div>
     </fieldset>
 
+    <fieldset v-if="!initial" class="block">
+      <legend>{{ t('live.guestsTitle') }}</legend>
+      <label class="switch-row">
+        <input v-model="guests" type="checkbox" class="switch" role="switch" :aria-describedby="`${uid}-guests`" data-testid="live-guests" />
+        <span>{{ t('live.guests') }}</span>
+      </label>
+      <p :id="`${uid}-guests`" class="hint">{{ t('live.guestsHint') }}</p>
+    </fieldset>
+
     <div class="actions">
       <button v-if="cancellable" type="button" class="btn btn-ghost" @click="emit('cancel')">{{ t('common.cancel') }}</button>
       <button type="submit" class="btn btn-lg btn-green" :disabled="busy || disabled || !allowed" data-testid="live-settings-submit">
@@ -149,6 +161,7 @@ function submit() {
   </form>
 </template>
 
+<style scoped src="@/styles/switch.css"></style>
 <style scoped>
 .settings {
   display: grid;

@@ -133,6 +133,12 @@ pub enum AppError {
     /// 429: too many Live Match rooms on the server (cycle 51).
     #[error("too many live matches right now; try again in a few minutes")]
     LiveBusy,
+    /// 409: a guest can't join this Live Match room now (extra field `reason`; cycle 52).
+    #[error("you can't join this live match")]
+    LiveNotJoinable { reason: &'static str },
+    /// 409: somebody with a session plays with their account, never as a guest (cycle 52).
+    #[error("you are already logged in")]
+    AlreadyLoggedIn,
     #[error("method not allowed")]
     MethodNotAllowed,
     #[error("request body is too large")]
@@ -195,6 +201,8 @@ impl AppError {
             Self::AssignmentClosed => "assignment_closed",
             Self::LiveRoomOpen { .. } => "live_room_open",
             Self::LiveBusy => "live_busy",
+            Self::LiveNotJoinable { .. } => "live_not_joinable",
+            Self::AlreadyLoggedIn => "already_logged_in",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::PayloadTooLarge => "payload_too_large",
             Self::Internal(_) => "internal",
@@ -237,7 +245,9 @@ impl AppError {
             | Self::ClassArchived
             | Self::AssignmentExists
             | Self::AssignmentClosed
-            | Self::LiveRoomOpen { .. } => StatusCode::CONFLICT,
+            | Self::LiveRoomOpen { .. }
+            | Self::LiveNotJoinable { .. }
+            | Self::AlreadyLoggedIn => StatusCode::CONFLICT,
             Self::RateLimited
             | Self::TooManyRequests(_)
             | Self::TooManyPending(_)
@@ -329,6 +339,7 @@ impl IntoResponse for AppError {
             }
             Self::DuelSkillLocked { locked_for } => body["locked_for"] = json!(locked_for),
             Self::LiveRoomOpen { code } => body["code"] = json!(code),
+            Self::LiveNotJoinable { reason } => body["reason"] = json!(reason),
             Self::DuelExists { duel_id } => body["duel_id"] = json!(duel_id),
             Self::TooManyDuels { limit_for } => body["limit_for"] = json!(limit_for),
             Self::LimitReached { limit, max } => {

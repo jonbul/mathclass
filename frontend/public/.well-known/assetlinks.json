@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "net.ddns.jonbul.mathclass",
+      "sha256_cert_fingerprints": ["5F:F9:3B:DE:2D:AD:56:DE:E4:CE:C8:B4:45:86:EE:F9:F8:B6:18:57:F7:88:B4:8C:F2:12:60:1A:7E:66:37:80"]
+    }
+  }
+]
