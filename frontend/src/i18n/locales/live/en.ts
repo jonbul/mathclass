@@ -71,6 +71,8 @@ const live = {
   leave: 'Leave the room',
   leaveTitle: 'Leave the room?',
   leaveText: 'Another player will run the match.',
+  leaveTextClose: 'Nobody else here has an account to run the match, so the room will close for everybody.',
+  logIn: 'Log in',
   nowHost: 'Now you run the match!',
   // match
   getReady: 'Get ready!',

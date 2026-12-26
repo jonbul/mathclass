@@ -240,13 +240,13 @@ pub async fn info(
         }
         // Without a session, a room without guests is one more unknown code.
         Visitor::Guest(token) => {
-            let limiter = &st.live_guest_lookup_limiter;
-            within(limiter, &format!("live-guest-lookup|{ip}"))?;
-            let (code, entry) = st
-                .live
-                .find_with_guests(&code)
-                .ok_or(AppError::Unauthorized)?;
-            let guest = token.as_ref().and_then(|t| entry.guest(t));
+            let found = st.live.find_with_guests(&code);
+            let guest = known_guest(&found, token.as_deref());
+            if guest.is_none() {
+                let limiter = &st.live_guest_lookup_limiter;
+                within(limiter, &format!("live-guest-lookup|{ip}"))?;
+            }
+            let (code, entry) = found.ok_or(AppError::Unauthorized)?;
             (code, entry, guest.map(Key::Guest))
         }
     };
@@ -275,6 +275,12 @@ pub async fn info(
     })))
 }
 
+/// A guest of this room who comes back: free, so that others at the same address never keep them out.
+fn known_guest(found: &Option<(String, Arc<Entry>)>, token: Option<&str>) -> Option<GuestId> {
+    let (_, entry) = found.as_ref()?;
+    entry.guest(token?)
+}
+
 /// "Play as a guest": the cookie that opens the socket. The player joins when connecting.
 pub async fn join_as_guest(
     State(st): State<AppState>,
@@ -286,27 +292,22 @@ pub async fn join_as_guest(
     let Visitor::Guest(token) = visitor else {
         return Err(AppError::AlreadyLoggedIn);
     };
-    let limiter = &st.live_guest_join_limiter;
-    let hit = format!("live-guest-join|{ip}");
-    within(limiter, &hit)?;
-    let (code, entry) = st
-        .live
-        .find_with_guests(&code_of(code))
-        .ok_or(AppError::Unauthorized)?;
-    let known = token.and_then(|t| entry.guest(&t).map(|id| (t, id)));
-    let who = known.as_ref().map(|(_, id)| Key::Guest(*id));
+    let found = st.live.find_with_guests(&code_of(code));
+    let known = known_guest(&found, token.as_deref());
+    if known.is_none() {
+        let limiter = &st.live_guest_join_limiter;
+        within(limiter, &format!("live-guest-join|{ip}"))?;
+    }
+    let (code, entry) = found.ok_or(AppError::Unauthorized)?;
+    let who = known.map(Key::Guest);
     if let Some(reason) = entry.summary().reason(who) {
         return Err(AppError::LiveNotJoinable { reason });
     }
-    let (status, token) = match known {
-        // Back to the same place: free.
-        Some((token, _)) => {
-            limiter.forgive(&hit);
-            (StatusCode::OK, token)
-        }
+    let (status, token) = match token.filter(|_| known.is_some()) {
+        Some(token) => (StatusCode::OK, token),
         None => (StatusCode::CREATED, entry.new_guest()),
     };
-    let cookie = guest_cookie(&token, st.config.cookie_secure);
+    let cookie = guest_cookie(&token, &code, st.config.cookie_secure);
     let headers = [
         (header::SET_COOKIE, cookie),
         (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),

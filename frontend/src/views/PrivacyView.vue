@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 /**
  * Privacy note (cycle 15): short, friendly and true to what the app really does. Public page.
  * Keep it in sync with the code: the only cookies are the API's `mc_session` and, for who plays a
- * live match without an account (cycle 52), `mc_guest` (4 hours, sent only to /api/live); a guest
+ * live match without an account (cycle 52), `mc_guest` (4 hours, one per room, sent only to it); a guest
  * leaves nothing else, neither here nor in the database. (sessionStorage, gone with the tab, only has
  * vue-router's scroll positions and the time of an automatic reload, pwa/recovery.ts.) The localStorage keys
  * are `mc_locale`, `mc_locale_explicit` (src/i18n), `mc_theme` (utils/theme, public/theme-init.js)

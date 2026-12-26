@@ -149,7 +149,7 @@ test('live match without an account: two guests, a whole match, no names @full',
 
   // the browser of a guest keeps one cookie, only for the rooms
   const cookies = (await g2.context().cookies()).filter((c) => c.name.startsWith('mc_'))
-  expect(cookies.map((c) => [c.name, c.path, c.httpOnly, c.secure, c.sameSite])).toEqual([['mc_guest', '/api/live', true, true, 'Lax']])
+  expect(cookies.map((c) => [c.name, c.path, c.httpOnly, c.secure, c.sameSite])).toEqual([['mc_guest', `/api${link}`, true, true, 'Lax']])
 
   // the same group again, and leaving goes home, not to the login
   await page.getByTestId('live-again').click()

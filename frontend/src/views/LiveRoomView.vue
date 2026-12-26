@@ -185,6 +185,10 @@ const exit = computed(() =>
 const quit = () => router.push(exit.value.to)
 
 const askLeave = ref(false)
+/** The host goes and nobody else here has an account: the server closes the room. */
+const closesOnLeave = computed(
+  () => !!state.value?.settings.guests && !state.value.players?.some((p) => !p.host && p.connected && !p.guest),
+)
 function leave() {
   if (state.value?.me.host && phase.value === 'lobby' && !askLeave.value) {
     askLeave.value = true
@@ -265,7 +269,7 @@ function leave() {
       <button v-if="auth.isLoggedIn" type="button" class="btn btn-lg btn-green" data-testid="live-join" @click="join">{{ t('live.join') }}</button>
       <div v-else class="row">
         <button type="button" class="btn btn-lg btn-green" data-testid="live-play-guest" @click="join">{{ t('live.playAsGuest') }}</button>
-        <RouterLink :to="loginLink" class="btn btn-lg btn-ghost" data-testid="live-login">{{ t('nav.login') }}</RouterLink>
+        <RouterLink :to="loginLink" class="btn btn-lg btn-ghost" data-testid="live-login">{{ t('live.logIn') }}</RouterLink>
       </div>
     </section>
 
@@ -284,7 +288,7 @@ function leave() {
     <ConfirmDialog
       :open="askLeave"
       :title="t('live.leaveTitle')"
-      :message="t('live.leaveText')"
+      :message="t(closesOnLeave ? 'live.leaveTextClose' : 'live.leaveText')"
       :confirm-label="t('live.leave')"
       @confirm="leave"
       @cancel="askLeave = false"

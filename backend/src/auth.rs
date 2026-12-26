@@ -135,9 +135,10 @@ pub fn session_cookie(token: &str, secure: bool) -> HeaderValue {
     HeaderValue::from_str(&s).unwrap_or_else(|_| HeaderValue::from_static(""))
 }
 
-pub fn guest_cookie(token: &str, secure: bool) -> HeaderValue {
+/// Only for its room: a browser can be a guest in several.
+pub fn guest_cookie(token: &str, code: &str, secure: bool) -> HeaderValue {
     let s = format!(
-        "{GUEST_COOKIE}={token}; Path=/api/live; Max-Age={GUEST_COOKIE_SECS}; HttpOnly; SameSite=Lax{}",
+        "{GUEST_COOKIE}={token}; Path=/api/live/{code}; Max-Age={GUEST_COOKIE_SECS}; HttpOnly; SameSite=Lax{}",
         if secure { "; Secure" } else { "" }
     );
     HeaderValue::from_str(&s).unwrap_or_else(|_| HeaderValue::from_static(""))
@@ -517,10 +518,10 @@ mod tests {
         assert_eq!(token_from_headers(&h), None);
         assert_eq!(cookie(&h, GUEST_COOKIE).as_deref(), Some("abc"));
         assert_eq!(
-            guest_cookie("abc", true),
-            "mc_guest=abc; Path=/api/live; Max-Age=14400; HttpOnly; SameSite=Lax; Secure"
+            guest_cookie("abc", "ABC234", true),
+            "mc_guest=abc; Path=/api/live/ABC234; Max-Age=14400; HttpOnly; SameSite=Lax; Secure"
         );
-        assert!(!guest_cookie("abc", false)
+        assert!(!guest_cookie("abc", "ABC234", false)
             .to_str()
             .unwrap()
             .contains("Secure"));

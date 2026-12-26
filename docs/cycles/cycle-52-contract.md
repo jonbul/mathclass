@@ -8,7 +8,7 @@ change it (`invalid_settings` if it differs; missing = unchanged).
 - `GET /api/live/{code}`: open guest room → 200 as with a session; a room without guests, unknown, closed or malformed
   → the same 401 `unauthorized`. With a session nothing changes. In guest rooms `host` is `{ "name": "P1", "avatar": null }`.
 - `POST /api/live/{code}/guest` (empty JSON body, same-origin checked like the socket) → 201 `{ "code" }` and the cookie `mc_guest`: random
-  256-bit token, `HttpOnly; Secure; SameSite=Lax; Path=/api/live; Max-Age=14400`. The server keeps only its hash, in the
+  256-bit token, `HttpOnly; Secure; SameSite=Lax; Path=/api/live/<CODE>; Max-Age=14400`. The server keeps only its hash, in the
   room, in memory. An existing valid token of the same room is kept (200). 401 as above; 409 `live_not_joinable` with `reason`
   (`started|full|locked|removed`). With a session: 409 `already_logged_in`.
 - `GET /api/live/{code}/ws`: a valid session wins; otherwise `mc_guest` valid for this room, only if it has guests on. The socket creates
@@ -38,7 +38,7 @@ entries, for the host only, have `guest: bool`. `me` gains `name` and `guest` in
 With nobody to take over, `state` has `host_away: true` (lobby and results tell people to wait).
 
 - **[B]** `host_away` is true when no member with an account is present (5 s after the last one drops); in a match it reaches the players
-  with the next phase. In rooms without guests it is always false. A host who leaves a lobby with only guests connected keeps the role: they can return
+  with the next phase. In rooms without guests it is always false. A host who leaves a lobby where no other account is connected closes the room (4000): nobody else could start it. A host who only lost the connection can return
   even if the room is locked.
 - **[B]** `settings.guests` with another value than the room's: `error` `invalid_settings`, nothing changes.
 - **[B]** Only players with an account are stored; their `position` is the real one, guests included, and `players` in the data export counts

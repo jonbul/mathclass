@@ -252,6 +252,15 @@ describe('the host of a guest room', () => {
     await push(asHost({ players, locked: true }))
     expect(id(w, 'live-lock-reminder').exists()).toBe(false)
   })
+  it('leaving says that the room closes when nobody else could run it', async () => {
+    const all = asHost().players!.map((p) => ({ ...p, guest: !p.host }))
+    const { w } = await host(asHost({ players: all }))
+    await id(w, 'live-leave').trigger('click')
+    await flushPromises()
+    expect(w.find('dialog[open]').text()).toContain('the room will close for everybody')
+    await push(asHost({ players: all.map((p) => ({ ...p, guest: p.id === 3 })) }))
+    expect(w.find('dialog[open]').text()).toContain('Another player will run the match')
+  })
   it('changing the match does not touch who can join', async () => {
     const { w } = await host(asHost())
     await id(w, 'live-change').trigger('click')

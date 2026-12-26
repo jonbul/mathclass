@@ -1190,7 +1190,9 @@ async fn who_gets_a_guest_token() {
     let first = s.play_as_guest(&code, None).await;
     assert_eq!(first.json(), json!({ "code": code }));
     let cookie = first.set_cookie().unwrap();
-    assert!(cookie.ends_with("; Path=/api/live; Max-Age=14400; HttpOnly; SameSite=Lax"));
+    assert!(cookie.ends_with(&format!(
+        "; Path=/api/live/{code}; Max-Age=14400; HttpOnly; SameSite=Lax"
+    )));
     let both = format!("{}; {session}", first.guest());
     let mut account = s.connect_guest(&code, &both).await.unwrap();
     assert_eq!(account.phase("lobby").await["me"]["guest"], false);
@@ -1291,6 +1293,10 @@ async fn guest_limits() {
     assert_eq!(other.status, 201);
     assert_eq!(s.raw("POST", &join, None, "10.0.0.2").await.status, 429);
     assert_eq!(s.raw("POST", unknown, None, "10.0.0.2").await.status, 429);
+    let back = s.raw("POST", &join, Some(&cookie), "10.0.0.2").await;
+    assert_eq!(back.status, 200, "whoever has a place comes back");
+    let look = s.raw("GET", &uri, Some(&cookie), "10.0.0.2").await;
+    assert_eq!(look.status, 200);
 
     // Sockets: per guest, not per address.
     for _ in 0..4 {

@@ -68,6 +68,8 @@ const live = {
   leave: 'Salir de la sala',
   leaveTitle: '¿Salir de la sala?',
   leaveText: 'Otra persona dirigirá la partida.',
+  leaveTextClose: 'Nadie más de la sala tiene cuenta para dirigir la partida, así que la sala se cerrará para todos.',
+  logIn: 'Iniciar sesión',
   nowHost: '¡Ahora diriges tú la partida!',
   getReady: '¡Preparados!',
   question: 'Pregunta {n} de {total}',

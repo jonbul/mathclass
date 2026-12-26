@@ -1446,48 +1446,17 @@ fn the_role_waits_in_the_lobby() {
     assert_eq!(g.me(1, "host"), true);
     assert_eq!(g.state(2)["host_away"], false);
 
-    // The host leaves a locked room by mistake: nobody else could ever open it.
+    // The host goes and nobody here can lead: the room closes for everybody.
+    g.act(1, Action::Leave);
+    assert!(g.room.is_closed());
+
+    // With another account here, they take over.
+    let mut g = Game::with_guests(2, 5);
+    assert_eq!(g.join(102), Ok(4));
     g.act(1, Action::Leave);
     assert!(!g.room.is_closed());
-    let s = g.state(2);
-    assert_eq!(
-        (&s["host_away"], &s["player_count"]),
-        (&json!(true), &json!(3))
-    );
-    assert_eq!(s["players"].as_array().unwrap().len(), 3);
-    assert_eq!(g.reason(101), None);
-    assert_eq!(g.reason(102), Some("locked"));
-    assert_eq!(g.join(101), Ok(1));
-    assert_eq!(
-        (g.me(1, "host"), g.me(1, "plays")),
-        (json!(true), json!(true))
-    );
-    assert_eq!(g.state(2)["player_count"], 4);
-
-    // Or the room is full when they return: they only host.
-    g.act(1, Action::Lock(false));
-    g.act(1, Action::Leave);
-    for i in 5..32 {
-        g.guest(i).unwrap();
-    }
-    assert_eq!(g.guest(99), Err(close::FULL));
-    assert_eq!(g.join(101), Ok(1));
-    let s = g.state(1);
-    assert_eq!(
-        (&s["me"]["host"], &s["me"]["plays"]),
-        (&json!(true), &json!(false))
-    );
-    assert_eq!(s["player_count"], 30);
-    assert_eq!(s["settings"]["host_plays"], false);
-
-    // Any account that joins meanwhile takes the role, and the old host is one more.
-    let mut g = Game::with_guests(2, 5);
-    g.act(1, Action::Leave);
-    assert_eq!(g.join(102), Ok(4));
     assert_eq!(g.me(4, "host"), true);
     assert_eq!(g.state(2)["host_away"], false);
-    assert_eq!(g.join(101), Ok(5), "a new number");
-    assert_eq!(g.me(5, "host"), false);
 }
 
 #[test]

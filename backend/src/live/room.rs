@@ -738,6 +738,17 @@ impl Room {
     }
 
     fn leave(&mut self, id: MemberId, now: Instant) {
+        // A guest can't lead: a lobby whose last account goes has nobody to start it (cycle 52).
+        if self.settings.guests
+            && self.phase == Phase::Lobby
+            && id == self.host
+            && !self
+                .members
+                .iter()
+                .any(|m| m.id != id && m.connected && m.has_account())
+        {
+            return self.close_room();
+        }
         self.out.push(Effect::Close(id, close::ROOM_CLOSED));
         self.drop_member(id, false);
         if let Some(m) = self.member_mut(id) {
@@ -750,14 +761,7 @@ impl Room {
     /// and the results keep the ranking as it ended.
     fn drop_member(&mut self, id: MemberId, removed: bool) {
         let results = self.phase == Phase::Results;
-        // Without anybody to take over, the host keeps the role and may return (cycle 52).
-        let waits = self.settings.guests
-            && id == self.host
-            && !self
-                .members
-                .iter()
-                .any(|m| m.id != id && m.connected && m.has_account());
-        if (self.phase == Phase::Lobby && !waits) || (removed && !results) {
+        if self.phase == Phase::Lobby || (removed && !results) {
             self.members.retain(|m| m.id != id);
         } else if let Some(m) = self.member_mut(id) {
             m.left = true;
@@ -1119,8 +1123,6 @@ impl Room {
         // During a match everybody keeps their part; a new host in the lobby plays.
         self.settings.host_plays = self.phase == Phase::Lobby || next.plays;
         if self.phase == Phase::Lobby {
-            // Also a former host whose role was waiting.
-            self.members.retain(|m| !m.left);
             self.assign_places(now);
         }
         self.dirty.all = true;

@@ -3341,7 +3341,7 @@ Without a session, a room without guests, an unknown, closed or malformed code a
   "world_key": "addition_subtraction", "title": L10n}]` (guests can't read the curriculum). `can_join` and `reason` are
   this guest's when `mc_guest` is valid for the room.
 - `POST /api/live/{code}/guest` (the body, if any, is ignored; `Origin` checked as for the socket, 403) → **201**
-  `{"code"}` and the cookie `mc_guest` (random 256-bit token; `HttpOnly; Secure; SameSite=Lax; Path=/api/live;
+  `{"code"}` and the cookie `mc_guest` (random 256-bit token; `HttpOnly; Secure; SameSite=Lax; Path=/api/live/<CODE>;
   Max-Age=14400`; `Secure` as for the session cookie). With a valid token of this room: 200, the same token again.
   409 `live_not_joinable` with `reason` (`started` | `full` | `locked` | `removed`); with a session 409
   `already_logged_in`. The player joins when the socket connects.
@@ -3401,6 +3401,7 @@ connections and disconnections only to the host). Fields that don't apply are `n
   locked; not guests) only for the host. `player_count` / `connected_count` don't include a host who only hosts.
 - Since cycle 52: `skills` only for guests, in every phase. `host_away`: in a room with guests, no member with an account is
   here (5 s after the last one dropped), so nobody can lead it; during a match the players learn it with the next phase.
+  A host who leaves the lobby of such a room when no other account is connected closes it (4000).
 - `question` (as in practice, without answer) in `question` and `reveal`; `answer`, `explanation` and
   `round_first` only in `reveal`. `tries_left` is null for who doesn't answer this round.
 - `me.correct`: `true` once answered right, `false` when out of tries (or, in `reveal`, when every try

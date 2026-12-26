@@ -68,6 +68,8 @@ const live = {
   leave: 'Irten gelatik',
   leaveTitle: 'Gelatik irten nahi duzu?',
   leaveText: 'Beste jokalari batek gidatuko du partida.',
+  leaveTextClose: 'Gelako beste inork ez du konturik partida gidatzeko; beraz, gela denentzat itxiko da.',
+  logIn: 'Hasi saioa',
   nowHost: 'Orain zuk gidatzen duzu partida!',
   getReady: 'Prestatu!',
   question: '{n}. galdera, {total}tik',
