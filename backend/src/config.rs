@@ -75,11 +75,13 @@ pub struct RateLimits {
     pub live_guest_lookup: Limit,
     /// `POST /api/live/{code}/guest` per IP (cycle 52; one that returns to its place doesn't count).
     pub live_guest_join: Limit,
+    /// `GET /api/live/open` per user (cycle 55: the list refreshes itself).
+    pub live_open: Limit,
 }
 
 /// `(env prefix, getter)` of every limit: `<PREFIX>_MAX` and `<PREFIX>_WINDOW_SECS`.
 type LimitField = fn(&mut RateLimits) -> &mut Limit;
-const LIMIT_VARS: [(&str, LimitField); 16] = [
+const LIMIT_VARS: [(&str, LimitField); 17] = [
     ("RATE_LIMIT_LOGIN", |r| &mut r.login),
     ("RATE_LIMIT_REGISTER", |r| &mut r.register),
     ("RATE_LIMIT_FRIEND_REQUESTS", |r| &mut r.friend_requests),
@@ -96,6 +98,7 @@ const LIMIT_VARS: [(&str, LimitField); 16] = [
     ("RATE_LIMIT_LIVE_CREATE", |r| &mut r.live_create),
     ("RATE_LIMIT_LIVE_GUEST_LOOKUP", |r| &mut r.live_guest_lookup),
     ("RATE_LIMIT_LIVE_GUEST_JOIN", |r| &mut r.live_guest_join),
+    ("RATE_LIMIT_LIVE_OPEN", |r| &mut r.live_open),
 ];
 
 impl RateLimits {
@@ -140,6 +143,7 @@ impl RateLimits {
         live_create: Limit::new(20, 3600),
         live_guest_lookup: Limit::new(120, 60),
         live_guest_join: Limit::new(90, 600),
+        live_open: Limit::new(30, 60),
     };
 
     /// Every variable name read by [`RateLimits::from_lookup`].
@@ -276,6 +280,7 @@ mod tests {
         assert_eq!(secs(d.live_create), (20, 3600));
         assert_eq!(secs(d.live_guest_lookup), (120, 60));
         assert_eq!(secs(d.live_guest_join), (90, 600));
+        assert_eq!(secs(d.live_open), (30, 60));
         // Nothing set (or only empty values) → exactly the defaults.
         assert_eq!(RateLimits::from_lookup(lookup(&[])).unwrap(), d);
         assert_eq!(
@@ -328,6 +333,8 @@ mod tests {
                 "RATE_LIMIT_LIVE_GUEST_LOOKUP_WINDOW_SECS",
                 "RATE_LIMIT_LIVE_GUEST_JOIN_MAX",
                 "RATE_LIMIT_LIVE_GUEST_JOIN_WINDOW_SECS",
+                "RATE_LIMIT_LIVE_OPEN_MAX",
+                "RATE_LIMIT_LIVE_OPEN_WINDOW_SECS",
             ]
         );
         for (i, name) in names.iter().enumerate() {
@@ -349,6 +356,7 @@ mod tests {
                 got.live_create,
                 got.live_guest_lookup,
                 got.live_guest_join,
+                got.live_open,
             ];
             let defaults = [
                 RateLimits::DEFAULT.login,
@@ -367,6 +375,7 @@ mod tests {
                 RateLimits::DEFAULT.live_create,
                 RateLimits::DEFAULT.live_guest_lookup,
                 RateLimits::DEFAULT.live_guest_join,
+                RateLimits::DEFAULT.live_open,
             ];
             for (j, (g, d)) in fields.iter().zip(defaults).enumerate() {
                 if j != i / 2 {

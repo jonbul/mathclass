@@ -7,6 +7,7 @@ import type { LiveSettings } from '@/api/types'
 import { isOffline } from '@/offline/connectivity'
 import { isLiveCode, liveCode, showCode } from '@/utils/live'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import LiveOpenRooms from '@/components/live/LiveOpenRooms.vue'
 import LiveSettingsForm from '@/components/live/LiveSettingsForm.vue'
 
 /** Live Match (cycle 51): come in with a code, go back to my open room, or make a new one. */
@@ -96,6 +97,8 @@ async function create(s: LiveSettings) {
           <p id="live-code-hint" class="hint" :class="{ bad: invalid }" role="status">{{ invalid ? t('live.codeInvalid') : t('live.codeHint') }}</p>
         </form>
       </section>
+
+      <LiveOpenRooms />
 
       <section class="card">
         <h2>{{ t('live.createTitle') }}</h2>

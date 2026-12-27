@@ -382,21 +382,33 @@ async fn logs_say_who_reset_whom_and_nothing_secret() {
             .with_writer(move || writer.clone())
             .finish(),
     );
-    tracing::callsite::rebuild_interest_cache();
-    let (id, name, _) = user(&pool, false).await;
-    let temp = flow(&app, &admin, &name).await;
-
-    let text = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    // A test that starts a log line at that very moment can still silence it: once more, then.
+    // Everything logged in every try is checked for secrets.
+    let mut temps = Vec::new();
+    let (id, name, text) = loop {
+        tracing::callsite::rebuild_interest_cache();
+        let (id, name, _) = user(&pool, false).await;
+        temps.push(flow(&app, &admin, &name).await);
+        let text = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+        let logged = text.contains(&format!("user_id={id}")) && text.contains(RESET);
+        if logged || temps.len() == 5 {
+            break (id, name, text);
+        }
+    };
     assert!(text.contains(RESET), "requests are logged too");
     let line = text
         .lines()
-        .find(|l| l.contains("password reset by an administrator"))
+        .rfind(|l| l.contains("password reset by an administrator"))
         .expect("the reset is logged");
     assert!(line.contains(&format!("by={admin_name}")), "{line}");
     assert!(line.contains(&format!("by_id={admin_id}")), "{line}");
     assert!(line.contains(&format!("user_id={id}")), "{line}");
     assert!(!line.contains(&name), "{line}");
-    assert!(!text.contains(&temp) && !text.contains(NEW) && !text.contains("$argon2id$v"));
+    assert!(
+        !temps.iter().any(|t| text.contains(t))
+            && !text.contains(NEW)
+            && !text.contains("$argon2id$v")
+    );
 }
 
 /// Reset, login, own password; returns the temporary one.

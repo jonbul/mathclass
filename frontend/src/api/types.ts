@@ -1178,6 +1178,19 @@ export interface LiveSettings {
   host_plays: boolean
   /** Cycle 52: people without an account may come in, and every name is hidden. Fixed when the room is made. */
   guests?: boolean
+  /** Cycle 55: in the list of open rooms. When the room is made; afterwards with the `open` message. */
+  open?: boolean
+  /** Rooms with guests or made open: P1, P2… except who shows their name. */
+  names_hidden?: boolean
+}
+/** GET /live/open: a room anybody with an account may join. Nothing about who is there. */
+export interface LiveOpenRoom {
+  code: string
+  skill_ids: number[]
+  questions: number
+  pace: LivePace
+  players: number
+  max_players: number
 }
 /** Cycle 52: a topic for somebody without an account, who cannot read the curriculum. */
 export interface LiveSkill {
@@ -1201,6 +1214,7 @@ export interface LivePreview {
   member?: boolean
   reason: LiveReason | null
   guests?: boolean
+  names_hidden?: boolean
   /** Only without a session. */
   skills?: LiveSkill[] | null
 }
@@ -1219,6 +1233,8 @@ export interface LiveMe {
   id: number
   name?: string
   guest?: boolean
+  /** Where names are hidden, the others see mine. */
+  shows_name?: boolean
   host: boolean
   plays: boolean
   score: number
@@ -1286,6 +1302,8 @@ export type LiveClientMessage =
   | { type: 'answer'; round: number; answer: string; elapsed_ms: number }
   | { type: 'start' | 'end' | 'again' | 'leave' }
   | { type: 'lock'; locked: boolean }
+  | { type: 'open'; open: boolean }
+  | { type: 'show_name'; show: boolean }
   | { type: 'remove'; id: number }
   | ({ type: 'settings' } & LiveSettings)
   | { type: 'reaction'; reaction: DuelReaction }

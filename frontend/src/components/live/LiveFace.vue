@@ -6,8 +6,8 @@ import { useLiveStore } from '@/stores/live'
 import Avatar from '@/components/Avatar.vue'
 
 /**
- * The picture beside a player's name. In a room open to people without an account (cycle 52) it is
- * the same plain figure for everybody; only the colour changes with the number. Decorative: the
+ * The picture beside a player's name. Where names are hidden (cycle 52) it is
+ * the same plain figure for everybody who does not show theirs; only the colour changes with the number. Decorative: the
  * name is always next to it.
  */
 const props = withDefaults(defineProps<{ id: number; name: string; avatar?: AvatarSpec | null; size?: AvatarSize }>(), { avatar: null, size: 'sm' })
@@ -18,7 +18,7 @@ const TINTS = 6
 
 <template>
   <svg
-    v-if="live.hidden"
+    v-if="live.hidden && !avatar"
     class="plain"
     :class="`tint${props.id % TINTS}`"
     viewBox="0 0 40 40"

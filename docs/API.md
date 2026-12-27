@@ -75,6 +75,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 | `RATE_LIMIT_LIVE_CREATE` | 20 / 3600 s | user (`POST /api/live`, every call counts; since cycle 51) |
 | `RATE_LIMIT_LIVE_GUEST_LOOKUP` | 120 / 60 s | IP (`GET /api/live/{code}` without a session, also unknown codes; since cycle 52) |
 | `RATE_LIMIT_LIVE_GUEST_JOIN` | 90 / 600 s | IP (`POST /api/live/{code}/guest`, also unknown codes; one that keeps its token (200) doesn't count; since cycle 52) |
+| `RATE_LIMIT_LIVE_OPEN` | 30 / 60 s | user (`GET /api/live/open`; since cycle 55) |
 
 ## Health
 `GET /api/health` → `{"ok": true, "version": "<APP_VERSION>", "live_matches": 0}`. `live_matches`
@@ -3319,9 +3320,13 @@ Rules in full: `docs/cycles/cycle-51.md`, `docs/cycles/cycle-52.md`.
   topic with few questions may repeat one, after at least 10 others.
 - `GET /api/live/mine` → `{"code": "ABC234" | null}`: the open room the caller hosts, else the newest
   they are in. A room they left doesn't count.
+- `GET /api/live/open` (since cycle 55) → `{"rooms": [{"code", "skill_ids", "questions", "pace", "players", "max_players": 30}]}`:
+  the rooms the caller may join and is not in, whose host made them open: in the lobby, not locked nor full, and the host not
+  away for 2 minutes or more.
+  Newest first, at most 50. It says nothing about who is there. Limit `RATE_LIMIT_LIVE_OPEN`.
 - `POST /api/live` `{"skill_ids": [1–5 distinct], "questions": 5|10|15|20,
-  "pace": "quick"|"normal"|"notebook", "host_plays": true, "guests": false}` (all required but
-  `guests`, since cycle 52) → **201** `{"code"}`.
+  "pace": "quick"|"normal"|"notebook", "host_plays": true, "guests": false, "open": false}` (all required but
+  `guests`, since cycle 52, and `open`, since cycle 55) → **201** `{"code"}`.
   Topics locked for the host are allowed. 400 `validation_error`; 409 `live_room_open` (field `code`)
   while the caller hosts an open room; 429 `live_busy` when the server has 200 rooms (or is stopping).
 - `GET /api/live/{code}` → `{"code", "host": {"name", "avatar": Avatar | null}, "guests": false, "phase",
@@ -3331,9 +3336,7 @@ Rules in full: `docs/cycles/cycle-51.md`, `docs/cycles/cycle-52.md`.
   404 `not_found`. `member`: the caller is in the room (a reload goes straight back).
 
 ### Guests (since cycle 52)
-A room created with `"guests": true` lets people without an account in. It never changes afterwards. In such a
-room everybody is a number, to everybody, the host included: every `name` is `P<id>` and every `avatar` null, in REST and
-in all messages.
+A room created with `"guests": true` lets people without an account in. It never changes afterwards. Names are hidden there, see "Hidden names".
 
 Without a session, a room without guests, an unknown, closed or malformed code all give the same 401
 `unauthorized`. In an open room with guests:
@@ -3352,6 +3355,12 @@ there is one, always wins over `mc_guest`. A removed guest's token stays, to be 
 
 A guest never becomes host. While nobody with an account can take over, the role waits, and the host can return even to
 a locked lobby. Guests are never stored; a match in which no account played is not stored at all.
+
+### Hidden names and open rooms (since cycle 55)
+In a room created with `guests` or `open` true (`names_hidden`, never changes) everybody is a number, to everybody, the host
+included: `name` is `P<id>` and `avatar` null. A member with an account may show their own name and avatar to the whole room with
+`show_name` (only in the lobby; off when they join). Outside the room (REST) the host is always a number. The host lists the room or
+takes it off the list with `open` (lobby; `true` only where names are hidden).
 
 ### WebSocket `GET /api/live/{code}/ws`
 Session cookie, or else `mc_guest` valid for this room (401 otherwise, also when the room is gone: after a failed
@@ -3379,11 +3388,11 @@ connections and disconnections only to the host). Fields that don't apply are `n
 ```json
 {"type": "state", "code": "ABC234",
  "phase": "lobby|countdown|question|reveal|sudden_intro|results",
- "me": {"id": 3, "name": "ane", "guest": false, "host": true, "plays": true, "score": 8, "position": 2 | null,
+ "me": {"id": 3, "name": "ane", "guest": false, "shows_name": false, "host": true, "plays": true, "score": 8, "position": 2 | null,
    "tries_left": 3 | null, "done": false, "correct": true | false | null, "points": 5 | null,
    "in_sudden_death": false},
  "settings": {"skill_ids": [4, 9], "questions": 10, "pace": "normal", "host_plays": true,
-   "guests": false},
+   "guests": false, "open": false, "names_hidden": false},
  "host_away": false,
  "skills": [{"id", "key", "world_key", "title": L10n}] | null,
  "locked": false, "max_players": 30, "player_count": 12, "connected_count": 11,
@@ -3416,9 +3425,9 @@ name, reaction}` · `error` `{code}`: `not_host`, `not_enough_players`, `room_fu
 `invalid_settings`, `unknown_player`, `bad_message`, `internal`.
 
 #### Client → server
-`{"type": …}`: `answer {round, answer, elapsed_ms}` · `leave` · `reaction {reaction}` (`well_played` |
+`{"type": …}`: `answer {round, answer, elapsed_ms}` · `leave` · `show_name {show}` (since cycle 55; lobby, with an account, where names are hidden) · `reaction {reaction}` (`well_played` |
 `rematch` | `good_game`; in `lobby`, `reveal` and `results`, one per second, else ignored). Host only:
-`start` · `lock {locked}` · `remove {id}` · `settings {skill_ids, questions, pace, host_plays}` (lobby,
+`start` · `lock {locked}` · `open {open}` (since cycle 55; lobby) · `remove {id}` · `settings {skill_ids, questions, pace, host_plays}` (lobby,
 all required; `guests` may be sent, but another value than the room's is `invalid_settings`) · `end` (results with the points so far, no sudden death) · `again` (results → lobby).
 Late or repeated answers are ignored without an error.
 

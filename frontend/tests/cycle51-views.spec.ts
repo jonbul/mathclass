@@ -41,6 +41,7 @@ const routes = (over: Route[] = []): Route[] => [
   { path: '/curriculum', body: curriculum },
   { path: '/live/topics', body: { skill_ids: [8, 9, 10, 11, 12, 13] } },
   { path: '/live/mine', body: { code: null } },
+  { path: '/live/open', body: { rooms: [] } },
   { path: '/live/ABC234', body: preview() },
 ]
 
@@ -220,7 +221,7 @@ describe('creating', () => {
     await id(w, 'live-accounts').setValue()
     await f.trigger('submit')
     await flushPromises()
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ skill_ids: [8], questions: 5, pace: 'quick', host_plays: false, guests: false })
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ skill_ids: [8], questions: 5, pace: 'quick', host_plays: false, guests: false, open: false })
     expect(router.currentRoute.value.path).toBe('/live/ABC234')
   })
   it('an open room already: says so and offers it', async () => {

@@ -83,6 +83,10 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     live_c: { skills: { count_to_20: 0 }, lessonsSeen: true, locale: 'es' },
     // cycle 52: hosts a Live Match for two people without an account
     live_host: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    // cycle 55: open rooms
+    live_open_a: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    live_open_b: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    live_open_c: { skills: { count_to_20: 0 }, lessonsSeen: true },
     daily: { skills: { count_to_20: 2 }, lessonsSeen: true },
     exam: { skills: { count_to_20: 0 }, lessonsSeen: true },
     mistakes: { skills: { count_to_20: 0 }, lessonsSeen: true },

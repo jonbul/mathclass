@@ -3,6 +3,7 @@ import type {
   AvatarParts,
   AvatarSpec,
   LearnViewPref,
+  LiveOpenRoom,
   LivePreview,
   LiveSettings,
   AdminSuggestion,
@@ -485,6 +486,8 @@ export const api = {
   liveTopics: () => get<unknown>('/live/topics').then((r) => list<number>(r, 'skill_ids')),
   /** The open room where I am host or player, or null. */
   liveMine: () => get<{ code?: string | null } | null>('/live/mine').then((r) => r?.code ?? null),
+  /** Cycle 55: the rooms whose host lets everybody find them. */
+  liveOpen: () => get<unknown>('/live/open').then((r) => list<LiveOpenRoom>(r, 'rooms')),
   createLive: (b: LiveSettings) => post<{ code: string }>('/live', b).then((r) => r.code),
   livePreview: (code: string) => get<LivePreview>(`/live/${encodeURIComponent(code)}`),
   /** Cycle 52: play without an account; the answer is a cookie that only this room accepts. */

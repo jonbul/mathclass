@@ -134,8 +134,12 @@ pub struct Settings {
     pub questions: usize,
     pub pace: Pace,
     pub host_plays: bool,
-    /// People without an account may join, and everybody is a number (cycle 52). Never changes.
+    /// People without an account may join (cycle 52). Never changes.
     pub guests: bool,
+    /// Listed for every player with an account (cycle 55): the host decides.
+    pub open: bool,
+    /// Everybody is a number, except who shows their name: rooms with guests or made open. Never changes.
+    pub hidden: bool,
     /// The topics as JSON, for guests: they can't read the curriculum.
     pub skills: Value,
 }
@@ -159,6 +163,7 @@ impl Settings {
         pace: &str,
         host_plays: bool,
         guests: bool,
+        open: bool,
     ) -> AppResult<Self> {
         let distinct: HashSet<i32> = skill_ids.iter().copied().collect();
         if skill_ids.is_empty() || skill_ids.len() > MAX_TOPICS || distinct.len() != skill_ids.len()
@@ -187,6 +192,8 @@ impl Settings {
             pace,
             host_plays,
             guests,
+            open,
+            hidden: guests || open,
             skills,
         })
     }

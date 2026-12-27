@@ -6,7 +6,7 @@ import { liveLink, showCode } from '@/utils/live'
 import LiveQr from './LiveQr.vue'
 
 /** How the others come in: the code in big letters, the link (copy or share) and a QR code. */
-const props = defineProps<{ code: string; big?: boolean; guests: boolean; locked?: boolean }>()
+const props = defineProps<{ code: string; big?: boolean; guests: boolean; locked?: boolean; listed?: boolean }>()
 const { t } = useI18n()
 
 const link = computed(() => liveLink(props.code))
@@ -43,6 +43,7 @@ async function share() {
       </p>
       <p class="link">{{ link }}</p>
       <p v-if="!locked" class="open-to" data-testid="live-open-to">{{ guests ? t('live.openToAll') : t('live.openToAccounts') }}</p>
+      <p v-if="listed && !locked" class="listed" data-testid="live-listed">{{ t('live.openNow') }}</p>
       <div class="buttons">
         <button v-if="canCopy" type="button" class="btn btn-ghost" data-testid="live-copy" @click="copy">
           <span aria-hidden="true">{{ copied ? '✓' : '🔗' }}</span> {{ copied ? t('live.copied') : t('live.copy') }}
@@ -95,7 +96,14 @@ async function share() {
   margin: 0.35rem 0 0;
   font-weight: 800;
 }
+.listed {
+  margin: 0.25rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--c-ink-soft);
+}
 .buttons {
+  margin-top: 0.6rem;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

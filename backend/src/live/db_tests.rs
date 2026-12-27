@@ -732,6 +732,8 @@ async fn a_client_that_does_not_read_is_dropped() {
         pace: Pace::Quick,
         host_plays: true,
         guests: false,
+        open: false,
+        hidden: false,
         skills: Value::Null,
     };
     let code = hub.create(who(1), Arc::default(), settings).unwrap();
@@ -1304,4 +1306,84 @@ async fn guest_limits() {
     }
     assert_eq!(s.connect_guest(&code, &cookie).await.err(), Some(429));
     assert!(s.connect_guest(&code, &other.guest()).await.is_ok());
+}
+
+// ------------------------------------------------------------------ open rooms (cycle 55)
+
+#[tokio::test]
+async fn the_list_of_open_rooms() {
+    let pool = pool_or_skip!();
+    let limits = RateLimits {
+        live_open: Limit {
+            max: 5,
+            window: Duration::from_secs(60),
+        },
+        ..RateLimits::DEFAULT
+    };
+    let s = Server::with_limits(&pool, FAST, limits).await;
+    let u = users(&pool, 4).await;
+    let list = async |who: &User| {
+        let (st, v) = s.call(who, "GET", "/api/live/open", None).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        v["rooms"].as_array().unwrap().clone()
+    };
+    // One only by its code and two open ones, the second with guests.
+    s.create(&u[0]).await;
+    let mut codes = Vec::new();
+    for (host, guests) in [(&u[1], false), (&u[2], true)] {
+        let mut settings = s.settings();
+        settings["open"] = json!(true);
+        settings["guests"] = json!(guests);
+        let (st, v) = s.call(host, "POST", "/api/live", Some(settings)).await;
+        assert_eq!(st, StatusCode::CREATED, "{v}");
+        codes.push(v["code"].as_str().unwrap().to_string());
+    }
+    let mut hosts = vec![
+        s.connect(&codes[0], &u[1]).await,
+        s.connect(&codes[1], &u[2]).await,
+    ];
+    for h in &mut hosts {
+        h.phase("lobby").await;
+    }
+    let rooms = list(&u[3]).await;
+    assert_eq!(
+        rooms[0],
+        json!({
+            "code": codes[1], "skill_ids": s.skills, "questions": 5, "pace": "quick",
+            "players": 1, "max_players": 30,
+        }),
+        "the newest first, and nothing about people"
+    );
+    assert_eq!((rooms.len(), &rooms[1]["code"]), (2, &json!(codes[0])));
+    // The host doesn't find their own.
+    assert_eq!(list(&u[1]).await.len(), 1);
+
+    // The preview doesn't name the host, also when they show their name inside.
+    hosts[0]
+        .send(json!({ "type": "show_name", "show": true }))
+        .await;
+    let v = hosts[0].until(|v| v["me"]["shows_name"] == true).await;
+    assert_eq!(v["me"]["name"], json!(u[1].name));
+    let uri = format!("/api/live/{}", codes[0]);
+    let (_, v) = s.call(&u[3], "GET", &uri, None).await;
+    assert_eq!(
+        (&v["host"]["name"], &v["names_hidden"], &v["guests"]),
+        (&json!("P1"), &json!(true), &json!(false))
+    );
+
+    hosts[0]
+        .send(json!({ "type": "open", "open": false }))
+        .await;
+    hosts[0].until(|v| v["settings"]["open"] == false).await;
+    let rooms = list(&u[3]).await;
+    assert_eq!((rooms.len(), &rooms[0]["code"]), (1, &json!(codes[1])));
+
+    // Only with an account, and not too often.
+    let r = s.raw("GET", "/api/live/open", None, "10.0.0.1").await;
+    assert_eq!(r.status, 401);
+    for _ in 0..3 {
+        list(&u[3]).await;
+    }
+    let (st, _) = s.call(&u[3], "GET", "/api/live/open", None).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
 }

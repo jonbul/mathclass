@@ -251,7 +251,7 @@ function leave() {
 
     <!-- Before joining -->
     <section v-else-if="preview && live.status === 'idle' && !entering" class="card center" data-testid="live-preview">
-      <template v-if="preview.guests">
+      <template v-if="preview.names_hidden ?? preview.guests">
         <p class="big-emoji" aria-hidden="true">🎯</p>
         <h1 class="title">{{ t('live.invited') }}</h1>
       </template>
@@ -266,7 +266,7 @@ function leave() {
       <p class="lead">
         {{ t('live.questions', { n: preview.questions }) }} · {{ t('live.perQuestion', { n: PACE_SECONDS[preview.pace].question }) }}
       </p>
-      <p v-if="preview.guests" class="lead hidden-names" data-testid="live-names-hidden">{{ t('live.namesHidden') }}</p>
+      <p v-if="preview.names_hidden ?? preview.guests" class="lead hidden-names" data-testid="live-names-hidden">{{ t('live.namesHidden') }}</p>
       <button v-if="auth.isLoggedIn" type="button" class="btn btn-lg btn-green" data-testid="live-join" @click="join">{{ t('live.join') }}</button>
       <div v-else class="row">
         <button type="button" class="btn btn-lg btn-green" data-testid="live-play-guest" @click="join">{{ t('live.playAsGuest') }}</button>

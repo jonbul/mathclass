@@ -34,7 +34,7 @@ const text = computed(() => {
   <section class="warmup card" :data-warmup="state.phase">
     <h1 ref="titleEl" tabindex="-1" class="title">{{ tie ? t('live.tieTitle') : t('live.getReady') }}</h1>
     <p v-if="tie" class="icon" aria-hidden="true">🤝</p>
-    <p v-if="live.myNumber && state.me.plays" class="text"><strong data-testid="live-you-are">{{ t('live.youAre', { name: live.myNumber }) }}</strong></p>
+    <p v-if="live.seenAs && state.me.plays" class="text"><strong data-testid="live-you-are">{{ t('live.youAre', { name: live.seenAs }) }}</strong></p>
     <p v-if="text" class="text" :class="{ mine: tie && answersNow(state) }">{{ text }}</p>
     <p :key="seconds" class="n" aria-hidden="true">{{ Math.max(1, seconds) }}</p>
   </section>
