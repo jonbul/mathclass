@@ -3321,7 +3321,8 @@ Rules in full: `docs/cycles/cycle-51.md`, `docs/cycles/cycle-52.md`.
 - `GET /api/live/mine` → `{"code": "ABC234" | null}`: the open room the caller hosts, else the newest
   they are in. A room they left doesn't count.
 - `GET /api/live/open` (since cycle 55) → `{"rooms": [{"code", "skill_ids", "questions", "pace", "players", "max_players": 30}]}`:
-  the rooms the caller may join and is not in, whose host made them open: in the lobby, with the host connected, not locked nor full.
+  the rooms the caller may join and is not in, whose host made them open: in the lobby, not locked nor full, and the host not
+  away for 2 minutes or more.
   Newest first, at most 50. It says nothing about who is there. Limit `RATE_LIMIT_LIVE_OPEN`.
 - `POST /api/live` `{"skill_ids": [1–5 distinct], "questions": 5|10|15|20,
   "pace": "quick"|"normal"|"notebook", "host_plays": true, "guests": false, "open": false}` (all required but

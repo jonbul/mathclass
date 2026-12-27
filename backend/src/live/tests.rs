@@ -1,6 +1,8 @@
 //! The rules of a Live Match room, with injected time (nothing here waits).
 
-use super::room::{close, Account, Action, Effect, Finished, Identity, Key, MemberId, Room};
+use super::room::{
+    close, Account, Action, Effect, Finished, Identity, Key, MemberId, Room, LISTED_WITHOUT_HOST,
+};
 use super::*;
 use crate::{avatar::Avatar, duel::Reaction};
 use serde_json::json;
@@ -1554,7 +1556,7 @@ fn open_lobby(n: u32, guests: bool) -> Game {
 }
 
 fn listed(g: &Game, user: i64) -> bool {
-    g.room.summary().listed_for(Key::User(user))
+    g.room.summary().listed_for(Key::User(user), g.now)
 }
 
 #[test]
@@ -1563,9 +1565,16 @@ fn a_room_is_listed_while_somebody_new_can_join_it() {
     assert!(!listed(&Game::with_guests(1, 5), 200), "only by its link");
 
     let mut g = open_lobby(0, false);
-    assert!(!listed(&g, 200), "the host is not there yet");
     g.join(101).unwrap();
     g.join(102).unwrap();
+    assert!(listed(&g, 200));
+    // The host looks at another app for a while.
+    g.drop_conn(1);
+    g.pass(LISTED_WITHOUT_HOST - ms(1));
+    assert!(listed(&g, 200));
+    g.pass(ms(1));
+    assert!(!listed(&g, 200), "gone for too long");
+    g.join(101).unwrap();
     assert!(listed(&g, 200));
     assert!(!listed(&g, 101) && !listed(&g, 102), "already in it");
 

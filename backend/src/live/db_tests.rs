@@ -1315,7 +1315,7 @@ async fn the_list_of_open_rooms() {
     let pool = pool_or_skip!();
     let limits = RateLimits {
         live_open: Limit {
-            max: 6,
+            max: 5,
             window: Duration::from_secs(60),
         },
         ..RateLimits::DEFAULT
@@ -1338,7 +1338,6 @@ async fn the_list_of_open_rooms() {
         assert_eq!(st, StatusCode::CREATED, "{v}");
         codes.push(v["code"].as_str().unwrap().to_string());
     }
-    assert!(list(&u[3]).await.is_empty(), "nobody is there yet");
     let mut hosts = vec![
         s.connect(&codes[0], &u[1]).await,
         s.connect(&codes[1], &u[2]).await,

@@ -231,11 +231,12 @@ impl Hub {
 
     /// The rooms this user may find in the list, the newest first.
     pub fn open_for(&self, user: i64) -> Vec<(String, Summary)> {
+        let now = Instant::now();
         let mut found: Vec<_> = lock(&self.rooms)
             .iter()
             .filter_map(|(code, e)| {
                 let s = lock(&e.summary);
-                s.listed_for(Key::User(user))
+                s.listed_for(Key::User(user), now)
                     .then(|| (e.order, code.clone(), s.clone()))
             })
             .collect();

@@ -40,6 +40,9 @@ const POINTS: [i32; 3] = [5, 3, 2];
 const TOP_PLACES: usize = 3;
 const TOP_ENTRIES: usize = 5;
 const RTT_SAMPLES: usize = 5;
+/// How long an open room stays in the list without its host: a phone drops the connection when the
+/// host looks at another app.
+pub(super) const LISTED_WITHOUT_HOST: Duration = Duration::from_secs(120);
 const REACTION_EVERY: Duration = Duration::from_secs(1);
 
 /// Who somebody is for the room: the same key returns to the same place.
@@ -187,16 +190,18 @@ pub struct Summary {
     /// No place for somebody new (an absent player gives theirs up).
     pub full: bool,
     pub locked: bool,
-    /// The host is connected.
-    pub host_here: bool,
+    /// Since when the host is not connected.
+    pub host_gone: Option<Instant>,
     pub settings: Option<Settings>,
 }
 
 impl Summary {
     /// Whether `who`, who is not in it, finds this room in the list of open rooms.
-    pub fn listed_for(&self, who: Key) -> bool {
+    pub fn listed_for(&self, who: Key, now: Instant) -> bool {
         self.settings.as_ref().is_some_and(|s| s.open)
-            && self.host_here
+            && self
+                .host_gone
+                .is_none_or(|since| now < since + LISTED_WITHOUT_HOST)
             && self.phase == "lobby"
             && !self.users.contains(&who)
             && !self.away.contains(&who)
@@ -538,7 +543,7 @@ impl Room {
             full: self.players().count() >= MAX_PLAYERS
                 && self.longest_absent(self.settled).is_none(),
             locked: self.locked,
-            host_here: host.is_some_and(|h| h.connected),
+            host_gone: host.filter(|h| !h.connected).map(|h| h.gone_since),
             settings: Some(self.settings.clone()),
         }
     }
