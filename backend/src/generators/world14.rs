@@ -1654,7 +1654,9 @@ fn geo_q<R: Rng + ?Sized>(rng: &mut R, t: usize, choice: bool) -> Question {
     let s = a * (rn - 1) / (r - 1);
     let last = a * r.pow(n as u32 - 1);
     let expl = format!(
-        "S({n}) = {a} × ({}^{n} − 1) ÷ ({} − 1) = {a} × {} ÷ {} = {}",
+        "a = {a}; r = {} ÷ {a} = {}; n = {n}; S({n}) = {a} × ({}^{n} − 1) ÷ ({} − 1) = {a} × {} ÷ {} = {}",
+        int(a * r),
+        int(r),
         bs(r, 1),
         int(r),
         par(rn - 1),
@@ -1694,7 +1696,7 @@ fn infinite_q<R: Rng + ?Sized>(rng: &mut R, choice: bool) -> Question {
     let r = fr(p, q);
     let rr = if p < 0 { format!("({r})") } else { r.clone() };
     let expl = format!(
-        "r = {} ÷ {} = {r}; S(∞) = {} ÷ (1 − {rr}) = {}",
+        "a = {a}; r = {} ÷ {} = {r}; S(∞) = {} ÷ (1 − {rr}) = {}",
         int(t2),
         a,
         a,

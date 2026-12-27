@@ -571,6 +571,11 @@ mod tests {
                 "distance_midpoint" | "circles_plane" => {
                     serde_json::json!([link(pyth, "pythagoras", 8, true)])
                 }
+                // cycle 53: the series lesson links to sequences
+                "series_sums" => {
+                    let r = skill("sequences");
+                    serde_json::json!([link(r.id, "sequences", r.world_id, true)])
+                }
                 // cycles 46 and 48: every world 17 and 18 lesson links to what it builds on
                 k if crate::diagnosis::algebra3::KEYS.contains(&k)
                     || crate::diagnosis::functions::KEYS.contains(&k)
