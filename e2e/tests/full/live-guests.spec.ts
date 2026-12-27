@@ -68,8 +68,7 @@ test('live match without an account: two guests, a whole match, no names @full',
   await form.locator(`[data-skill="${sid}"]`).check()
   await form.locator('input[type=radio][value="5"]').check()
   await form.locator('input[type=radio][value="quick"]').check()
-  await expect(form.getByTestId('live-guests')).not.toBeChecked()
-  await form.getByTestId('live-guests').check()
+  await expect(form.getByTestId('live-guests')).toBeChecked()
   await page.getByTestId('live-settings-submit').click()
   await expect(page).toHaveURL(/\/live\/[A-Z0-9]{6}$/)
   const link = new URL(page.url()).pathname
@@ -162,5 +161,6 @@ test('live match without an account: two guests, a whole match, no names @full',
 test('a room without guests looks like any unknown code without a session @full', async ({ pageAs }) => {
   const p = await pageAs(null)
   await p.goto('/live/ZZZ234')
-  await expect(p).toHaveURL(/\/login\?redirect=\/live\/ZZZ234$/)
+  await expect(p).toHaveURL(/\/login\?redirect=\/live\/ZZZ234&account=live$/)
+  await expect(p.getByTestId('live-need-account')).toBeVisible()
 })

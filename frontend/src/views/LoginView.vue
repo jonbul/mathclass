@@ -42,7 +42,8 @@ async function submit() {
   <div class="auth-page">
     <div class="card">
       <h1>{{ t('auth.loginTitle') }}</h1>
-      <p class="subtitle">{{ t('auth.loginSubtitle') }}</p>
+      <p v-if="route.query.account === 'live'" class="why" role="note" data-testid="live-need-account">🎯 {{ t('live.needAccount') }}</p>
+      <p v-else class="subtitle">{{ t('auth.loginSubtitle') }}</p>
       <form class="form" novalidate @submit.prevent="submit">
         <ErrorAlert id="login-error" :error="error" />
         <div class="field">
@@ -77,3 +78,14 @@ async function submit() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.why {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  font-weight: 700;
+}
+</style>

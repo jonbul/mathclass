@@ -73,7 +73,7 @@ onBeforeUnmount(() => clearTimeout(calm))
       </div>
     </section>
 
-    <LiveShare :code="state.code" :big="!me.plays" />
+    <LiveShare :code="state.code" :big="!me.plays" :guests="!!state.settings.guests" :locked="state.locked" />
 
     <div v-if="me.host && !editing" class="start card">
       <button type="button" class="btn btn-lg btn-green btn-block" :disabled="!enough || !live.connected" aria-describedby="live-need" data-testid="live-start" @click="live.start()">
