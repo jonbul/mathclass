@@ -23,6 +23,18 @@ export class AxeAudit {
   async scan(state: string) {
     // let transitions (page, feedback, dialogs) finish so colours are final
     await this.page.waitForTimeout(350)
+    // …and the longer entrances too (a slow runner may still be half-way): endless ones never finish
+    await this.page.evaluate(() =>
+      Promise.race([
+        Promise.allSettled(
+          document
+            .getAnimations()
+            .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime as number))
+            .map((a) => a.finished),
+        ),
+        new Promise((done) => setTimeout(done, 4000)),
+      ]).then(() => undefined),
+    )
     // scan from the top: axe's target-size check counts a target "obscured" by the sticky header
     // when the page happens to be scrolled under it (scroll position, not a layout problem)
     await this.page.evaluate(() => window.scrollTo(0, 0))
