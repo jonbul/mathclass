@@ -44,7 +44,7 @@ const title = computed(() => {
       <p v-if="!winners.length" class="text">{{ t('live.nobodyText') }}</p>
       <div v-if="me.plays && winners.length" class="mine" data-testid="live-mine">
         <h2 class="mine-title">
-          {{ t('live.yourResult') }}<span v-if="live.myNumber" data-testid="live-you-are"> · {{ t('live.youAre', { name: live.myNumber }) }}</span>
+          {{ t('live.yourResult') }}<span v-if="live.seenAs" data-testid="live-you-are"> · {{ t('live.youAre', { name: live.seenAs }) }}</span>
         </h2>
         <p v-if="me.score > 0" class="mine-n">
           {{ t('live.points', { n: me.score }, me.score) }}<template v-if="me.position"> · {{ t('live.place', { n: me.position }) }}</template>

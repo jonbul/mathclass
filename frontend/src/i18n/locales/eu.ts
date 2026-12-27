@@ -1017,7 +1017,7 @@ const eu: MessageSchema = {
     seeBoard: "Beste jokalariek zure erabiltzaile-izena, maila eta XPa ikusten dituzte sailkapenetan. Zure profilean beste jokalarien sailkapenetatik ezkuta zaitezke (zure lagunek ikusten jarraituko zaituzte zure lagun-zerrendan eta lagunen sailkapenean).",
     seeFriends: "Zure lagunek, gainera, zure bolada, izarrak, intsignia kopurua eta jolastu zenuen azken eguna ikusten dituzte. Duelu bat amaitzean, zure lagunak zure puntuazioa, zure denbora eta zein galdera asmatu edo huts egin dituzun ikusten ditu (✓/✗). Zure erantzun zehatzak ez dira inoiz erakusten.",
     seeLive: "Zuzeneko partida batean, gelan dauden guztiek zure erabiltzaile-izena eta avatarra ikusten dituzte, eta lehenengo hirurak beren puntuekin. Lehenengo hiruren artean ez bazaude, zuk bakarrik ikusten duzu zure postua.",
-    seeLiveGuests: "Konturik gabeko jendeari irekitako zuzeneko partida batean ez da inoren izenik edo avatarrik ikusten, partida gidatzen duenak ere ez ditu ikusten: denak P1, P2, P3… dira.",
+    seeLiveGuests: "Konturik gabeko jendeari irekitako zuzeneko partida batean, edo gela irekien zerrendan dagoen batean, izenak eta avatarrak ezkutuan daude: denak P1, P2, P3… dira. Kontua duen jokalari bakoitzak berea gela horretako guztiei erakustea erabaki dezake. Zerrendak ez du inoiz esaten nor dagoen gela batean.",
     seeTeam: "Bidaltzen dituzun iradokizunak MathClass taldeak irakurtzen ditu.",
     deviceTitle: "Cookieak eta zure gailua",
     cookie: "Saioa hasten duzunean, cookie batek, mc_session, saioa irekita mantentzen du. Saioa ixtean ezabatzen da.",

@@ -5,6 +5,7 @@ import type { LiveSettings, LiveState } from '@/api/types'
 import { announce } from '@/composables/useAnnouncer'
 import { useLiveTopics } from '@/composables/useLiveTopics'
 import { useScreenTitle } from '@/composables/useScreenTitle'
+import { useAuthStore } from '@/stores/auth'
 import { useLiveStore } from '@/stores/live'
 import { LIVE_MIN_PLAYERS, PACE_SECONDS, readyPlayers } from '@/utils/live'
 import LiveFace from './LiveFace.vue'
@@ -17,11 +18,13 @@ const props = defineProps<{ state: LiveState }>()
 const emit = defineEmits<{ leave: [] }>()
 const { t } = useI18n()
 const live = useLiveStore()
+const auth = useAuthStore()
 const { topicName } = useLiveTopics()
 useScreenTitle()
 
 const me = computed(() => props.state.me)
 const players = computed(() => props.state.players ?? [])
+const myAvatar = computed(() => players.value.find((p) => p.id === me.value.id)?.avatar)
 const hostName = computed(() => players.value.find((p) => p.host)?.name ?? '')
 const enough = computed(() => readyPlayers(players.value) >= LIVE_MIN_PLAYERS)
 const minutes = computed(() => (props.state.expires_in_ms == null ? null : Math.max(1, Math.ceil(props.state.expires_in_ms / 60_000))))
@@ -32,7 +35,7 @@ const lead = computed(() => {
   return props.state.host_away ? t('live.hostAway') : t('live.lobbyWait', { name: hostName.value })
 })
 onMounted(() => {
-  if (live.myNumber) void announce(t('live.youAre', { name: live.myNumber }))
+  if (live.seenAs) void announce(t('live.youAre', { name: live.seenAs }))
 })
 
 const editing = ref(false)
@@ -65,15 +68,31 @@ onBeforeUnmount(() => clearTimeout(calm))
       <p class="lead" :data-testid="state.host_away ? 'live-host-away' : undefined">{{ lead }}</p>
     </header>
 
-    <section v-if="live.myNumber" class="card who" data-testid="live-who">
-      <LiveFace :id="me.id" :name="live.myNumber" size="md" />
+    <section v-if="live.seenAs" class="card who" data-testid="live-who">
+      <LiveFace :id="me.id" :name="live.seenAs" :avatar="myAvatar" size="md" />
       <div class="who-text">
-        <p class="who-name" data-testid="live-you-are">{{ t('live.youAre', { name: live.myNumber }) }}</p>
+        <p class="who-name" data-testid="live-you-are">{{ t('live.youAre', { name: live.seenAs }) }}</p>
         <p class="note">{{ t('live.namesHidden') }}</p>
+        <template v-if="!me.guest">
+          <label class="switch-row">
+            <input
+              type="checkbox"
+              class="switch"
+              role="switch"
+              :checked="me.shows_name"
+              :disabled="!live.connected"
+              aria-describedby="live-show-name"
+              data-testid="live-show-name"
+              @change="live.showName(!me.shows_name)"
+            />
+            <span>{{ t('live.showName') }}</span>
+          </label>
+          <p id="live-show-name" class="note">{{ t('live.showNameHint', { name: auth.user?.username ?? '' }) }}</p>
+        </template>
       </div>
     </section>
 
-    <LiveShare :code="state.code" :big="!me.plays" :guests="!!state.settings.guests" :locked="state.locked" />
+    <LiveShare :code="state.code" :big="!me.plays" :guests="!!state.settings.guests" :locked="state.locked" :listed="!!state.settings.open" />
 
     <div v-if="me.host && !editing" class="start card">
       <button type="button" class="btn btn-lg btn-green btn-block" :disabled="!enough || !live.connected" aria-describedby="live-need" data-testid="live-start" @click="live.start()">
@@ -94,6 +113,18 @@ onBeforeUnmount(() => clearTimeout(calm))
           @change="live.lock(!state.locked)"
         />
         <span>{{ t('live.lock') }}</span>
+      </label>
+      <label v-if="live.hidden" class="switch-row">
+        <input
+          type="checkbox"
+          class="switch"
+          role="switch"
+          :checked="state.settings.open"
+          :disabled="!live.connected"
+          data-testid="live-open"
+          @change="live.openToAll(!state.settings.open)"
+        />
+        <span>{{ t('live.openSwitch') }}</span>
       </label>
     </div>
     <p v-else-if="state.locked" class="note locked">🔒 {{ t('live.locked') }}</p>
@@ -190,7 +221,7 @@ onBeforeUnmount(() => clearTimeout(calm))
 .remind {
   margin-bottom: 0.6rem;
 }
-.switch-row {
+.start .switch-row {
   justify-content: center;
 }
 h2 {

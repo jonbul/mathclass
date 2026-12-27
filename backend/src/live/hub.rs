@@ -24,6 +24,8 @@ use uuid::Uuid;
 /// Messages waiting for one client before it is dropped.
 pub const CLIENT_QUEUE: usize = 64;
 const ROOM_QUEUE: usize = 1024;
+/// Rooms in one answer of the list of open rooms.
+pub const MAX_LISTED: usize = 50;
 /// "Try again later": the client was too slow and may reconnect.
 const TOO_SLOW: u16 = 1013;
 
@@ -225,6 +227,21 @@ impl Hub {
             })
             .max()
             .map(|(_, code)| code)
+    }
+
+    /// The rooms this user may find in the list, the newest first.
+    pub fn open_for(&self, user: i64) -> Vec<(String, Summary)> {
+        let mut found: Vec<_> = lock(&self.rooms)
+            .iter()
+            .filter_map(|(code, e)| {
+                let s = lock(&e.summary);
+                s.listed_for(Key::User(user))
+                    .then(|| (e.order, code.clone(), s.clone()))
+            })
+            .collect();
+        found.sort_by_key(|(order, ..)| std::cmp::Reverse(*order));
+        found.truncate(MAX_LISTED);
+        found.into_iter().map(|(_, code, s)| (code, s)).collect()
     }
 
     /// Matches being played.

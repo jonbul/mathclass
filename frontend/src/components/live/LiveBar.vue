@@ -9,7 +9,7 @@ const emit = defineEmits<{ quit: [] }>()
 const { t } = useI18n()
 const live = useLiveStore()
 /** Which player I am, where nobody has a name. Not on the host's big screen: the class reads that one. */
-const who = computed(() => (live.myNumber && live.state?.me.plays ? t('live.youAre', { name: live.myNumber }) : null))
+const who = computed(() => (live.seenAs && live.state?.me.plays ? t('live.youAre', { name: live.seenAs }) : null))
 </script>
 
 <template>

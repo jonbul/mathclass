@@ -1015,7 +1015,7 @@ const en = {
     seeBoard: "Other players see your username, level and XP on the leaderboards. You can hide yourself from other players' leaderboards in your profile (your friends still see you in your friends list and friends leaderboard).",
     seeFriends: "Your friends also see your streak, stars, number of badges and the last day you played. Once a duel is finished, your friend sees your score, your time and which questions you got right or wrong (✓/✗). Your actual answers are never shown.",
     seeLive: "In a live match, everyone in the room sees your username and avatar, and the top 3 with their points. If you aren't in the top 3, only you see your position.",
-    seeLiveGuests: "In a live match open to people without an account, nobody's name or avatar is shown, not even to the person running it: everyone is P1, P2, P3…",
+    seeLiveGuests: "In a live match open to people without an account, or shown in the list of open rooms, names and avatars are hidden: everyone is P1, P2, P3… Each player with an account can choose to show their own to everyone in that room. The list never says who is in a room.",
     seeTeam: "The suggestions you send are read by the MathClass team.",
     deviceTitle: "Cookies and your device",
     cookie: "When you log in, one cookie, mc_session, keeps you logged in. Logging out removes it.",

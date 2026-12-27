@@ -41,10 +41,14 @@ export const useLiveStore = defineStore('live', () => {
   const skills = shallowRef<LiveSkill[] | null>(null)
 
   const connected = computed(() => status.value === 'open')
-  /** A room open to people without an account: everybody is P1, P2, P3… */
-  const hidden = computed(() => !!state.value?.settings.guests)
-  /** "P3" in such a room, else null. */
-  const myNumber = computed(() => (hidden.value ? `P${state.value!.me.id}` : null))
+  /** A room with guests or open to everybody: P1, P2, P3… except who shows their name. */
+  const hidden = computed(() => !!(state.value?.settings.names_hidden ?? state.value?.settings.guests))
+  /** How the others see me in such a room ("P3", or the name I show), else null. */
+  const seenAs = computed(() => {
+    if (!hidden.value) return null
+    const me = state.value!.me
+    return (me.shows_name && me.name) || `P${me.id}`
+  })
 
   let socket: WebSocket | null = null
   let attempts = 0
@@ -342,7 +346,7 @@ export const useLiveStore = defineStore('live', () => {
     reactions,
     skills,
     hidden,
-    myNumber,
+    seenAs,
     connect,
     disconnect,
     leave,
@@ -352,6 +356,8 @@ export const useLiveStore = defineStore('live', () => {
     end: () => act({ type: 'end' }),
     again: () => act({ type: 'again' }),
     lock: (locked: boolean) => act({ type: 'lock', locked }),
+    openToAll: (open: boolean) => act({ type: 'open', open }),
+    showName: (show: boolean) => act({ type: 'show_name', show }),
     remove: (id: number) => act({ type: 'remove', id }),
     configure: (s: LiveSettings) => act({ type: 'settings', ...s }),
     react: (reaction: DuelReaction) => act({ type: 'reaction', reaction }),

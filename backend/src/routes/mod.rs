@@ -83,6 +83,7 @@ pub fn router(state: AppState) -> Router {
         .route("/live", post(live::create))
         .route("/live/topics", get(live::topics))
         .route("/live/mine", get(live::mine))
+        .route("/live/open", get(live::open))
         .route("/live/{code}", get(live::info))
         .route("/live/{code}/guest", post(live::join_as_guest))
         .route("/live/{code}/ws", get(live::socket))
@@ -538,6 +539,7 @@ mod tests {
         for (method, uri) in [
             ("GET", "/api/live/topics"),
             ("GET", "/api/live/mine"),
+            ("GET", "/api/live/open"),
             ("POST", "/api/live"),
             ("GET", "/api/live/ABC234"),
         ] {

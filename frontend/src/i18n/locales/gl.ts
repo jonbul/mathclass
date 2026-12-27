@@ -1017,7 +1017,7 @@ const gl: MessageSchema = {
     seeBoard: "Outros xogadores ven o teu nome de usuario, nivel e XP nas clasificacións. Podes agocharte das clasificacións doutros xogadores no teu perfil (as túas amizades seguirán vendo-te na túa lista de amizades e na clasificación de amizades).",
     seeFriends: "As túas amizades ven ademais a túa racha, estrelas, número de insignias e o último día que xogaches. Cando un duelo remata, a túa amizade ve a túa puntuación, o teu tempo e que preguntas acertaches ou fallaches (✓/✗). As túas respostas concretas nunca se amosan.",
     seeLive: "Nunha partida en directo, todos os que están na sala ven o teu nome de usuario e o teu avatar, e os 3 primeiros cos seus puntos. Se non estás entre os 3 primeiros, só ti ves a túa posición.",
-    seeLiveGuests: "Nunha partida en directo aberta a xente sen conta non se ve o nome nin o avatar de ninguén, tampouco os ve quen a dirixe: todos son P1, P2, P3…",
+    seeLiveGuests: "Nunha partida en directo aberta a xente sen conta, ou que está na lista de salas abertas, non se ven os nomes nin os avatares: todos son P1, P2, P3… Cada xogador con conta pode decidir amosar o seu a todos os desa sala. A lista nunca di quen está nunha sala.",
     seeTeam: "O equipo de MathClass le as suxestións que envías.",
     deviceTitle: "Cookies e o teu dispositivo",
     cookie: "Cando inicias sesión, unha cookie, mc_session, mantén a sesión aberta. Ao pechar a sesión bórrase.",

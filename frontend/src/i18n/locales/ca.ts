@@ -1017,7 +1017,7 @@ const ca: MessageSchema = {
     seeBoard: "Altres jugadors veuen el teu nom d’usuari, nivell i XP a les classificacions. Pots amagar-te de les classificacions dels altres jugadors des del teu perfil (les teves amistats et continuaran veient a la teva llista d’amistats i a la classificació d’amistats).",
     seeFriends: "Les teves amistats veuen també la teva ratxa, estrelles, nombre d’insígnies i l’últim dia que vas jugar. Quan un duel acaba, la teva amistat veu la teva puntuació, el teu temps i quines preguntes has encertat o fallat (✓/✗). Les teves respostes concretes no es mostren mai.",
     seeLive: "En una partida en directe, tothom qui és a la sala veu el teu nom d’usuari i el teu avatar, i els 3 primers amb els seus punts. Si no ets entre els 3 primers, només tu veus la teva posició.",
-    seeLiveGuests: "En una partida en directe oberta a gent sense compte no es veu el nom ni l’avatar de ningú, tampoc els veu qui la porta: tothom és P1, P2, P3…",
+    seeLiveGuests: "En una partida en directe oberta a gent sense compte, o que és a la llista de sales obertes, no es veuen els noms ni els avatars: tothom és P1, P2, P3… Cada jugador amb compte pot decidir mostrar el seu a tothom d’aquella sala. La llista no diu mai qui hi ha en una sala.",
     seeTeam: "Els suggeriments que envies els llegeix l’equip de MathClass.",
     deviceTitle: "Galetes i el teu dispositiu",
     cookie: "Quan inicies la sessió, una galeta, mc_session, la manté oberta. Quan tanques la sessió s’esborra.",

@@ -25,6 +25,8 @@ const pace = ref(props.initial?.pace ?? 'normal')
 const hostPlays = ref(props.initial?.host_plays ?? true)
 /** Only when the room is made: it cannot change afterwards. A shared link lets anyone in unless the host says no (cycle 54). */
 const guests = ref(true)
+/** Off: strangers only come in when the host wants them (cycle 55). */
+const open = ref(false)
 const missing = ref(false)
 
 async function load() {
@@ -58,7 +60,7 @@ function submit() {
   missing.value = !chosen.value.length
   if (missing.value || props.busy || props.disabled) return
   const s: LiveSettings = { skill_ids: chosen.value, questions: questions.value, pace: pace.value, host_plays: hostPlays.value }
-  emit('submit', props.initial ? s : { ...s, guests: guests.value })
+  emit('submit', props.initial ? s : { ...s, guests: guests.value, open: open.value })
 }
 </script>
 
@@ -158,10 +160,19 @@ function submit() {
           <input v-model="guests" type="radio" :name="`${uid}-g`" :value="false" data-testid="live-accounts" />
           <span class="pick-text">
             {{ t('live.accounts') }}
-            <span class="sub">{{ t('live.accountsHint') }}</span>
+            <span class="sub">{{ t(open ? 'live.accountsOpenHint' : 'live.accountsHint') }}</span>
           </span>
         </label>
       </div>
+    </fieldset>
+
+    <fieldset v-if="!initial" class="block">
+      <legend>{{ t('live.openTitle') }}</legend>
+      <label class="switch-row">
+        <input v-model="open" type="checkbox" class="switch" role="switch" :aria-describedby="`${uid}-open`" data-testid="live-open-new" />
+        <span>{{ t('live.openSwitch') }}</span>
+      </label>
+      <p :id="`${uid}-open`" class="hint">{{ t('live.openHint') }}</p>
     </fieldset>
 
     <div class="actions">
@@ -173,6 +184,7 @@ function submit() {
   </form>
 </template>
 
+<style scoped src="@/styles/switch.css"></style>
 <style scoped>
 .settings {
   display: grid;

@@ -65,8 +65,8 @@ impl Key {
     }
 }
 
-/// Who is behind a connection. The room keeps the key and the topics; of an account's name and
-/// avatar, only what [`Public::of`] lets through.
+/// Who is behind a connection. Of an account's name and avatar, others only see what
+/// [`Public::of`] lets through.
 #[derive(Debug, Clone)]
 pub struct Identity {
     pub key: Key,
@@ -100,11 +100,11 @@ pub struct Public {
 }
 
 impl Public {
-    /// The one place that decides it. In a room with guests everybody is a number, so that nobody
-    /// can tell who has an account, nor who anybody is.
-    fn of(id: MemberId, account: Option<Account>, guests: bool) -> Self {
+    /// The one place that decides it. Where names are hidden everybody is a number, so that nobody
+    /// can tell who has an account, nor who anybody is, unless they show it themselves.
+    fn of(id: MemberId, account: Option<Account>, hidden: bool) -> Self {
         match account {
-            Some(a) if !guests => Self {
+            Some(a) if !hidden => Self {
                 name: a.name,
                 avatar: Some(a.avatar),
             },
@@ -133,6 +133,10 @@ pub enum Action {
     Again,
     Settings(Settings),
     Reaction(Reaction),
+    /// Listed, or not any more.
+    Open(bool),
+    /// Where names are hidden: the others see mine.
+    ShowName(bool),
     Leave,
 }
 
@@ -183,10 +187,22 @@ pub struct Summary {
     /// No place for somebody new (an absent player gives theirs up).
     pub full: bool,
     pub locked: bool,
+    /// The host is connected.
+    pub host_here: bool,
     pub settings: Option<Settings>,
 }
 
 impl Summary {
+    /// Whether `who`, who is not in it, finds this room in the list of open rooms.
+    pub fn listed_for(&self, who: Key) -> bool {
+        self.settings.as_ref().is_some_and(|s| s.open)
+            && self.host_here
+            && self.phase == "lobby"
+            && !self.users.contains(&who)
+            && !self.away.contains(&who)
+            && self.reason(Some(who)).is_none()
+    }
+
     /// Why `who` (`None` = somebody new) can't join. `None` = they can.
     pub fn reason(&self, who: Option<Key>) -> Option<&'static str> {
         let among = |set: &HashSet<Key>| who.is_some_and(|k| set.contains(&k));
@@ -222,6 +238,9 @@ struct Member {
     id: MemberId,
     key: Key,
     public: Public,
+    account: Option<Account>,
+    /// Shows their name where names are hidden.
+    shows_name: bool,
     unlocked: HashSet<i32>,
     plays: bool,
     connected: bool,
@@ -246,6 +265,10 @@ impl Member {
     /// Members with an account: only they can be the host.
     fn has_account(&self) -> bool {
         self.key.user().is_some()
+    }
+
+    fn refresh_public(&mut self, hidden: bool) {
+        self.public = Public::of(self.id, self.account.clone(), hidden && !self.shows_name);
     }
 
     /// Median of the last round trips (none yet: zero).
@@ -387,7 +410,9 @@ impl Room {
         self.members.push(Member {
             id,
             key: who.key,
-            public: Public::of(id, who.account, self.settings.guests),
+            public: Public::of(id, who.account.clone(), self.settings.hidden),
+            account: who.account,
+            shows_name: false,
             unlocked: who.unlocked,
             plays,
             connected: false,
@@ -480,13 +505,13 @@ impl Room {
         let waits = |m: &Member| self.settings.guests && m.id == self.host && !final_(m);
         Summary {
             host_user: host.filter(|h| !h.left).and_then(|h| h.key.user()),
-            host: host
-                .map(|h| h.public.clone())
-                // Everybody with an account is gone, but the room goes on.
-                .or_else(|| {
-                    let guests = self.settings.guests;
-                    guests.then(|| Public::of(self.host, None, guests))
-                }),
+            // Outside the room a hidden name stays hidden, also when the host shows it inside (and
+            // the room goes on when everybody with an account is gone).
+            host: if self.settings.hidden {
+                Some(Public::of(host.map_or(self.host, |h| h.id), None, true))
+            } else {
+                host.map(|h| h.public.clone())
+            },
             users: self
                 .members
                 .iter()
@@ -513,6 +538,7 @@ impl Room {
             full: self.players().count() >= MAX_PLAYERS
                 && self.longest_absent(self.settled).is_none(),
             locked: self.locked,
+            host_here: host.is_some_and(|h| h.connected),
             settings: Some(self.settings.clone()),
         }
     }
@@ -550,10 +576,11 @@ impl Room {
                 self.add_member(who.clone(), true, now)
             }
         };
-        let guests = self.settings.guests;
+        let hidden = self.settings.hidden;
         let returns = self.member(id).is_some_and(|m| m.left);
         if let Some(m) = self.member_mut(id) {
-            m.public = Public::of(id, who.account, guests);
+            m.account = who.account;
+            m.refresh_public(hidden);
             m.unlocked = who.unlocked;
             m.connected = true;
             m.left = false;
@@ -644,6 +671,7 @@ impl Room {
                 self.leave(id, now);
                 Ok(())
             }
+            Action::ShowName(show) => self.show_name(id, show),
             _ if id != self.host => Err("not_host"),
             Action::Start => self.start(now),
             Action::Lock(locked) => {
@@ -651,6 +679,7 @@ impl Room {
                 self.dirty.all = true;
                 Ok(())
             }
+            Action::Open(open) => self.set_open(open),
             Action::Remove(who) => self.remove(who),
             Action::End if self.playing() => {
                 self.finish(None, now);
@@ -694,6 +723,35 @@ impl Room {
         Ok(())
     }
 
+    /// Only a room made open: elsewhere the players show their names to people they know.
+    fn set_open(&mut self, open: bool) -> Result<(), &'static str> {
+        if self.phase != Phase::Lobby {
+            return Err("wrong_phase");
+        }
+        if open && !self.settings.hidden {
+            return Err("invalid_settings");
+        }
+        self.settings.open = open;
+        self.dirty.all = true;
+        Ok(())
+    }
+
+    /// Each player decides about their own name, before the match. A guest has none to show.
+    fn show_name(&mut self, id: MemberId, show: bool) -> Result<(), &'static str> {
+        if self.phase != Phase::Lobby {
+            return Err("wrong_phase");
+        }
+        let hidden = self.settings.hidden;
+        let m = self
+            .member_mut(id)
+            .filter(|m| hidden && m.has_account())
+            .ok_or("invalid_settings")?;
+        m.shows_name = show;
+        m.refresh_public(hidden);
+        self.dirty.all = true;
+        Ok(())
+    }
+
     fn change_settings(&mut self, s: Settings, now: Instant) -> Result<(), &'static str> {
         let host = self.host;
         let others = self.players().filter(|m| m.id != host).count();
@@ -704,7 +762,12 @@ impl Room {
         if s.guests != self.settings.guests {
             return Err("invalid_settings");
         }
-        self.settings = s;
+        self.settings = Settings {
+            // Not changed here: see `set_open`.
+            open: self.settings.open,
+            hidden: self.settings.hidden,
+            ..s
+        };
         self.assign_places(now);
         self.dirty.all = true;
         Ok(())
@@ -1375,6 +1438,7 @@ impl Room {
                 "id": id,
                 "name": me.public.name,
                 "guest": !me.has_account(),
+                "shows_name": me.shows_name,
                 "host": is_host,
                 "plays": me.plays,
                 "score": me.score,
@@ -1391,6 +1455,8 @@ impl Room {
                 "pace": self.settings.pace.as_str(),
                 "host_plays": self.settings.host_plays,
                 "guests": self.settings.guests,
+                "open": self.settings.open,
+                "names_hidden": self.settings.hidden,
             },
             "host_away": self.host_away(now),
             // Guests can't read the curriculum.

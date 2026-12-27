@@ -186,6 +186,31 @@ pub async fn mine(State(st): State<AppState>, CurrentUser(user): CurrentUser) ->
     Json(json!({ "code": st.live.room_of(user.id) }))
 }
 
+/// The rooms whose host lets everybody find them. It never says who is there.
+pub async fn open(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> AppResult<Json<Value>> {
+    within(&st.live_open_limiter, &format!("live-open|{}", user.id))?;
+    let rooms: Vec<Value> = st
+        .live
+        .open_for(user.id)
+        .into_iter()
+        .filter_map(|(code, s)| {
+            let settings = s.settings?;
+            Some(json!({
+                "code": code,
+                "skill_ids": settings.skill_ids,
+                "questions": settings.questions,
+                "pace": settings.pace.as_str(),
+                "players": s.players,
+                "max_players": MAX_PLAYERS,
+            }))
+        })
+        .collect();
+    Ok(Json(json!({ "rooms": rooms })))
+}
+
 #[derive(Deserialize)]
 pub struct SettingsReq {
     skill_ids: Vec<i32>,
@@ -195,6 +220,9 @@ pub struct SettingsReq {
     /// Missing: no guests in a new room, unchanged in an open one.
     #[serde(default)]
     guests: Option<bool>,
+    /// Only for a new room (missing: not listed); an open one uses `open`.
+    #[serde(default)]
+    open: bool,
 }
 
 impl SettingsReq {
@@ -206,6 +234,7 @@ impl SettingsReq {
             &self.pace,
             self.host_plays,
             self.guests.unwrap_or(guests),
+            self.open,
         )
     }
 }
@@ -262,6 +291,7 @@ pub async fn info(
         "code": code,
         "host": host,
         "guests": settings.guests,
+        "names_hidden": settings.hidden,
         "skills": skills,
         "phase": s.phase,
         "players": s.players,
@@ -590,6 +620,12 @@ enum ClientMessage {
     Reaction {
         reaction: Reaction,
     },
+    Open {
+        open: bool,
+    },
+    ShowName {
+        show: bool,
+    },
     Leave,
 }
 
@@ -620,6 +656,8 @@ fn parse_message(
             Action::Settings(s.check(catalog, guests).map_err(|_| "invalid_settings")?)
         }
         ClientMessage::Reaction { reaction } => Action::Reaction(reaction),
+        ClientMessage::Open { open } => Action::Open(open),
+        ClientMessage::ShowName { show } => Action::ShowName(show),
         ClientMessage::Leave => Action::Leave,
     })
 }

@@ -278,6 +278,7 @@ describe('the host of a guest room', () => {
   it('who can join is chosen when the room is made: anyone with the link, unless changed', async () => {
     const { w, calls } = await open('/live', [
       { path: '/live/mine', body: { code: null } },
+      { path: '/live/open', body: { rooms: [] } },
       { path: '/live/topics', body: { skill_ids: [8] } },
       { path: '/curriculum', body: { worlds: [{ id: 1, key: 'numbers', order: 1, title: L('Numbers'), description: L(''), unlocked: true, skills: [{ id: 8, key: 's8', order: 1, title: L('Counting'), description: L(''), unlocked: true, stars: 0, best_score: 0 }] }] } },
       { method: 'POST', path: '/live', status: 201, body: { code: 'ABC234' } },

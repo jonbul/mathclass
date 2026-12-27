@@ -1017,7 +1017,7 @@ const es: MessageSchema = {
     seeBoard: "Otros jugadores ven tu nombre de usuario, nivel y XP en las clasificaciones. Puedes ocultarte de las clasificaciones de otros jugadores en tu perfil (tus amistades te seguirán viendo en tu lista de amistades y en la clasificación de amistades).",
     seeFriends: "Tus amistades ven además tu racha, estrellas, número de insignias y el último día que jugaste. Cuando un duelo termina, tu amistad ve tu puntuación, tu tiempo y qué preguntas acertaste o fallaste (✓/✗). Tus respuestas concretas nunca se muestran.",
     seeLive: "En una partida en vivo, todos los que están en la sala ven tu nombre de usuario y tu avatar, y los 3 primeros con sus puntos. Si no estás entre los 3 primeros, solo tú ves tu posición.",
-    seeLiveGuests: "En una partida en vivo abierta a gente sin cuenta no se ve el nombre ni el avatar de nadie, tampoco quien la dirige los ve: todos son P1, P2, P3…",
+    seeLiveGuests: "En una partida en vivo abierta a gente sin cuenta, o que está en la lista de salas abiertas, no se ven los nombres ni los avatares: todos son P1, P2, P3… Cada jugador con cuenta puede decidir mostrar el suyo a todos los de esa sala. La lista nunca dice quién está en una sala.",
     seeTeam: "Las sugerencias que envías las lee el equipo de MathClass.",
     deviceTitle: "Cookies y tu dispositivo",
     cookie: "Cuando inicias sesión, una cookie, mc_session, mantiene tu sesión abierta. Al cerrar sesión se borra.",
