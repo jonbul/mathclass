@@ -202,7 +202,7 @@ onBeforeUnmount(() => clearTimeout(calm))
 }
 .who {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
 }
 .who-text {

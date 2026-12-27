@@ -103,6 +103,7 @@ async function share() {
   color: var(--c-ink-soft);
 }
 .buttons {
+  margin-top: 0.6rem;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
