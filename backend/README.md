@@ -103,7 +103,8 @@ Rust + Axum + SQLx (Postgres, runtime queries) implementing `docs/API.md`.
   run at startup.
 - `src/claude_state.rs` – lenient reader for the Manager's JSON files, atomic `control.json` writer.
 - `src/live/` – Live Match (cycle 51): `room.rs` = the rules as a pure state machine with injected
-  time, `hub.rs` = the open rooms in memory (one task each); sockets in `src/routes/live.rs`.
+  time, `hub.rs` = the open rooms in memory (one task each), `guests.rs` = tokens of the players without an
+  account (cycle 52; who sees which name is decided only in `room.rs`, `Public::of`); sockets in `src/routes/live.rs`.
 - `migrations/` – additive SQL migrations (embedded with `sqlx::migrate!`); `0002` adds
   `session_questions.input` / `lowest_terms` (old rows: NULL/false → previous behaviour); `0003` adds
   `users.show_on_leaderboard`, `user_badges` and `xp_events` (one row per finished session, unique
@@ -161,6 +162,8 @@ compose override under `e2e/ci/`, so the suites can log in/register many users q
 | `RATE_LIMIT_OFFLINE_PACK` | 30 per 3600 s | `POST /api/offline/pack` per user (every call counts; cycle 41) |
 | `RATE_LIMIT_LIVE_JOIN` | 60 per 60 s | `GET /api/live/{code}` and `/ws` per user (cycle 51) |
 | `RATE_LIMIT_LIVE_CREATE` | 20 per 3600 s | `POST /api/live` per user (every call counts; cycle 51) |
+| `RATE_LIMIT_LIVE_GUEST_LOOKUP` | 120 per 60 s | `GET /api/live/{code}` without a session, per IP (cycle 52) |
+| `RATE_LIMIT_LIVE_GUEST_JOIN` | 90 per 600 s | `POST /api/live/{code}/guest` per IP (keeping a valid token is free; cycle 52) |
 | `RATE_LIMIT_PASSWORD_RESET` | 20 per 600 s | `POST /api/admin/users/find` and `/reset-password`, each per administrator (cycle 47) |
 
 E.g. `RATE_LIMIT_LOGIN_MAX=1000`, `RATE_LIMIT_LOGIN_WINDOW_SECS=60`. Count limits that are game

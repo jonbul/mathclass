@@ -84,6 +84,7 @@ pub fn router(state: AppState) -> Router {
         .route("/live/topics", get(live::topics))
         .route("/live/mine", get(live::mine))
         .route("/live/{code}", get(live::info))
+        .route("/live/{code}/guest", post(live::join_as_guest))
         .route("/live/{code}/ws", get(live::socket))
         .route("/skills/{skill_id}/sessions", post(sessions::start))
         .route("/skills/{skill_id}/lesson", get(lessons::get_lesson))

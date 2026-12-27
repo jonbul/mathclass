@@ -34,8 +34,8 @@ type Fixtures = {
   allowConsoleErrors: () => void
   /** Log the current page in as a run role (seeded session cookie). */
   loginAs: (role: string) => Promise<RunUser>
-  /** An extra browser page logged in as another role (second player etc.). */
-  pageAs: (role: string) => Promise<Page>
+  /** An extra browser page logged in as another role (second player etc.); null = a clean browser, no session. */
+  pageAs: (role: string | null) => Promise<Page>
   /** API client for a role (or anonymous with null). */
   apiAs: (role: string | null) => Promise<Api>
 }
@@ -68,10 +68,9 @@ export const test = base.extend<Fixtures>({
   pageAs: async ({ browser, consoleProblems }, use, testInfo) => {
     const ctxs: BrowserContext[] = []
     await use(async (role) => {
-      const u = runUser(role)
       const ctx = await newCtx(browser, testInfo.project.use)
       ctxs.push(ctx)
-      await addSession(ctx, u)
+      if (role) await addSession(ctx, runUser(role))
       const p = await ctx.newPage()
       watchConsole(p, consoleProblems)
       return p

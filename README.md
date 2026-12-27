@@ -37,6 +37,10 @@ image do not use Capacitor.
   https://github.com/jonbul/mathclass/releases/download/latest-apk/mathclass.apk
 - Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD`. Without them the APK is debug-signed and the release notes say so.
+- Links `https://mathclass.jaes.app/live/<CODE>` open in the app (cycle 52): `LiveLink.java` checks them and
+  `frontend/public/.well-known/assetlinks.json` names the certificate that signs the APK. With another key, change
+  that file too (`apksigner verify --print-certs mathclass.apk`); the workflow compares them.
+- Android unit tests: `./gradlew :app:testDebugUnitTest` in `frontend/android` (after the sync).
 - Sync after changing the config or `capacitor-www/` (Capacitor 9 needs Node 24):
   `docker run --rm -u 1000:1000 -v $PWD/frontend:/app -w /app -e HOME=/tmp node:24-alpine npx cap sync android`
 - Icons: original SVGs in `frontend/android-assets/`; regenerate the PNGs with

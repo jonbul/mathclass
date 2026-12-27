@@ -77,6 +77,10 @@ jobs:
             echo "::warning::Android signing secrets are missing: the APK is signed with a debug key."
           fi
 
+      - name: Unit tests
+        working-directory: frontend/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
       - name: Build release APK
         working-directory: frontend/android
         env:
@@ -92,6 +96,16 @@ jobs:
           test -n "$apk"
           cp "$apk" mathclass.apk
           ls -l mathclass.apk
+
+      # /live/ links only open in the app while the site names this very certificate.
+      - name: Check the certificate against assetlinks.json
+        if: steps.signing.outputs.kind == 'release'
+        run: |
+          tool=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          cert=$("$tool" verify --print-certs mathclass.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test -n "$cert"
+          jq -r '.[].target.sha256_cert_fingerprints[]' frontend/public/.well-known/assetlinks.json \
+            | tr -d ':' | tr 'A-F' 'a-f' | grep -qx "$cert"
 
       - name: Remove signing key
         if: always()

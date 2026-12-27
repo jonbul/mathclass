@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LivePlayer } from '@/api/types'
-import Avatar from '@/components/Avatar.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import LiveFace from './LiveFace.vue'
 
 /** Who is in the room; the host can take somebody out (after confirming: they cannot come back). */
 const props = defineProps<{ players: LivePlayer[]; meId: number; host: boolean; disabled?: boolean }>()
@@ -22,11 +22,12 @@ function confirm() {
 <template>
   <ul class="players" data-testid="live-players">
     <li v-for="p in players" :key="p.id" class="player" :class="{ away: !p.connected }" :data-player="p.name">
-      <Avatar :avatar="p.avatar" :seed="p.name" size="sm" />
+      <LiveFace :id="p.id" :name="p.name" :avatar="p.avatar" />
       <span class="who">
         <strong class="name">{{ p.name }}</strong>
         <span v-if="p.id === meId" class="note">{{ t('live.you') }}</span>
         <span v-if="p.host" class="note">{{ p.plays ? t('live.hostTag') : t('live.hostOnlyTag') }}</span>
+        <span v-if="p.guest" class="note" data-testid="live-guest-tag">{{ t('live.guestTag') }}</span>
         <span v-if="!p.connected" class="note">{{ t('live.away') }}</span>
       </span>
       <button

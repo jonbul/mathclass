@@ -5,6 +5,7 @@ import type { LiveState } from '@/api/types'
 import { useL10n } from '@/composables/useL10n'
 import { useLiveClock } from '@/composables/useLiveClock'
 import { useScreenTitle } from '@/composables/useScreenTitle'
+import { useLiveStore } from '@/stores/live'
 import { answersNow, leadersOf, nameList } from '@/utils/live'
 
 /** 3, 2, 1… before each question, and the tie for first place before the tie-break. */
@@ -12,6 +13,7 @@ const props = defineProps<{ state: LiveState; endsAt: number | null }>()
 const { t } = useI18n()
 const { locale } = useL10n()
 const { seconds } = useLiveClock(toRef(props, 'endsAt'))
+const live = useLiveStore()
 useScreenTitle()
 
 const tie = computed(() => props.state.phase === 'sudden_intro')
@@ -32,6 +34,7 @@ const text = computed(() => {
   <section class="warmup card" :data-warmup="state.phase">
     <h1 ref="titleEl" tabindex="-1" class="title">{{ tie ? t('live.tieTitle') : t('live.getReady') }}</h1>
     <p v-if="tie" class="icon" aria-hidden="true">🤝</p>
+    <p v-if="live.myNumber && state.me.plays" class="text"><strong data-testid="live-you-are">{{ t('live.youAre', { name: live.myNumber }) }}</strong></p>
     <p v-if="text" class="text" :class="{ mine: tie && answersNow(state) }">{{ text }}</p>
     <p :key="seconds" class="n" aria-hidden="true">{{ Math.max(1, seconds) }}</p>
   </section>

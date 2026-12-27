@@ -53,6 +53,8 @@ export type ErrorCode =
   | 'assignment_closed' // cycle 33: closing a closed assignment (409)
   | 'live_room_open' // cycle 51: the host already has an open Live Match room (409, + code)
   | 'live_busy' // cycle 51: too many Live Match rooms on the server (429)
+  | 'live_not_joinable' // cycle 52: a guest cannot come in now (409, + reason)
+  | 'already_logged_in' // cycle 52: "play as a guest" with a session (409)
   | 'network' // client-side: request never reached the server / no JSON
 
 export interface User {
@@ -1174,6 +1176,15 @@ export interface LiveSettings {
   questions: number
   pace: LivePace
   host_plays: boolean
+  /** Cycle 52: people without an account may come in, and every name is hidden. Fixed when the room is made. */
+  guests?: boolean
+}
+/** Cycle 52: a topic for somebody without an account, who cannot read the curriculum. */
+export interface LiveSkill {
+  id: number
+  key: string
+  world_key: string
+  title: L10n
 }
 /** GET /live/{code}: what somebody sees before joining. */
 export interface LivePreview {
@@ -1186,7 +1197,12 @@ export interface LivePreview {
   questions: number
   pace: LivePace
   can_join: boolean
+  /** I am in the room (a reload). */
+  member?: boolean
   reason: LiveReason | null
+  guests?: boolean
+  /** Only without a session. */
+  skills?: LiveSkill[] | null
 }
 /** A room member. `id` is the member's number in the room, never a user id. */
 export interface LivePlayer {
@@ -1196,9 +1212,13 @@ export interface LivePlayer {
   host: boolean
   connected: boolean
   plays: boolean
+  /** Has no account: only the host of a guest room gets it. */
+  guest?: boolean
 }
 export interface LiveMe {
   id: number
+  name?: string
+  guest?: boolean
   host: boolean
   plays: boolean
   score: number
@@ -1236,6 +1256,10 @@ export interface LiveState {
   connected_count: number
   players: LivePlayer[] | null
   topics: LiveTopic[] | null
+  /** Only for a guest. */
+  skills?: LiveSkill[] | null
+  /** Nobody with an account is here to run the match: wait. */
+  host_away?: boolean
   round: number | null
   sudden_death: boolean
   sudden_round: number | null

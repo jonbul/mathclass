@@ -59,7 +59,7 @@ async function open(path: string, server: Route[] = [], who: Record<string, unkn
     routes: [
       { path: '/', name: 'home', component: HomeView },
       { path: '/live', name: 'live', component: LiveView, meta: { auth: true } },
-      { path: '/live/:code', name: 'live-room', component: LiveRoomView, meta: { auth: true }, props: (r) => ({ code: String(r.params.code) }) },
+      { path: '/live/:code', name: 'live-room', component: LiveRoomView, props: (r) => ({ code: String(r.params.code) }) },
       { path: '/login', name: 'login', component: LoginView, meta: { guest: true } },
       { path: '/register', name: 'register', component: RegisterView, meta: { guest: true } },
       ...['learn', 'leaderboard', 'friends', 'profile', 'privacy'].map((n) => ({ path: `/${n}`, name: n, component: Dummy })),
@@ -111,12 +111,22 @@ describe('coming in', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/live')
     expect(appRouter.resolve('/live/ABC234').name).toBe('live-room')
-    expect(appRouter.resolve('/live/ABC234').meta.auth).toBe(true)
+    expect(appRouter.resolve('/live').meta.auth).toBe(true)
+    expect(appRouter.resolve('/live/ABC234').meta.auth).toBeUndefined() // cycle 52: the server says which rooms need a session
     expect(BUSY_ROUTES).toContain('live-room') // no automatic reload in the middle of a match
   })
   it('a link without a session: log in (or register) and back to the room', async () => {
     const back = '/live/ABC234'
-    const { w, router } = await open(back, [{ method: 'POST', path: '/auth/login', body: { user: user() } }], null)
+    const room: Route = {
+      path: back,
+      get status() {
+        return useAuthStore().isLoggedIn ? 200 : 401
+      },
+      get body() {
+        return useAuthStore().isLoggedIn ? preview() : { error: 'unauthorized', message: '' }
+      },
+    }
+    const { w, router } = await open(back, [room, { method: 'POST', path: '/auth/login', body: { user: user() } }], null)
     expect(router.currentRoute.value.fullPath).toBe(`/login?redirect=${back}`)
     expect(w.find('.switch a').attributes('href')).toBe(`/register?redirect=${back}`)
     await w.find('#login').setValue('ana')
@@ -208,7 +218,7 @@ describe('creating', () => {
     await f.find('input[type=radio][value="false"]').setValue()
     await f.trigger('submit')
     await flushPromises()
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ skill_ids: [8], questions: 5, pace: 'quick', host_plays: false })
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ skill_ids: [8], questions: 5, pace: 'quick', host_plays: false, guests: false })
     expect(router.currentRoute.value.path).toBe('/live/ABC234')
   })
   it('an open room already: says so and offers it', async () => {

@@ -71,11 +71,15 @@ pub struct RateLimits {
     pub live_join: Limit,
     /// `POST /api/live` calls per user (cycle 51, every call counts).
     pub live_create: Limit,
+    /// `GET /api/live/{code}` without a session, per IP (cycle 52: a class shares one).
+    pub live_guest_lookup: Limit,
+    /// `POST /api/live/{code}/guest` per IP (cycle 52; one that returns to its place doesn't count).
+    pub live_guest_join: Limit,
 }
 
 /// `(env prefix, getter)` of every limit: `<PREFIX>_MAX` and `<PREFIX>_WINDOW_SECS`.
 type LimitField = fn(&mut RateLimits) -> &mut Limit;
-const LIMIT_VARS: [(&str, LimitField); 14] = [
+const LIMIT_VARS: [(&str, LimitField); 16] = [
     ("RATE_LIMIT_LOGIN", |r| &mut r.login),
     ("RATE_LIMIT_REGISTER", |r| &mut r.register),
     ("RATE_LIMIT_FRIEND_REQUESTS", |r| &mut r.friend_requests),
@@ -90,6 +94,8 @@ const LIMIT_VARS: [(&str, LimitField); 14] = [
     ("RATE_LIMIT_LOGIN_FAILURES", |r| &mut r.login_failures),
     ("RATE_LIMIT_LIVE_JOIN", |r| &mut r.live_join),
     ("RATE_LIMIT_LIVE_CREATE", |r| &mut r.live_create),
+    ("RATE_LIMIT_LIVE_GUEST_LOOKUP", |r| &mut r.live_guest_lookup),
+    ("RATE_LIMIT_LIVE_GUEST_JOIN", |r| &mut r.live_guest_join),
 ];
 
 impl RateLimits {
@@ -132,6 +138,8 @@ impl RateLimits {
         login_failures: Limit::new(100, 600),
         live_join: Limit::new(60, 60),
         live_create: Limit::new(20, 3600),
+        live_guest_lookup: Limit::new(120, 60),
+        live_guest_join: Limit::new(90, 600),
     };
 
     /// Every variable name read by [`RateLimits::from_lookup`].
@@ -266,6 +274,8 @@ mod tests {
         assert_eq!(secs(d.login_failures), (100, 600));
         assert_eq!(secs(d.live_join), (60, 60));
         assert_eq!(secs(d.live_create), (20, 3600));
+        assert_eq!(secs(d.live_guest_lookup), (120, 60));
+        assert_eq!(secs(d.live_guest_join), (90, 600));
         // Nothing set (or only empty values) → exactly the defaults.
         assert_eq!(RateLimits::from_lookup(lookup(&[])).unwrap(), d);
         assert_eq!(
@@ -314,6 +324,10 @@ mod tests {
                 "RATE_LIMIT_LIVE_JOIN_WINDOW_SECS",
                 "RATE_LIMIT_LIVE_CREATE_MAX",
                 "RATE_LIMIT_LIVE_CREATE_WINDOW_SECS",
+                "RATE_LIMIT_LIVE_GUEST_LOOKUP_MAX",
+                "RATE_LIMIT_LIVE_GUEST_LOOKUP_WINDOW_SECS",
+                "RATE_LIMIT_LIVE_GUEST_JOIN_MAX",
+                "RATE_LIMIT_LIVE_GUEST_JOIN_WINDOW_SECS",
             ]
         );
         for (i, name) in names.iter().enumerate() {
@@ -333,6 +347,8 @@ mod tests {
                 got.login_failures,
                 got.live_join,
                 got.live_create,
+                got.live_guest_lookup,
+                got.live_guest_join,
             ];
             let defaults = [
                 RateLimits::DEFAULT.login,
@@ -349,6 +365,8 @@ mod tests {
                 RateLimits::DEFAULT.login_failures,
                 RateLimits::DEFAULT.live_join,
                 RateLimits::DEFAULT.live_create,
+                RateLimits::DEFAULT.live_guest_lookup,
+                RateLimits::DEFAULT.live_guest_join,
             ];
             for (j, (g, d)) in fields.iter().zip(defaults).enumerate() {
                 if j != i / 2 {

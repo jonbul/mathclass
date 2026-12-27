@@ -38,6 +38,10 @@ pub struct AppState {
     pub live_join_limiter: Arc<RateLimiter>,
     /// Live Match rooms created per user (`RATE_LIMIT_LIVE_CREATE_*`, cycle 51).
     pub live_create_limiter: Arc<RateLimiter>,
+    /// Live Match previews without a session, per IP (`RATE_LIMIT_LIVE_GUEST_LOOKUP_*`, cycle 52).
+    pub live_guest_lookup_limiter: Arc<RateLimiter>,
+    /// Live Match guest tokens per IP (`RATE_LIMIT_LIVE_GUEST_JOIN_*`, cycle 52).
+    pub live_guest_join_limiter: Arc<RateLimiter>,
     /// The open Live Match rooms (cycle 51).
     pub live: Arc<Hub>,
 }
@@ -64,6 +68,8 @@ impl AppState {
             password_reset,
             live_join,
             live_create,
+            live_guest_lookup,
+            live_guest_join,
         } = config.rate_limits;
         Self {
             live: Hub::new(pool.clone()),
@@ -83,6 +89,8 @@ impl AppState {
             password_reset_limiter: limiter(password_reset),
             live_join_limiter: limiter(live_join),
             live_create_limiter: limiter(live_create),
+            live_guest_lookup_limiter: limiter(live_guest_lookup),
+            live_guest_join_limiter: limiter(live_guest_join),
         }
     }
 }

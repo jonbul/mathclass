@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { api, ApiError } from '@/api/client'
-import type { DuelReaction, LiveClientMessage, LiveServerMessage, LiveSettings, LiveState } from '@/api/types'
-import { CLOSE, PACE_SECONDS, answersNow, isFinalClose, liveSocketUrl, reconnectDelay } from '@/utils/live'
+import type { DuelReaction, LiveClientMessage, LiveServerMessage, LiveSettings, LiveSkill, LiveState } from '@/api/types'
+import { CLOSE, PACE_SECONDS, answersNow, guestRefusal, isFinalClose, liveSocketUrl, reconnectDelay } from '@/utils/live'
 
 /**
  * The Live Match room this page is in (cycle 51, docs/cycles/cycle-51-contract.md): one WebSocket,
@@ -37,8 +37,14 @@ export const useLiveStore = defineStore('live', () => {
   const sending = ref(false)
   const refusal = ref<string | null>(null)
   const reactions = ref<{ key: number; name: string; reaction: DuelReaction }[]>([])
+  /** The topics' names for somebody without an account (cycle 52), who cannot read the curriculum. */
+  const skills = shallowRef<LiveSkill[] | null>(null)
 
   const connected = computed(() => status.value === 'open')
+  /** A room open to people without an account: everybody is P1, P2, P3… */
+  const hidden = computed(() => !!state.value?.settings.guests)
+  /** "P3" in such a room, else null. */
+  const myNumber = computed(() => (hidden.value ? `P${state.value!.me.id}` : null))
 
   let socket: WebSocket | null = null
   let attempts = 0
@@ -47,6 +53,8 @@ export const useLiveStore = defineStore('live', () => {
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let silenceTimer: ReturnType<typeof setTimeout> | undefined
   let reactionSeq = 0
+  /** I came in without an account. */
+  let asGuest = false
 
   /** The question on screen and when its time started (null: not drawn yet). */
   let clock: { round: number; id: string; start: number | null; received: number } | null = null
@@ -54,8 +62,9 @@ export const useLiveStore = defineStore('live', () => {
   let pending: { round: number; id: string; answer: string; elapsed: number; tries: number | null } | null = null
 
   // ---------------------------------------------------------------- connection
-  function connect(room: string) {
+  function connect(room: string, guest = false) {
     disconnect()
+    asGuest = guest
     code.value = room
     status.value = 'connecting'
     window.addEventListener('online', retryNow)
@@ -124,6 +133,16 @@ export const useLiveStore = defineStore('live', () => {
 
   async function askWhy() {
     const room = code.value!
+    if (asGuest) {
+      // keeps my place if I still have it, says why if not
+      try {
+        await api.liveGuest(room)
+      } catch (e) {
+        const why = guestRefusal(e)
+        if (why != null && stillTrying(room)) finish(why)
+      }
+      return
+    }
     try {
       const p = await api.livePreview(room)
       if (p.reason === 'removed' && stillTrying(room)) finish(CLOSE.removed)
@@ -163,7 +182,7 @@ export const useLiveStore = defineStore('live', () => {
     drop()
     attempts = 0
     clock = pending = null
-    code.value = closeCode.value = state.value = endsAt.value = verdict.value = refusal.value = null
+    code.value = closeCode.value = state.value = endsAt.value = verdict.value = refusal.value = skills.value = null
     hurry.value = sending.value = false
     reactions.value = []
     status.value = 'idle'
@@ -235,6 +254,7 @@ export const useLiveStore = defineStore('live', () => {
     snapshot = false
     attempts = 0
     status.value = 'open'
+    if (s.skills) skills.value = s.skills
     endsAt.value = s.ends_in_ms == null ? null : now() + s.ends_in_ms
     armPhase(s, s.ends_in_ms)
     if (before?.phase !== s.phase || before.round !== s.round) refusal.value = null
@@ -320,6 +340,9 @@ export const useLiveStore = defineStore('live', () => {
     sending,
     refusal,
     reactions,
+    skills,
+    hidden,
+    myNumber,
     connect,
     disconnect,
     leave,
