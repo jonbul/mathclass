@@ -74,7 +74,8 @@ async function load() {
     if (!alive) return
     if (account || !(e instanceof ApiError && e.code === 'unauthorized')) loadError.value = e
     else if (wasGuest) refused.value = CLOSE.notFound
-    else void router.replace(loginLink)
+    // the login says why: whoever has the link expected to play (cycle 54)
+    else void router.replace({ ...loginLink, query: { ...loginLink.query, account: 'live' } })
   } finally {
     loading.value = false
   }

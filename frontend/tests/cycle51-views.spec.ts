@@ -127,7 +127,8 @@ describe('coming in', () => {
       },
     }
     const { w, router } = await open(back, [room, { method: 'POST', path: '/auth/login', body: { user: user() } }], null)
-    expect(router.currentRoute.value.fullPath).toBe(`/login?redirect=${back}`)
+    expect(router.currentRoute.value.fullPath).toBe(`/login?redirect=${back}&account=live`)
+    expect(id(w, 'live-need-account').text()).toContain('You need an account to join this match')
     expect(w.find('.switch a').attributes('href')).toBe(`/register?redirect=${back}`)
     await w.find('#login').setValue('ana')
     await w.find('input[type=password]').setValue('secret-secret')
@@ -216,6 +217,7 @@ describe('creating', () => {
     await f.find('input[type=radio][value="5"]').setValue()
     await f.find('input[type=radio][value="quick"]').setValue()
     await f.find('input[type=radio][value="false"]').setValue()
+    await id(w, 'live-accounts').setValue()
     await f.trigger('submit')
     await flushPromises()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ skill_ids: [8], questions: 5, pace: 'quick', host_plays: false, guests: false })

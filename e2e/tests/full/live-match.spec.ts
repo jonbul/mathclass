@@ -56,11 +56,13 @@ test('live match: three players, five questions, results and play again @full', 
   await form.locator(`[data-skill="${sid}"]`).check()
   await form.locator('input[type=radio][value="5"]').check()
   await form.locator('input[type=radio][value="quick"]').check()
+  await form.getByTestId('live-accounts').check()
   await page.getByTestId('live-settings-submit').click()
   await expect(page).toHaveURL(/\/live\/[A-Z0-9]{6}$/)
   const link = new URL(page.url()).pathname
   await expect(page.getByTestId('live-code')).toHaveAttribute('data-code', link.slice(-6))
   await expect(page.getByTestId('live-qr')).toBeVisible()
+  await expect(page.getByTestId('live-open-to')).toBeVisible()
   await expect(page.getByTestId('live-start')).toBeDisabled()
 
   // the others open the link: nobody is in before tapping "Join"

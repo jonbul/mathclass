@@ -133,7 +133,7 @@ describe('coming in without an account', () => {
   })
   it('a room that needs an account (or does not exist): log in, and back', async () => {
     const { router, calls } = await open(ROOM, [{ path: ROOM, ...unauthorized }])
-    expect(router.currentRoute.value.fullPath).toBe(`/login?redirect=${ROOM}`)
+    expect(router.currentRoute.value.fullPath).toBe(`/login?redirect=${ROOM}&account=live`)
     expect(calls.some((c) => c.path === '/live/mine' || c.path === '/curriculum')).toBe(false)
   })
   it('a reload in the middle of a match goes straight back; the waiting room asks only who is new', async () => {
@@ -267,7 +267,15 @@ describe('the host of a guest room', () => {
     await flushPromises()
     expect(id(w, 'live-guests').exists()).toBe(false)
   })
-  it('the switch when the room is made: off, and explained', async () => {
+  it('the waiting room says who can join, unless it is locked', async () => {
+    const { w } = await host(asHost())
+    expect(id(w, 'live-open-to').text()).toContain('even without an account')
+    await push(liveState({ settings: { ...asHost().settings, guests: false } }))
+    expect(id(w, 'live-open-to').text()).toBe('Only people with an account can join.')
+    await push(asHost({ locked: true }))
+    expect(id(w, 'live-open-to').exists()).toBe(false)
+  })
+  it('who can join is chosen when the room is made: anyone with the link, unless changed', async () => {
     const { w, calls } = await open('/live', [
       { path: '/live/mine', body: { code: null } },
       { path: '/live/topics', body: { skill_ids: [8] } },
@@ -277,10 +285,8 @@ describe('the host of a guest room', () => {
     await id(w, 'live-create').trigger('click')
     await flushPromises()
     const s = w.find<HTMLInputElement>('[data-testid="live-guests"]')
-    expect(s.element.checked).toBe(false)
-    expect(s.attributes('role')).toBe('switch')
-    expect(document.getElementById(s.attributes('aria-describedby')!)?.textContent).toContain('hidden')
-    await s.setValue(true)
+    expect(s.element.checked).toBe(true)
+    expect(s.element.closest('label')?.textContent).toContain('hidden')
     await w.find('[data-skill="8"]').trigger('change')
     await id(w, 'live-settings').trigger('submit')
     await flushPromises()
