@@ -122,6 +122,8 @@ pub fn related(key: &str) -> &'static [&'static str] {
     match key {
         "find_angle" => &["triangle_angle_sum"],
         "distance_midpoint" | "circles_plane" => &["pythagoras"],
+        // Cycle 53 (suggestion 22): adding d and multiplying by r come from there.
+        "series_sums" => &["sequences"],
         // Cycle 46: what world 17 builds on.
         "linear_systems_three" => &["simultaneous_equations"],
         "ruffini_division" => &["expand_factorise"],
@@ -276,6 +278,23 @@ mod tests {
         );
         assert_eq!(legs, (3.0, 4.0));
         assert_eq!(hyp, c.r);
+    }
+
+    /// Cycle 53 (suggestion 22: "what is r, or n?"): the series lesson names every letter it uses
+    /// and says what a sum to infinity is, before the formula, in every language.
+    #[test]
+    fn series_lesson_explains_its_letters_and_infinity() {
+        let ls = find("series_sums").unwrap();
+        assert_eq!(related("series_sums"), ["sequences"]);
+        assert!(ls.example.expression.starts_with("2, 6, 18"), "geometric");
+        let ratio = ["ratio", "razón", "arrazoia", "raó", "razón"];
+        for (lang, ratio) in ratio.iter().enumerate() {
+            let step = |i: usize| ls.steps[i][lang];
+            assert!(step(0).contains(ratio) && step(0).contains("r = 6 ÷ 2 = 3"));
+            assert!(step(2).contains("a × (r^n − 1) ÷ (r − 1)"));
+            assert!(step(3).contains("8, 12, 14, 15") && step(3).contains("S(∞) = 16"));
+            assert!(step(4).contains("a ÷ (1 − r)") && step(4).contains("1/2"));
+        }
     }
 
     #[test]
