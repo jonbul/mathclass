@@ -64,7 +64,7 @@ export async function plan({ runId = newRunId(), admin = false, loadUsers = 0 } 
     const token = def.noSession ? null : randomBytes(32).toString('hex')
     users[role] = { username, email, token, admin: !!def.admin, locale: def.locale ?? 'en' }
     sql.push(
-      `INSERT INTO users (email, username, password_hash, locale, theme, is_admin) VALUES (${q(email)}, ${q(username)}, ${q(hash)}, ${q(def.locale ?? 'en')}, ${q(def.theme ?? 'system')}, ${def.admin ? 'TRUE' : 'FALSE'});`,
+      `INSERT INTO users (email, username, password_hash, locale, theme, is_admin, show_on_leaderboard, age_group, age_confirmed_at) VALUES (${q(email)}, ${q(username)}, ${q(hash)}, ${q(def.locale ?? 'en')}, ${q(def.theme ?? 'system')}, ${def.admin ? 'TRUE' : 'FALSE'}, TRUE, ${def.asksAge ? 'NULL, NULL' : "'14plus', now()"});`,
     )
     if (def.teacher) {
       // cycle 33: a teacher (granted by the admin in production; here by SQL on the test db)

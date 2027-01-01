@@ -108,12 +108,16 @@ pub fn token_hash(token: &str) -> String {
 pub async fn create_session(pool: &PgPool, user_id: i64) -> AppResult<String> {
     let token = new_token();
     let expires = Utc::now() + ChronoDuration::days(SESSION_DAYS);
-    sqlx::query("INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)")
-        .bind(token_hash(&token))
-        .bind(user_id)
-        .bind(expires)
-        .execute(pool)
-        .await?;
+    // The last login says which accounts are still used (cycle 57, `account::purge_inactive`).
+    sqlx::query(
+        "WITH seen AS (UPDATE users SET last_login_at = now() WHERE id = $2)
+         INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
+    )
+    .bind(token_hash(&token))
+    .bind(user_id)
+    .bind(expires)
+    .execute(pool)
+    .await?;
     Ok(token)
 }
 
@@ -486,6 +490,10 @@ mod tests {
             shield_used_notice: None,
             avatar: None,
             temp_password_expires_at: None,
+            age_group: None,
+            age_confirmed_at: None,
+            parent_consent_at: None,
+            last_login_at: Utc::now(),
         };
         let err = require_admin(user(false)).err().unwrap();
         assert_eq!(err.status(), axum::http::StatusCode::FORBIDDEN);

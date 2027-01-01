@@ -57,18 +57,26 @@ export type ErrorCode =
   | 'already_logged_in' // cycle 52: "play as a guest" with a session (409)
   | 'network' // client-side: request never reached the server / no JSON
 
+/** What the player says about their age (cycle 57); under 14 only with a parent's permission. */
+export interface AgeAnswer {
+  group: '14plus' | 'under14'
+  parent_consent: boolean
+}
+
 export interface User {
   id: number
   username: string
   email: string
   is_admin: boolean
   must_change_password: boolean
+  /** The player hasn't said yet whether they are 14 or older (cycle 57): ask on /age. Older APIs omit it. */
+  needs_age?: boolean
   locale: Locale
   xp: number
   level: number
   streak_days: number
   created_at: string
-  /** Listed on other players' leaderboards (default true). Older APIs may omit it. */
+  /** Listed on other players' leaderboards (new accounts: false, since cycle 57). Older APIs may omit it. */
   show_on_leaderboard?: boolean
   /** Pending friend requests received (cycle 8, for the nav badge). Older APIs omit it. */
   incoming_friend_requests?: number

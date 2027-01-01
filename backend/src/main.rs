@@ -1,6 +1,7 @@
 //! MathClass API server.
 
 mod account;
+mod age;
 mod answer;
 mod auth;
 mod avatar;
@@ -92,6 +93,12 @@ async fn main() -> anyhow::Result<()> {
                     Ok(n) if n > 0 => tracing::info!(removed = n, "expired offline packs purged"),
                     Ok(_) => {}
                     Err(e) => tracing::warn!(error = %e, "offline pack purge failed"),
+                }
+                // Accounts nobody has used for two years (cycle 57).
+                match account::purge_inactive(&pool).await {
+                    Ok(n) if n > 0 => tracing::info!(removed = n, "inactive accounts deleted"),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!(error = %e, "inactive account purge failed"),
                 }
                 // Classes archived more than 30 days ago (cycle 33).
                 match classroom::purge_archived(&pool).await {

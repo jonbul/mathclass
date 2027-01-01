@@ -63,7 +63,7 @@ test('weekly goal: set 3 sessions, the 3rd session reaches it once with +30 XP a
   await page.setViewportSize({ width: 390, height: 844 })
   const username = freshUsername('wg')
   const reg = await page.request.post(`${BASE_URL}/api/auth/register`, {
-    data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' },
+    data: { email: `${username}@example.com`, username, password: runPassword(), age: { group: '14plus' }, locale: 'en' },
   })
   expect(reg.status(), await reg.text()).toBe(201)
   const me0 = (await reg.json()).user

@@ -219,7 +219,7 @@ describe('theme on the account', () => {
       { method: 'POST', path: '/auth/register', body: { user: user({ theme: 'system' }) } },
       { method: 'PATCH', path: '/me', body: { user: user({ theme: 'dark' }) } },
     ])
-    await useAuthStore().register('ana@example.com', 'ana', 'secret123')
+    await useAuthStore().register('ana@example.com', 'ana', 'secret123', { group: '14plus', parent_consent: false })
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ theme: 'dark' })
     expect(themePref.value).toBe('dark')
   })

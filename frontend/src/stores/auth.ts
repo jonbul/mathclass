@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ApiError } from '@/api/client'
-import type { LearnViewPref, Locale, User, WeeklyFinishFields, WeeklyGoal } from '@/api/types'
+import type { AgeAnswer, LearnViewPref, Locale, User, WeeklyFinishFields, WeeklyGoal } from '@/api/types'
 import { celebrationFor, weeklyPatch, type GoalCelebration } from '@/utils/weeklyGoal'
 import { forgetAllExams } from '@/utils/exam'
 import { applyTheme, isThemePref, themePref, type ThemePref } from '@/utils/theme'
@@ -55,6 +55,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => !!user.value?.is_admin)
   const isTeacher = computed(() => !!user.value?.is_teacher)
   const mustChangePassword = computed(() => !!user.value?.must_change_password)
+  /** Still to say whether they are 14 or older (cycle 57): the app asks before anything else. */
+  const needsAge = computed(() => !!user.value?.needs_age)
 
   function setUser(u: User | null, adoptTheme = false) {
     user.value = u
@@ -153,8 +155,8 @@ export const useAuthStore = defineStore('auth', () => {
     await syncLocaleAfterLogin(u)
   }
 
-  async function register(email: string, username: string, password: string) {
-    setUser(await api.register({ email, username, password, locale: currentLocale() }))
+  async function register(email: string, username: string, password: string, age: AgeAnswer) {
+    setUser(await api.register({ email, username, password, age, locale: currentLocale() }))
     setLogoutPending(false)
     clearExplicitLocale()
     // A new account starts at `system`: keep the theme already chosen on this device.
@@ -313,6 +315,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     isTeacher,
     mustChangePassword,
+    needsAge,
     init,
     refresh,
     login,

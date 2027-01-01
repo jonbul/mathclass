@@ -130,6 +130,42 @@ pub async fn delete_account(tx: &mut Transaction<'_, Postgres>, user_id: i64) ->
     Ok(())
 }
 
+// ------------------------------------------------------------------ inactive accounts
+
+/// Accounts nobody has used for this long are deleted (cycle 57; the privacy note says so).
+pub const INACTIVE_MONTHS: i32 = 24;
+
+/// One inactive account, locked: last logged in and last played before the limit, not logged in
+/// now (`$1` months). Never an administrator.
+pub const INACTIVE_SQL: &str = "SELECT u.id FROM users u
+     WHERE NOT u.is_admin
+       AND u.last_login_at < now() - make_interval(months => $1)
+       AND (u.last_active_date IS NULL
+            OR u.last_active_date < (now() - make_interval(months => $1))::DATE)
+       AND NOT EXISTS (SELECT 1 FROM auth_sessions s WHERE s.user_id = u.id
+                       AND s.expires_at > now())
+     ORDER BY u.id LIMIT 1 FOR UPDATE SKIP LOCKED";
+
+/// Hourly: deletes inactive accounts like their owner would, each in its own transaction.
+pub async fn purge_inactive(pool: &PgPool) -> AppResult<u64> {
+    let mut n = 0;
+    // A limit per run, so a mistake in a clock can't empty the database at once.
+    while n < 20 {
+        let mut tx = pool.begin().await?;
+        let Some(id) = sqlx::query_scalar::<_, i64>(INACTIVE_SQL)
+            .bind(INACTIVE_MONTHS)
+            .fetch_optional(&mut *tx)
+            .await?
+        else {
+            break;
+        };
+        delete_account(&mut tx, id).await?;
+        tx.commit().await?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 // ------------------------------------------------------------------ export
 
 /// `Content-Disposition` file name: `mathclass-<username>-<YYYY-MM-DD>.json` (usernames are
@@ -292,6 +328,11 @@ pub struct Profile {
     last_active_date: Option<NaiveDate>,
     created_at: DateTime<Utc>,
     is_teacher: bool,
+    /// Cycle 57: what they said about their age, and when a parent gave permission.
+    age_group: Option<String>,
+    age_confirmed_at: Option<DateTime<Utc>>,
+    parent_consent_at: Option<DateTime<Utc>>,
+    last_login_at: DateTime<Utc>,
 }
 
 impl Profile {
@@ -311,6 +352,10 @@ impl Profile {
             last_active_date: u.last_active_date,
             created_at: u.created_at,
             is_teacher: u.is_teacher,
+            age_group: u.age_group.clone(),
+            age_confirmed_at: u.age_confirmed_at,
+            parent_consent_at: u.parent_consent_at,
+            last_login_at: u.last_login_at,
         }
     }
 }
@@ -808,5 +853,7 @@ pub async fn export(pool: &PgPool, user: &User) -> AppResult<Export> {
     Ok(out)
 }
 
+#[cfg(test)]
+mod db_tests;
 #[cfg(test)]
 mod tests;

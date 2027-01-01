@@ -5,6 +5,7 @@ import worksheet from './worksheet/en'
 import avatar from './avatar/en'
 import offline from './offline/en'
 import live from './live/en'
+import gdpr from './gdpr/en'
 const en = {
   app: {
     name: 'MathClass',
@@ -1012,7 +1013,7 @@ const en = {
     noChat: "No chat: players can't send messages to each other.",
     noEmail: "We don't send emails. Your email is only used to log in.",
     seeTitle: "Who sees what",
-    seeBoard: "Other players see your username, level and XP on the leaderboards. You can hide yourself from other players' leaderboards in your profile (your friends still see you in your friends list and friends leaderboard).",
+    seeBoard: "You are not on other players' leaderboards unless you choose to appear in your profile; then they see your username, level and XP. Your friends always see you in their friends list and friends leaderboard.",
     seeFriends: "Your friends also see your streak, stars, number of badges and the last day you played. Once a duel is finished, your friend sees your score, your time and which questions you got right or wrong (✓/✗). Your actual answers are never shown.",
     seeLive: "In a live match, everyone in the room sees your username and avatar, and the top 3 with their points. If you aren't in the top 3, only you see your position.",
     seeLiveGuests: "In a live match open to people without an account, or shown in the list of open rooms, names and avatars are hidden: everyone is P1, P2, P3… Each player with an account can choose to show their own to everyone in that room. The list never says who is in a room.",
@@ -1022,9 +1023,9 @@ const en = {
     cookieGuest: "If you play a live match without an account, one cookie, mc_guest, remembers which player you are in that room. It says nothing about you, and it is deleted after 4 hours.",
     local: "Your browser also remembers your language (mc_locale, mc_locale_explicit), your colour theme (mc_theme) and an exam in progress (mathclass.exam.…), so a reload doesn't lose it. It also remembers that you closed the “Set a weekly goal” suggestion (mc_goal_prompt.…), so it is not shown again. For offline practice (cycle 41) this device also keeps, in its own database (IndexedDB “mathclass-offline”), the questions saved for offline play, your answers until they are checked, the saved lessons and your name and level so the app opens with no connection; all of it is deleted when you log out. It also remembers whether offline practice is on (mc_offline_pack) and which tab is checking your answers (mc_offline_sync_lease), and that you logged out with no connection until the server knows (mc_logout_pending).",
     swCache: "To open faster, your browser keeps a copy of the app's own files (pages, styles and pictures). No personal data is kept there, and nothing from your account.",
-    server: "Our server sees your IP address while you use the app, to stop abuse such as too many login attempts. It is not saved in your account.",
+    server: "Our server sees your IP address while you use the app, to stop abuse such as too many login attempts. It is not saved in your account; “How long we keep it” says what the server's logs keep.",
     controlTitle: "Your data, your choice",
-    controlText: "In your profile, under “Your data”, you can download everything we keep about you as a file, or delete your account. Deleting is permanent: your account and all your data are erased straight away.",
+    controlText: "In your profile, under “Your data”, you can download everything we keep about you as a file, or delete your account. Deleting is permanent: your account and all your data are erased straight away, and from the backups within 30 days.",
     toProfile: "Go to my data",
     a11yTitle: "Accessibility",
     a11yIntro: "We want every child to be able to learn with MathClass. We aim to meet WCAG 2.2 level AA.",
@@ -1193,6 +1194,7 @@ const en = {
   },
   classes,
   planets,
+  gdpr,
   goals,
   worksheet,
   avatar,

@@ -12,6 +12,7 @@ test('register, lesson, practice to results, XP/stars on the map, language, logo
 
   await test.step('register', async () => {
     await page.goto('/register')
+    await page.getByTestId('age-14plus').check()
     await page.locator('#email').fill(`${username}@example.com`)
     await page.locator('#username').fill(username)
     const pw = page.locator('input[autocomplete="new-password"]')

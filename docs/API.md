@@ -82,7 +82,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 (since cycle 51) = Live Matches being played now (not lobbies or results).
 
 ## Auth
-- `POST /api/auth/register` `{email, username, password, locale?}` → 201 `{user}` + cookie.
+- `POST /api/auth/register` `{email, username, password, locale?, age?}` → 201 `{user}` + cookie (`age`: see "Age and data retention").
   username: 3–24 chars `[A-Za-z0-9_]`; since cycle 35 a NEW username also goes through the
   class-name rude-word filter (accents/leetspeak folded, digits and `_` ignored as separators,
   Scunthorpe allowlist): e.g. `fuck_you`, `puta_99`, `k4k4`, `f_u_c_k`, `MIERDA` are rejected with
@@ -97,7 +97,7 @@ value stops the API at startup). Only test stacks change them (the CI e2e stack 
 - `GET /api/auth/me` → `{user}` or 401.
 - `POST /api/auth/change-password` `{current_password, new_password}` → `{user}` (clears `must_change_password`; new ≠ current).
   The current password may be a temporary one (cycle 47, "Password reset") that has not expired.
-- `PATCH /api/me` `{locale?, show_on_leaderboard?, theme?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no
+- `PATCH /api/me` `{locale?, show_on_leaderboard?, theme?, age?}` → `{user}`. locale exactly `en|es|eu|ca|gl` (no
   trimming); anything else (including `""` and padded values) → 400 `validation_error`.
   `show_on_leaderboard` must be a JSON boolean (`"true"`, `1`, … → 400 `validation_error`).
   `theme` (since cycle 9) exactly `system|light|dark` (no trimming, case-sensitive); anything else
@@ -143,7 +143,7 @@ present in every `{user}` response.
 `incoming_friend_requests` (since cycle 8): number of pending friend requests the user has
 received (for a nav badge); present in every `{user}` response (register, login, auth/me,
 change-password, PATCH /me).
-`show_on_leaderboard` (since cycle 5, default `true`): when false the user is hidden from other
+`show_on_leaderboard` (since cycle 5; default `false` for accounts made since cycle 57, `true` before): when false the user is hidden from other
 people's leaderboards (see Leaderboards).
 `learn_view` (since cycle 34, default `null`): preferred Learn page view, `"planets"`, `"map"` or
 `null` (automatic: the client picks). Present in every `{user}` response and in the account
@@ -3900,3 +3900,17 @@ plans.json    [{"id","title","description","priority": "high|medium|low",
                 "status": "planned|in_progress|done"}]
 control.json  {"stop_requested": false, "updated_at": "RFC3339", "updated_by": "jonbul"}
 ```
+
+## Age and data retention (cycle 57, GDPR)
+
+- `age` in `POST /api/auth/register` and `PATCH /api/me`: `{"group": "14plus" | "under14", "parent_consent": bool}`.
+  `under14` without `parent_consent: true` → 400 `validation_error` (`PARENT_CONSENT_REQUIRED`). It is what the
+  player or parent declares: nothing verifies it, and no date of birth is asked.
+- `{user}` has `needs_age`: true until answered (accounts from before, or registered by an older app without `age`).
+  The web app then shows `/age` before anything else, except the profile, privacy, goodbye and password pages.
+  The API itself does not block these users, so older apps go on working.
+- `GET /api/me/export` → `profile` also has `age_group`, `age_confirmed_at`, `parent_consent_at`, `last_login_at`.
+- Accounts (never admins) with no login, no play and no valid session for 24 months are deleted with all their data,
+  at most 20 an hour.
+- `ops/purge-backups.sh` (daily, in the host user's crontab) deletes database backups before they turn 30 days old.
+- The web container's access log shortens IP addresses; the host's nginx keeps full ones for about 15 days.

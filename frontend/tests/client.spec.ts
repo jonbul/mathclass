@@ -22,7 +22,7 @@ describe('api client', () => {
 
   it('maps contract errors to ApiError codes', async () => {
     mockFetch(409, { error: 'username_taken', message: 'taken' })
-    await expect(api.register({ email: 'a@b.c', username: 'ana', password: 'x' })).rejects.toMatchObject({
+    await expect(api.register({ email: 'a@b.c', username: 'ana', password: 'x', age: { group: "14plus", parent_consent: false } })).rejects.toMatchObject({
       code: 'username_taken',
       status: 409,
     })

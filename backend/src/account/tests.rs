@@ -433,6 +433,10 @@ fn user(is_admin: bool) -> User {
         shield_used_notice: None,
         avatar: None,
         temp_password_expires_at: None,
+        age_group: None,
+        age_confirmed_at: None,
+        parent_consent_at: None,
+        last_login_at: Utc::now(),
     }
 }
 
@@ -500,7 +504,7 @@ fn profile_never_has_the_password_hash() {
     assert_eq!(v["show_on_leaderboard"], false);
     let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
     assert_eq!(v["learn_view"], serde_json::Value::Null);
-    assert_eq!(keys.len(), 14, "{keys:?}");
+    assert_eq!(keys.len(), 18, "{keys:?}");
     assert_eq!(v["is_teacher"], true);
 }
 

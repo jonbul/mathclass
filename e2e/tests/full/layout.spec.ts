@@ -268,7 +268,7 @@ test('the app header fits at 320px, log out stays reachable by name @full', asyn
 // map (`/learn/world/<key>`, opened from its planet; from 900px as wide as a long-map column).
 async function registerFresh(page: Page, tag: string) {
   const username = freshUsername(tag)
-  const reg = await page.request.post(`${BASE_URL}/api/auth/register`, { data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' } })
+  const reg = await page.request.post(`${BASE_URL}/api/auth/register`, { data: { email: `${username}@example.com`, username, password: runPassword(), age: { group: '14plus' }, locale: 'en' } })
   expect(reg.status(), await reg.text()).toBe(201)
 }
 for (const w of [360, 1024, 1280]) for (const where of ['long map', 'world map'] as const) {
@@ -360,7 +360,7 @@ for (const w of [320, 360]) {
   test(`/learn with progress never scrolls sideways at ${w}px @full`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 740 })
     const username = freshUsername('lrn')
-    const reg = await page.request.post(`${BASE_URL}/api/auth/register`, { data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' } })
+    const reg = await page.request.post(`${BASE_URL}/api/auth/register`, { data: { email: `${username}@example.com`, username, password: runPassword(), age: { group: '14plus' }, locale: 'en' } })
     expect(reg.status(), await reg.text()).toBe(201)
     const cur = (await (await page.request.get(`${BASE_URL}/api/curriculum`)).json()) as { worlds: World[] }
     const skills = cur.worlds.flatMap((s) => s.skills).filter((s) => s.unlocked).slice(0, 3)

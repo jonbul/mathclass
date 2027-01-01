@@ -27,20 +27,18 @@ describe('Catalan apostrophes', () => {
 })
 
 describe('Galician "vendo-te"', () => {
-  it('privacy seeBoard and the profile hint say friends will keep seeing YOU', () => {
-    expect(gl.privacy.seeBoard).toContain('seguirán vendo-te')
+  it('the profile hint says friends will keep seeing YOU', () => {
     expect(gl.profile.showOnLeaderboardHint).toContain('seguirán vendo-te')
-    expect(gl.privacy.seeBoard).not.toMatch(/seguirán vendo[^-]/)
     expect(gl.profile.showOnLeaderboardHint).not.toMatch(/seguirán vendo[^-]/)
   })
 })
 
 describe('privacy seeBoard: where friends still see you', () => {
   it('names the friends list and the friends leaderboard in all five languages', () => {
-    expect(en.privacy.seeBoard).toContain('in your friends list and friends leaderboard')
-    expect(es.privacy.seeBoard).toContain('en tu lista de amistades y en la clasificación de amistades')
-    expect(eu.privacy.seeBoard).toContain('zure lagun-zerrendan eta lagunen sailkapenean')
-    expect(ca.privacy.seeBoard).toContain('a la teva llista d’amistats i a la classificació d’amistats')
-    expect(gl.privacy.seeBoard).toContain('na túa lista de amizades e na clasificación de amizades')
+    expect(en.privacy.seeBoard).toContain('in their friends list and friends leaderboard')
+    expect(es.privacy.seeBoard).toContain('en su lista de amistades y en la clasificación de amistades')
+    expect(eu.privacy.seeBoard).toContain('beren lagun-zerrendan eta lagunen sailkapenean')
+    expect(ca.privacy.seeBoard).toContain('a la seva llista d’amistats i a la classificació d’amistats')
+    expect(gl.privacy.seeBoard).toContain('na súa lista de amizades e na clasificación de amizades')
   })
 })

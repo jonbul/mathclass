@@ -29,7 +29,7 @@ async function freshPlayer(browser: Browser, tag: string, viewport: { width: num
   const page = await ctx.newPage()
   const username = freshUsername(tag)
   const reg = await page.request.post(`${BASE_URL}/api/auth/register`, {
-    data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' },
+    data: { email: `${username}@example.com`, username, password: runPassword(), age: { group: '14plus' }, locale: 'en' },
   })
   expect(reg.status(), await reg.text()).toBe(201)
   return { ctx, page, username }

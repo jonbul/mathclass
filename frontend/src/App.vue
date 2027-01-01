@@ -12,7 +12,7 @@ import LiveAnnouncer from '@/components/LiveAnnouncer.vue'
 
 const auth = useAuthStore()
 /** Room for the bottom tab bar (shown on small screens when logged in). */
-const tabbar = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
+const tabbar = computed(() => auth.isLoggedIn && !auth.mustChangePassword && !auth.needsAge)
 </script>
 
 <template>

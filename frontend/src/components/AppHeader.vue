@@ -22,7 +22,7 @@ const route = useRoute()
 /** During a practice session or a live match the keypad needs the room: no bottom tab bar on phones. */
 const inPractice = computed(() => route.name === 'practice' || route.name === 'live-room')
 
-const showNav = computed(() => auth.isLoggedIn && !auth.mustChangePassword)
+const showNav = computed(() => auth.isLoggedIn && !auth.mustChangePassword && !auth.needsAge)
 
 type NavItem = { to: string; key: string; icon: 'map' | 'podium' | 'friends' | 'person' | 'spark' | 'board' }
 /**

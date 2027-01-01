@@ -6,6 +6,7 @@ import worksheet from './worksheet/es'
 import avatar from './avatar/es'
 import offline from './offline/es'
 import live from './live/es'
+import gdpr from './gdpr/es'
 
 const es: MessageSchema = {
   app: {
@@ -1014,7 +1015,7 @@ const es: MessageSchema = {
     noChat: "Sin chat: los jugadores no pueden enviarse mensajes.",
     noEmail: "No enviamos correos. Tu correo solo sirve para entrar.",
     seeTitle: "Quién ve qué",
-    seeBoard: "Otros jugadores ven tu nombre de usuario, nivel y XP en las clasificaciones. Puedes ocultarte de las clasificaciones de otros jugadores en tu perfil (tus amistades te seguirán viendo en tu lista de amistades y en la clasificación de amistades).",
+    seeBoard: "No apareces en las clasificaciones de otros jugadores salvo que lo elijas en tu perfil; entonces ven tu nombre de usuario, nivel y XP. Tus amistades siempre te ven en su lista de amistades y en la clasificación de amistades.",
     seeFriends: "Tus amistades ven además tu racha, estrellas, número de insignias y el último día que jugaste. Cuando un duelo termina, tu amistad ve tu puntuación, tu tiempo y qué preguntas acertaste o fallaste (✓/✗). Tus respuestas concretas nunca se muestran.",
     seeLive: "En una partida en vivo, todos los que están en la sala ven tu nombre de usuario y tu avatar, y los 3 primeros con sus puntos. Si no estás entre los 3 primeros, solo tú ves tu posición.",
     seeLiveGuests: "En una partida en vivo abierta a gente sin cuenta, o que está en la lista de salas abiertas, no se ven los nombres ni los avatares: todos son P1, P2, P3… Cada jugador con cuenta puede decidir mostrar el suyo a todos los de esa sala. La lista nunca dice quién está en una sala.",
@@ -1024,9 +1025,9 @@ const es: MessageSchema = {
     cookieGuest: "Si juegas una partida en vivo sin cuenta, una cookie, mc_guest, recuerda qué jugador eres en esa sala. No dice nada de ti y se borra a las 4 horas.",
     local: "Tu navegador recuerda además tu idioma (mc_locale, mc_locale_explicit), tu tema de color (mc_theme) y un examen en curso (mathclass.exam.…), para no perderlo al recargar. También recuerda que cerraste la sugerencia «Ponte un objetivo semanal» (mc_goal_prompt.…), para no mostrarla otra vez. Para practicar sin conexión, este dispositivo guarda además, en su propia base de datos (IndexedDB «mathclass-offline»), las preguntas guardadas para jugar sin conexión, tus respuestas hasta que se corrigen, las lecciones guardadas y tu nombre y nivel para que la aplicación se abra sin conexión; todo se borra al cerrar la sesión. También recuerda si la práctica sin conexión está activada (mc_offline_pack) y qué pestaña está corrigiendo tus respuestas (mc_offline_sync_lease), y que cerraste la sesión sin conexión hasta que el servidor lo sepa (mc_logout_pending).",
     swCache: "Para abrir más rápido, tu navegador guarda una copia de los archivos de la propia app (páginas, estilos e imágenes). Ahí no se guardan datos personales ni nada de tu cuenta.",
-    server: "Nuestro servidor ve tu dirección IP mientras usas la app, para frenar abusos como demasiados intentos de entrar. No se guarda en tu cuenta.",
+    server: "Nuestro servidor ve tu dirección IP mientras usas la app, para frenar abusos como demasiados intentos de entrar. No se guarda en tu cuenta; en «Cuánto tiempo los guardamos» explicamos qué queda en los registros del servidor.",
     controlTitle: "Tus datos, tu decisión",
-    controlText: "En tu perfil, en «Tus datos», puedes descargar en un archivo todo lo que guardamos sobre ti o borrar tu cuenta. Borrarla es definitivo: tu cuenta y todos tus datos se eliminan al momento.",
+    controlText: "En tu perfil, en «Tus datos», puedes descargar en un archivo todo lo que guardamos sobre ti o borrar tu cuenta. Borrarla es definitivo: tu cuenta y todos tus datos se eliminan al momento, y de las copias de seguridad en 30 días como máximo.",
     toProfile: "Ir a mis datos",
     a11yTitle: "Accesibilidad",
     a11yIntro: "Queremos que todos los niños y niñas puedan aprender con MathClass. Nuestro objetivo es cumplir las WCAG 2.2, nivel AA.",
@@ -1195,6 +1196,7 @@ const es: MessageSchema = {
   },
   classes,
   planets,
+  gdpr,
   goals,
   worksheet,
   avatar,

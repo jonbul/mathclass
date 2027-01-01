@@ -373,7 +373,8 @@ async fn every_user_payload_carries_the_avatar() {
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("UPDATE users SET xp = xp + 5000000 WHERE id = $1")
+    // Hidden there until they choose to appear (cycle 57).
+    sqlx::query("UPDATE users SET xp = xp + 5000000, show_on_leaderboard = TRUE WHERE id = $1")
         .bind(bea.id)
         .execute(&pool)
         .await

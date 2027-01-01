@@ -32,7 +32,7 @@ for (const c of CASES) {
     // a brand-new account: the browser context gets its session cookie
     const username = freshUsername(`nx${c.width}`)
     const reg = await page.request.post(`${BASE_URL}/api/auth/register`, {
-      data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' },
+      data: { email: `${username}@example.com`, username, password: runPassword(), age: { group: '14plus' }, locale: 'en' },
     })
     expect(reg.status(), await reg.text()).toBe(201)
     const cur = (await (await page.request.get(`${BASE_URL}/api/curriculum`)).json()) as { worlds: World[] }

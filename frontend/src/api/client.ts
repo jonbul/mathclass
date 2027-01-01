@@ -1,5 +1,6 @@
 import type { ThemePref } from '@/utils/theme'
 import type {
+  AgeAnswer,
   AvatarParts,
   AvatarSpec,
   LearnViewPref,
@@ -346,7 +347,7 @@ export const api = {
   health: () => get<Health>('/health'),
 
   // auth
-  register: (b: { email: string; username: string; password: string; locale?: Locale }) =>
+  register: (b: { email: string; username: string; password: string; locale?: Locale; age: AgeAnswer }) =>
     post<{ user: User }>('/auth/register', b).then((r) => r.user),
   login: (b: { login: string; password: string }) =>
     post<{ user: User }>('/auth/login', b).then((r) => r.user),
@@ -360,6 +361,7 @@ export const api = {
   updateMe: (b: {
     locale?: Locale
     show_on_leaderboard?: boolean
+    age?: AgeAnswer
     theme?: ThemePref
     learn_view?: LearnViewPref | null
     /** Cycle 40: null = back to the default. */
