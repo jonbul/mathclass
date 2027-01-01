@@ -6,6 +6,7 @@ import worksheet from './worksheet/gl'
 import avatar from './avatar/gl'
 import offline from './offline/gl'
 import live from './live/gl'
+import gdpr from './gdpr/gl'
 
 const gl: MessageSchema = {
   app: {
@@ -1014,7 +1015,7 @@ const gl: MessageSchema = {
     noChat: "Sen chat: os xogadores non poden enviarse mensaxes.",
     noEmail: "Non enviamos correos. O teu correo só serve para entrar.",
     seeTitle: "Quen ve que",
-    seeBoard: "Outros xogadores ven o teu nome de usuario, nivel e XP nas clasificacións. Podes agocharte das clasificacións doutros xogadores no teu perfil (as túas amizades seguirán vendo-te na túa lista de amizades e na clasificación de amizades).",
+    seeBoard: "Non apareces nas clasificacións doutros xogadores salvo que o escollas no teu perfil; entón ven o teu nome de usuario, nivel e XP. As túas amizades sempre te ven na súa lista de amizades e na clasificación de amizades.",
     seeFriends: "As túas amizades ven ademais a túa racha, estrelas, número de insignias e o último día que xogaches. Cando un duelo remata, a túa amizade ve a túa puntuación, o teu tempo e que preguntas acertaches ou fallaches (✓/✗). As túas respostas concretas nunca se amosan.",
     seeLive: "Nunha partida en directo, todos os que están na sala ven o teu nome de usuario e o teu avatar, e os 3 primeiros cos seus puntos. Se non estás entre os 3 primeiros, só ti ves a túa posición.",
     seeLiveGuests: "Nunha partida en directo aberta a xente sen conta, ou que está na lista de salas abertas, non se ven os nomes nin os avatares: todos son P1, P2, P3… Cada xogador con conta pode decidir amosar o seu a todos os desa sala. A lista nunca di quen está nunha sala.",
@@ -1024,9 +1025,9 @@ const gl: MessageSchema = {
     cookieGuest: "Se xogas unha partida en directo sen conta, unha cookie, mc_guest, lembra que xogador es nesa sala. Non di nada de ti e bórrase ás 4 horas.",
     local: "O teu navegador lembra ademais o teu idioma (mc_locale, mc_locale_explicit), o tema de cor (mc_theme) e un exame en curso (mathclass.exam.…), para non perdelo ao recargar. Tamén lembra que pechaches a suxestión «Ponte un obxectivo semanal» (mc_goal_prompt.…), para non amosala outra vez. Para practicar sen conexión, este dispositivo garda ademais, na súa propia base de datos (IndexedDB «mathclass-offline»), as preguntas gardadas para xogar sen conexión, as túas respostas ata que se corrixen, as leccións gardadas e o teu nome e nivel para que a aplicación se abra sen conexión; todo bórrase ao pechar a sesión. Tamén lembra se a práctica sen conexión está activada (mc_offline_pack) e que lapela está corrixindo as túas respostas (mc_offline_sync_lease), e que pechaches a sesión sen conexión ata que o servidor o saiba (mc_logout_pending).",
     swCache: "Para abrir máis rápido, o teu navegador garda unha copia dos ficheiros da propia app (páxinas, estilos e imaxes). Alí non se garda ningún dato persoal nin nada da túa conta.",
-    server: "O noso servidor ve o teu enderezo IP mentres usas a app, para frear abusos como demasiados intentos de entrar. Non se garda na túa conta.",
+    server: "O noso servidor ve o teu enderezo IP mentres usas a app, para frear abusos como demasiados intentos de entrar. Non se garda na túa conta; en «Canto tempo os gardamos» explicamos que queda nos rexistros do servidor.",
     controlTitle: "Os teus datos, a túa decisión",
-    controlText: "No teu perfil, en «Os teus datos», podes descargar nun ficheiro todo o que gardamos sobre ti ou borrar a túa conta. Borrala é definitivo: a conta e todos os datos elimínanse ao momento.",
+    controlText: "No teu perfil, en «Os teus datos», podes descargar nun ficheiro todo o que gardamos sobre ti ou borrar a túa conta. Borrala é definitivo: a conta e todos os datos elimínanse ao momento, e das copias de seguridade en 30 días como máximo.",
     toProfile: "Ir aos meus datos",
     a11yTitle: "Accesibilidade",
     a11yIntro: "Queremos que todos os nenos e nenas poidan aprender con MathClass. O noso obxectivo é cumprir as WCAG 2.2, nivel AA.",
@@ -1195,6 +1196,7 @@ const gl: MessageSchema = {
   },
   classes,
   planets,
+  gdpr,
   goals,
   worksheet,
   avatar,

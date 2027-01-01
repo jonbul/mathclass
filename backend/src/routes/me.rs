@@ -1,5 +1,6 @@
 use crate::{
     account,
+    age::{set_age, Age, Group},
     auth::{self as a, CurrentUser},
     avatar::{self, Avatar},
     error::{ApiJson, AppError, AppResult},
@@ -134,6 +135,8 @@ pub struct UpdateMeReq {
     /// (cycle 40).
     #[serde(default, deserialize_with = "double_option")]
     avatar: Option<Option<Avatar>>,
+    /// `{group, parent_consent}` (cycle 57); omitted or null = unchanged.
+    age: Option<Age>,
 }
 
 fn double_option<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
@@ -159,13 +162,16 @@ pub const THEMES: [&str; 3] = ["system", "light", "dark"];
 pub const THEME_ERROR: &str = "theme must be one of: system, light, dark";
 
 /// `UPDATE` for `PATCH /api/me`: only the given fields change (COALESCE keeps the others).
-const UPDATE_ME_SQL: &str = "UPDATE users
+const UPDATE_ME_SQL: &str = concat!(
+    "UPDATE users
      SET locale = COALESCE($1, locale),
          show_on_leaderboard = COALESCE($2, show_on_leaderboard),
          theme = COALESCE($3, theme),
          learn_view = CASE WHEN $4 THEN $5 ELSE learn_view END,
-         avatar = CASE WHEN $6 THEN $7 ELSE avatar END
-     WHERE id = $8";
+         avatar = CASE WHEN $6 THEN $7 ELSE avatar END, ",
+    set_age!("9"),
+    " WHERE id = $8"
+);
 
 pub async fn update_me(
     State(st): State<AppState>,
@@ -175,6 +181,7 @@ pub async fn update_me(
     let mut user = user;
     let locale = req.locale.as_deref().map(patch_locale).transpose()?;
     let theme = req.theme.as_deref().map(patch_theme).transpose()?;
+    let age = req.age.map(Age::check).transpose()?;
     let learn_set = req.learn_view.is_some();
     let learn_view = patch_learn_view(req.learn_view.as_ref().and_then(|v| v.as_deref()))?;
     let goal = patch_weekly_goal(req.weekly_goal)?;
@@ -192,6 +199,7 @@ pub async fn update_me(
         || theme.is_some()
         || learn_set
         || avatar_set
+        || age.is_some()
     {
         // The row gone (account deleted while this request ran) → 401, not 500.
         user = a::caller_row(
@@ -204,6 +212,7 @@ pub async fn update_me(
                 .bind(avatar_set)
                 .bind(avatar_json)
                 .bind(user.id)
+                .bind(age.map(Group::key))
                 .fetch_one(&st.pool)
                 .await,
         )?;

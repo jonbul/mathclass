@@ -141,6 +141,7 @@ describe('coming in', () => {
   it('registering goes back to the room too', async () => {
     const { w, router } = await open('/register?redirect=/live/ABC234', [{ method: 'POST', path: '/auth/register', body: { user: user() } }], null)
     expect(w.find('.switch a').attributes('href')).toBe('/login?redirect=/live/ABC234')
+    await w.find('[data-testid=age-14plus]').setValue()
     await w.find('#email').setValue('a@example.com')
     await w.find('#username').setValue('ana')
     for (const p of w.findAll('input[type=password]')) await p.setValue('secret-secret')

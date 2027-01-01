@@ -1,4 +1,5 @@
 use crate::{
+    age::{Age, Group},
     auth::{self as a, AnyUser, ClientIp},
     error::{ApiJson, AppError, AppResult},
     l10n::{is_valid_locale, LOCALE_ERROR},
@@ -16,7 +17,10 @@ use sqlx::PgPool;
 
 /// New account (cycle 40: with its random avatar, `$5`).
 pub const REGISTER_SQL: &str =
-    "INSERT INTO users (email, username, password_hash, locale, avatar) VALUES ($1, $2, $3, $4, $5)";
+    "INSERT INTO users (email, username, password_hash, locale, avatar, age_group, age_confirmed_at,
+         parent_consent_at)
+     VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6::TEXT IS NOT NULL THEN now() END,
+         CASE WHEN $6 = 'under14' THEN now() END)";
 
 pub const MIN_PASSWORD: usize = 8;
 pub const MAX_PASSWORD: usize = 256;
@@ -96,6 +100,8 @@ pub struct RegisterReq {
     username: String,
     password: String,
     locale: Option<String>,
+    /// Since cycle 57; without it (an older app) the app asks later (`needs_age`).
+    age: Option<Age>,
 }
 
 pub async fn register(
@@ -109,6 +115,7 @@ pub async fn register(
     validate_new_username(&username)?;
     validate_password(&req.password)?;
     let locale = register_locale(req.locale.as_deref())?;
+    let age = req.age.map(Age::check).transpose()?;
     if !st.register_limiter.check(&format!("register:{ip}")) {
         return Err(AppError::RateLimited);
     }
@@ -137,6 +144,7 @@ pub async fn register(
         .bind(&locale)
         // Cycle 40: a new player gets a random friendly avatar (free parts only), stored at once.
         .bind(crate::avatar::Avatar::random().to_json())
+        .bind(age.map(Group::key))
         .fetch_one(&st.pool)
         .await
         .map_err(|e| match &e {

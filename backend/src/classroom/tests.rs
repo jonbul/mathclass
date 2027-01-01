@@ -37,6 +37,10 @@ fn user(id: i64, is_teacher: bool, is_admin: bool) -> User {
         shield_used_notice: None,
         avatar: None,
         temp_password_expires_at: None,
+        age_group: None,
+        age_confirmed_at: None,
+        parent_consent_at: None,
+        last_login_at: Utc::now(),
     }
 }
 

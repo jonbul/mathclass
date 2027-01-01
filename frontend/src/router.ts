@@ -153,22 +153,30 @@ export const router = createRouter({
       meta: { auth: true, teacher: true },
       props: (r) => ({ classId: Number(r.params.classId) }),
     },
+    // cycle 57: 14 or older? (and, if not, a parent's permission)
+    { path: '/age', name: 'age', component: () => import('@/views/AgeView.vue'), meta: { auth: true } },
     { path: '/privacy', name: 'privacy', component: () => import('@/views/PrivacyView.vue') },
     { path: '/goodbye', name: 'goodbye', component: () => import('@/views/GoodbyeView.vue') },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
   ],
 })
 
+/** Pages open before saying the age (cycle 57): one's own data can always be read or deleted. */
+const BEFORE_AGE = ['age', 'change-password', 'privacy', 'profile', 'goodbye']
+
 /** Pure guard decision, exported for unit tests. Returns a redirect target or `true`. */
 export function guardDecision(
   to: Pick<RouteLocationNormalized, 'name' | 'meta' | 'fullPath'>,
-  state: { loggedIn: boolean; admin: boolean; mustChange: boolean; teacher?: boolean },
+  state: { loggedIn: boolean; admin: boolean; mustChange: boolean; teacher?: boolean; needsAge?: boolean },
 ): true | { name: string; query?: Record<string, string> } {
   if (to.meta.auth && !state.loggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (state.loggedIn && state.mustChange && to.name !== 'change-password') {
     return { name: 'change-password' }
+  }
+  if (state.loggedIn && !state.mustChange && state.needsAge && !BEFORE_AGE.includes(String(to.name))) {
+    return { name: 'age', query: to.meta.guest ? undefined : { redirect: to.fullPath } }
   }
   if (to.meta.guest && state.loggedIn) return { name: 'learn' }
   if (to.meta.admin && !state.admin) return { name: 'learn' }
@@ -179,5 +187,5 @@ export function guardDecision(
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   await auth.init()
-  return guardDecision(to, { loggedIn: auth.isLoggedIn, admin: auth.isAdmin, mustChange: auth.mustChangePassword, teacher: auth.isTeacher })
+  return guardDecision(to, { loggedIn: auth.isLoggedIn, admin: auth.isAdmin, mustChange: auth.mustChangePassword, teacher: auth.isTeacher, needsAge: auth.needsAge })
 })

@@ -107,6 +107,9 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     // /claude tab menu and roadmap (cycle 23; admin, so only with E2E_ADMIN=1)
     claude_admin: { admin: true },
     profile: { skills: { count_to_20: 3, before_after: 1 }, lessonsSeen: true },
+    // cycle 57: players from before the age question
+    asks_age: { asksAge: true, lessonsSeen: true },
+    asks_age_kid: { asksAge: true, lessonsSeen: true },
     deleteme: { skills: { count_to_20: 1 }, lessonsSeen: true },
     pwa: {},
     worlds: { worldsDone: 3, lessonsSeen: true },

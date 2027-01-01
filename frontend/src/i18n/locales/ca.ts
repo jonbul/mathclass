@@ -6,6 +6,7 @@ import worksheet from './worksheet/ca'
 import avatar from './avatar/ca'
 import offline from './offline/ca'
 import live from './live/ca'
+import gdpr from './gdpr/ca'
 
 const ca: MessageSchema = {
   app: {
@@ -1014,7 +1015,7 @@ const ca: MessageSchema = {
     noChat: "Sense xat: els jugadors no es poden enviar missatges.",
     noEmail: "No enviem correus. El teu correu només serveix per entrar.",
     seeTitle: "Qui veu què",
-    seeBoard: "Altres jugadors veuen el teu nom d’usuari, nivell i XP a les classificacions. Pots amagar-te de les classificacions dels altres jugadors des del teu perfil (les teves amistats et continuaran veient a la teva llista d’amistats i a la classificació d’amistats).",
+    seeBoard: "No apareixes a les classificacions d’altres jugadors tret que ho triïs al teu perfil; llavors veuen el teu nom d’usuari, nivell i XP. Les teves amistats sempre et veuen a la seva llista d’amistats i a la classificació d’amistats.",
     seeFriends: "Les teves amistats veuen també la teva ratxa, estrelles, nombre d’insígnies i l’últim dia que vas jugar. Quan un duel acaba, la teva amistat veu la teva puntuació, el teu temps i quines preguntes has encertat o fallat (✓/✗). Les teves respostes concretes no es mostren mai.",
     seeLive: "En una partida en directe, tothom qui és a la sala veu el teu nom d’usuari i el teu avatar, i els 3 primers amb els seus punts. Si no ets entre els 3 primers, només tu veus la teva posició.",
     seeLiveGuests: "En una partida en directe oberta a gent sense compte, o que és a la llista de sales obertes, no es veuen els noms ni els avatars: tothom és P1, P2, P3… Cada jugador amb compte pot decidir mostrar el seu a tothom d’aquella sala. La llista no diu mai qui hi ha en una sala.",
@@ -1024,9 +1025,9 @@ const ca: MessageSchema = {
     cookieGuest: "Si jugues una partida en directe sense compte, una galeta, mc_guest, recorda quin jugador ets en aquella sala. No diu res de tu i s’esborra al cap de 4 hores.",
     local: "El teu navegador recorda també el teu idioma (mc_locale, mc_locale_explicit), el tema de color (mc_theme) i un examen en curs (mathclass.exam.…), perquè no es perdi en recarregar. També recorda que vas tancar el suggeriment «Posa’t un objectiu setmanal» (mc_goal_prompt.…), perquè no es torni a mostrar. Per practicar sense connexió, aquest dispositiu també desa, a la seva pròpia base de dades (IndexedDB «mathclass-offline»), les preguntes desades per jugar sense connexió, les teves respostes fins que es corregeixen, les lliçons desades i el teu nom i nivell perquè l’aplicació s’obri sense connexió; tot s’esborra quan tanques la sessió. També recorda si la pràctica sense connexió està activada (mc_offline_pack) i quina pestanya està corregint les teves respostes (mc_offline_sync_lease), i que vas tancar la sessió sense connexió fins que el servidor ho sàpiga (mc_logout_pending).",
     swCache: "Per obrir-se més ràpid, el navegador desa una còpia dels fitxers de la mateixa app (pàgines, estils i imatges). No s’hi desen dades personals ni res del teu compte.",
-    server: "El nostre servidor veu la teva adreça IP mentre fas servir l’app, per aturar abusos com massa intents d’entrar. No es desa al teu compte.",
+    server: "El nostre servidor veu la teva adreça IP mentre fas servir l’app, per aturar abusos com massa intents d’entrar. No es desa al teu compte; a «Quant de temps les guardem» expliquem què queda als registres del servidor.",
     controlTitle: "Les teves dades, la teva decisió",
-    controlText: "Al teu perfil, a «Les teves dades», pots baixar en un fitxer tot el que guardem sobre tu o esborrar el teu compte. Esborrar-lo és definitiu: el compte i totes les dades s’eliminen a l’instant.",
+    controlText: "Al teu perfil, a «Les teves dades», pots baixar en un fitxer tot el que guardem sobre tu o esborrar el teu compte. Esborrar-lo és definitiu: el compte i totes les dades s’eliminen a l’instant, i de les còpies de seguretat en 30 dies com a màxim.",
     toProfile: "Vés a les meves dades",
     a11yTitle: "Accessibilitat",
     a11yIntro: "Volem que tots els infants puguin aprendre amb MathClass. El nostre objectiu és complir les WCAG 2.2, nivell AA.",
@@ -1195,6 +1196,7 @@ const ca: MessageSchema = {
   },
   classes,
   planets,
+  gdpr,
   goals,
   worksheet,
   avatar,

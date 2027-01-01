@@ -35,13 +35,19 @@ pub struct User {
     pub avatar: Option<serde_json::Value>,
     /// Set while the password is a temporary one (cycle 47): it stops working at this time.
     pub temp_password_expires_at: Option<DateTime<Utc>>,
+    /// `14plus` | `under14` | NULL = not asked yet (cycle 57, age.rs).
+    pub age_group: Option<String>,
+    pub age_confirmed_at: Option<DateTime<Utc>>,
+    pub parent_consent_at: Option<DateTime<Utc>>,
+    pub last_login_at: DateTime<Utc>,
 }
 
 pub const USER_COLUMNS: &str =
     "id, email, username, password_hash, is_admin, must_change_password, \
      locale, xp, streak_days, last_active_date, show_on_leaderboard, theme, created_at, \
      is_teacher, learn_view, weekly_goal_kind, weekly_goal_target, streak_shields, \
-     shield_used_notice, avatar, temp_password_expires_at";
+     shield_used_notice, avatar, temp_password_expires_at, age_group, age_confirmed_at, \
+     parent_consent_at, last_login_at";
 
 #[derive(Debug, Serialize)]
 pub struct UserOut {
@@ -50,6 +56,8 @@ pub struct UserOut {
     pub email: String,
     pub is_admin: bool,
     pub must_change_password: bool,
+    /// The app has to ask whether they are 14 or older (since cycle 57).
+    pub needs_age: bool,
     pub locale: String,
     pub xp: i64,
     pub level: i64,
@@ -119,6 +127,7 @@ impl User {
             email: self.email.clone(),
             is_admin: self.is_admin,
             must_change_password: self.must_change_password,
+            needs_age: self.age_group.is_none(),
             locale: self.locale.clone(),
             xp: self.xp,
             level: game::level_for_xp(self.xp),
@@ -216,6 +225,10 @@ mod tests {
             shield_used_notice: None,
             avatar: None,
             temp_password_expires_at: None,
+            age_group: None,
+            age_confirmed_at: None,
+            parent_consent_at: None,
+            last_login_at: Utc::now(),
         };
         let wp = weekly::ProgressOut::empty(chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap());
         let v = serde_json::to_value(UserEnvelope::new(&u, 3, 2, true, wp)).unwrap();

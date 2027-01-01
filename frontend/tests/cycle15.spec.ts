@@ -371,11 +371,16 @@ describe('Privacy note', () => {
     const { wrapper } = await mountAt(PrivacyView, '/privacy', null)
     expect(wrapper.get('h1').text()).toBe('Privacy note')
     expect(wrapper.findAll('h2').map((h) => h.text())).toEqual([
+      'Who is responsible',
       'What we store',
+      'Why we may use your data',
+      'How long we keep it',
       "What we don't do",
       'Who sees what',
+      'Who else gets it',
       'Cookies and your device',
       'Your data, your choice',
+      'Your rights',
       'Accessibility',
     ])
     expect(wrapper.text()).toContain('No ads.')
@@ -413,6 +418,7 @@ describe('Privacy note', () => {
       'POST /auth/register': { status: 400, body: { error: 'validation_error', message: 'USERNAME_BLOCKED' } },
     })
     const r = await mountAt(RegisterView, '/register', null)
+    await r.wrapper.get('[data-testid="age-14plus"]').setValue()
     await r.wrapper.get('#email').setValue('a@b.co')
     await r.wrapper.get('#username').setValue('fuck_you')
     const pw = r.wrapper.findAll('input[type="password"]')
@@ -458,11 +464,11 @@ describe('Privacy note', () => {
 
   it('is honest about leaderboards and duels (all languages)', () => {
     const board: Array<[unknown, RegExp]> = [
-      [en, /friends still see you/i],
-      [es, /amistades te seguirán viendo/i],
-      [eu, /lagunek ikusten jarraituko zaituzte/i],
-      [ca, /amistats et continuaran veient/i],
-      [gl, /amizades seguirán vendo/i],
+      [en, /friends always see you/i],
+      [es, /amistades siempre te ven/i],
+      [eu, /lagunek beti ikusten zaituzte/i],
+      [ca, /amistats sempre et veuen/i],
+      [gl, /amizades sempre te ven/i],
     ]
     const duel: Array<[unknown, RegExp]> = [
       [en, /your time and which questions you got right or wrong/i],

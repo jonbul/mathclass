@@ -6,6 +6,7 @@ import worksheet from './worksheet/eu'
 import avatar from './avatar/eu'
 import offline from './offline/eu'
 import live from './live/eu'
+import gdpr from './gdpr/eu'
 
 const eu: MessageSchema = {
   app: {
@@ -1014,7 +1015,7 @@ const eu: MessageSchema = {
     noChat: "Txatik ez: jokalariek ezin diote elkarri mezurik bidali.",
     noEmail: "Ez dugu mezu elektronikorik bidaltzen. Zure posta saioa hasteko bakarrik erabiltzen da.",
     seeTitle: "Nork zer ikusten duen",
-    seeBoard: "Beste jokalariek zure erabiltzaile-izena, maila eta XPa ikusten dituzte sailkapenetan. Zure profilean beste jokalarien sailkapenetatik ezkuta zaitezke (zure lagunek ikusten jarraituko zaituzte zure lagun-zerrendan eta lagunen sailkapenean).",
+    seeBoard: "Ez zara beste jokalarien sailkapenetan agertzen, zure profilean hala aukeratzen ez baduzu; orduan zure erabiltzaile-izena, maila eta XPa ikusten dituzte. Zure lagunek beti ikusten zaituzte beren lagun-zerrendan eta lagunen sailkapenean.",
     seeFriends: "Zure lagunek, gainera, zure bolada, izarrak, intsignia kopurua eta jolastu zenuen azken eguna ikusten dituzte. Duelu bat amaitzean, zure lagunak zure puntuazioa, zure denbora eta zein galdera asmatu edo huts egin dituzun ikusten ditu (✓/✗). Zure erantzun zehatzak ez dira inoiz erakusten.",
     seeLive: "Zuzeneko partida batean, gelan dauden guztiek zure erabiltzaile-izena eta avatarra ikusten dituzte, eta lehenengo hirurak beren puntuekin. Lehenengo hiruren artean ez bazaude, zuk bakarrik ikusten duzu zure postua.",
     seeLiveGuests: "Konturik gabeko jendeari irekitako zuzeneko partida batean, edo gela irekien zerrendan dagoen batean, izenak eta avatarrak ezkutuan daude: denak P1, P2, P3… dira. Kontua duen jokalari bakoitzak berea gela horretako guztiei erakustea erabaki dezake. Zerrendak ez du inoiz esaten nor dagoen gela batean.",
@@ -1024,9 +1025,9 @@ const eu: MessageSchema = {
     cookieGuest: "Zuzeneko partida bat konturik gabe jokatzen baduzu, cookie batek, mc_guest, gela horretan zein jokalari zaren gogoratzen du. Ez du zutaz ezer esaten, eta 4 ordura ezabatzen da.",
     local: "Zure nabigatzaileak, gainera, zure hizkuntza (mc_locale, mc_locale_explicit), kolore-gaia (mc_theme) eta martxan dagoen azterketa (mathclass.exam.…) gogoratzen ditu, orria berriz kargatzean ez galtzeko. Gainera, «Jarri asteko helburu bat» iradokizuna itxi duzula gogoratzen du (mc_goal_prompt.…), berriz ez erakusteko. Konexiorik gabe praktikatzeko, gailu honek bere datu-basean (IndexedDB «mathclass-offline») gordetzen ditu, gainera, konexiorik gabe jolasteko galderak, zure erantzunak zuzendu arte, gordetako ikasgaiak eta zure izena eta maila, aplikazioa konexiorik gabe ireki dadin; saioa ixtean dena ezabatzen da. Gainera, konexiorik gabeko praktika aktibatuta dagoen (mc_offline_pack) eta zein fitxa ari den zure erantzunak zuzentzen (mc_offline_sync_lease) gogoratzen du, baita saioa konexiorik gabe itxi duzula ere, zerbitzariak jakin arte (mc_logout_pending).",
     swCache: "Azkarrago irekitzeko, zure nabigatzaileak aplikazioaren beraren fitxategien kopia bat gordetzen du (orriak, estiloak eta irudiak). Ez da han datu pertsonalik gordetzen, ezta zure kontuko ezer ere.",
-    server: "Gure zerbitzariak zure IP helbidea ikusten du aplikazioa erabiltzen duzun bitartean, gehiegikeriak geldiarazteko, adibidez saioa hasteko saiakera gehiegi. Ez da zure kontuan gordetzen.",
+    server: "Gure zerbitzariak zure IP helbidea ikusten du aplikazioa erabiltzen duzun bitartean, gehiegikeriak geldiarazteko, adibidez saioa hasteko saiakera gehiegi. Ez da zure kontuan gordetzen; «Zenbat denboraz gordetzen ditugun» atalean azaltzen dugu zerbitzariaren erregistroetan zer geratzen den.",
     controlTitle: "Zure datuak, zure erabakia",
-    controlText: "Zure profilean, «Zure datuak» atalean, zuri buruz gordetzen dugun guztia fitxategi batean deskarga dezakezu, edo zure kontua ezabatu. Ezabatzea behin betikoa da: zure kontua eta datu guztiak berehala ezabatzen dira.",
+    controlText: "Zure profilean, «Zure datuak» atalean, zuri buruz gordetzen dugun guztia fitxategi batean deskarga dezakezu, edo zure kontua ezabatu. Ezabatzea behin betikoa da: zure kontua eta datu guztiak berehala ezabatzen dira, eta segurtasun-kopietatik gehienez 30 egunean.",
     toProfile: "Joan nire datuetara",
     a11yTitle: "Irisgarritasuna",
     a11yIntro: "Haur guztiek MathClass-ekin ikasteko aukera izatea nahi dugu. WCAG 2.2 AA maila betetzea dugu helburu.",
@@ -1195,6 +1196,7 @@ const eu: MessageSchema = {
   },
   classes,
   planets,
+  gdpr,
   goals,
   worksheet,
   avatar,

@@ -18,6 +18,10 @@ import { useAuthStore } from '@/stores/auth'
  */
 const { t } = useI18n()
 const auth = useAuthStore()
+
+/** Who answers for the data (cycle 57, GDPR article 13). */
+const OWNER = 'Jon Ander Echeverría'
+const CONTACT = 'jonander.echeverria@gmail.com'
 </script>
 
 <template>
@@ -25,15 +29,41 @@ const auth = useAuthStore()
     <h1 id="pv-title">{{ t('privacy.title') }}</h1>
     <p class="lead">{{ t('privacy.intro') }}</p>
 
+    <section aria-labelledby="pv-who" data-testid="privacy-who">
+      <h2 id="pv-who">{{ t('gdpr.whoTitle') }}</h2>
+      <p>{{ t('gdpr.who', { name: OWNER }) }}</p>
+      <p>{{ t('gdpr.write') }} <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a></p>
+    </section>
+
     <section aria-labelledby="pv-store">
       <h2 id="pv-store">{{ t('privacy.storeTitle') }}</h2>
       <ul>
         <li>{{ t('privacy.storeAccount') }}</li>
+        <li data-testid="privacy-age-store">{{ t('gdpr.storeAge') }}</li>
         <li>{{ t('privacy.storeProgress') }}</li>
         <li>{{ t('privacy.storeSocial') }}</li>
         <li data-testid="privacy-classes-store">{{ t('classes.privacyStore') }}</li>
         <li>{{ t('privacy.storeSettings') }}</li>
         <li data-testid="privacy-guest-store">{{ t('privacy.storeGuests') }}</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="pv-why" data-testid="privacy-why">
+      <h2 id="pv-why">{{ t('gdpr.whyTitle') }}</h2>
+      <ul>
+        <li>{{ t('gdpr.whyAccount') }}</li>
+        <li>{{ t('gdpr.whyParent') }}</li>
+        <li>{{ t('gdpr.whySafety') }}</li>
+      </ul>
+      <p>{{ t('gdpr.whyNeeded') }}</p>
+    </section>
+
+    <section aria-labelledby="pv-keep" data-testid="privacy-keep">
+      <h2 id="pv-keep">{{ t('gdpr.keepTitle') }}</h2>
+      <ul>
+        <li>{{ t('gdpr.keepAccount') }}</li>
+        <li>{{ t('gdpr.keepBackups') }}</li>
+        <li>{{ t('gdpr.keepLogs') }}</li>
       </ul>
     </section>
 
@@ -59,6 +89,11 @@ const auth = useAuthStore()
       </ul>
     </section>
 
+    <section aria-labelledby="pv-share">
+      <h2 id="pv-share">{{ t('gdpr.shareTitle') }}</h2>
+      <p>{{ t('gdpr.share') }}</p>
+    </section>
+
     <section aria-labelledby="pv-device">
       <h2 id="pv-device">{{ t('privacy.deviceTitle') }}</h2>
       <ul>
@@ -81,6 +116,13 @@ const auth = useAuthStore()
           {{ t('nav.login') }}
         </RouterLink>
       </p>
+    </section>
+
+    <section aria-labelledby="pv-rights" data-testid="privacy-rights">
+      <h2 id="pv-rights">{{ t('gdpr.rightsTitle') }}</h2>
+      <p>{{ t('gdpr.rights') }}</p>
+      <p>{{ t('gdpr.parents') }}</p>
+      <p>{{ t('gdpr.complain') }} <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">www.aepd.es</a></p>
     </section>
 
     <!-- Accessibility statement (cycle 20): short, true to what the app does. -->

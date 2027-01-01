@@ -12,7 +12,7 @@ test('admin resets a password → temporary login → own password → everythin
   try {
     const player = await ctx.newPage()
     const reg = await player.request.post(`${BASE_URL}/api/auth/register`, {
-      data: { email: `${username}@example.com`, username, password: runPassword(), locale: 'en' },
+      data: { email: `${username}@example.com`, username, password: runPassword(), age: { group: '14plus' }, locale: 'en' },
     })
     expect(reg.status(), await reg.text()).toBe(201)
 

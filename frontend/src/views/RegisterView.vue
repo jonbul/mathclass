@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import AgeQuestion from '@/components/AgeQuestion.vue'
 import PasswordField from '@/components/PasswordField.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { ApiError } from '@/api/client'
+import type { AgeAnswer } from '@/api/types'
 import type { ErrorOverrides } from '@/utils/errors'
 import { keepRedirect, redirectOf } from '@/utils/redirect'
 
@@ -14,6 +16,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
+const age = ref<AgeAnswer['group'] | null>(null)
+const parentOk = ref(false)
 const email = ref('')
 const username = ref('')
 const password = ref('')
@@ -46,11 +50,15 @@ const errorOverrides = computed<ErrorOverrides | undefined>(() =>
 
 async function submit() {
   touched.value = true
-  if (Object.values(errs.value).some(Boolean) || busy.value) return
+  if (Object.values(errs.value).some(Boolean) || busy.value || !age.value) return
+  if (age.value === 'under14' && !parentOk.value) return
   busy.value = true
   error.value = null
   try {
-    await auth.register(email.value.trim().toLowerCase(), username.value.trim(), password.value)
+    await auth.register(email.value.trim().toLowerCase(), username.value.trim(), password.value, {
+      group: age.value,
+      parent_consent: age.value === 'under14',
+    })
     router.replace(redirectOf(route.query) ?? { name: 'learn' })
   } catch (e) {
     error.value = e
@@ -67,8 +75,9 @@ async function submit() {
       <p class="subtitle">{{ t('auth.registerSubtitle') }}</p>
       <form class="form" novalidate @submit.prevent="submit">
         <ErrorAlert :error="error" :overrides="errorOverrides" />
+        <AgeQuestion v-model:group="age" v-model:parent-ok="parentOk" :touched="touched" />
         <div class="field">
-          <label for="email">{{ t('auth.email') }}</label>
+          <label for="email">{{ t(age === 'under14' ? 'gdpr.parentEmail' : 'auth.email') }}</label>
           <input
             id="email"
             v-model="email"
