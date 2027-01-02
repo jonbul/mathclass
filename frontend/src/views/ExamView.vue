@@ -46,6 +46,8 @@ import TimerPill from '@/components/play/TimerPill.vue'
  * the practice keypad and figures but no lesson, "Why?", explanations or XP; a clear
  * "Exam — 3/12" header and the clock. Results: a celebration and "World N unlocked!" on 12/12,
  * otherwise the score, the review with diagnoses, when to retry and a nudge to practise.
+ * A finished world's exam can be repeated to review it (cycle 58): same questions and clock, as often
+ * as wanted, nothing to win or lose.
  */
 const props = defineProps<{ worldKey: string }>()
 
@@ -77,6 +79,9 @@ const worldNumber = computed(() => worldIndex.value + 1)
 const nextWorld = computed(() => (worldIndex.value >= 0 ? (curriculum.data!.worlds[worldIndex.value + 1] ?? null) : null))
 const prevWorld = computed(() => (worldIndex.value > 0 ? curriculum.data!.worlds[worldIndex.value - 1] : null))
 const worldName = computed(() => (world.value ? l(world.value.title) : ''))
+
+/** Repeating a finished world's exam: what the running (or finished) exam says, else what is offered. */
+const isReview = computed(() => result.value?.review ?? exam.value?.review ?? !!status.value?.review)
 
 const total = computed(() => exam.value?.total ?? exam.value?.questions.length ?? status.value?.total ?? 12)
 
@@ -123,15 +128,17 @@ async function load() {
   phase.value = 'loading'
   loadError.value = null
   actionError.value = null
+  exam.value = null
+  result.value = null
   try {
     await curriculum.load().catch(() => null)
     const s = await api.examStatus(props.worldKey)
     status.value = s
-    if (s.reason === 'in_progress' && s.active_exam) {
+    if ((s.reason === 'in_progress' || s.review === 'in_progress') && s.active_exam) {
       await resume(s.active_exam.exam_id)
       return
     }
-    if (s.reason === 'cooldown' && s.retry_at) {
+    if (!s.review && s.reason === 'cooldown' && s.retry_at) {
       retryAt.value = s.retry_at
       phase.value = 'cooldown'
       return
@@ -148,9 +155,12 @@ async function start() {
   starting.value = true
   actionError.value = null
   try {
-    const e = await api.startExam(props.worldKey)
+    const e = await api.startExam(props.worldKey, isReview.value)
     e.questions.sort((a, b) => a.index - b.index)
     saveExam(e)
+    result.value = null
+    review.value = null
+    answers.value = []
     begin(e, [])
   } catch (e) {
     if (e instanceof ApiError && e.code === 'exam_cooldown') {
@@ -190,6 +200,7 @@ async function showConflict(e: ApiError, worldKey: string) {
     ...(status.value as ExamStatus),
     available: false,
     reason: 'other_exam_in_progress',
+    review: null,
     active_exam: { exam_id: e.field('exam_id')!, world_key: worldKey, expires_at: expires ?? '' },
   }
   phase.value = 'intro'
@@ -222,6 +233,7 @@ async function resume(examId: string) {
     total: r.total,
     started_at: r.started_at,
     expires_at: r.expires_at,
+    review: r.review,
     questions: qs.map((q: ExamReviewQuestion, i) => ({
       id: q.id ?? String(i),
       index: q.index ?? i,
@@ -298,7 +310,10 @@ function goToWorld() {
 }
 
 const isForbidden = computed(() => loadError.value instanceof ApiError && (loadError.value.code === 'forbidden' || loadError.value.code === 'not_found'))
-const introReason = computed(() => status.value?.reason ?? null)
+const introReason = computed(() =>
+  status.value?.review === 'other_exam_in_progress' ? status.value.review : (status.value?.reason ?? null),
+)
+const kicker = computed(() => t(isReview.value ? 'exam.review.kicker' : 'exam.kicker', { n: worldNumber.value }))
 /** Time left on the exam running in another world. */
 const runningLeft = computed(() => msUntil(status.value?.active_exam?.expires_at, now.value))
 
@@ -328,20 +343,20 @@ watch(
 
     <!-- Rules first -->
     <section v-else-if="phase === 'intro'" class="intro card" aria-labelledby="exam-title">
-      <p class="kicker">{{ t('exam.kicker', { n: worldNumber }) }}</p>
+      <p class="kicker">{{ kicker }}</p>
       <h1 id="exam-title" class="intro-title">
         <span aria-hidden="true">🎓</span> {{ t('exam.introTitle', { world: worldName }) }}
       </h1>
-      <template v-if="status?.available">
-        <p class="intro-lead">{{ t('exam.introLead', { total }) }}</p>
+      <template v-if="status?.available || status?.review === 'available'">
+        <p class="intro-lead">{{ isReview ? t('exam.review.introLead') : t('exam.introLead', { total }) }}</p>
         <h2 class="rules-title">{{ t('exam.rulesTitle') }}</h2>
         <ul class="rules">
           <li><span class="rule-icon" aria-hidden="true">🧩</span> {{ t('exam.ruleMix', { total }) }}</li>
-          <li><span class="rule-icon" aria-hidden="true">🎯</span> {{ t('exam.rulePerfect', { total }) }}</li>
+          <li v-if="!isReview"><span class="rule-icon" aria-hidden="true">🎯</span> {{ t('exam.rulePerfect', { total }) }}</li>
           <li><span class="rule-icon" aria-hidden="true">🙈</span> {{ t('exam.ruleNoHelp') }}</li>
           <li><span class="rule-icon" aria-hidden="true">⏱</span> {{ t('exam.ruleTime', { min: minutes }) }}</li>
-          <li><span class="rule-icon" aria-hidden="true">🔁</span> {{ t('exam.ruleRetry', { h: cooldownHours }) }}</li>
-          <li><span class="rule-icon" aria-hidden="true">⭐</span> {{ t('exam.ruleNoStars') }}</li>
+          <li><span class="rule-icon" aria-hidden="true">🔁</span> {{ isReview ? t('exam.review.ruleRetry') : t('exam.ruleRetry', { h: cooldownHours }) }}</li>
+          <li><span class="rule-icon" aria-hidden="true">⭐</span> {{ isReview ? t('exam.review.ruleNoStars') : t('exam.ruleNoStars') }}</li>
         </ul>
         <ErrorAlert :error="actionError" class="mt" />
         <div class="row">
@@ -438,7 +453,7 @@ watch(
       <TimedFeedback
         ref="feedbackEl"
         :feedback="feedback"
-        :hint="missed === 1 ? t('exam.wrongHint') : null"
+        :hint="missed === 1 && !isReview ? t('exam.wrongHint') : null"
         :finishing="phase === 'finishing'"
         :last="isLast"
         :finish-label="t('exam.finish')"
@@ -467,8 +482,13 @@ watch(
       :data-result="passed ? 'pass' : 'fail'"
     >
       <ConfettiBurst v-if="passed" />
-      <p class="kicker">{{ t('exam.kicker', { n: worldNumber }) }}</p>
-      <template v-if="passed">
+      <p class="kicker">{{ kicker }}</p>
+      <template v-if="passed && isReview">
+        <p class="trophy" aria-hidden="true">🏆</p>
+        <h1 id="res-title" ref="resTitleEl" class="res-title" tabindex="-1">{{ t('exam.perfectScore', { total: result.total }) }}</h1>
+        <p class="encourage">{{ t('exam.review.passText', { world: worldName }) }}</p>
+      </template>
+      <template v-else-if="passed">
         <p class="trophy" aria-hidden="true">🏆</p>
         <h1 id="res-title" ref="resTitleEl" class="res-title" tabindex="-1">{{ t('exam.unlockedTitle', { n: worldNumber }) }}</h1>
         <p class="res-score">{{ t('exam.perfectScore', { total: result.total }) }}</p>
@@ -486,7 +506,7 @@ watch(
         <h1 id="res-title" ref="resTitleEl" class="res-title" tabindex="-1">{{ failTitle }}</h1>
         <p class="res-score">{{ t('results.score', { correct: result.correct_count, total: result.total }) }}</p>
         <p v-if="result.expired" class="expired-note">⏱ {{ t('exam.expired') }}</p>
-        <p class="encourage">{{ t('exam.failText', { total: result.total }) }}</p>
+        <p class="encourage">{{ isReview ? t('exam.review.failText') : t('exam.failText', { total: result.total }) }}</p>
         <p v-if="retryAt" class="retry">
           <span aria-hidden="true">⏳</span> {{ t('exam.cooldownLead') }}
           <span class="countdown" aria-hidden="true" data-testid="retry-countdown">{{ formatCountdown(cooldownLeft) }}</span>
@@ -500,8 +520,15 @@ watch(
 
       <ReviewSection v-if="!passed" :items="mistakes" :loading="reviewLoading" />
 
+      <ErrorAlert :error="actionError" class="mt" />
       <div class="row">
-        <template v-if="passed">
+        <template v-if="isReview">
+          <button type="button" class="btn btn-lg btn-green" data-testid="exam-again" :disabled="starting" @click="start">
+            {{ starting ? t('common.loading') : t('exam.review.again') }}
+          </button>
+          <RouterLink :to="{ name: 'learn', query: { world: worldKey } }" class="btn btn-lg btn-yellow">{{ t('results.backToMap') }}</RouterLink>
+        </template>
+        <template v-else-if="passed">
           <button type="button" class="btn btn-lg btn-green" data-testid="go-to-world" @click="goToWorld">
             {{ t('exam.goToWorld', { n: worldNumber + (nextWorld ? 1 : 0) }) }}
           </button>

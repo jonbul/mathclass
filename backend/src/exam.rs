@@ -162,6 +162,15 @@ pub struct ActiveExam {
     pub expires_at: String,
 }
 
+/// Repeating the exam of a finished world to review it (cycle 58).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Review {
+    Available,
+    InProgress,
+    OtherExamInProgress,
+}
+
 /// `ExamStatus` in docs/API.md.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ExamStatus {
@@ -177,6 +186,8 @@ pub struct ExamStatus {
     pub total: usize,
     pub time_limit_minutes: i64,
     pub cooldown_hours: i64,
+    /// Only for finished worlds (`reason` passed / already_unlocked), else null.
+    pub review: Option<Review>,
 }
 
 pub fn rfc3339(t: DateTime<Utc>) -> String {
@@ -223,6 +234,12 @@ pub fn status(
     } else {
         None
     };
+    // A finished world's exam can be repeated at any time, whatever failed before.
+    let review = (passed_at.is_some() || w.completed).then_some(match act {
+        None => Review::Available,
+        Some(a) if a.world_id == w.world_id => Review::InProgress,
+        Some(_) => Review::OtherExamInProgress,
+    });
     ExamStatus {
         world_id: w.world_id,
         world_key: w.world_key.to_string(),
@@ -240,6 +257,7 @@ pub fn status(
         total: EXAM_QUESTIONS,
         time_limit_minutes: EXAM_MINUTES,
         cooldown_hours: COOLDOWN_HOURS,
+        review,
     }
 }
 
@@ -251,7 +269,7 @@ pub const ATTEMPTS_SQL: &str =
      FROM world_exams e JOIN worlds w ON w.id = e.world_id
      WHERE e.user_id = $1
        AND (e.finished_at IS NULL
-            OR (e.passed = FALSE AND e.finished_at > $2::TIMESTAMPTZ - INTERVAL '24 hours'))
+            OR (e.passed = FALSE AND NOT e.review AND e.finished_at > $2::TIMESTAMPTZ - INTERVAL '24 hours'))
      ORDER BY e.created_at";
 
 /// Worlds passed by exam, with the date.
@@ -262,8 +280,8 @@ pub const EXPIRED_SQL: &str = "SELECT id FROM world_exams
      WHERE user_id = $1 AND finished_at IS NULL AND expires_at <= $2";
 
 pub const INSERT_EXAM_SQL: &str =
-    "INSERT INTO world_exams (id, user_id, world_id, total, created_at, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6)";
+    "INSERT INTO world_exams (id, user_id, world_id, total, created_at, expires_at, review)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)";
 
 pub const INSERT_QUESTION_SQL: &str = "INSERT INTO exam_questions
        (id, exam_id, idx, skill_id, kind, input, lowest_terms, prompt, expression, choices,
@@ -272,7 +290,7 @@ pub const INSERT_QUESTION_SQL: &str = "INSERT INTO exam_questions
 
 /// Owner check in the query: someone else's exam is "not found".
 pub const EXAM_SQL: &str = "SELECT e.world_id, w.key, e.total, e.created_at, e.expires_at,
-            e.finished_at, e.passed, e.expired
+            e.finished_at, e.passed, e.expired, e.review
      FROM world_exams e JOIN worlds w ON w.id = e.world_id
      WHERE e.id = $1 AND e.user_id = $2";
 
@@ -522,7 +540,7 @@ mod tests {
         let now = t0();
         // Reached (first skill unlocked) and not completed → available, world 1 included.
         let s = status(&ctx(&w), &HashSet::from([6]), &none, &[], now);
-        assert!(s.has_exam && s.available && s.reason.is_none());
+        assert!(s.has_exam && s.available && s.reason.is_none() && s.review.is_none());
         assert_eq!(
             (s.total, s.time_limit_minutes, s.cooldown_hours),
             (12, 30, 24)
@@ -541,11 +559,22 @@ mod tests {
         };
         let s = status(&ctx(&done), &HashSet::from([6, 7, 8]), &none, &[], now);
         assert_eq!(s.reason, Some(Reason::AlreadyUnlocked));
+        assert_eq!(s.review, Some(Review::Available));
+        // Repeating it (cycle 58): running here or elsewhere; a failed attempt never blocks it.
+        let on = HashSet::from([6, 7, 8]);
+        let rv = |a: Attempt| status(&ctx(&done), &on, &none, &[a], now).review;
+        assert_eq!(rv(attempt(2, 0)), Some(Review::InProgress));
+        assert_eq!(rv(attempt(5, 0)), Some(Review::OtherExamInProgress));
+        let mut failed = attempt(2, -5);
+        failed.finished_at = Some(now);
+        failed.passed = Some(false);
+        assert_eq!(rv(failed), Some(Review::Available));
         // Passed.
         let passed = HashMap::from([(2, now)]);
         let s = status(&ctx(&w), &HashSet::from([6, 7, 8]), &passed, &[], now);
         assert_eq!(s.reason, Some(Reason::Passed));
         assert!(s.passed);
+        assert_eq!(s.review, Some(Review::Available));
         assert_eq!(s.passed_at.as_deref(), Some("2026-12-06T10:00:00Z"));
     }
 
@@ -601,10 +630,11 @@ mod tests {
             "total",
             "time_limit_minutes",
             "cooldown_hours",
+            "review",
         ] {
             assert!(v.get(k).is_some(), "{k}");
         }
-        assert_eq!(v.as_object().unwrap().len(), 12);
+        assert_eq!(v.as_object().unwrap().len(), 13);
         assert!(v["reason"].is_null());
         let r = serde_json::to_value(Reason::OtherExamInProgress).unwrap();
         assert_eq!(r, "other_exam_in_progress");
@@ -656,7 +686,7 @@ mod tests {
         assert!(norm(EXAM_SQL).ends_with("WHERE e.id = $1 AND e.user_id = $2"));
         let at = norm(ATTEMPTS_SQL);
         assert!(
-            at.contains("e.finished_at IS NULL OR (e.passed = FALSE"),
+            at.contains("e.finished_at IS NULL OR (e.passed = FALSE AND NOT e.review"),
             "{at}"
         );
         assert!(at.contains("INTERVAL '24 hours'"), "{at}");

@@ -761,6 +761,19 @@ const gl: MessageSchema = {
     seeLeaderboard: "Clasificación das amizades",
   },
   exam: {
+    // repeating a finished world's exam (cycle 58)
+    review: {
+      cardTitle: "Repasa este mundo co seu exame",
+      cardText: "Aínda te lembras de todo? {total} preguntas de todas as súas habilidades, tantas veces como queiras.",
+      button: "Repetir o exame",
+      kicker: "Mundo {n} · Exame de repaso",
+      introLead: "Xa remataches este mundo. Repite o seu exame para ver que lembras!",
+      ruleRetry: "Repíteo cantas veces queiras: as preguntas cambian e non hai que esperar.",
+      ruleNoStars: "Non dá estrelas nin XP, pero tampouco perdes nada.",
+      passText: "Lémbraste de todo en {world}!",
+      failText: "Mira as preguntas que fallaches e repite o exame cando queiras.",
+      again: "Repetir o exame",
+    },
     spokenCountdown: "{h} h {m} min",
     cardTitle: "Salta este mundo cun exame",
     cardText: "Xa o sabes? Responde {total} preguntas de todas as habilidades de aquí. Acerta todas e saltas este mundo e comezas o seguinte.",

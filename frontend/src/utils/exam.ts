@@ -10,17 +10,21 @@ export type ExamCardState =
   | 'available'
   | 'cooldown'
   | 'passed'
+  | 'review'
   | 'in_progress'
   | 'other_in_progress'
   | 'not_available'
 
 /**
  * Card state from the world's `exam` status. Worlds without an exam (world 1, older APIs) and
- * worlds already fully unlocked by stars show nothing; a passed exam shows "Passed ✓".
+ * worlds finished by stars show nothing unless the exam can be repeated (cycle 58: `review`); a passed
+ * exam shows "Passed ✓".
  */
 export function examCardState(exam: ExamStatus | null | undefined): ExamCardState {
   if (!exam || !exam.has_exam) return 'hidden'
+  if (exam.review === 'in_progress') return 'in_progress'
   if (exam.passed || exam.reason === 'passed') return 'passed'
+  if (exam.review) return 'review'
   if (exam.available || exam.reason == null) return 'available'
   switch (exam.reason) {
     case 'first_world':

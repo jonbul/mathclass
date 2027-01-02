@@ -761,6 +761,19 @@ const eu: MessageSchema = {
     seeLeaderboard: "Lagunen sailkapena",
   },
   exam: {
+    // repeating a finished world's exam (cycle 58)
+    review: {
+      cardTitle: "Birpasatu mundu hau bere azterketarekin",
+      cardText: "Oraindik dena gogoan duzu? Trebetasun guztietako {total} galdera, nahi adina aldiz.",
+      button: "Errepikatu azterketa",
+      kicker: "{n}. mundua · Birpasatzeko azterketa",
+      introLead: "Mundu hau amaitu duzu. Errepikatu bere azterketa zer gogoratzen duzun ikusteko!",
+      ruleRetry: "Errepikatu nahi adina aldiz: galderak aldatu egiten dira eta ez dago itxaron beharrik.",
+      ruleNoStars: "Ez du izarrik edo XPrik ematen, baina ez duzu ezer galtzen ere.",
+      passText: "Dena gogoan duzu: {world}!",
+      failText: "Begiratu huts egindako galderak, eta errepikatu azterketa nahi duzunean.",
+      again: "Errepikatu azterketa",
+    },
     spokenCountdown: "{h} h {m} min",
     cardTitle: "Salto mundu hau azterketa batekin",
     cardText: "Badakizu jada? Erantzun hemengo trebetasun guztietako {total} galdera. Denak asmatzen badituzu, mundu hau saltatu eta hurrengoa hasiko duzu.",

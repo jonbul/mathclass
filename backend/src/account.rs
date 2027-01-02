@@ -553,6 +553,7 @@ struct Exam {
     correct_count: Option<i32>,
     passed: Option<bool>,
     expired: bool,
+    review: bool,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -643,7 +644,7 @@ const EXPORT_DUELS_SQL: &str = "SELECT s.key AS skill_key, (d.challenger_id = $1
      WHERE d.challenger_id = $1 OR d.challenged_id = $1
      ORDER BY d.created_at, d.id";
 const EXPORT_EXAMS_SQL: &str = "SELECT w.key AS world_key, e.created_at AS started_at,
-            e.finished_at, e.total, e.correct_count, e.passed, e.expired
+            e.finished_at, e.total, e.correct_count, e.passed, e.expired, e.review
      FROM world_exams e JOIN worlds w ON w.id = e.world_id
      WHERE e.user_id = $1 ORDER BY e.created_at, e.id";
 const EXPORT_DAILY_SQL: &str = "SELECT day, created_at AS started_at, finished_at, total,

@@ -761,6 +761,19 @@ const ca: MessageSchema = {
     seeLeaderboard: "Classificació d’amics",
   },
   exam: {
+    // repeating a finished world's exam (cycle 58)
+    review: {
+      cardTitle: "Repassa aquest món amb el seu examen",
+      cardText: "Encara ho recordes tot? {total} preguntes de totes les seves habilitats, tantes vegades com vulguis.",
+      button: "Repetir l’examen",
+      kicker: "Món {n} · Examen de repàs",
+      introLead: "Ja has acabat aquest món. Repeteix el seu examen per veure què recordes!",
+      ruleRetry: "Repeteix-lo tantes vegades com vulguis: les preguntes canvien i no cal esperar.",
+      ruleNoStars: "No dona estrelles ni XP, però tampoc hi perds res.",
+      passText: "Ho recordes tot a {world}!",
+      failText: "Mira les preguntes que has fallat i repeteix l’examen quan vulguis.",
+      again: "Repetir l’examen",
+    },
     spokenCountdown: "{h} h {m} min",
     cardTitle: "Salta’t aquest món amb un examen",
     cardText: "Ja ho saps? Respon {total} preguntes de totes les habilitats d’aquí. Encerta-les totes i et saltes aquest món i comences el següent.",

@@ -759,6 +759,19 @@ const en = {
     seeLeaderboard: "Friends leaderboard",
   },
   exam: {
+    // repeating a finished world's exam (cycle 58)
+    review: {
+      cardTitle: "Review this world with its exam",
+      cardText: "Do you still remember it all? {total} questions from every skill here, as many times as you like.",
+      button: "Repeat the exam",
+      kicker: "World {n} · Review exam",
+      introLead: "You finished this world. Repeat its exam to check what you remember!",
+      ruleRetry: "Repeat it as often as you like: the questions change and there is no waiting.",
+      ruleNoStars: "It gives no stars or XP, and you can’t lose anything either.",
+      passText: "You remember everything in {world}!",
+      failText: "Look at the questions you missed, and repeat the exam whenever you like.",
+      again: "Repeat the exam",
+    },
     spokenCountdown: "{h} h {m} min",
     cardTitle: "Skip this world with an exam",
     cardText: "Already know this? Answer {total} questions from every skill here. Get all of them right and you skip this world and start the next one.",

@@ -415,7 +415,8 @@ export const api = {
   startMistakes: () => post<MistakesSession>('/mistakes/start'),
   // world skip exams (cycle 11)
   examStatus: (worldKey: string) => get<ExamStatus>(`/worlds/${encodeURIComponent(worldKey)}/exam`),
-  startExam: (worldKey: string) => post<ExamSession>(`/worlds/${encodeURIComponent(worldKey)}/exam/start`),
+  startExam: (worldKey: string, review = false) =>
+    post<ExamSession>(`/worlds/${encodeURIComponent(worldKey)}/exam/start${review ? '?review=true' : ''}`),
   examAnswer: (examId: string, b: AnswerBody) =>
     post<AnswerResult>(`/exams/${encodeURIComponent(examId)}/answer`, b, { timeoutMs: ANSWER_TIMEOUT_MS }),
   examFinish: (examId: string) => post<ExamFinishResult>(`/exams/${encodeURIComponent(examId)}/finish`),
