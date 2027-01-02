@@ -272,6 +272,8 @@ export interface ExamStatus {
   total: number
   time_limit_minutes: number
   cooldown_hours: number
+  /** Repeating a finished world's exam to review it (cycle 58); null or absent = not offered. */
+  review?: 'available' | 'in_progress' | 'other_exam_in_progress' | null
 }
 
 export interface ExamQuestion extends Question {
@@ -285,6 +287,8 @@ export interface ExamSession {
   total: number
   started_at: string
   expires_at: string
+  /** A finished world's exam, repeated to review it (cycle 58). */
+  review?: boolean
   questions: ExamQuestion[]
 }
 
@@ -300,6 +304,7 @@ export interface ExamFinishResult {
   retry_at: string | null
   new_badges?: Badge[]
   duration_ms?: number
+  review?: boolean
 }
 
 export interface ExamReviewQuestion extends ReviewQuestion {
@@ -316,6 +321,7 @@ export interface ExamReview {
   finished: boolean
   passed: boolean | null
   expired: boolean
+  review?: boolean
   total: number
   answered: number
   correct_count: number

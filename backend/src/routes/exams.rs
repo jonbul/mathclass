@@ -9,18 +9,18 @@ use crate::{
     auth::CurrentUser,
     badges::{self, BadgeOut, Facts},
     error::{ApiJson, AppError, AppResult},
-    exam::{self, Attempt, ExamStatus, Reason, WorldCtx},
+    exam::{self, Attempt, ExamStatus, Reason, Review, WorldCtx},
     figure::Figure,
     l10n::L10n,
     progress::{load_curriculum, load_progress, Curriculum},
     state::AppState,
 };
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     Json,
 };
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{types::Json as SqlJson, PgConnection};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
@@ -186,6 +186,24 @@ pub(crate) fn start_error(s: &ExamStatus) -> Option<AppError> {
     })
 }
 
+/// The same for repeating a finished world's exam to review it (cycle 58).
+fn review_error(s: &ExamStatus) -> Option<AppError> {
+    match (s.review, &s.active_exam) {
+        (None, _) => Some(AppError::validation(
+            "finish this world before repeating its exam",
+        )),
+        (Some(Review::Available), _) => None,
+        (Some(_), Some(a)) => Some(AppError::ExamInProgress {
+            exam_id: a.exam_id.to_string(),
+            world_key: a.world_key.clone(),
+            expires_at: a.expires_at.clone(),
+        }),
+        (Some(_), None) => Some(AppError::Internal(anyhow::anyhow!(
+            "exam in progress without exam"
+        ))),
+    }
+}
+
 // ------------------------------------------------------------------ GET status
 
 pub async fn status(
@@ -225,13 +243,22 @@ pub struct ExamStartOut {
     total: i32,
     started_at: String,
     expires_at: String,
+    /// A finished world's exam repeated to review it (cycle 58).
+    review: bool,
     questions: Vec<ExamQuestionOut>,
+}
+
+#[derive(Deserialize)]
+pub struct StartQuery {
+    #[serde(default)]
+    review: bool,
 }
 
 pub async fn start(
     State(st): State<AppState>,
     CurrentUser(user): CurrentUser,
     Path(world_key): Path<String>,
+    Query(StartQuery { review }): Query<StartQuery>,
 ) -> AppResult<Json<ExamStartOut>> {
     let cur = load_curriculum(&st.pool).await?;
     let wi = world_index(&cur, &world_key)?;
@@ -254,7 +281,12 @@ pub async fn start(
     let attempts = load_attempts(&mut tx, user.id, now).await?;
     let completed = cur.completed_worlds(&progress);
     let s = world_statuses(&cur, &completed, &unlocked, &passed, &attempts, now).swap_remove(wi);
-    if let Some(e) = start_error(&s) {
+    let refused = if review {
+        review_error(&s)
+    } else {
+        start_error(&s)
+    };
+    if let Some(e) = refused {
         return Err(e);
     }
 
@@ -274,6 +306,7 @@ pub async fn start(
         .bind(total)
         .bind(now)
         .bind(expires_at)
+        .bind(review)
         .execute(&mut *tx)
         .await?;
     let mut out = Vec::with_capacity(questions.len());
@@ -320,6 +353,7 @@ pub async fn start(
         total,
         started_at: exam::rfc3339(now),
         expires_at: exam::rfc3339(expires_at),
+        review,
         questions: out,
     }))
 }
@@ -336,6 +370,7 @@ pub(crate) struct ExamRow {
     finished_at: Option<DateTime<Utc>>,
     passed: Option<bool>,
     expired: bool,
+    review: bool,
 }
 
 async fn load_exam(
@@ -451,6 +486,7 @@ pub struct ExamFinishOut {
     retry_at: Option<String>,
     new_badges: Vec<BadgeOut>,
     duration_ms: i64,
+    review: bool,
 }
 
 /// Skills unlocked by a pass, in curriculum order.
@@ -463,7 +499,8 @@ fn newly_unlocked(cur: &Curriculum, before: &HashSet<i32>, after: &HashSet<i32>)
 }
 
 /// Close an exam: score, pass (12/12) → world unlock + badge, fail → cooldown. Must run in a
-/// transaction that holds the user lock. Touches no XP, stars, best times or streaks.
+/// transaction that holds the user lock. A repeated exam (`review`) only gets its score.
+/// Touches no XP, stars, best times or streaks.
 async fn finalize(
     conn: &mut PgConnection,
     cur: &Curriculum,
@@ -490,7 +527,7 @@ async fn finalize(
             .ok_or_else(|| AppError::validation("this exam is already finished"))?;
     let mut unlocked_skill_ids = Vec::new();
     let mut new_badges = Vec::new();
-    if passed {
+    if passed && !e.review {
         sqlx::query(exam::UNLOCK_SQL)
             .bind(user_id)
             .bind(e.world_id)
@@ -515,9 +552,10 @@ async fn finalize(
         passed,
         expired,
         unlocked_skill_ids,
-        retry_at: (!passed).then(|| exam::rfc3339(finished_at + exam::cooldown())),
+        retry_at: (!passed && !e.review).then(|| exam::rfc3339(finished_at + exam::cooldown())),
         new_badges,
         duration_ms,
+        review: e.review,
     })
 }
 
@@ -567,6 +605,7 @@ pub struct ExamReviewOut {
     finished: bool,
     passed: Option<bool>,
     expired: bool,
+    review: bool,
     total: i32,
     answered: i64,
     correct_count: i64,
@@ -613,6 +652,7 @@ pub async fn review(
         finished,
         passed: if finished { e.passed } else { None },
         expired: e.expired,
+        review: e.review,
         total: e.total,
         answered,
         correct_count,
@@ -624,6 +664,9 @@ pub async fn review(
             .collect(),
     }))
 }
+
+#[cfg(test)]
+mod db_tests;
 
 #[cfg(test)]
 mod tests {
@@ -958,6 +1001,7 @@ mod tests {
             retry_at: Some("2026-12-07T10:00:00Z".into()),
             new_badges: vec![],
             duration_ms: 1000,
+            review: false,
         })
         .unwrap();
         for k in [
@@ -971,7 +1015,7 @@ mod tests {
         ] {
             assert!(v.get(k).is_none(), "{k}");
         }
-        assert_eq!(v.as_object().unwrap().len(), 11);
+        assert_eq!(v.as_object().unwrap().len(), 12);
         assert_eq!(v["retry_at"], "2026-12-07T10:00:00Z");
     }
 

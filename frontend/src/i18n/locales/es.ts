@@ -761,6 +761,19 @@ const es: MessageSchema = {
     seeLeaderboard: "Clasificación de amigos",
   },
   exam: {
+    // repeating a finished world's exam (cycle 58)
+    review: {
+      cardTitle: "Repasa este mundo con su examen",
+      cardText: "¿Aún te acuerdas de todo? {total} preguntas de todas sus habilidades, tantas veces como quieras.",
+      button: "Repetir el examen",
+      kicker: "Mundo {n} · Examen de repaso",
+      introLead: "Ya terminaste este mundo. ¡Repite su examen para ver qué recuerdas!",
+      ruleRetry: "Repítelo cuantas veces quieras: las preguntas cambian y no hay que esperar.",
+      ruleNoStars: "No da estrellas ni XP, pero tampoco pierdes nada.",
+      passText: "¡Te acuerdas de todo en {world}!",
+      failText: "Mira las preguntas que fallaste y repite el examen cuando quieras.",
+      again: "Repetir el examen",
+    },
     spokenCountdown: "{h} h {m} min",
     cardTitle: "Sáltate este mundo con un examen",
     cardText: "¿Ya lo sabes? Responde {total} preguntas de todas las habilidades de aquí. Acierta todas y te saltas este mundo y empiezas el siguiente.",

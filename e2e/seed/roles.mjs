@@ -89,6 +89,7 @@ export function buildRoles({ loadUsers = 0 } = {}) {
     live_open_c: { skills: { count_to_20: 0 }, lessonsSeen: true },
     daily: { skills: { count_to_20: 2 }, lessonsSeen: true },
     exam: { skills: { count_to_20: 0 }, lessonsSeen: true },
+    review_exam: { worldsDone: 1, lessonsSeen: true },
     mistakes: { skills: { count_to_20: 0 }, lessonsSeen: true },
     badges: { skills: { count_to_20: 0 }, lessonsSeen: true },
     leader: { skills: { count_to_20: 0 }, lessonsSeen: true },

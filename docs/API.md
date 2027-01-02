@@ -551,8 +551,10 @@ Rules:
  "retry_at": "RFC3339" | null,
  "active_exam": {"exam_id": "uuid", "world_key": "addition_subtraction",
                  "expires_at": "RFC3339"} | null,
- "total": 12, "time_limit_minutes": 30, "cooldown_hours": 24}
+ "total": 12, "time_limit_minutes": 30, "cooldown_hours": 24, "review": null}
 ```
+- `review` (since cycle 58): `null` while the world is not finished; for a finished one (`reason`
+  `passed` / `already_unlocked`): `"available"`, `"in_progress"` or `"other_exam_in_progress"`. See "Repeating an exam".
 - `available` = `reason == null`. `reason` is the first that applies, in this order:
   `"passed"` (this exam was passed → the world is skipped), `"already_unlocked"` (since cycle 31:
   the world is **completed** — every non-extra skill has ≥2 stars — so there is nothing to skip),
@@ -620,6 +622,15 @@ Endpoints (all auth; `CurrentUser` rules as usual):
   ones have `correct_answer: null`; `explanation` and `diagnosis` are `null` for **all** questions
   (no hints). After `finish` everything is shown, with diagnoses, like a finished practice session.
   Use it to resume a running exam (questions without `your_answer` are still open).
+
+### Repeating an exam to review (since cycle 58)
+- A **finished** world (completed with stars or skipped by its exam) can repeat its exam at any time:
+  `POST /api/worlds/{key}/exam/start?review=true`. Same questions, 30 minutes, one exam at a time
+  (409 `exam_in_progress`). World not finished → 400 `validation_error`. Without `?review=true` the
+  answer is still 409 `exam_not_needed`.
+- No cooldown, badge, unlock, stars or XP, whatever the score: `finish` has `retry_at: null`,
+  `new_badges: []`, `unlocked_skill_ids: []`. The mistakes do show up in "My mistakes".
+- `review: true` in the start, finish and review answers, and in the export's `exams`.
 
 ## Lessons (since cycle 7)
 Every skill has a hand-written lesson (all five languages).

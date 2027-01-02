@@ -67,6 +67,17 @@ const minutes = computed(() => props.exam.time_limit_minutes || 30)
       <template v-if="state === 'passed'">
         <p class="exam-title">{{ t('exam.cardPassed') }}</p>
         <p class="exam-text">{{ t('exam.cardPassedText') }}</p>
+        <RouterLink v-if="exam.review" :to="{ name: 'exam', params: { worldKey: exam.world_key } }" class="btn btn-ghost exam-btn" data-testid="exam-repeat">
+          {{ t('exam.review.button') }}
+        </RouterLink>
+      </template>
+
+      <template v-else-if="state === 'review'">
+        <p class="exam-title">{{ t('exam.review.cardTitle') }}</p>
+        <p class="exam-text">{{ t('exam.review.cardText', { total }) }}</p>
+        <RouterLink :to="{ name: 'exam', params: { worldKey: exam.world_key } }" class="btn btn-ghost exam-btn" data-testid="exam-repeat">
+          {{ t('exam.review.button') }}
+        </RouterLink>
       </template>
 
       <template v-else-if="state === 'available'">
